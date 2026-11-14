@@ -74,7 +74,9 @@ back at once (§7.2, without the wait of the change). The library is kept.
 **1.8** Creative players can cast it. Spectators cannot collect, open the library or morph.
 
 **1.9** Each player has their own library. It is saved with the world and stays through death,
-logging out and changing dimensions. It is kept even when the player does not have Morphation.
+logging out, closing the game and changing dimensions. It is kept even when the player does not
+have Morphation. Each world (or server) keeps its own libraries: a new world starts with an
+empty one.
 
 ## 2. Collecting
 
