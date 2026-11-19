@@ -1,7 +1,8 @@
 # Spellcraft: Morph, piece 1 "Morph core" (design)
 
 **Date:** 2026-11-13
-**Status:** design, waiting for Will's review
+**Status:** plan written (`2026-11-18-morph-part-1.md`); phase 2 plan not yet written
+**Review:** Part A is waiting for Will's review
 **Target:** Minecraft Java 26.3, NeoForge 26.3.0.23-beta, Java 25, ModDevGradle
 **Builds on:** [`2026-09-29-infinity-design.md`](../2026-09-29-infinity-design.md) (the shared spell
 framework: declarations, cast rules, scribing, icon generator). Nothing there is superseded.
