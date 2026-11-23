@@ -14,7 +14,7 @@ vanilla-synced state, the pure-core list, the Networking line under Reference do
 `Fangs`, which gains one public method (§6.4); `ArchitectureTest` and `build.gradle`'s pitest
 lists, which gain a third pure package (§10.3); the javadoc on `EvokingNetwork` and
 `EvokingRequest` that calls theirs the mod's one packet (§10.2); the Evoking functional spec,
-which gains a paragraph when step 1c lets a shot raise a fang (§6.4).
+which gains a paragraph when step 1d lets a shot raise a fang (§6.4).
 **Reviewed:** 2026-11-22 by a fresh reviewer against the 26.3 sources and `HEAD`, and 2026-11-23
 by a deeper panel; the findings of both are applied here. The two probes of §12 were run on
 2026-11-23 and passed.
@@ -70,7 +70,7 @@ villager trades and animations; each is a later part with its own spec.
 | **Special ammo** | An ammo item whose shot does its own thing where it lands in place of plain damage (§6). |
 | **Draft** | The invention being set up in an open screen. The server holds it; the screen draws it. |
 | **Book of inventions** (the book) | The host's record of every invention, one **page** each, in one file in the game folder (§8). |
-| **Cover** | The plain-text part of a page: its id, its time, the invention's name and the inventor. It can always be read, even when the rest of the page names something this world lacks. |
+| **Cover** | The plain-text part of a page: its id, the invention's name and the inventor. It can always be read, even when the rest of the page names something this world lacks. |
 | **Volume** | One hundred pages of the book, in the order they were invented. |
 | **The Book of Inventions** | The item, `spellcraft:book_of_inventions`, that shows one volume in Minecraft's book screen. |
 | **Host** | The Minecraft installation the server runs from: a player's own game for single-player and LAN, the server's folder for a dedicated server. |
@@ -96,31 +96,38 @@ Liam's idea is split into parts, each with its own spec, plan and build. This sp
 Part 2 must decide whether an invention made for free in one world may be crafted in another
 (§8.1 shares the book between worlds).
 
-### 1.2 Part 1 is built in four steps
+### 1.2 Part 1 is built in six steps
 
-One spec, four plans, each ending in something Will can play.
+One spec, six plans, each small enough to build and review in one go and each ending in
+something Will can play. §10.6 lists what each step touches.
 
 | Step | What lands | Sections |
 |---|---|---|
-| 1a | The table, the screen, the draft, costs and payment, the packet, the invention item, melee, tool and food, the book file and its sync, the notice, the challenge, the creative tab | §2, §3, §4, §5.1–§5.4, §5.8, §7, §8.1–§8.4, §9, §10 |
-| 1b | The shot entity; thrown and ranged inventions | §5.5–§5.7, §5.8 |
-| 1c | Special ammo | §6 |
-| 1d | The Book of Inventions item, volumes, the `/inventions` commands | §8.5–§8.7 |
+| 1a | The first playable table. The block; the screen with its Parts, Numbers and Settings tabs; the draft; emerald and netherite costs and payment; the packet; the invention item, its look and what refuses it; melee, tool and food; the book file; the notice; removing a page from the console or as the host | §2, §3, §4, §5.1–§5.4, §7.1, §7.3–§7.5, §8.1, §8.2, §8.4 (the notice), §8.6 and §8.7 in part, §9, §10 |
+| 1b | Enchantments: their tab, XP prices, levels to 255, and the rows of §5.8 that melee, tool and food can show. The book reaching each player's game, the creative tab, the challenge | §4.3, §5.8, §7.2, §8.3, §8.4 |
+| 1c | The shot entity; thrown and ranged inventions | §5.5–§5.7, §5.8 |
+| 1d | Special ammo | §6 |
+| 1e | The Book of Inventions item and its volumes; `/inventions help` and `give` | §8.5, §8.7 |
+| 1f | The owner in full: `bookOwner`, the pop-up, `remove-by` | §8.6, §8.7 |
 
 **What a step leaves switched off.** Pages are permanent and shared by every world on the host,
 so no step may let a player invent something whose meaning a later step changes.
 
-- After 1a the screen offers three kinds: melee, tool and food. Ranged and thrown appear with 1b.
-- After 1b the special ammo items of §6.1 are refused as ammo, with the reason "That ammo is not
-  ready yet." Step 1c removes the refusal. Otherwise a TNT bow invented after 1b would turn from
-  a bow that hits for 1 into one that explodes when 1c lands.
+- After 1a the screen offers three kinds, melee, tool and food, and no Enchantments tab. An
+  invention made then has no enchantments, and that is a whole invention: 1b changes nothing
+  about it. Ranged and thrown appear with 1c.
+- After 1c the special ammo items of §6.1 are refused as ammo, with the reason "That ammo is not
+  ready yet." Step 1d removes the refusal. Otherwise a TNT bow invented after 1c would turn from
+  a bow that hits for 1 into one that explodes when 1d lands.
+- A page can be removed from the first step on. Since pages are permanent, the first build that
+  can make one must be able to take one out: 1a has `/inventions remove <name> confirm` for the
+  console and for the host of a single-player or LAN world. 1f adds everything else in §8.6 and
+  §8.7.
 - Each step adds only its own settings to the config (§9).
 
 ### 1.3 Out of scope
 
-Parts 2 to 7. New pictures: every look is built from item models that already exist. Any
-clientbound packet of the mod's own. Any Mixin. Editing an invention after it is made. Sharing the book between
-computers.
+Parts 2 to 7, and everything else in §15.
 
 ## 2. The table and its screen
 
@@ -343,9 +350,9 @@ part's and cannot be raised. A ranged or food invention swung at something hits 
 Durability is the number of uses (§5.1). It starts at the power part's own maximum durability, or
 **16** when that part has none.
 
-- A typed durability is valid from 1 up to `start + (netheritePerUnlimited − 1) × quarter`, where
-  `quarter` is a quarter of the starting durability, rounded up, and at least 1. One quarter more
-  would cost as much as unlimited does (§7.3), so the field refuses it. The bound is worked out
+- A typed durability is valid from 1 up to `start + 127 × quarter`, where `quarter` is a quarter
+  of the starting durability, rounded up, and at least 1. One quarter more would cost 128
+  ingots, as much as unlimited does (§7.3), so the field refuses it. The bound is worked out
   in 64-bit and never passes 2,147,483,647, the most durability Minecraft can store.
 - `oo` or `∞` makes the invention unlimited.
 - A new copy starts with every use left.
@@ -541,39 +548,35 @@ placeholder can never be obtained, because both ways out are closed. The item th
 as lives only in its synced entity data. Without this, a shot drawn as a netherite sword could
 drop a netherite sword.
 
-**Damage.** A plain hit does the damage number, plus whatever the copy's enchantments add for
-that target, whatever the shot's speed. With no damage enchantment that is the damage number
-exactly. A shot is never a critical arrow, so nothing random is added.
+**Damage.** A thrown or plain hit does the damage number, plus whatever the copy's enchantments
+add for that target, whatever the shot's speed. With no damage enchantment that is the damage
+number exactly. Nothing random is added: there are no critical shots.
 
-Vanilla arrow damage is the arrow's speed times a base, with the enchantments' bonus added to
-the base first and the result rounded up (`AbstractArrow.java:427-430`). Left alone that would
-make a fast shot hit harder and multiply every enchantment's bonus by the speed. So just before
-vanilla's hit code runs, a plain shot does three things:
+No shot uses the arrow's own hit code. That code multiplies a base by the arrow's speed, adds
+the enchantments' bonus to the base first, and rounds up (`AbstractArrow.java:427-430`), so a
+fast shot would hit harder and every bonus would be multiplied by the speed. The trident's hit
+code has no speed in it (`ThrownTrident.java:119-148`), and the shot's hit is written after it,
+once, for thrown and plain shots alike:
 
-1. It asks vanilla what the enchantments make of the damage number for this target, with the
-   same call vanilla is about to make. The answer is the total the hit should do, and the
-   difference from the damage number is the bonus.
-2. It reads its speed the way vanilla will, as a 32-bit number.
-3. It sets its base to `(total − guard) ÷ speed − bonus`, where `guard` is a small fixed amount.
+1. Ask vanilla what the enchantments make of the damage number for this target
+   (`EnchantmentHelper.modifyDamage`, the call the trident makes).
+2. Hurt the target for that. A thrown shot's damage is trident damage; a plain shot's is arrow
+   damage, which Power and Punch need (§5.8).
+3. If it was hurt: the enchantments' post-attack effects, then knockback and the arrow family's
+   after-hit effects, as the trident does. A burning shot (Flame) sets its target on fire for 5
+   seconds, as an arrow does (`AbstractArrow.java:459`).
+4. A thrown shot then falls to the ground beside its target (§5.6). A plain shot vanishes,
+   unless it has Piercing left.
 
-Vanilla then adds the bonus back, multiplies by the speed and rounds up, and lands on the total.
-The guard is there because the rounding is upward: without it, an error in the last binary digit
-turns 8 into 9 on about one hit in twenty. A total that is not whole (Sharpness II adds 1.5) is
-rounded up, as all arrow damage is. This is exact for enchantments that add to damage, which all
-of vanilla's do; one from a datapack that multiplies comes out near, not exact.
+**Piercing.** A plain shot reads the copy's Piercing when it is made
+(`EnchantmentHelper.getPiercingCount`) and may pass through that many entities before the one
+it stops in. It remembers which entities it has hit so it hurts none twice. Vanilla's own
+piercing lives inside the arrow hit code this shot does not use (`AbstractArrow.java:431`), so
+these few lines replace it. Thrown and special shots never pierce (§5.8, §6.4).
 
-Every vanilla hook still runs untouched: the enchantments' knockback, the post-attack effects,
-and piercing, whose bookkeeping is private to the arrow (`:76`). A plain shot's damage is arrow
-damage. The arithmetic of step 3 lives in the pure core (§10.3) with a property test over every
-damage number, speed and bonus. A thrown shot does not use the arrow's hit code; §5.6 lists what
-it takes from the trident instead.
-
-**Piercing.** Vanilla gives every arrow fired from a weapon that weapon's Piercing when it is
-made (`AbstractArrow.java:103`), and the setter is private. So only a plain shot is made with
-the copy as its firing weapon. A thrown or special shot is made without one, the way a trident
-is, keeps the copy in a field of its own and answers `getWeaponItem` with it
-(`ThrownTrident.java:166`). The enchantment hooks still find the copy, and Piercing does nothing
-for those two (§5.8, §6.4).
+Every shot is made without a firing weapon, the way a trident is, keeps the copy in a field of
+its own and answers `getWeaponItem` with it (`ThrownTrident.java:166`), so the enchantment hooks
+find the copy.
 
 The client draws a shot as its item, turned to point along its flight.
 
@@ -592,10 +595,9 @@ flies at the shot speed number.
   a trident (`TridentItem.java:85`). That shot can be picked up by nobody and despawns after an
   arrow's usual 1,200 ticks (`AbstractArrow.java:375`), so throwing cannot pile up shots forever.
 
-The shot is not a trident, so nothing of the trident's comes for free. It copies these from
-`ThrownTrident`: a fixed damage with the enchantment hooks (`:120-145`), trident damage as the
-damage type, falling to the ground after its first hit, the Loyalty return (`:63-97`), and the
-owner-only touch (`:186`), tightened as above.
+The shot is not a trident, so nothing of the trident's comes for free. Besides the hit of §5.5,
+it copies these from `ThrownTrident`: falling to the ground after its first hit, the Loyalty
+return (`:63-97`), and the owner-only touch (`:186`), tightened as above.
 
 ### 5.7 Ranged
 
@@ -655,15 +657,15 @@ other table, and this spec is corrected in the same change.
 
 A ranged invention whose ammo is one of these fires a special shot.
 
-| Ammo | Config name | What the shot does where it lands |
-|---|---|---|
-| TNT | `tnt` | An explosion as strong as the damage number, which starts at 4, a block of TNT. Whether it breaks blocks: §6.4 |
-| Echo shard | `echo_shard` | No flying item. The Warden's sonic boom along the shooter's line of sight (§6.3) |
-| Any spawn egg the config does not deny (§6.4) | `spawn_egg` | Spawns that egg's mob at the landing spot |
-| Any item holding a named potion (a potion, a splash or lingering potion, a tipped arrow) | `potion` | Gives the entity it hits that potion's effects at full length. A miss does nothing |
-| Wither rose | `wither_rose` | Gives the entity it hits Wither for 10 seconds. A miss does nothing |
-| Evoking scroll | `evoking_scroll` | One evoker fang rises at the feet of the entity it hits, or at the spot it lands. The fang belongs to the shooter |
-| Water bucket | `water_bucket` | Places a water source at the landing spot, by the bucket's own rule: in the Nether it evaporates |
+| Ammo | What the shot does where it lands |
+|---|---|
+| TNT | An explosion as strong as the damage number, which starts at 4, a block of TNT. Whether it breaks blocks: §6.4 |
+| Echo shard | No flying item. The Warden's sonic boom along the shooter's line of sight (§6.3) |
+| Any spawn egg the config does not deny (§6.4) | Spawns that egg's mob at the landing spot |
+| Any item holding a named potion (a potion, a splash or lingering potion, a tipped arrow) | Gives the entity it hits that potion's effects at full length. A miss does nothing |
+| Wither rose | Gives the entity it hits Wither for 10 seconds. A miss does nothing |
+| Evoking scroll | One evoker fang rises at the feet of the entity it hits, or at the spot it lands. The fang belongs to the shooter |
+| Water bucket | Places a water source at the landing spot, by the bucket's own rule: in the Nether it evaporates |
 
 The landing spot is the entity hit, or for a block the open space on the side that was hit.
 
@@ -700,7 +702,7 @@ single target, so this one hurts everything on its line.
   spot, reusing its existing placement code. A target in the air gets its fang on the floor
   below it when that floor is within two blocks of its feet, which is as far as Evoking's own
   search looks (`Fangs.java:238`); higher up, or over no floor, no fang rises. This is new
-  Evoking behavior, so step 1c adds a paragraph to the Evoking functional spec and names it in
+  Evoking behavior, so step 1d adds a paragraph to the Evoking functional spec and names it in
   the method's comment, as `CLAUDE.md` requires.
 - **Nobody is hurt who could not be hit.** A plain shot, the boom and a fang already obey the
   `pvp` game rule and friendly fire, because their damage is the shooter's
@@ -727,18 +729,19 @@ single target, so this one hurts everything on its line.
     Wither and the Ender Dragon. The Warden's egg is allowed: a Warden is dangerous, but it does
     not take the world apart.
   - **Water** is placed only where the shooter could build.
-- **A switched-off special ammo is plain ammo.** With `tnt` off in the config, TNT as ammo is a
-  flying TNT block that hits for 1.
-- Each special ammo is one small class behind one interface, found by the ammo's item, so adding
-  another is one class and one config name.
+- **A special ammo cannot be switched off as a whole.** A switch would change what a bow that
+  already exists does, which §1.2 rules out. What a server can limit is in §9: whether TNT
+  breaks blocks, how strong it may be, and which mobs' eggs are plain ammo.
+- Each special ammo is one small class behind one interface (the potion and the Wither rose
+  share one, since both only give effects), found by the ammo's item, so adding
+  another is one class.
 
 ## 7. Costs
 
 ### 7.1 Emeralds, for numbers
 
-Step `i` of a number costs `stepBasePrice × 2^(i−1)` emeralds: 1, 2, 4, 8 with the default price
-of 1. A number raised `s` steps has cost `stepBasePrice × (2^s − 1)` in all. The emerald cost of a
-draft is the sum over its numbers.
+Step `i` of a number costs `2^(i−1)` emeralds: 1, 2, 4, 8. A number raised `s` steps has cost
+`2^s − 1` in all. The emerald cost of a draft is the sum over its numbers.
 
 There is no limit on steps. The price is the limit: a full inventory of blocks of emerald is
 20,736 emeralds, which pays for 14 steps of one number (16,383). §3.3 says where a number stops
@@ -764,8 +767,8 @@ enchantment:
 | 8 | Infinity, Channeling, Silk Touch |
 
 Power VII costs 28 levels, Sharpness X costs 55, Mending costs 4. The XP cost of a draft is the
-sum over its enchantments, times `enchantmentPriceMultiplier` (default 1). The player must have at
-least that many levels, and that many levels are taken.
+sum over its enchantments. The player must have at least that many levels, and that many levels
+are taken.
 
 ### 7.3 Netherite, for durability
 
@@ -774,7 +777,10 @@ With `start` the starting durability and `quarter` a quarter of it, rounded up a
 
 - A durability at or below `start` costs nothing.
 - A durability above it costs one ingot per `quarter` above `start`, rounded up.
-- Unlimited costs `netheritePerUnlimited` ingots (default 128).
+- Unlimited costs 128 ingots.
+
+The three prices are fixed numbers in the code, not settings: Liam's idea gives them, and nobody
+asked to tune them.
 
 A netherite sword as the power part starts at 2,031 uses, so each ingot adds 508.
 
@@ -825,15 +831,14 @@ folder shared over a network, file locks cannot be trusted, and that is not supp
 invented. A new page goes at the end, and the order of the file is the order of the book. Each
 page has two layers:
 
-- **The cover:** the page's id (a random UUID made when it is invented), the time it was
-  invented, the invention's name, and the inventor's name and UUID. All of it is plain text, so
-  a cover can always be read.
+- **The cover:** the page's id (a random UUID made when it is invented), the invention's name,
+  and the inventor's name and UUID. All of it is plain text, so a cover can always be read.
 - **The body:** the rest of the description (§4.1): the kind, the parts, the numbers, the
   durability and the enchantments, with ids as plain text.
 
 The id is what the mod uses to mean "this page"; the name can be freed and taken again by a
-different invention, the id cannot. The time is only shown. Nothing sorts by it, because clocks
-change.
+different invention, the id cannot. A page records no time: the order of the file is the order
+of the book, and nothing else would read one.
 
 - **Reading.** The store is made new each time a server starts, and reads the book then. After
   that, before any read a player causes (opening the table's screen, using The Book of
@@ -972,17 +977,18 @@ It does not stack. It carries a volume number, 1 at first.
 
 - **Its name** is "The Book of Inventions" for volume 1, then "The Book of Inventions Two",
   "Three" and so on to "Ten", then "The Book of Inventions 11" with digits.
-- **Using it** opens Minecraft's own book screen on that volume. The server builds the pages from
-  the book at that moment, puts them on the held stack as written-book content, sends that
-  change of the stack to the client, and only then opens the screen. The order matters. The
-  client reads the pages from its own copy of the held stack (`ClientPacketListener.java:2193`),
-  and `openItemGui` sends the stack only when the content still had text to resolve
-  (`ServerPlayer.java:1518`), so without the send the screen would show the last volume opened,
-  or nothing. The client checks only for the content, not the item (`BookViewScreen.java:269`),
-  so the item needs no screen of its own and is never out of date.
-- **The pages do not stay on the stack.** The screen keeps its own copy of the pages once open,
-  so the item takes the content off the stack again one second later. A Book in a chest or a
-  save file holds a volume number and nothing else.
+- **Using it** opens Minecraft's own book screen on that volume. The client reads the pages
+  from its own copy of the held stack when it is told to open a book
+  (`ClientPacketListener.java:2193`), and the screen keeps its own copy of them from then on. So
+  the server builds the pages from the book at that moment and sends three vanilla packets, in
+  this order, in one tick: the held slot as a copy of the Book with the pages on it as
+  written-book content (`ClientboundSetPlayerInventoryPacket`); open the book
+  (`ClientboundOpenBookPacket`); the held slot as it really is. The client checks only for the
+  content, not the item (`BookViewScreen.java:269`), so the item needs no screen of its own and
+  is never out of date.
+- **The pages are never on the real stack.** The server's own stack is not changed at all, and
+  the third packet puts the client's back. A Book in a chest or a save file holds a volume number
+  and nothing else, and nothing has to be tidied up later.
 - **Title and author.** Written-book content with a title shows that title as the item's name
   (`ItemStack.java:888`), so the title is the volume's name. The author is "Many inventors".
 - **A volume** is 100 inventions, in the order of the file (§8.1), counted over the pages now in
@@ -1019,6 +1025,9 @@ source is the owner when it is one of:
 The test looks at where the command came from, not at who it runs as. `/execute as <owner> run
 …` keeps the origin and swaps only the entity (`CommandSourceStack.java:159`), so an operator
 cannot borrow the owner that way. Command blocks are never the owner.
+
+Step 1a builds the first two of these and `remove <name> confirm` only; step 1f builds the rest
+of this section and of §8.7 (§1.2).
 
 On a dedicated server with `bookOwner` empty, only the console can remove. A remote console
 (RCON) is not the console: its commands come from a source of its own, so it cannot remove.
@@ -1085,22 +1094,18 @@ A new section, `inventing`, in the existing server config.
 
 | Setting | Default | Range | What it does |
 |---|---|---|---|
-| `stepBasePrice` | 1 | 1–64 | Emeralds for the first step of a number (§7.1) |
-| `enchantmentPriceMultiplier` | 1 | 0–100 | Multiplies the XP cost (§7.2) |
-| `netheritePerUnlimited` | 128 | 1–2304 | Ingots for unlimited durability (§7.3) |
 | `maxInventions` | 1000 | 1–2000 | Pages the book may hold (§8.2) |
 | `maxInventionsPerPlayer` | 50 | 1–2000 | Pages one paying player may have in the book (§8.2) |
 | `explosionsBreakBlocks` | true | | Whether TNT ammo breaks blocks (§6.4) |
 | `maxExplosionPower` | 16 | 1–64 | The strongest explosion TNT ammo can make (§3.3) |
-| `specialAmmo` | all seven names | | The special ammo that is switched on (§6.1) |
 | `deniedSpawnEggs` | `minecraft:wither`, `minecraft:ender_dragon` | Entity type ids; an entry that names no entity type is refused when the config loads | Mobs whose spawn eggs are plain ammo (§6.4) |
 | `bookOwner` | (empty) | a UUID | A player who may remove pages (§8.6) |
 
-Step 1a adds the first five; 1c adds `explosionsBreakBlocks`, `maxExplosionPower`, `specialAmmo`
-and `deniedSpawnEggs`; 1d adds `bookOwner`.
+Step 1a adds the first two; 1d adds `explosionsBreakBlocks`, `maxExplosionPower` and
+`deniedSpawnEggs`; 1f adds `bookOwner`. The prices are not settings (§7.3).
 
 The server config belongs to a world while the book belongs to the host, so two worlds on one
-host can have different limits and prices. The limit a world applies is its own.
+host can have different limits. The limit a world applies is its own.
 
 ## 10. How it is built
 
@@ -1158,8 +1163,8 @@ vanilla's custom click action.
 
 | Package | Holds |
 |---|---|
-| `inventing.rules` (pure core) | `Kind`; `InventionNumber` and the step rule; `Prices` (emeralds, XP, netherite); `Payment` (what to take and what change to give); `NameRule`; `DurabilityRule` (parsing, range, ingots); `ResultCheck` (the ordered reasons of §2.6 from plain inputs); `ButtonIds` (encode and decode); `ShotDamage` (the base a plain shot sets, §5.5); `Volumes` (which pages are in which volume, and volume names) |
-| `inventing` | `InventingTableBlock`; `InventingMenu` and its draft; `Description` and its codecs; `InventionItem`; `InventionStacks` (a description to a copy); `PartReader` (a part's starting numbers); `InventionShot`; `SpecialAmmo` and its seven classes; `Book`, `BookStore` (file and in-memory), `BookSync`; `BookOfInventionsItem`, `BookPages`; `InventionsCommand`; `InventingText`, `InventingNetwork`; `ModInventing` (registrations) |
+| `inventing.rules` (pure core) | `Kind`; `InventionNumber` and the step rule; `Prices` (emeralds, XP, netherite); `Payment` (what to take and what change to give); `NameRule`; `DurabilityRule` (parsing, range, ingots); `ResultCheck` (the ordered reasons of §2.6 from plain inputs); `ButtonIds` (encode and decode); `Volumes` (which pages are in which volume, and volume names) |
+| `inventing` | `InventingTableBlock`; `InventingMenu` and its draft; `Description` and its codecs; `InventionItem`; `InventionStacks` (a description to a copy); `PartReader` (a part's starting numbers); `InventionShot`; `SpecialAmmo` and its six classes; `Book`, `BookStore` (file and in-memory), `BookSync`; `BookOfInventionsItem`, `BookPages`; `InventionsCommand`; `InventingText`, `InventingNetwork`; `ModInventing` (registrations) |
 | `client.inventing` | `InventingScreen` and its tabs; `InventionItemModel`; `InventionShotRenderer`; the creative tab listener and refresh; client registrations |
 
 `inventing.rules` has no Minecraft or NeoForge imports. Two lists name the pure packages one by
@@ -1225,20 +1230,27 @@ No Mixin.
 
 ### 10.6 What each step touches
 
-- **1a:** all of `inventing.rules` but `Volumes`; the block, the menu, `Description`,
-  `InventionItem` (melee, tool, food), `InventionStacks`, `PartReader`, `Book`, `BookStore`,
-  `BookSync`, the packet, the first five settings, the advancements, the anvil and grindstone
-  handlers; the screen with three kinds, the item model type, the creative tab;
+- **1a:** all of `inventing.rules` but the XP price and `Volumes`; the block, the menu,
+  `Description`, `InventionItem` (melee, tool, food), `InventionStacks`, `PartReader`, `Book`,
+  `BookStore`, the packet, the first two settings, the notice, the anvil and grindstone
+  handlers, `InventionsCommand` with `remove <name> confirm` only; the screen with three kinds
+  and three tabs, the item model type;
   `Spellcraft.java` (registers, and the table's item in its creative tab), `SpellcraftGameTests`
   and the test that checks its list, `ArchitectureTest`, `build.gradle` (pitest),
   `SpellAssetsTest` (lang keys); the javadoc on `EvokingNetwork` and `EvokingRequest`;
   `CLAUDE.md`, `README.md`, `docs/api-notes.md`.
-- **1b:** `InventionShot`, thrown and ranged in `InventionItem` and on the screen, the refusal
+- **1b:** the XP price; enchantments in the draft, the menu's data and buttons; the
+  Enchantments tab with its search and marks; `BookSync` and the attachment; the creative tab
+  listener and refresh, with the access transformer line; the two advancements; the `CLAUDE.md`
+  line about what the client reads.
+- **1c:** `InventionShot`, thrown and ranged in `InventionItem` and on the screen, the refusal
   of special ammo items, the entity tag; the shot renderer.
-- **1c:** `SpecialAmmo` and its classes, its four settings, the new method on `Fangs`; the
-  refusal from 1b goes.
-- **1d:** `Volumes`, `BookOfInventionsItem`, `BookPages`, `InventionsCommand`, the `bookOwner`
-  setting, the Book's recipe and model.
+- **1d:** `SpecialAmmo` and its classes, its three settings, the new method on `Fangs`, the
+  Evoking functional spec's new paragraph; the refusal from 1c goes.
+- **1e:** `Volumes`, `BookOfInventionsItem`, `BookPages`, the Book's recipe and model; `help`
+  and `give` in `InventionsCommand`.
+- **1f:** the `bookOwner` setting, the pop-up and its click handler, `remove` without `confirm`,
+  `remove-by`.
 
 ## 11. Errors and edge cases
 
@@ -1310,13 +1322,13 @@ Checked on 2026-11-22 against the decompiled 26.3 sources. The plans add these t
 | The anvil and grindstone events can be canceled | `AnvilUpdateEvent.java:21`, `GrindstoneEvent.java:79` |
 | A slot can refuse a take only before it happens; a middle click clones what a slot shows for a player with unlimited materials, and asks only `safeClone` | `Slot.java:128`, `:150`, `:156`, `AbstractContainerMenu.java:511` |
 | An arrow's pickup turns on with a player owner; a deflected arrow drops its item only while pickup is allowed; an empty pickup item becomes the default; piercing's bookkeeping and setter are private, and the level is set when the arrow is made from a weapon | `AbstractArrow.java:626`, `:499`, `:696`, `:76`, `:682`, `:103` |
-| Arrow damage is the speed, as a 32-bit number, times a base that the enchantments' bonus was added to, rounded up | `AbstractArrow.java:422-430` |
+| Arrow damage is the speed times a base that the enchantments' bonus was added to, rounded up; the trident's hit has no speed in it; an arrow's own piercing lives inside its hit code | `AbstractArrow.java:422-446`, `ThrownTrident.java:119-148` |
 | A player's hurt check refuses damage from a player who may not harm them, and an arrow whose owner may not; potion effects are given with no such check, and instant ones are credited to the target | `ServerPlayer.java:1036-1040`, `PotionContents.java:163-175` |
 | `mayInteract` asks spawn protection and the world border only; spawn protection exists only on a dedicated server and exempts operators; `mayBuild` is the game mode's answer | `ServerLevel.java:906`, `MinecraftServer.java:1449`, `DedicatedServer.java:537`, `Player.java:1658` |
 | `insertAfter` throws when the entry it should follow is not in the tab | `BuildCreativeModeTabContentsEvent.java:104`, `:197` |
 | A closing menu drops its items instead of returning them when the player is gone or dead | `AbstractContainerMenu.java:618-627` |
 | The Warden's boom hurts only its target | `SonicBoom.java:80` |
-| `openItemGui` sends the stack only when it resolved text | `ServerPlayer.java:1518` |
+| `openItemGui` sends the stack only when it resolved text, so the Book does not use it; the client sets a slot from one packet and reads the held stack when told to open a book | `ServerPlayer.java:1518`, `ClientPacketListener.java:1458`, `:2193` |
 | `execute as` keeps a command's origin; functions run as the server with output suppressed | `CommandSourceStack.java:159`, `ServerFunctionManager.java:91` |
 | An item model cannot move or shrink layers it appended | `ItemStackRenderState.java:28`, `:32` |
 | Attack damage stops at 2,048 and attack speed at 1,024 | `Attributes.java:17`, `:20` |
@@ -1356,15 +1368,15 @@ was not merged; step 1a's plan writes the same tests against the real item and t
 Not yet proven by running the game. Each of these has a test or a playtest item below:
 
 - that a LAN guest cannot join under the host's name and so pass for the owner (§8.6; to be
-  tried by hand on a LAN world in step 1d);
+  tried by hand on a LAN world in step 1a, which is when the host first counts as the owner);
 - that a loaded stack really keeps its other components when one piece of one of them cannot be
   read, which §4.1's "the description wins" rests on; it is read from the codec code, not yet run
   (a GameTest in step 1a, "a copy over time");
 - that the creative screen rebuilds while it is open (playtest);
 - that two parts draw well laid over each other, and that two inventions draw differently in
   neighboring slots (playtest);
-- that the Book's pages are on the client before the screen opens, and stay readable after they
-  leave the stack (playtest);
+- that the Book's pages are on the client when the screen opens, and stay readable after the
+  third packet puts the real stack back (playtest);
 - that the pop-up's Yes reaches the server handler (playtest);
 - that each row of §5.8 is in the right table (GameTests, as each kind is built).
 
@@ -1376,8 +1388,8 @@ Not yet proven by running the game. Each of these has a test or a playtest item 
   quarter is smaller; a step that would pass a ceiling lands on it. Properties: the value never
   falls as steps rise and never passes its ceiling.
 - **Prices:** emeralds for 0, 1, 4, 14, 62 and 64 steps (the last two straddle where 64-bit
-  stops); XP for a one-level enchantment, for level 255, and for every enchantment at level 255
-  with the largest multiplier; netherite at, just above and far above the start, and unlimited.
+  stops); XP for a one-level enchantment, for level 255, and for every enchantment at level
+  255; netherite at, just above and far above the start, and unlimited.
   Properties: each price never falls as its input rises and is never negative.
 - **Payment:** loose only, blocks only, both, exact, short by one. Property: for any owed amount
   that can be paid, value taken minus change equals the amount owed, and no block is taken when
@@ -1388,8 +1400,7 @@ Not yet proven by running the game. Each of these has a test or a playtest item 
   plus an accent, "STRASSE" and "straße", and "A B" with one space and with two, each pair
   counting as one name.
 - **Durability:** digits, `oo`, `∞`, 0, a negative, letters, the largest valid value and one more;
-  the bound with `netheritePerUnlimited` at 1, 128 and 2,304; a starting durability near the
-  largest whole number.
+  the bound for a small and a large start; a starting durability near the largest whole number.
 - **Room:** the book's limit and the per-player limit, with a free inventor exempt from the
   second only; a page this world cannot understand still counts, by its cover.
 - **Result check, making it again:** the player's own page with the same kind, parts, steps,
@@ -1397,10 +1408,6 @@ Not yet proven by running the game. Each of these has a test or a playtest item 
   the player's own with any one of those changed, is "That name is taken."
 - **Result check:** each reason alone, and the order when two apply.
 - **Button ids:** property: decode undoes encode; an unknown action decodes to nothing.
-- **Shot damage (1b):** property: for every damage number from 1 to 2,048, every speed a shot
-  can have (as the 32-bit number vanilla reads) and every bonus from 0 to Sharpness 255's, the
-  base of §5.5 put through vanilla's own sum (add the bonus, multiply by the speed, round up)
-  gives the damage number plus the bonus, rounded up. The test fails with the guard taken out.
 - **Volumes:** 0, 1, 100, 101 and 1,000 pages; the volume names to Ten and past it.
 
 Mutation testing covers the package (`./gradlew pitest`), and `docs/mutation-testing.md` records
@@ -1413,19 +1420,20 @@ Every test uses the in-memory book.
 - **The table (1a):** the menu opens from the block and closes when the block is gone or the
   player is out of reach; parts
   return on close, and drop at the player's feet after a log-out or a death; the preview is not
-  among what comes back; each reason of §2.6 empties the result; taking charges emeralds, XP and
+  among what comes back; each reason of §2.6 empties the result; taking charges emeralds and
   netherite and returns change; a free inventor (an operator, and a creative player) is charged
   nothing but loses the parts; a survival player with Infinity is charged; a draft changed between
   preview and taking is rechecked; a decoded-wrong button id and an out-of-menu packet change
-  nothing; the page is added, the notice is sent and the advancement is awarded; the root
-  advancement comes from holding a table.
+  nothing; the page is added and the notice is sent; `/inventions remove <name> confirm` from
+  the console removes a page and frees its name, and from a player who is not the host is
+  refused.
 - **The result slot and the draft (1a):** the slot gives nothing to any of the twenty kinds of
   click the probe tried (§12), in survival and in creative, and the same clicks on an ordinary
   slot do take, so the test cannot pass by clicking wrongly; a failed save charges nothing and leaves the parts;
   the copy goes to the cursor, to the inventory with shift, and to the ground when neither has
   room, as change does; changing the kind resets steps, changing a part keeps them, and an
-  untyped durability follows the new start; `<` at 0 and `>` at a ceiling do nothing; a
-  shift-click moves ten levels; a part passes on only its type and its potion; the per-player
+  untyped durability follows the new start; `<` at 0 and `>` at a ceiling do nothing; a part
+  passes on only its type and its potion; the per-player
   limit stops a paying player and not a free inventor; the result empties when another player
   takes the name while the screen is open; the packet's length limits refuse a longer name.
 - **A copy changes nowhere else (1a):** the enchanting table, `/enchant`, the anvil (a rename, a
@@ -1433,15 +1441,22 @@ Every test uses the in-memory book.
   crafting grid (two copies) each leave a copy as it was.
 - **Melee, tool, food (1a):** a melee copy does its damage number; a tool copy mines what its
   power part mines and drops what it should; a food copy feeds its numbers, stays in the hand and
-  loses one use per bite; the last use breaks each; an unlimited copy loses none; Sharpness,
-  Unbreaking and Efficiency act, and every other row of §5.8 that these kinds can show has its
-  test; a melee copy swings at its attack speed number; hunger is rounded; a food made from a
-  golden apple gives its after-effects; Mending restores uses; a player with unlimited materials
-  uses none; a blank invention does nothing.
-- **The book (1a):** add, remove, the name rule, the limit; the mirror is on every dimension and
-  matches, and leaves out a page this world cannot understand; a worst-case 2,000-page mirror
-  encodes under 1 MiB, and a registry too large for the budget logs the warning; a GameTest
-  server never creates the book file.
+  loses one use per bite; the last use breaks each; an unlimited copy loses none; a melee copy
+  swings at its attack speed number; hunger is rounded; a food made from a golden apple gives
+  its after-effects; a player with unlimited materials uses none; a blank invention does
+  nothing.
+- **The book (1a):** add, remove, the name rule, the limit; a GameTest server never creates the
+  book file.
+- **Enchantments, the mirror, the creative tab's data, the challenge (1b):** taking charges XP
+  levels; a shift-click moves ten levels; Sharpness, Unbreaking, Efficiency and Mending act, and
+  every other row of §5.8 that melee, tool and food can show has its test; an invention made
+  before this step, with no enchantments, still reads and works; the mirror is on every
+  dimension and matches, and leaves out a page this world cannot understand; a worst-case
+  2,000-page mirror encodes under 1 MiB, and a registry too large for the budget logs the
+  warning; the challenge is awarded on taking and the root advancement comes from holding a
+  table; a copy whose vanilla enchantments were cut down gets them back within a second in a
+  player's hand, with its wear unchanged; a copy naming an unknown enchantment does nothing and
+  works again when the enchantment is known.
 - **The file store (1a, plain JUnit against a temporary folder):** the round trip; two stores on
   one file each keeping the other's page; two stores on one file trying the same name, where the
   second is refused and writes nothing, though its own view was stale; the same for the book's
@@ -1453,27 +1468,28 @@ Every test uses the in-memory book.
   same modified time is noticed; a store that fails after its rename leaves a page the same
   player can make again.
 - **A copy over time (1a):** two copies of one page are equal when the power part's own numbers
-  were changed between making them; a copy whose description names an unknown item, potion or
-  enchantment does nothing, keeps its description through a save and a load, and works again
-  when the id is known; a copy whose vanilla enchantments were cut down gets them back within a
-  second in a player's hand, with its wear unchanged; making your own invention again charges
+  were changed between making them; a copy whose description names an unknown item or potion
+  does nothing, keeps its description through a save and a load, and works again when the id is
+  known; a copy whose vanilla tool or food data was taken off gets it back within a second in a
+  player's hand, with its wear unchanged; making your own invention again charges
   the whole cost, adds no page, sends no notice and gives an equal copy; the name field's take
   count rises on each take.
-- **Thrown and ranged (1b):** a throw needs 10 ticks; the shot hits for the damage number and
+- **Thrown and ranged (1c):** a throw needs 10 ticks; the shot hits for the damage number and
   sticks; only the thrower picks it up; it does not despawn; a copy on its last use is not thrown;
   Loyalty returns it; a release fires one plain shot that hits for exactly the damage number and
   vanishes, at the slowest, the starting and the fastest shot speed; a plain shot with Sharpness
-  hits for the damage number plus Sharpness's bonus at each of those speeds; a shot is never a
-  critical arrow; Multishot, Piercing, Power, Punch and Flame act, and every
-  remaining row of §5.8 has its test; Piercing adds nothing to a thrown shot; a plain shot that
+  hits for the damage number plus Sharpness's bonus at each of those speeds; Multishot, Power,
+  Punch and Flame act, and every remaining row of §5.8 has its test; a plain shot with Piercing
+  II hurts three entities in a line once each and stops in the third; Piercing adds nothing to a
+  thrown shot; a plain shot that
   is deflected or stops drops no item and cannot be picked up, and a shot in flight saves and
   loads without a logged problem; a thrown copy stays its thrower's while they are offline; a thrown shot
   from a player with unlimited materials despawns and the copy stays in hand; the last use of a
-  ranged copy fires and then breaks it; the special ammo items are refused as ammo until 1c.
-- **Special ammo (1c):** one test per ammo for its effect on an entity and on a block; TNT with
+  ranged copy fires and then breaks it; the special ammo items are refused as ammo until 1d.
+- **Special ammo (1d):** one test per ammo for its effect on an entity and on a block; TNT with
   block breaking on and off; the boom through a wall, sparing the shooter; a fang sparing the
-  shooter's ally; water evaporating in the Nether and refused under spawn protection; a
-  switched-off ammo flying as plain ammo; TNT breaking nothing and a spawn egg spawning nothing
+  shooter's ally; water evaporating in the Nether and refused under spawn protection; TNT
+  breaking nothing and a spawn egg spawning nothing
   under spawn protection; TNT doing nothing with `tnt_explodes` off and never passing
   `maxExplosionPower`; a denied egg flying as plain ammo; the boom's push, and Multishot adding
   nothing to it; Piercing adding nothing to a special shot; a fang for a target one block up and
@@ -1481,21 +1497,21 @@ Every test uses the in-memory book.
   Harming shot and a Wither-rose shot doing nothing to a player while a Healing shot still heals;
   a Harming kill credited to the shooter; TNT breaking nothing, water not placed and an egg
   spawning nothing for a shooter in adventure mode.
-- **The Book and commands (1d):** using the Book puts the right pages on the stack for volumes 1
-  and 2; sneaking turns the volume and wraps; `give` hands out a copy equal to the table's;
-  `remove` is refused for an operator who is not the owner, asks the console for `confirm`, and
+- **The Book, `help` and `give` (1e):** using the Book sends the three packets in order, the
+  first carrying the right pages for volumes 1 and 2, and leaves the server's stack unchanged;
+  sneaking turns the volume and wraps; a Book turned to a vanished volume opens the last; a
+  volume counts only the pages this world understands; the front page, "and %s more" and "No
+  inventions yet." appear when they should; `give` hands out a copy equal to the table's, fails
+  on an unknown name and works with a quoted one.
+- **The owner (1f):** `remove` is refused for an operator who is not the owner, asks the console for `confirm`, and
   with `confirm` removes the page and frees the name; a `bookOwner` who is not an operator can
   run `remove` and `remove-by` and cannot run `give`; a player who is neither is not offered
   them (the single-player host with cheats off cannot be made in a GameTest, so that case is on
   the playtest list); the custom click handler refuses a player
   who is not the owner, and removes nothing when the page's id is gone; `remove-by` removes one
   inventor's pages and no others, and for a name that goes with two UUIDs removes nothing and
-  lists both; `remove` reaches a page this world cannot understand; a volume counts only the
-  pages this world understands; `/execute as <owner>`, a function and a command block are all
-  refused; the pages are on the stack before the open packet is sent and off it a second later;
-  a Book turned to a vanished volume opens the last; the front page, "and %s more" and "No
-  inventions yet." appear when they should; `give` fails on an unknown name and works with a
-  quoted one.
+  lists both; `remove` reaches a page this world cannot understand; `/execute as <owner>`, a
+  function and a command block are all refused.
 
 ### 13.3 Architecture, client loading
 
@@ -1524,7 +1540,8 @@ New section "Inventing Table (part 1)" in `docs/playtest-checklist.md`:
 - A new invention appears in Tools & Utilities with the creative screen open and with it closed,
   and a removed one disappears.
 - The Book of Inventions opens on the right volume the first time, not the one before; its pages
-  read well and stay readable for longer than a second; the volume name changes; the pop-up
+  read well and stay readable while the book is open; the Book in the hotbar looks the same
+  after closing it; the volume name changes; the pop-up
   reads well and its Yes removes the page.
 - The challenge toast shows on the first invention.
 - In a single-player world with cheats off, `/inventions remove` is offered and works for the
@@ -1534,7 +1551,7 @@ New section "Inventing Table (part 1)" in `docs/playtest-checklist.md`:
 
 `README.md` (the Inventing Table, in plain words); `CLAUDE.md` (the packet rule, the pure core
 list); `docs/api-notes.md` (§12); `docs/playtest-checklist.md` (§13.4);
-`docs/mutation-testing.md`; in step 1c, the Evoking functional spec (a paragraph for a fang
+`docs/mutation-testing.md`; in step 1d, the Evoking functional spec (a paragraph for a fang
 raised by a shot, §6.4) and the `Functional spec §…` comment on the new `Fangs` method. The
 kids' guide, [`inventing-table-kids-guide.md`](inventing-table-kids-guide.md), is the short, easy
 version of this spec; it changes whenever this spec changes what a player sees, and drops its
@@ -1543,11 +1560,13 @@ version of this spec; it changes whenever this spec changes what a player sees, 
 ## 15. Not built in part 1
 
 Recipes, the recipe book and knowledge books; command lines and their diamond price; invented
-blocks; armor; villager trades; animations. Drawing new pictures. Editing an invention. A "needs
-ammo" setting (asked about, then dropped: durability is the only ammo). Special parts for melee,
-thrown, tool and food inventions. Sharing the book between computers. A setting to give each
-world its own book. A minimum price or a wait between inventions (the per-player limit does that
-job). Drawing the power part smaller or to one side. Renaming a copy.
+blocks; armor; villager trades; animations. Drawing new pictures: every look is built from item
+models that already exist. Any clientbound packet of the mod's own. Any Mixin. Editing an
+invention after it is made. A "needs ammo" setting (asked about, then dropped: durability is the
+only ammo). Special parts for melee, thrown, tool and food inventions. Sharing the book between
+computers. A setting to give each world its own book. A minimum price or a wait between
+inventions (the per-player limit does that job). Settings for the prices, and a switch for each
+special ammo. Drawing the power part smaller or to one side. Renaming a copy.
 
 ## 16. Decisions nobody stated
 
@@ -1573,15 +1592,16 @@ be changed in review.
 | Wither rose | Wither I for 10 seconds | Minecraft has no wither potion. Touching the flower gives 2 seconds; 10 makes a shot worth firing. |
 | Potions | Every item with potion contents, on a direct hit only | "Gives the bottle's effects to whatever it hits" was approved; a splash radius was not asked for. |
 | The boom hits everything on its line but the shooter | Allies included | The Warden's boom hurts one target; a shot has none to choose, so the line hurts every living thing on it and cannot tell friends apart. |
-| An enchantment's bonus on a shot | The same as in the hand, whatever the speed | Vanilla multiplies an arrow's whole damage, bonus included, by its speed. Left alone, Sharpness V on the fastest shot would add 30, not 3, and the shot speed number would quietly be a damage number too. The alternative is to accept vanilla's way, as Power on a bow works. |
-| A shot is never a critical arrow | Added | A critical arrow adds a random amount, and "the damage number" would stop being true. |
+| A shot's hit is written after the trident's, not the arrow's | One hit for thrown and plain shots; a few lines of the mod's own for Piercing | An arrow multiplies its whole damage, enchantment bonus included, by its speed and rounds up: Sharpness V on the fastest shot would add 30, not 3, and a hit could come out one too high. An earlier draft bent the arrow's arithmetic to fit; using the trident's is simpler and exact. |
+| No critical shots | Added | A critical arrow adds a random amount, and "the damage number" would stop being true. |
 | With `pvp` off, a potion or Wither-rose shot | Leaves out the harmful effects, still gives the helpful ones | Evoking's rule is that nothing of yours hurts a player you may not hurt. Liam asked for healing and regeneration shots, and those should still reach a friend. |
 | "Could build there" also asks the game mode | Added | Spawn protection exists only on a dedicated server. Without the game-mode test, an adventure-mode player on a map could blast and flood what vanilla forbids them to touch. |
 | The owner can remove without being an operator | `remove` and `remove-by` are shown to operators and to the owner | A single-player host with cheats off is the owner and not an operator; hidden commands would have locked them out. |
 | A remote console (RCON) | Not the owner | Only the real console is; `bookOwner` covers anyone else. |
 | Fangs have no damage number | Always 6 | Vanilla fixes a fang's damage. |
 | Water needs `mayInteract` | Added | Spawn protection should hold. |
-| A switched-off special ammo | Plain ammo | Simpler than refusing the invention, and existing copies keep working. |
+| Switching one special ammo off | Not possible | An earlier draft had a setting that made a switched-off ammo plain. Turning it back on would change what a bow that already exists does, and nobody asked for it. The limits that matter are their own settings (§9). |
+| The three prices | Fixed numbers, not settings | Liam's idea gives them. An earlier draft made each a setting, and the durability field's range then depended on one. |
 | Blocks count as 9, with change | Added | The doubling price outgrows loose emeralds after eleven steps. |
 | An operator in survival is free | Liam's rule | Stated; listed here because it differs from vanilla, where only creative mode is free. |
 | The challenge has a parent | A root advancement for owning the table | An advancement tab needs a root, and the mod has none. |
@@ -1592,7 +1612,7 @@ be changed in review.
 | The dedicated server's owner | The console, plus `bookOwner` as a UUID | Every operator is owner-level by default there (`DedicatedServerProperties.java:91`), so the level cannot pick one person. A name can be renamed or faked. |
 | The file is locked and reread on change | Added | Two games on one folder would otherwise erase each other's pages. |
 | The store checks the name and the room again as it saves | Added | A game's view of a shared file can be old; only a check made under the lock is sure. |
-| A page has a cover in plain text | Id, time, name, inventor | So a page from another world's mods still holds its name and counts, and can be removed, when its body cannot be understood. |
+| A page has a cover in plain text | Id, name, inventor | So a page from another world's mods still holds its name and counts, and can be removed, when its body cannot be understood. |
 | A busy file is not a broken file | Retried, then the last book is kept | Otherwise an antivirus scan at the wrong instant would set the whole book aside and start an empty one. |
 | The file has a format version | A newer file is never written or renamed | An older Spellcraft on the same folder would otherwise treat the book as broken. |
 | A folder on a network drive | Not supported | File locks cannot be trusted there. |
@@ -1603,7 +1623,7 @@ be changed in review.
 | The description wins over the vanilla data | Checked once a second in the hand | Vanilla drops what it cannot read when a stack loads; this puts a paid-for enchantment back when its datapack returns. |
 | Two names that look the same are the same | Compared after Unicode normalizing and case folding | Names are handles in commands, in a book every world shares. |
 | `remove-by` and a name with two UUIDs | Removes nothing, lists them, asks for a UUID | Accounts get renamed, and offline play gives the same person another UUID. |
-| The time on a page | Real time, shown only | Game time differs between the worlds that share the book. The order is the order of the file, because clocks change. |
+| The time on a page | Not recorded | Nothing would read it. The order of the book is the order of the file. |
 | The table and the Book in the creative inventory | Functional Blocks; Tools & Utilities | Nobody said; every other item of the mod is in a tab. |
 | A shot and Evoking's Evader ward | Deflected like any projectile | An invention should not be a way round a ward. |
 | The book's limit | 1,000, at most 2,000 | Keeps the join-time sync inside the 1 MiB budget this spec sets (§8.3). |
@@ -1619,9 +1639,12 @@ be changed in review.
 | A potion part | The named potion only | A made-up effect list has no size limit. |
 | Pages have ids | A random UUID each | A name can be freed and taken again; an id cannot. Part 2's recipes will want it too. |
 | The Book's author line | "Many inventors" | The book screen always shows one. |
-| The Book's pages leave the stack | After one second | So a Book in a chest does not carry a hundred stale pages. |
+| The Book's pages | Sent to the client around the open packet; never on the real stack | So a Book in a chest does not carry a hundred stale pages, and nothing has to be taken off later. |
 | The packet's registrar | Its own, version "1" | Leaves Evoking's untouched. |
-| What a step leaves off | Three kinds after 1a; special ammo refused until 1c | Pages are permanent, so nothing half-built may reach them. |
+| Six build steps | 1a to 1f (§1.2) | The first draft had four, and its first step held half the feature. Smaller steps are easier to build and to review. |
+| What a step leaves off | Three kinds and no enchantments after 1a; special ammo refused until 1d | Pages are permanent, so nothing half-built may reach them. |
+| Removing a page exists from step 1a | The console and the host, with `confirm` | Pages are permanent and shared, so the first build that can make one must be able to take one out. |
+| Kept although nobody asked: the marks on fitting enchantments, Loyalty's return, the root advancement | Kept | A review suggested cutting each. The marks stop a player paying XP for an enchantment that does nothing on that kind; a thrown thing that does not come back with Loyalty would surprise; the root advancement is one small file. Any of them can go. |
 | Draft's first kind | Melee | It is the simplest kind and exists from step 1a. |
 
 ## Appendix A: the idea as Liam wrote it
@@ -1669,5 +1692,6 @@ be changed in review.
 | How a copy is stored | Each copy carries its whole description |
 | Special ammo | TNT, echo shard, spawn eggs, potions (wither, healing, regeneration first), Evoking scroll, water bucket |
 | Who pays nothing | Operators, and players in creative mode |
+| When an invention is made | Everyone sees "<player> invented the <name>!"; it goes into Tools & Utilities; the inventor's first one completes the challenge "Making something new" |
 | The book | A real item, The Book of Inventions, with further volumes; shared by all of a host's worlds; `/inventions give`; a help paragraph |
 | Removing a page | Only the server's owner, after an "Are you sure?" pop-up |

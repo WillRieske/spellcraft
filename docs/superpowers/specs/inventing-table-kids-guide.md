@@ -101,6 +101,8 @@ Every invention is written into one big book. All the worlds on the same compute
 
 - Once you take an invention, it cannot be changed. An anvil, a grindstone and an enchanting
   table will not work on it. So pick your enchantments and your name carefully!
+- Want another one of your own invention? Set up the table the same way and type the same name.
+  You pay again and get another copy.
 - The game does not pause or restart when you invent. Your invention is in your hand right away.
 - You can make up to 50 inventions. This stops one player from filling the whole book.
 
