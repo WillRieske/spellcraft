@@ -70,6 +70,7 @@ villager trades and animations; each is a later part with its own spec.
 | **Special ammo** | An ammo item whose shot does its own thing where it lands in place of plain damage (§6). |
 | **Draft** | The invention being set up in an open screen. The server holds it; the screen draws it. |
 | **Book of inventions** (the book) | The host's record of every invention, one **page** each, in one file in the game folder (§8). |
+| **Cover** | The plain-text part of a page: its id, its time, the invention's name and the inventor. It can always be read, even when the rest of the page names something this world lacks. |
 | **Volume** | One hundred pages of the book, in the order they were invented. |
 | **The Book of Inventions** | The item, `spellcraft:book_of_inventions`, that shows one volume in Minecraft's book screen. |
 | **Host** | The Minecraft installation the server runs from: a player's own game for single-player and LAN, the server's folder for a dedicated server. |
@@ -205,10 +206,21 @@ reason line shows the first check that fails, in this order:
 | 4 | The power part fits the kind (§3.2) | "A tool invention needs a tool as its power part." / "A food invention needs a food as its power part." |
 | 5 | The durability is valid (§3.4) | "Durability must be a number from 1 to %s, or oo." |
 | 6 | The name is allowed (§8.2) | "Type a name." / "That name cannot be used." |
-| 7 | No page in the book has that name (§8.2) | "That name is taken." |
+| 7 | No page in the book has that name (§8.2), unless it is this player's own page for this same invention (below) | "That name is taken." |
 | 8 | The book has room (§8.2) | "The book of inventions is full." |
 | 9 | The player has room of their own (§8.2) | "You have made all the inventions you may." |
 | 10 | The player can pay (§7) | "You cannot pay for this yet." |
+
+**Making your own invention again.** A page whose name matches is no obstacle when the player
+invented it (the same UUID) and the draft is the same invention: the same kind, parts, steps,
+durability and enchantments. Checks 8 and 9 are then skipped, because no page will be added, and
+the reason line reads "You invented this. Taking it makes another copy." The player pays the
+whole cost again and both parts are used again.
+
+This exists because the book is saved the moment an invention is taken, while the world is saved
+later. A crash or a restored backup in between brings the player back holding the parts and the
+emeralds and no copy, with the page still in the book and its name taken by their own lost
+invention. Now they set the same draft and take it again.
 
 ### 2.7 Taking the invention
 
@@ -233,16 +245,30 @@ So a click on the slot sends a menu button (§10.1), and the server does the res
 check in §2.6 again against its own state. If one fails, nothing changes. If they pass, in this
 order:
 
-1. The page is added to the book and saved (§8.1). If the save fails it stops here: nothing is
-   charged, and the reason line shows "The book of inventions could not be saved."
+1. The page is added to the book and saved (§8.1). The store checks the name and the room once
+   more as it saves, against the file as it is at that instant, so another game on the same
+   folder cannot have taken the name in between. If the store refuses, or the save fails, it
+   stops here: nothing is charged, and the reason line shows the store's reason or "The book of
+   inventions could not be saved." When the player is making their own invention again (§2.6),
+   this step adds nothing and cannot fail.
 2. The payment is taken (§7.4) and one item leaves each part slot.
 3. The copy goes onto the cursor when the cursor is empty. With shift held, or with something on
    the cursor, it goes to the hotbar or inventory, and drops at the player's feet when it does not
-   fit.
-4. The notice is sent and the challenge is granted (§8.4).
+   fit. The copy is built from the page, not from the draft, so every copy of one invention is
+   the same (§4.1).
+4. The notice is sent and the challenge is granted (§8.4). Making an invention again sends no
+   notice.
 
-The draft stays as it was. The name is now taken, so the result slot empties with "That name is
-taken." until the player types another.
+Steps 2 to 4 cannot fail once step 1 has passed: they change only the server's own memory. If
+one ever threw an error, the page would exist with nothing charged; the player's next try is
+then "making your own invention again", which is the right outcome.
+
+The draft stays as it was, except the name, which is cleared, so the result slot empties with
+"Type a name." A second click by a slip of the finger therefore buys nothing. The screen learns
+of it through the menu's data (§10.1): one value counts the takes, and when it changes the screen
+empties its name field. Typing the same name again offers another copy (§2.6); typing it over a
+changed draft is a different invention under a taken name, and the reason is "That name is
+taken."
 
 ## 3. Kinds, parts and numbers
 
@@ -331,9 +357,28 @@ Durability is the number of uses (§5.1). It starts at the power part's own maxi
 Every copy is the item `spellcraft:invention`, stack size 1. The description rides on the stack as
 one data component, `spellcraft:invention`, that is saved with the stack and sent to clients with
 it. It holds: the kind, the shape part and the power part (each as §3.2 records a part), the
-steps of each number, the durability or "unlimited", the enchantments and their levels, the name,
-the inventor's name and UUID, the id of its page (§8.1), and a format version, so a later part
-can change the format without misreading old copies.
+steps of each number and the value each number came to, the durability or "unlimited", the
+enchantments and their levels, the name, the inventor's name and UUID, the id of its page
+(§8.1), and a format version, so a later part can change the format without misreading old
+copies.
+
+**The numbers are written down, not worked out again.** A number starts from the power part
+(§3.3), and what a part gives can change: a Minecraft update can rebalance a sword, and so can a
+mod, differently in each world on the host. So the value each number came to, and the starting
+durability, are recorded when the invention is made, and every copy of it is built from the
+recorded values, in any world, at any time. Only the table's draft reads a part's numbers live.
+What cannot be written down as a number still comes from the part as it is now: which blocks a
+tool mines, and a food's eating time, sound and after-effects.
+
+**Ids are plain text, and a description is read whole or not at all.** Items, potions and
+enchantments are stored as their ids and looked up in the world that is running; enchantments
+come from each world's datapacks, so a world can lack one that another has. If any id in a
+description is not known here, the whole description counts as unreadable here: the copy is a
+blank invention in this world (below) and its description is left on the stack exactly as it
+was, so it works again where everything is known. A description is never half-read. The look-up
+happens when the copy is used, not when the stack is loaded: the component's own reader accepts
+any well-formed id, known or not. If it failed on an unknown id, vanilla would drop the whole
+description from the stack as it loads, for good (`DataComponentPatch.java:22`).
 
 When a copy is made, the server also writes the vanilla data that makes it behave, all worked out
 from the description:
@@ -351,8 +396,19 @@ from the description:
 The vanilla data is a convenience for the game, not a second source of truth. Everything the mod
 decides about a copy, it reads from the description.
 
+**The description wins.** Vanilla reads the vanilla data without asking the mod, and it can come
+apart from the description: when a stack is loaded, vanilla quietly drops any piece it cannot
+read (an enchantment whose datapack is gone, `ItemEnchantments.java:33`) and keeps the rest. So
+once a second, for a copy in a player's hand whose description is readable, the item checks that
+the vanilla data above is what the description builds, and writes it again when it is not. The
+copy's wear is never touched. An enchantment that vanished with its datapack comes back when the
+datapack does.
+
 A copy with no description (from a bare `/give @s spellcraft:invention`) is named "Blank
-invention", does nothing when used, and is drawn as the missing-model item.
+invention", does nothing when used, and is drawn as the missing-model item. A copy whose
+description is unreadable in this world keeps its name and is otherwise the same: it does nothing
+and is drawn as the missing-model item. The tooltip says which it is: "Nothing was invented
+here." or "This invention needs something this world does not have."
 
 ### 4.2 The look
 
@@ -665,8 +721,11 @@ single target, so this one hurts everything on its line.
     there. Otherwise the explosion hurts and pushes but breaks nothing. With the `tnt_explodes`
     game rule off, the shot does nothing at all, as a lit TNT block would. The explosion is never
     stronger than `maxExplosionPower` (§3.3).
-  - **Spawn eggs** spawn only where the shooter could build. The eggs named in the config's
-    `deniedSpawnEggs`, by default the Wither's and the Ender Dragon's, are plain ammo.
+  - **Spawn eggs** spawn only where the shooter could build. An egg whose mob is named in the
+    config's `deniedSpawnEggs` is plain ammo. The list names mobs (entity types), not egg items,
+    so a second egg for the same mob from another mod is denied too; by default it holds the
+    Wither and the Ender Dragon. The Warden's egg is allowed: a Warden is dangerous, but it does
+    not take the world apart.
   - **Water** is placed only where the shooter could build.
 - **A switched-off special ammo is plain ammo.** With `tnt` off in the config, TNT as ammo is a
   flying TNT block that hits for 1.
@@ -759,29 +818,64 @@ that. It is what Infinity is for.
 
 The book is one file, `spellcraft/book-of-inventions.json`, in the game folder
 (`FMLPaths.GAMEDIR`): next to the worlds, not inside one. Every world a host opens reads the same
-book, and a dedicated server has its own.
+book, and a dedicated server has its own. The folder must be on the computer's own disk: on a
+folder shared over a network, file locks cannot be trusted, and that is not supported.
 
-Each page holds an id (a random UUID made when it is invented), the time it was invented, and
-the description, which carries the name and the inventor's name and UUID (§4.1). The id is what
-the mod uses to mean "this page"; the name can be freed and taken again by a different
-invention, the id cannot.
+**What the file holds.** A format version of its own, and the pages in the order they were
+invented. A new page goes at the end, and the order of the file is the order of the book. Each
+page has two layers:
 
-- **Reading.** The book is read when a server starts. After that, before any read a player
-  causes (opening the table's screen, using The Book of Inventions, a command), the file's
-  modified time is checked and the book is read again if it changed, so a second game open on the
-  same folder is noticed.
-- **Writing.** A change is one page added or one page removed. Under an exclusive lock on a lock
-  file beside the book, the store reads the file fresh, applies that one change, writes the result
-  to a temporary file and renames it over the book. A crash cannot leave half a book, and two
-  games open at once cannot erase each other's pages.
-- **A file that cannot be read** is renamed `book-of-inventions.broken-<time>.json`, a warning is
-  logged, and the book starts empty.
-- **A page that cannot be read** (it names an item from a mod that is gone) is skipped with a
-  warning. It stays in the file untouched, so it comes back if the mod does. Its name stays
-  taken and it still counts toward the limits meanwhile, so nothing can collide with it when it
-  returns.
+- **The cover:** the page's id (a random UUID made when it is invented), the time it was
+  invented, the invention's name, and the inventor's name and UUID. All of it is plain text, so
+  a cover can always be read.
+- **The body:** the rest of the description (§4.1): the kind, the parts, the numbers, the
+  durability and the enchantments, with ids as plain text.
+
+The id is what the mod uses to mean "this page"; the name can be freed and taken again by a
+different invention, the id cannot. The time is only shown. Nothing sorts by it, because clocks
+change.
+
+- **Reading.** The store is made new each time a server starts, and reads the book then. After
+  that, before any read a player causes (opening the table's screen, using The Book of
+  Inventions, a command), the file's modified time and size are compared with what the store
+  last saw, and the book is read again on any difference, so a second game open on the same
+  folder is noticed. A change this misses (two writes inside one tick of the clock) cannot do
+  harm, because nothing is written on the strength of an old read: see Writing.
+- **Writing.** A change is one page added, or pages removed. The store takes an exclusive lock
+  from the operating system on a lock file beside the book (`FileChannel.lock`; a game that
+  crashes cannot leave such a lock behind), reads the file fresh, checks the change against what
+  it just read, applies it, writes the result to a temporary file and renames that over the
+  book. For an added page the check is checks 7, 8 and 9 of §2.6 over again, with the limits of
+  the world doing the adding: when one fails, nothing is written and the table shows that
+  reason. So two games on one folder cannot both take a name, or pass a limit, however old
+  either one's view was. A crash cannot leave half a book.
+- **Pages the store does not change are written back as they were read, text for text.** That
+  includes pages this world cannot understand.
+- **A page whose body is not understood here** names something this world lacks: an item from a
+  mod that is gone, an enchantment from a datapack only another world has, an id a Minecraft
+  update renamed. Its cover still reads. It is left out of the Book, the creative tab and
+  `give`, and a warning is logged once. It stays in the file untouched, so it works again
+  wherever its things exist. Its name stays taken and it counts toward both limits meanwhile,
+  by its cover. The owner can still remove it by name (§8.7), so a page that will never be
+  understood again cannot hold a name forever.
+- **A file that cannot be opened** is not a broken book. Another program may hold it for an
+  instant: antivirus, a backup, a second game reading it. The read is tried again a few times,
+  a moment apart. If it still fails, the store keeps the book it last read, and a table that
+  needed a fresh read shows "The book of inventions could not be read. Try again." The rename
+  that ends a write is retried the same way. Files are opened with the calls that let other
+  programs replace them meanwhile (`Files.readString`, `Files.move`), never the older stream
+  classes: a test on Windows on 2026-11-23 showed the older kind blocking the rename.
+- **A file whose content is not a book** (it was read whole and cannot be parsed) is renamed
+  `book-of-inventions.broken-<time>.json`, a warning is logged, and the book starts empty. This
+  is done under the lock, after reading once more, so two games cannot rename each other's good
+  file.
+- **A file from a newer Spellcraft** (its format version is higher than this one knows) is never
+  written and never renamed. The table says "The book of inventions was made by a newer version
+  of Spellcraft." and nothing can be invented or removed until the mod is updated.
 - The book is not part of any world. A copied or backed-up world carries its copies but not the
-  pages; deleting a world leaves its pages in the book.
+  pages; deleting a world leaves its pages in the book. Because the book is saved at once and a
+  world is saved later, a crash or a restored backup can leave a page whose only copy is gone.
+  Its inventor can make it again (§2.6); the owner can remove it (§8.6).
 
 Tests never touch the real file. The store is an interface with a file version and an in-memory
 version. A GameTest server always gets the in-memory one, chosen from the server's type when it
@@ -795,8 +889,10 @@ side by side do not see each other's pages.
 **Names.** A name is trimmed, then must be 1 to 32 characters. Letters, marks, digits,
 punctuation, symbols and plain spaces are allowed. Control characters, format characters (which
 include the ones that reverse text), private-use and unassigned characters, unpaired surrogates,
-line separators and `§` are not. Two names are the same when they are equal after lower-casing
-with the root locale, and no two pages may have the same name.
+line separators and `§` are not. A run of spaces inside a name becomes one space. Two names are
+the same when they are equal after being put in one standard Unicode form (NFKC) and case-folded
+with the root locale, so "Café" typed two ways, or "STRASSE" and "straße", cannot be two pages.
+No two pages may have the same name.
 
 Names are shown to everyone as typed. They do not pass through chat filtering; the owner can
 remove a page (§8.6).
@@ -810,8 +906,9 @@ spam everyone with a notice for each.
 ### 8.3 Reaching each player's game
 
 The server mirrors the book (each page's id and description, in order) into a NeoForge data
-attachment on every loaded dimension. The attachment is synced and not saved: it is
-set when the server starts and a dimension loads, and set again on every change. NeoForge sends it
+attachment on every loaded dimension. Only pages this world understands are in it. The
+attachment is synced and not saved: it is set whenever a dimension loads (NeoForge's level load
+event, which also fires for a dimension a mod adds later), and set again on every change. NeoForge sends it
 to a player when they join, respawn or change dimension, and to everyone in a dimension when it
 is set (`AttachmentSync.java:151`, `:243`; `PlayerList.java:684`).
 
@@ -826,6 +923,10 @@ A page's size has a known worst case. A part is an item type and at most a potio
 name is at most 32 characters, and the largest piece is one level for every enchantment in the
 registry. `maxInventions` is limited to 2,000, and a test encodes a 2,000-page book in which
 every page carries every enchantment and the longest name, and checks it stays inside the budget.
+
+That test knows only vanilla's enchantments. A world's datapacks can add more, so when a server
+starts it works out the worst page for its own registry, and logs a warning when `maxInventions`
+of those would pass the budget, naming the largest `maxInventions` that fits.
 
 ### 8.4 The notice, the challenge, the creative tab
 
@@ -856,7 +957,13 @@ every page carries every enchantment and the longest name, and checks it stays i
   own, and no client class is named from common code.
 
 A copy from the creative tab, from `/inventions give` and from the table is built by the same
-function from the same description, so the three are identical.
+function from the same page, with its recorded numbers (§4.1), so the three are identical. The
+creative tab's copy is built on the client and handed to the server by vanilla's creative-mode
+slot packet, which the server does not check against the book. The spec accepts that: vanilla
+lets a creative player make any stack at all, and creative players are free inventors anyway.
+
+The Inventing Table's own item goes in the Functional Blocks tab and The Book of Inventions in
+Tools & Utilities, both added by the common listener that adds the scrolls.
 
 ### 8.5 The Book of Inventions
 
@@ -878,8 +985,11 @@ It does not stack. It carries a volume number, 1 at first.
   save file holds a volume number and nothing else.
 - **Title and author.** Written-book content with a title shows that title as the item's name
   (`ItemStack.java:888`), so the title is the volume's name. The author is "Many inventors".
-- **A volume** is 100 inventions, in the order they were invented, counted over the pages now in
-  the book: removing a page moves every later page up one. Written-book content has no page
+- **A volume** is 100 inventions, in the order of the file (§8.1), counted over the pages now in
+  the book that this world understands: removing a page moves every later page up one, and a
+  world that lacks a mod or a datapack counts without the pages it cannot understand. So a
+  volume number means "the pages from here to here, in this world, today", and a Book carried to
+  another world, or opened after a removal, can show different inventions. Written-book content has no page
   limit (`WrittenBookContent.java:84`). The book has as many volumes as its pages need, and at
   least one. A Book turned to a volume that no longer exists opens the last volume and sets its
   number to match.
@@ -929,7 +1039,14 @@ Tab completion offers the book's names, with quotes where needed.
 
 `<inventor>` is an inventor's name as the book records it, so it works for a player who is
 offline; tab completion offers the names. It exists so that cleaning up after one player is one
-command, not one per page.
+command, not one per page. Pages are counted and removed by the inventor's UUID, and a name is
+only a way to say which UUID. Usually one name means one UUID. When it does not (a player
+renamed their account, or the name passed to another account, or the same person played online
+and offline), the command removes nothing, lists the UUIDs that name goes with and how many
+pages each has, and asks for the command again with a UUID in place of the name.
+
+`remove` and `remove-by` also reach pages this world cannot understand (§8.1): their names and
+inventors are on their covers, and tab completion offers them too.
 
 `give` is shown to operators and hidden from everyone else. `remove` and `remove-by` are shown to
 operators and to the owner, and hidden from everyone else. The owner is often not an operator: a
@@ -976,7 +1093,7 @@ A new section, `inventing`, in the existing server config.
 | `explosionsBreakBlocks` | true | | Whether TNT ammo breaks blocks (§6.4) |
 | `maxExplosionPower` | 16 | 1–64 | The strongest explosion TNT ammo can make (§3.3) |
 | `specialAmmo` | all seven names | | The special ammo that is switched on (§6.1) |
-| `deniedSpawnEggs` | the Wither's and the Ender Dragon's | | Spawn eggs that are plain ammo (§6.4) |
+| `deniedSpawnEggs` | `minecraft:wither`, `minecraft:ender_dragon` | Entity type ids; an entry that names no entity type is refused when the config loads | Mobs whose spawn eggs are plain ammo (§6.4) |
 | `bookOwner` | (empty) | a UUID | A player who may remove pages (§8.6) |
 
 Step 1a adds the first five; 1c adds `explosionsBreakBlocks`, `maxExplosionPower`, `specialAmmo`
@@ -1004,8 +1121,8 @@ are connected, which is all a click needs; nothing saved uses it.
 (`AdvancedContainerSetDataPayload.java:25`): the three costs and whether each can be paid,
 whether the player is a free inventor, the reason and its argument, the kind, each number's
 steps, its current value (in thousandths), the price of its next step and whether it is at its
-ceiling, the starting durability, the draft's durability, and one level per enchantment in the
-registry. A cost too large for a data value is sent as the largest one; it cannot be paid either
+ceiling, the starting durability, the draft's durability, a count of the takes made from this
+screen (§2.7), and one level per enchantment in the registry. A cost too large for a data value is sent as the largest one; it cannot be paid either
 way. The result slot's preview is a slot that only shows (§2.7).
 
 ### 10.2 The packet
@@ -1055,6 +1172,26 @@ one, and both gain it:
 
 `Spellcraft`'s constructor registers the new deferred registers beside the ones it has.
 
+Four more places in the mod list their members by hand, and each needs the new one:
+
+- **`SpellcraftGameTests`** names every GameTest class in one static block
+  (`SpellcraftGameTests.java:62`). A class left out never runs, and the run still passes. Step
+  1a adds a unit test that finds every `*GameTests` class in the `gametest` package and fails
+  when one is missing from that block.
+- **The entity renderers** are registered one by one (`BoundVexRenderers.java:27`). The shot's
+  renderer is registered in `client.inventing`'s own client registrations.
+- **`FunctionalSpecReferencesTest`** reads the words `Functional spec §` anywhere under `src` as
+  a paragraph of the Evoking functional spec. Inventing code that names this spec writes
+  `Inventing spec §3.3`, never `Functional spec`.
+- **The deploy script's skip check** hashes `src`, the Gradle files and the Evoking functional
+  spec (`DeployTestEnv.psm1:177`). No test added here may read a file outside those. The lang-key
+  check of §13.3 finds its lines by scanning the translation keys used in `src`, not by reading
+  this spec.
+
+Evoking's Evader team move deflects every projectile that comes at a warded player from the
+other side (`EvaderMove.java:142`). A shot is a projectile, so it is deflected too. That is
+wanted: an invention is not a way round a ward.
+
 ### 10.4 Client
 
 - **The screen** is bound to the menu type with `RegisterMenuScreensEvent`. It draws what the
@@ -1092,9 +1229,10 @@ No Mixin.
   `InventionItem` (melee, tool, food), `InventionStacks`, `PartReader`, `Book`, `BookStore`,
   `BookSync`, the packet, the first five settings, the advancements, the anvil and grindstone
   handlers; the screen with three kinds, the item model type, the creative tab;
-  `Spellcraft.java`, `ArchitectureTest`, `build.gradle` (pitest), `SpellAssetsTest` (lang keys);
-  the javadoc on `EvokingNetwork` and `EvokingRequest`; `CLAUDE.md`, `README.md`,
-  `docs/api-notes.md`.
+  `Spellcraft.java` (registers, and the table's item in its creative tab), `SpellcraftGameTests`
+  and the test that checks its list, `ArchitectureTest`, `build.gradle` (pitest),
+  `SpellAssetsTest` (lang keys); the javadoc on `EvokingNetwork` and `EvokingRequest`;
+  `CLAUDE.md`, `README.md`, `docs/api-notes.md`.
 - **1b:** `InventionShot`, thrown and ranged in `InventionItem` and on the screen, the refusal
   of special ammo items, the entity tag; the shot renderer.
 - **1c:** `SpecialAmmo` and its classes, its four settings, the new method on `Fangs`; the
@@ -1111,13 +1249,22 @@ No Mixin.
   and the parts return, to the inventory or, after a log-out or a death, to the ground at the
   player's feet (§2.2). Nothing was charged, because charging happens only on taking.
 - **Two players take the same name in the same tick.** The server handles them one after the
-  other; the second fails check 7 and is charged nothing.
+  other; the second fails check 7 and is charged nothing. Two players in two games on the same
+  folder are handled by the store's own check under its lock (§8.1); the second is charged
+  nothing either.
 - **The book cannot be written** (disk full, no permission). The invention is not made, nothing
   is charged, the reason line shows "The book of inventions could not be saved.", and the error is
   logged.
+- **The book cannot be opened for a moment** (another program holds it). The store tries again,
+  then goes on with the book it last read; it never takes a busy file for a broken one (§8.1).
+- **The game crashes, or a backup is restored, after an invention was taken.** The page is in
+  the book and the copy may be gone. Its inventor makes it again (§2.6).
 - **A full inventory** drops the copy, or the change, at the player's feet.
-- **A copy with a description this version cannot read** behaves as a blank invention (§4.1) and
-  logs once.
+- **A copy whose description names something this world lacks** is a blank invention here and
+  works again where everything exists (§4.1). A copy from a later format version is treated the
+  same way. Each logs once.
+- **A copy whose vanilla data lost a piece** (an enchantment whose datapack was away for a
+  while) is put right from its description the next time a player holds it (§4.1).
 - **An anvil, a grindstone, a crafting grid.** None of them accepts a copy (§4.4).
 - **A screen left open while the book changes.** The checks run again every tick and at the
   click, so a name someone else just took, or a book that just filled, empties the result at
@@ -1180,6 +1327,12 @@ Checked on 2026-11-22 against the decompiled 26.3 sources. The plans add these t
 | The game folder | `FMLPaths.java:20`, `:85` |
 | Awarding an advancement from code; the challenge frame | `PlayerAdvancements.java:165`, `AdvancementType.java:17` |
 | Infinity turns on `instabuild`, which is all `hasInfiniteMaterials` reads | the mod's `AbilitySync.java:81`, `Player.java:1360` |
+| A stack's components are read one by one, and one that fails to read is dropped while the rest are kept; the same holds for one enchantment inside the enchantments component; an unknown item id is an error with nothing kept | `DataComponentPatch.java:22`, `ItemEnchantments.java:33`, `TagValueInput.java:403`, `Registry.java:40` |
+| Enchantments are a registry loaded from each world's datapacks | `RegistryDataLoader.java:136`, `Enchantment.java:70` |
+| A world is saved every 6,000 ticks; a menu's cursor and slots are not saved | `MinecraftServer.java:204` |
+| A spawn egg's mob is read from the egg's own data | `SpawnEggItem.java:144` |
+| On Windows, a file held open through the older stream classes cannot be renamed over; held through `Files.readString` it can, though the rename may need a retry; two writes can share one modified time | Scripts run on 2026-11-23, kept with the review's notes |
+| An offline player's UUID is made from their name, so one person can have two | `UUIDUtil.java:86` |
 
 **Proven by a probe on 2026-11-23.** Two claims the design leans on could be proven without eyes
 on a screen, so they were, before any plan was written (the methodology's shift-left rule). Five
@@ -1204,6 +1357,9 @@ Not yet proven by running the game. Each of these has a test or a playtest item 
 
 - that a LAN guest cannot join under the host's name and so pass for the owner (§8.6; to be
   tried by hand on a LAN world in step 1d);
+- that a loaded stack really keeps its other components when one piece of one of them cannot be
+  read, which §4.1's "the description wins" rests on; it is read from the codec code, not yet run
+  (a GameTest in step 1a, "a copy over time");
 - that the creative screen rebuilds while it is open (playtest);
 - that two parts draw well laid over each other, and that two inventions draw differently in
   neighboring slots (playtest);
@@ -1228,12 +1384,17 @@ Not yet proven by running the game. Each of these has a test or a playtest item 
   the loose items cover it.
 - **Names:** empty, blank, 32 and 33 characters, a control character, a text-reversing format
   character, `§`, two names that differ only in case, and a pair that lower-cases differently
-  under a Turkish locale than under the root one.
+  under a Turkish locale than under the root one; "Café" typed as one character and as a letter
+  plus an accent, "STRASSE" and "straße", and "A B" with one space and with two, each pair
+  counting as one name.
 - **Durability:** digits, `oo`, `∞`, 0, a negative, letters, the largest valid value and one more;
   the bound with `netheritePerUnlimited` at 1, 128 and 2,304; a starting durability near the
   largest whole number.
 - **Room:** the book's limit and the per-player limit, with a free inventor exempt from the
-  second only; an unreadable page still counts.
+  second only; a page this world cannot understand still counts, by its cover.
+- **Result check, making it again:** the player's own page with the same kind, parts, steps,
+  durability and enchantments passes check 7 and skips checks 8 and 9; another player's page, or
+  the player's own with any one of those changed, is "That name is taken."
 - **Result check:** each reason alone, and the order when two apply.
 - **Button ids:** property: decode undoes encode; an unknown action decodes to nothing.
 - **Shot damage (1b):** property: for every damage number from 1 to 2,048, every speed a shot
@@ -1277,11 +1438,27 @@ Every test uses the in-memory book.
   test; a melee copy swings at its attack speed number; hunger is rounded; a food made from a
   golden apple gives its after-effects; Mending restores uses; a player with unlimited materials
   uses none; a blank invention does nothing.
-- **The book (1a):** add, remove, the name rule, the limit; the file store's round trip, its
-  broken-file and unreadable-page handling, and two stores on one file each keeping the other's
-  page (plain JUnit against a temporary folder); the mirror is on every dimension and matches; a
-  worst-case 2,000-page mirror encodes under 1 MiB; the store rereads a file that changed on
-  disk; an unreadable page keeps its name taken; a GameTest server never creates the book file.
+- **The book (1a):** add, remove, the name rule, the limit; the mirror is on every dimension and
+  matches, and leaves out a page this world cannot understand; a worst-case 2,000-page mirror
+  encodes under 1 MiB, and a registry too large for the budget logs the warning; a GameTest
+  server never creates the book file.
+- **The file store (1a, plain JUnit against a temporary folder):** the round trip; two stores on
+  one file each keeping the other's page; two stores on one file trying the same name, where the
+  second is refused and writes nothing, though its own view was stale; the same for the book's
+  limit and a player's limit; a page this world cannot understand is, byte for byte, the same
+  text after another page is added and after another is removed, keeps its name taken, and can
+  be removed by name; a file that cannot be opened is retried and then leaves the last book in
+  place, and is never renamed; a file that does not parse is renamed and the book starts empty;
+  a file with a newer format version is neither written nor renamed; a change of size with the
+  same modified time is noticed; a store that fails after its rename leaves a page the same
+  player can make again.
+- **A copy over time (1a):** two copies of one page are equal when the power part's own numbers
+  were changed between making them; a copy whose description names an unknown item, potion or
+  enchantment does nothing, keeps its description through a save and a load, and works again
+  when the id is known; a copy whose vanilla enchantments were cut down gets them back within a
+  second in a player's hand, with its wear unchanged; making your own invention again charges
+  the whole cost, adds no page, sends no notice and gives an equal copy; the name field's take
+  count rises on each take.
 - **Thrown and ranged (1b):** a throw needs 10 ticks; the shot hits for the damage number and
   sticks; only the thrower picks it up; it does not despawn; a copy on its last use is not thrown;
   Loyalty returns it; a release fires one plain shot that hits for exactly the damage number and
@@ -1312,7 +1489,9 @@ Every test uses the in-memory book.
   them (the single-player host with cheats off cannot be made in a GameTest, so that case is on
   the playtest list); the custom click handler refuses a player
   who is not the owner, and removes nothing when the page's id is gone; `remove-by` removes one
-  inventor's pages and no others; `/execute as <owner>`, a function and a command block are all
+  inventor's pages and no others, and for a name that goes with two UUIDs removes nothing and
+  lists both; `remove` reaches a page this world cannot understand; a volume counts only the
+  pages this world understands; `/execute as <owner>`, a function and a command block are all
   refused; the pages are on the stack before the open packet is sent and off it a second later;
   a Book turned to a vanished volume opens the last; the front page, "and %s more" and "No
   inventions yet." appear when they should; `give` fails on an unknown name and works with a
@@ -1412,13 +1591,27 @@ be changed in review.
 | The pop-up's Yes is a custom action | Not a command | Avoids the client's second warning screen. |
 | The dedicated server's owner | The console, plus `bookOwner` as a UUID | Every operator is owner-level by default there (`DedicatedServerProperties.java:91`), so the level cannot pick one person. A name can be renamed or faked. |
 | The file is locked and reread on change | Added | Two games on one folder would otherwise erase each other's pages. |
-| The time on a page | Real time | Game time differs between the worlds that share the book. |
+| The store checks the name and the room again as it saves | Added | A game's view of a shared file can be old; only a check made under the lock is sure. |
+| A page has a cover in plain text | Id, time, name, inventor | So a page from another world's mods still holds its name and counts, and can be removed, when its body cannot be understood. |
+| A busy file is not a broken file | Retried, then the last book is kept | Otherwise an antivirus scan at the wrong instant would set the whole book aside and start an empty one. |
+| The file has a format version | A newer file is never written or renamed | An older Spellcraft on the same folder would otherwise treat the book as broken. |
+| A folder on a network drive | Not supported | File locks cannot be trusted there. |
+| Making your own invention again | Allowed, at the whole cost, with no new page | The book is saved at once and the world later, so a crash can leave a page with no copy. It is also how a paying player gets a second copy without filling the book with "Sunblade 2". The alternative is to leave lost copies to the owner and `/inventions give`. |
+| The name is cleared after a take | Added | Once making it again is allowed, a second click would otherwise buy a second copy by accident. |
+| A page records the value each number came to | Not only the steps | A Minecraft update or a mod can change what a part gives; an invention should not change under its owner, or differ between two worlds on one host. |
+| A description is read whole or not at all | Unknown id: blank in this world, untouched on the stack | Half an invention is worse than none, and vanilla would otherwise drop the description for good. |
+| The description wins over the vanilla data | Checked once a second in the hand | Vanilla drops what it cannot read when a stack loads; this puts a paid-for enchantment back when its datapack returns. |
+| Two names that look the same are the same | Compared after Unicode normalizing and case folding | Names are handles in commands, in a book every world shares. |
+| `remove-by` and a name with two UUIDs | Removes nothing, lists them, asks for a UUID | Accounts get renamed, and offline play gives the same person another UUID. |
+| The time on a page | Real time, shown only | Game time differs between the worlds that share the book. The order is the order of the file, because clocks change. |
+| The table and the Book in the creative inventory | Functional Blocks; Tools & Utilities | Nobody said; every other item of the mod is in a tab. |
+| A shot and Evoking's Evader ward | Deflected like any projectile | An invention should not be a way round a ward. |
 | The book's limit | 1,000, at most 2,000 | Keeps the join-time sync inside the 1 MiB budget this spec sets (§8.3). |
 | A page shows five enchantments | Then "and %s more" | A book page holds 14 lines. |
 | The look | Both parts at full size, one over the other | An item model cannot shrink a layer it added. The first draft's half-size picture in the corner could not be built as written. |
 | A player's own limit | 50 pages; free inventors exempt | Review finding: one player could fill the shared book with inventions made of dirt. |
 | `remove-by` | Added | Cleaning up after one player should be one command. |
-| Boss spawn eggs | Denied by default | Otherwise a bow could fire Withers. The config can allow them. |
+| Boss spawn eggs | The Wither and the Ender Dragon denied by default, by mob and not by egg item; the Warden allowed | Otherwise a bow could fire Withers. The config can allow them, or deny more. |
 | The strongest explosion | 16 by default | Four times a block of TNT. Larger blasts stall a server. |
 | TNT, eggs and water ask "could build there" | Added | Spawn protection and the game mode should hold for all three. |
 | A copy is refused by the anvil, the grindstone and the crafting grid | Added | Vanilla would merge two copies and so give durability away, and a grindstone would take a copy's enchantments off and pay their XP back. It also means a copy cannot be renamed. |
