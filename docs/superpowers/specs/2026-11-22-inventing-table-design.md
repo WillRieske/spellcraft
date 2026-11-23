@@ -13,9 +13,11 @@ and must not be fooled by Infinity's creative powers
 vanilla-synced state, the pure-core list, the Networking line under Reference docs; §10.2);
 `Fangs`, which gains one public method (§6.4); `ArchitectureTest` and `build.gradle`'s pitest
 lists, which gain a third pure package (§10.3); the javadoc on `EvokingNetwork` and
-`EvokingRequest` that calls theirs the mod's one packet (§10.2).
-**Reviewed:** 2026-11-22 by a fresh reviewer against the 26.3 sources and `HEAD`; its findings
-are applied here.
+`EvokingRequest` that calls theirs the mod's one packet (§10.2); the Evoking functional spec,
+which gains a paragraph when step 1c lets a shot raise a fang (§6.4).
+**Reviewed:** 2026-11-22 by a fresh reviewer against the 26.3 sources and `HEAD`, and 2026-11-23
+by a deeper panel; the findings of both are applied here. The two probes of §12 were run on
+2026-11-23 and passed.
 
 ## Summary
 
@@ -137,7 +139,10 @@ draft.
 
 The menu stays valid while the block is still an Inventing Table and the player is within reach,
 by the same test a crafting table uses. When the menu closes for any reason, both parts go back to
-the player's inventory, or drop at their feet when it is full.
+the player's inventory, or drop at their feet when it is full. When it closes because the player
+logged out or died, they always drop at the player's feet, as a crafting table's do
+(`AbstractContainerMenu.java:618`). The preview in the result slot is never given back: it is not
+an item anyone owns (§2.7), and it goes when the menu does.
 
 ### 2.3 What is on the screen
 
@@ -217,6 +222,13 @@ without taking it (`AbstractContainerMenu.java:511`, `Slot.java:156`), which wou
 copies that have no page, used no parts and took no name. And a vanilla slot can only refuse a
 take before the item moves (`Slot.java:128`); its `onTake` runs after, too late to refuse.
 
+The slot does this with three overrides, and all three are needed: it answers no to `mayPickup`,
+no to `mayPlace`, and returns an empty stack from `safeClone`. Every take in vanilla's click code
+asks `mayPickup` first, except the middle-click clone, which asks only `safeClone`
+(`AbstractContainerMenu.java:511`). The menu's shift-click code moves nothing out of the slot,
+and closing the menu does not hand the preview back (§2.2). A probe run on 2026-11-23 clicked
+such a slot in twenty ways, in survival and in creative, and nothing left it (§12).
+
 So a click on the slot sends a menu button (§10.1), and the server does the rest. It runs every
 check in §2.6 again against its own state. If one fails, nothing changes. If they pass, in this
 order:
@@ -290,7 +302,7 @@ where Minecraft itself stops, and a step that would pass the ceiling lands on it
 | Damage of TNT ammo | `maxExplosionPower`, 16 by default | §6.4 |
 | Attack speed | 1,024 | Minecraft's cap on attack speed (`Attributes.java:20`) |
 | Shot speed | 10 | Ten blocks a tick; a faster shot outruns the chunks loaded around the shooter |
-| Mining speed | ×100 | Past this every block already breaks at once |
+| Mining speed | ×100 | Past this almost every block already breaks at once; only the hardest (obsidian, reinforced deepslate) still take longer |
 | Hunger | 20 | The whole hunger bar |
 | Saturation | 20 | The most a player can hold |
 
@@ -396,8 +408,8 @@ it, and three of them have to be closed by the mod:
 | Enchanting table | Refused | A copy has no enchantability (`ItemStack.java:1081`) |
 | `/enchant` | Refused | No enchantment lists a copy as a supported item (`EnchantCommand.java:87`) |
 | Anvil | Refused: no renaming, no books, no repair | The mod cancels NeoForge's `AnvilUpdateEvent` when either input is a copy. Left alone, vanilla repairs one copy with another (`AnvilMenu.java:181`) and lets a player with creative powers put any book on one (`AnvilMenu.java:216`) |
-| Grindstone | Refused | The mod cancels `GrindstoneEvent.OnPlaceItem` when either input is a copy. Left alone, vanilla merges two copies and gives the result the larger durability of the two (`GrindstoneMenu.java:151`): a 16-use TNT bow and any cheap invention made from a netherite sword would merge into a 2,031-use TNT bow, for no netherite |
-| Crafting-grid repair | Refused | The item is registered with `setNoCombineRepair()` (`Item.java:434`). Left alone, vanilla turns two copies into one blank invention (`RepairItemRecipe.java:33`) |
+| Grindstone | Refused | The mod cancels `GrindstoneEvent.OnPlaceItem` when either input is a copy. Left alone, vanilla strips the enchantments from a single copy and pays XP for them (`GrindstoneMenu.java:129`), so the copy would no longer match its description and the XP paid at the table would come back. Two copies are already refused by `setNoCombineRepair()` below, which the grindstone also reads (`GrindstoneMenu.java:156`); without it they would merge into one with the larger durability of the two, for no netherite |
+| Crafting-grid repair | Refused | The item is registered with `setNoCombineRepair()` (`Item.java:434`). Left alone, vanilla turns two copies into one blank invention (`RepairItemRecipe.java:33`). The anvil does not read this setting (`AnvilMenu.java:181`), which is why it needs its event |
 
 So a copy and its description always agree, apart from wear.
 
@@ -465,18 +477,47 @@ as (synced to clients as entity data), its damage, and which of three things it 
 
 **Pickup.** A plain or special shot can never be picked up and never drops an item. Vanilla
 turns pickup on when a player becomes an arrow's owner (`AbstractArrow.java:626`) and drops an
-arrow's item when the arrow is deflected and nearly stopped (`:495`), so the shot sets its pickup
-to "disallowed" after its owner is set and carries no pickup item at all. The item it is drawn as
-lives only in its synced entity data. Without this, a shot drawn as a netherite sword could drop
-a netherite sword.
+arrow's item when the arrow is deflected and nearly stopped, but only while pickup is allowed
+(`:499`). So the shot sets its pickup to "disallowed" after its owner is set, and its pickup item
+is a placeholder, one plain arrow, never the ammo. An arrow cannot carry an empty pickup item:
+vanilla swaps an empty one for the default (`:696`) and an empty stack cannot be saved. The
+placeholder can never be obtained, because both ways out are closed. The item the shot is drawn
+as lives only in its synced entity data. Without this, a shot drawn as a netherite sword could
+drop a netherite sword.
 
-**Damage.** A hit does the damage number whatever the shot's speed. Vanilla arrow damage is speed
-times a base (`AbstractArrow.java:422`), so just before vanilla's hit code runs, a plain shot
-sets its base to the damage number divided by its speed. The hit then does the damage number,
-and every vanilla hook still runs untouched: the enchantments' damage and knockback, the
-post-attack effects, and piercing, whose bookkeeping is private to the arrow (`:76`). A plain
-shot's damage is arrow damage. A thrown shot does not use the arrow's hit code; §5.6 lists what
+**Damage.** A plain hit does the damage number, plus whatever the copy's enchantments add for
+that target, whatever the shot's speed. With no damage enchantment that is the damage number
+exactly. A shot is never a critical arrow, so nothing random is added.
+
+Vanilla arrow damage is the arrow's speed times a base, with the enchantments' bonus added to
+the base first and the result rounded up (`AbstractArrow.java:427-430`). Left alone that would
+make a fast shot hit harder and multiply every enchantment's bonus by the speed. So just before
+vanilla's hit code runs, a plain shot does three things:
+
+1. It asks vanilla what the enchantments make of the damage number for this target, with the
+   same call vanilla is about to make. The answer is the total the hit should do, and the
+   difference from the damage number is the bonus.
+2. It reads its speed the way vanilla will, as a 32-bit number.
+3. It sets its base to `(total − guard) ÷ speed − bonus`, where `guard` is a small fixed amount.
+
+Vanilla then adds the bonus back, multiplies by the speed and rounds up, and lands on the total.
+The guard is there because the rounding is upward: without it, an error in the last binary digit
+turns 8 into 9 on about one hit in twenty. A total that is not whole (Sharpness II adds 1.5) is
+rounded up, as all arrow damage is. This is exact for enchantments that add to damage, which all
+of vanilla's do; one from a datapack that multiplies comes out near, not exact.
+
+Every vanilla hook still runs untouched: the enchantments' knockback, the post-attack effects,
+and piercing, whose bookkeeping is private to the arrow (`:76`). A plain shot's damage is arrow
+damage. The arithmetic of step 3 lives in the pure core (§10.3) with a property test over every
+damage number, speed and bonus. A thrown shot does not use the arrow's hit code; §5.6 lists what
 it takes from the trident instead.
+
+**Piercing.** Vanilla gives every arrow fired from a weapon that weapon's Piercing when it is
+made (`AbstractArrow.java:103`), and the setter is private. So only a plain shot is made with
+the copy as its firing weapon. A thrown or special shot is made without one, the way a trident
+is, keeps the copy in a field of its own and answers `getWeaponItem` with it
+(`ThrownTrident.java:166`). The enchantment hooks still find the copy, and Piercing does nothing
+for those two (§5.8, §6.4).
 
 The client draws a shot as its item, turned to point along its flight.
 
@@ -518,14 +559,14 @@ were made for.
 
 | Enchantment | Acts on |
 |---|---|
-| Sharpness, Smite, Bane of Arthropods, Impaling | Melee, tool and thrown hits, and every shot's hit |
+| Sharpness, Smite, Bane of Arthropods, Impaling | Melee, tool and thrown hits, and every shot's hit. On a shot the bonus is the same as in the hand, not multiplied by the shot's speed (§5.5) |
 | Fire Aspect | Hits with the copy in hand |
 | Knockback | Hits with the copy in hand, and every shot's hit (`AbstractArrow.java:508`) |
 | Looting | Kills with the copy in hand, which includes kills by its shots while it is still held |
 | Breach | Hits with the copy in hand (`CombatRules.java:23`) |
 | Wind Burst | Hits with the copy in hand after a fall, as on a mace |
 | Unbreaking, Mending | Every copy with durability |
-| Efficiency | A tool copy, on the blocks it already mines faster than a bare hand (`Player.java:604`) |
+| Efficiency | A tool copy, on every block it mines faster than a bare hand once its mining speed number is counted (`Player.java:604`). A tool whose mining speed was raised is faster than a hand on every block, so Efficiency then acts on every block |
 | Fortune, Silk Touch | Mining with any copy; useful on a tool |
 | Power, Punch | Every shot's hit |
 | Flame | Every shot |
@@ -585,7 +626,9 @@ passes through blocks. Every living entity the line touches, other than the shoo
 damage number as sonic boom damage, which ignores armor, and is pushed along the line as the
 Warden pushes: 2.5 times the line's sideways part and 0.5 times its up-or-down part, less the
 entity's knockback resistance (`SonicBoom.java:80`). One sonic boom particle is shown
-per block of the line and the Warden's boom sound plays. Multishot adds nothing to a boom.
+per block of the line and the Warden's boom sound plays. Multishot adds nothing to a boom. The
+Warden's own boom hurts only the one mob it is aimed at (`SonicBoom.java:80`); a shot has no
+single target, so this one hurts everything on its line.
 
 ### 6.4 Rules for all of them
 
@@ -599,12 +642,25 @@ per block of the line and the Warden's boom sound plays. Multishot adds nothing 
   allies. `Fangs` has no public way to raise one fang (`Fangs.java:218` is private and takes
   Evoking's own types), so it gains one small public method that raises a single owned fang at a
   spot, reusing its existing placement code. A target in the air gets its fang on the floor
-  below it, found by Evoking's own search, or none when that search finds no floor
-  (`Fangs.java:238`).
+  below it when that floor is within two blocks of its feet, which is as far as Evoking's own
+  search looks (`Fangs.java:238`); higher up, or over no floor, no fang rises. This is new
+  Evoking behavior, so step 1c adds a paragraph to the Evoking functional spec and names it in
+  the method's comment, as `CLAUDE.md` requires.
+- **Nobody is hurt who could not be hit.** A plain shot, the boom and a fang already obey the
+  `pvp` game rule and friendly fire, because their damage is the shooter's
+  (`ServerPlayer.java:1036`). Potion and Wither-rose shots give effects, which vanilla does not
+  check, so the mod does: when the entity hit is a player the shooter may not hurt
+  (`Player.canHarmPlayer`), the shot leaves out every harmful effect and still gives the others,
+  so a healing shot heals a teammate. An effect that acts at once, such as Harming, is credited
+  to the shooter, not to the entity it hits (`PotionContents.java:163` credits the target).
+  Evoking's allies get no special treatment here, as with the boom (§16).
 - **The world's protections hold.** Vanilla's explosion and spawning calls check nothing
-  (`Level.java:556`), so the mod checks first. "Could build there" below means
-  `Level.mayInteract` for the shooter at the landing spot, which is how spawn protection is
-  asked.
+  (`Level.java:556`), so the mod checks first. "Could build there" below means both of these for
+  the shooter at the landing spot: `Level.mayInteract`, which covers spawn protection and the
+  world border (`ServerLevel.java:906`), and `Player.mayBuild`, which is no in adventure and
+  spectator mode (`Player.java:1658`). Spawn protection exists only on a dedicated server and
+  never binds an operator (`DedicatedServer.java:537`), so in single-player and on LAN the second
+  test is the one that matters.
   - **TNT** breaks blocks only when `explosionsBreakBlocks` is on and the shooter could build
     there. Otherwise the explosion hurts and pushes but breaks nothing. With the `tnt_explodes`
     game rule off, the shot does nothing at all, as a lit TNT block would. The explosion is never
@@ -783,13 +839,21 @@ every page carries every enchantment and the longest name, and checks it stays i
     takes an invention; the second award changes nothing.
 - **The creative tab.** On the client, Tools & Utilities gains one copy per page of the synced
   book, after the scrolls, in the book's order. The scrolls are added by the common listener in
-  `Spellcraft` and the inventions by a client listener; the client one places its copies after
-  the last scroll (`insertAfter`), so the order does not depend on which listener runs first.
+  `Spellcraft` and the inventions by a client listener, which places its copies after the last
+  scroll with `insertAfter`. That call throws when the scroll is not in the tab yet
+  (`BuildCreativeModeTabContentsEvent.java:197`), so the order of the two listeners matters: the
+  client listener is registered at low priority so it runs second, and when it does not find the
+  last scroll it adds its copies at the end instead of throwing.
   The tabs rebuild only when game features or
   permissions change (`CreativeModeTabs.java:1824`), so when the synced book changes the client
   clears the tabs' cached state, and the creative screen rebuilds them on its next tick
   (`CreativeModeInventoryScreen.java:135`, `:187`). The cached state is private; one access
-  transformer line opens it.
+  transformer line opens it. The client learns of a change by looking, not by being told: every sync
+  puts a newly decoded mirror on the level, and a client tick handler under `client.inventing`
+  clears the cached state when the mirror on its current level is not the same object as the
+  last one it saw. A join, a respawn and a dimension change also bring a new object; the extra
+  rebuild costs nothing a player would notice. So the attachment needs no sync handler of its
+  own, and no client class is named from common code.
 
 A copy from the creative tab, from `/inventions give` and from the table is built by the same
 function from the same description, so the three are identical.
@@ -835,7 +899,10 @@ source is the owner when it is one of:
 - the server console: the command comes from the server itself with its output not suppressed.
   Datapack functions also run as the server, with output suppressed
   (`ServerFunctionManager.java:91`), and are not the owner;
-- the host player of a single-player or LAN world (`MinecraftServer.isSingleplayerOwner`);
+- the host player of a single-player or LAN world (`MinecraftServer.isSingleplayerOwner`),
+  with cheats on or off. Vanilla makes this test by the host's name
+  (`IntegratedServer.java:446`). Whether a LAN guest can ever join under the host's name has
+  not been tested (§12);
 - the player whose UUID the server config gives as `bookOwner` (empty by default). A UUID and
   not a name, so a renamed account or a look-alike on an offline-mode server cannot claim it.
 
@@ -843,7 +910,8 @@ The test looks at where the command came from, not at who it runs as. `/execute 
 …` keeps the origin and swaps only the entity (`CommandSourceStack.java:159`), so an operator
 cannot borrow the owner that way. Command blocks are never the owner.
 
-On a dedicated server with `bookOwner` empty, only the console can remove.
+On a dedicated server with `bookOwner` empty, only the console can remove. A remote console
+(RCON) is not the console: its commands come from a source of its own, so it cannot remove.
 
 ### 8.7 Commands
 
@@ -863,7 +931,11 @@ Tab completion offers the book's names, with quotes where needed.
 offline; tab completion offers the names. It exists so that cleaning up after one player is one
 command, not one per page.
 
-`give`, `remove` and `remove-by` are shown to operators and hidden from everyone else. An
+`give` is shown to operators and hidden from everyone else. `remove` and `remove-by` are shown to
+operators and to the owner, and hidden from everyone else. The owner is often not an operator: a
+single-player host with cheats off is not one, and a `bookOwner` need not be. A command that only
+operators could reach would lock those owners out before the owner test ever ran, so the two
+commands ask "an operator, or the owner" to be shown, and the owner test inside decides. An
 operator who is not the owner and runs `remove` or `remove-by` is told "Only the owner of this
 server can remove inventions."
 
@@ -969,7 +1041,7 @@ vanilla's custom click action.
 
 | Package | Holds |
 |---|---|
-| `inventing.rules` (pure core) | `Kind`; `InventionNumber` and the step rule; `Prices` (emeralds, XP, netherite); `Payment` (what to take and what change to give); `NameRule`; `DurabilityRule` (parsing, range, ingots); `ResultCheck` (the ordered reasons of §2.6 from plain inputs); `ButtonIds` (encode and decode); `Volumes` (which pages are in which volume, and volume names) |
+| `inventing.rules` (pure core) | `Kind`; `InventionNumber` and the step rule; `Prices` (emeralds, XP, netherite); `Payment` (what to take and what change to give); `NameRule`; `DurabilityRule` (parsing, range, ingots); `ResultCheck` (the ordered reasons of §2.6 from plain inputs); `ButtonIds` (encode and decode); `ShotDamage` (the base a plain shot sets, §5.5); `Volumes` (which pages are in which volume, and volume names) |
 | `inventing` | `InventingTableBlock`; `InventingMenu` and its draft; `Description` and its codecs; `InventionItem`; `InventionStacks` (a description to a copy); `PartReader` (a part's starting numbers); `InventionShot`; `SpecialAmmo` and its seven classes; `Book`, `BookStore` (file and in-memory), `BookSync`; `BookOfInventionsItem`, `BookPages`; `InventionsCommand`; `InventingText`, `InventingNetwork`; `ModInventing` (registrations) |
 | `client.inventing` | `InventingScreen` and its tabs; `InventionItemModel`; `InventionShotRenderer`; the creative tab listener and refresh; client registrations |
 
@@ -981,7 +1053,7 @@ one, and both gain it:
 - `build.gradle`'s pitest `targetClasses` and `targetTests` gain the package
   (`build.gradle:163`). Left out, mutation testing would skip it without a word.
 
-`Spellcraft`'s constructor registers the new deferred registers beside the ten it has.
+`Spellcraft`'s constructor registers the new deferred registers beside the ones it has.
 
 ### 10.4 Client
 
@@ -1036,7 +1108,8 @@ No Mixin.
   the server's own draft, slots, book and inventory. A button id or packet the server cannot make
   sense of is ignored.
 - **The player walks away, the table is broken, the player logs out or dies.** The menu closes
-  and the parts return (§2.2). Nothing was charged, because charging happens only on taking.
+  and the parts return, to the inventory or, after a log-out or a death, to the ground at the
+  player's feet (§2.2). Nothing was charged, because charging happens only on taking.
 - **Two players take the same name in the same tick.** The server handles them one after the
   other; the second fails check 7 and is charged nothing.
 - **The book cannot be written** (disk full, no permission). The invention is not made, nothing
@@ -1086,10 +1159,16 @@ Checked on 2026-11-22 against the decompiled 26.3 sources. The plans add these t
 | The console's command source is the server itself; the single-player host is found by name | `MinecraftServer.java:1713`, `:1848`, `IntegratedServer.java:446` |
 | Level attachments are per dimension; `setData` syncs to that dimension; the first sync is on join, respawn and dimension change | `AttachmentSync.java:151`, `:243`, `AttachmentHolder.java:97`, `PlayerList.java:684` |
 | Vanilla's 1 MiB payload cap applies only to payloads of unknown type; NeoForge splits large ones | `ClientboundCustomPayloadPacket.java:16`, `GenericPacketSplitter.java:44` |
-| Left alone, two copies merge at a grindstone, repair at an anvil and combine in the crafting grid | `GrindstoneMenu.java:146-172`, `AnvilMenu.java:181-201`, `RepairItemRecipe.java:33`, `Item.java:434` |
+| Left alone, two copies repair at an anvil, and combine in the crafting grid and merge at a grindstone unless the item is set not to combine; a grindstone strips a single enchanted copy either way | `AnvilMenu.java:181-201`, `RepairItemRecipe.java:33`, `GrindstoneMenu.java:129`, `:156`, `Item.java:434` |
 | The anvil and grindstone events can be canceled | `AnvilUpdateEvent.java:21`, `GrindstoneEvent.java:79` |
-| A slot can refuse a take only before it happens; a middle click clones what a slot shows for a player with unlimited materials | `Slot.java:128`, `:150`, `:156`, `AbstractContainerMenu.java:511` |
-| An arrow's pickup turns on with a player owner; a deflected arrow drops its item; arrow damage is speed times a base; piercing's bookkeeping is private | `AbstractArrow.java:626`, `:495`, `:422`, `:76` |
+| A slot can refuse a take only before it happens; a middle click clones what a slot shows for a player with unlimited materials, and asks only `safeClone` | `Slot.java:128`, `:150`, `:156`, `AbstractContainerMenu.java:511` |
+| An arrow's pickup turns on with a player owner; a deflected arrow drops its item only while pickup is allowed; an empty pickup item becomes the default; piercing's bookkeeping and setter are private, and the level is set when the arrow is made from a weapon | `AbstractArrow.java:626`, `:499`, `:696`, `:76`, `:682`, `:103` |
+| Arrow damage is the speed, as a 32-bit number, times a base that the enchantments' bonus was added to, rounded up | `AbstractArrow.java:422-430` |
+| A player's hurt check refuses damage from a player who may not harm them, and an arrow whose owner may not; potion effects are given with no such check, and instant ones are credited to the target | `ServerPlayer.java:1036-1040`, `PotionContents.java:163-175` |
+| `mayInteract` asks spawn protection and the world border only; spawn protection exists only on a dedicated server and exempts operators; `mayBuild` is the game mode's answer | `ServerLevel.java:906`, `MinecraftServer.java:1449`, `DedicatedServer.java:537`, `Player.java:1658` |
+| `insertAfter` throws when the entry it should follow is not in the tab | `BuildCreativeModeTabContentsEvent.java:104`, `:197` |
+| A closing menu drops its items instead of returning them when the player is gone or dead | `AbstractContainerMenu.java:618-627` |
+| The Warden's boom hurts only its target | `SonicBoom.java:80` |
 | `openItemGui` sends the stack only when it resolved text | `ServerPlayer.java:1518` |
 | `execute as` keeps a command's origin; functions run as the server with output suppressed | `CommandSourceStack.java:159`, `ServerFunctionManager.java:91` |
 | An item model cannot move or shrink layers it appended | `ItemStackRenderState.java:28`, `:32` |
@@ -1102,13 +1181,29 @@ Checked on 2026-11-22 against the decompiled 26.3 sources. The plans add these t
 | Awarding an advancement from code; the challenge frame | `PlayerAdvancements.java:165`, `AdvancementType.java:17` |
 | Infinity turns on `instabuild`, which is all `hasInfiniteMaterials` reads | the mod's `AbilitySync.java:81`, `Player.java:1360` |
 
-Not yet proven by running the game. Each of these has a test or a playtest item below. The two
-marked *probe* can be proven without eyes on a screen, so the first plan starts by proving them
-on a throwaway branch before its tasks are written (the methodology's shift-left rule):
+**Proven by a probe on 2026-11-23.** Two claims the design leans on could be proven without eyes
+on a screen, so they were, before any plan was written (the methodology's shift-left rule). Five
+throwaway GameTests ran against a bare test item and a bare test slot and all passed. The code
+was not merged; step 1a's plan writes the same tests against the real item and the real menu
+(§13.2).
 
-- *probe:* the anvil, the grindstone and the crafting grid refuse a bare test item set up as
-  §4.4 says (a GameTest);
-- *probe:* a slot that only shows cannot be emptied by any kind of click (a GameTest);
+- **The crafting grid, the anvil and the grindstone refuse an item set up as §4.4 says.** Two
+  worn copies give no crafting result and no anvil result; a rename gives none; a book gives
+  none, even for a creative player; two copies at a grindstone give none; a single enchanted copy
+  at a grindstone, in either slot, gives none. A second test item with nothing closed showed
+  vanilla doing each of those things, so the refusals are the mod's doing.
+- **A slot that only shows gives nothing to any click.** With the three overrides of §2.7,
+  twenty kinds of click were tried by a survival player and a creative player: left and right
+  click with an empty cursor, with another item, with a matching item and with a bundle;
+  shift-click; the number keys onto an empty and a full hotbar slot; the off-hand key; middle
+  click; the drop and drop-all keys; a double click; and the three kinds of drag. The slot's
+  item never moved, changed or multiplied. The same clicks on an ordinary slot each took, copied
+  or changed its item, so every one of them really reaches the code it is meant to test.
+
+Not yet proven by running the game. Each of these has a test or a playtest item below:
+
+- that a LAN guest cannot join under the host's name and so pass for the owner (§8.6; to be
+  tried by hand on a LAN world in step 1d);
 - that the creative screen rebuilds while it is open (playtest);
 - that two parts draw well laid over each other, and that two inventions draw differently in
   neighboring slots (playtest);
@@ -1141,6 +1236,10 @@ on a throwaway branch before its tasks are written (the methodology's shift-left
   second only; an unreadable page still counts.
 - **Result check:** each reason alone, and the order when two apply.
 - **Button ids:** property: decode undoes encode; an unknown action decodes to nothing.
+- **Shot damage (1b):** property: for every damage number from 1 to 2,048, every speed a shot
+  can have (as the 32-bit number vanilla reads) and every bonus from 0 to Sharpness 255's, the
+  base of §5.5 put through vanilla's own sum (add the bonus, multiply by the speed, round up)
+  gives the damage number plus the bonus, rounded up. The test fails with the guard taken out.
 - **Volumes:** 0, 1, 100, 101 and 1,000 pages; the volume names to Ten and past it.
 
 Mutation testing covers the package (`./gradlew pitest`), and `docs/mutation-testing.md` records
@@ -1152,14 +1251,16 @@ Every test uses the in-memory book.
 
 - **The table (1a):** the menu opens from the block and closes when the block is gone or the
   player is out of reach; parts
-  return on close; each reason of §2.6 empties the result; taking charges emeralds, XP and
+  return on close, and drop at the player's feet after a log-out or a death; the preview is not
+  among what comes back; each reason of §2.6 empties the result; taking charges emeralds, XP and
   netherite and returns change; a free inventor (an operator, and a creative player) is charged
   nothing but loses the parts; a survival player with Infinity is charged; a draft changed between
   preview and taking is rechecked; a decoded-wrong button id and an out-of-menu packet change
   nothing; the page is added, the notice is sent and the advancement is awarded; the root
   advancement comes from holding a table.
-- **The result slot and the draft (1a):** the slot gives nothing to a pick-up, a shift-click, a
-  double click or a creative middle click; a failed save charges nothing and leaves the parts;
+- **The result slot and the draft (1a):** the slot gives nothing to any of the twenty kinds of
+  click the probe tried (§12), in survival and in creative, and the same clicks on an ordinary
+  slot do take, so the test cannot pass by clicking wrongly; a failed save charges nothing and leaves the parts;
   the copy goes to the cursor, to the inventory with shift, and to the ground when neither has
   room, as change does; changing the kind resets steps, changing a part keeps them, and an
   untyped durability follows the new start; `<` at 0 and `>` at a ceiling do nothing; a
@@ -1167,8 +1268,8 @@ Every test uses the in-memory book.
   limit stops a paying player and not a free inventor; the result empties when another player
   takes the name while the screen is open; the packet's length limits refuse a longer name.
 - **A copy changes nowhere else (1a):** the enchanting table, `/enchant`, the anvil (a rename, a
-  book, a second copy), the grindstone (one copy, two copies) and the crafting grid (two copies)
-  each leave a copy as it was.
+  book, a second copy), the grindstone (one enchanted copy in either slot, two copies) and the
+  crafting grid (two copies) each leave a copy as it was.
 - **Melee, tool, food (1a):** a melee copy does its damage number; a tool copy mines what its
   power part mines and drops what it should; a food copy feeds its numbers, stays in the hand and
   loses one use per bite; the last use breaks each; an unlimited copy loses none; Sharpness,
@@ -1183,10 +1284,13 @@ Every test uses the in-memory book.
   disk; an unreadable page keeps its name taken; a GameTest server never creates the book file.
 - **Thrown and ranged (1b):** a throw needs 10 ticks; the shot hits for the damage number and
   sticks; only the thrower picks it up; it does not despawn; a copy on its last use is not thrown;
-  Loyalty returns it; a release fires one plain shot that hits for the damage number and
-  vanishes, at any shot speed; Multishot, Piercing, Power, Punch and Flame act, and every
-  remaining row of §5.8 has its test; a plain shot that is deflected or stops drops no item and
-  cannot be picked up; a thrown copy stays its thrower's while they are offline; a thrown shot
+  Loyalty returns it; a release fires one plain shot that hits for exactly the damage number and
+  vanishes, at the slowest, the starting and the fastest shot speed; a plain shot with Sharpness
+  hits for the damage number plus Sharpness's bonus at each of those speeds; a shot is never a
+  critical arrow; Multishot, Piercing, Power, Punch and Flame act, and every
+  remaining row of §5.8 has its test; Piercing adds nothing to a thrown shot; a plain shot that
+  is deflected or stops drops no item and cannot be picked up, and a shot in flight saves and
+  loads without a logged problem; a thrown copy stays its thrower's while they are offline; a thrown shot
   from a player with unlimited materials despawns and the copy stays in hand; the last use of a
   ranged copy fires and then breaks it; the special ammo items are refused as ammo until 1c.
 - **Special ammo (1c):** one test per ammo for its effect on an entity and on a block; TNT with
@@ -1195,12 +1299,18 @@ Every test uses the in-memory book.
   switched-off ammo flying as plain ammo; TNT breaking nothing and a spawn egg spawning nothing
   under spawn protection; TNT doing nothing with `tnt_explodes` off and never passing
   `maxExplosionPower`; a denied egg flying as plain ammo; the boom's push, and Multishot adding
-  nothing to it; Piercing adding nothing to a special shot; a fang for a target in the air; a
-  special shot whose shooter has left.
+  nothing to it; Piercing adding nothing to a special shot; a fang for a target one block up and
+  none for a target four blocks up; a special shot whose shooter has left; with `pvp` off, a
+  Harming shot and a Wither-rose shot doing nothing to a player while a Healing shot still heals;
+  a Harming kill credited to the shooter; TNT breaking nothing, water not placed and an egg
+  spawning nothing for a shooter in adventure mode.
 - **The Book and commands (1d):** using the Book puts the right pages on the stack for volumes 1
   and 2; sneaking turns the volume and wraps; `give` hands out a copy equal to the table's;
   `remove` is refused for an operator who is not the owner, asks the console for `confirm`, and
-  with `confirm` removes the page and frees the name; the custom click handler refuses a player
+  with `confirm` removes the page and frees the name; a `bookOwner` who is not an operator can
+  run `remove` and `remove-by` and cannot run `give`; a player who is neither is not offered
+  them (the single-player host with cheats off cannot be made in a GameTest, so that case is on
+  the playtest list); the custom click handler refuses a player
   who is not the owner, and removes nothing when the page's id is gone; `remove-by` removes one
   inventor's pages and no others; `/execute as <owner>`, a function and a command block are all
   refused; the pages are on the stack before the open packet is sent and off it a second later;
@@ -1238,12 +1348,18 @@ New section "Inventing Table (part 1)" in `docs/playtest-checklist.md`:
   read well and stay readable for longer than a second; the volume name changes; the pop-up
   reads well and its Yes removes the page.
 - The challenge toast shows on the first invention.
+- In a single-player world with cheats off, `/inventions remove` is offered and works for the
+  host; a LAN guest is not offered it, and cannot join under the host's name.
 
 ## 14. Docs to update
 
 `README.md` (the Inventing Table, in plain words); `CLAUDE.md` (the packet rule, the pure core
 list); `docs/api-notes.md` (§12); `docs/playtest-checklist.md` (§13.4);
-`docs/mutation-testing.md`. A kids' guide like Evoking's can follow once part 1 is playable.
+`docs/mutation-testing.md`; in step 1c, the Evoking functional spec (a paragraph for a fang
+raised by a shot, §6.4) and the `Functional spec §…` comment on the new `Fangs` method. The
+kids' guide, [`inventing-table-kids-guide.md`](inventing-table-kids-guide.md), is the short, easy
+version of this spec; it changes whenever this spec changes what a player sees, and drops its
+"not in the game yet" line when part 1 is playable.
 
 ## 15. Not built in part 1
 
@@ -1277,7 +1393,13 @@ be changed in review.
 | A shift-click moves ten levels | Added | Level 255 would otherwise be 255 clicks. |
 | Wither rose | Wither I for 10 seconds | Minecraft has no wither potion. Touching the flower gives 2 seconds; 10 makes a shot worth firing. |
 | Potions | Every item with potion contents, on a direct hit only | "Gives the bottle's effects to whatever it hits" was approved; a splash radius was not asked for. |
-| The boom hits everything on its line but the shooter | Allies included | It is the Warden's attack, and it cannot tell friends apart. |
+| The boom hits everything on its line but the shooter | Allies included | The Warden's boom hurts one target; a shot has none to choose, so the line hurts every living thing on it and cannot tell friends apart. |
+| An enchantment's bonus on a shot | The same as in the hand, whatever the speed | Vanilla multiplies an arrow's whole damage, bonus included, by its speed. Left alone, Sharpness V on the fastest shot would add 30, not 3, and the shot speed number would quietly be a damage number too. The alternative is to accept vanilla's way, as Power on a bow works. |
+| A shot is never a critical arrow | Added | A critical arrow adds a random amount, and "the damage number" would stop being true. |
+| With `pvp` off, a potion or Wither-rose shot | Leaves out the harmful effects, still gives the helpful ones | Evoking's rule is that nothing of yours hurts a player you may not hurt. Liam asked for healing and regeneration shots, and those should still reach a friend. |
+| "Could build there" also asks the game mode | Added | Spawn protection exists only on a dedicated server. Without the game-mode test, an adventure-mode player on a map could blast and flood what vanilla forbids them to touch. |
+| The owner can remove without being an operator | `remove` and `remove-by` are shown to operators and to the owner | A single-player host with cheats off is the owner and not an operator; hidden commands would have locked them out. |
+| A remote console (RCON) | Not the owner | Only the real console is; `bookOwner` covers anyone else. |
 | Fangs have no damage number | Always 6 | Vanilla fixes a fang's damage. |
 | Water needs `mayInteract` | Added | Spawn protection should hold. |
 | A switched-off special ammo | Plain ammo | Simpler than refusing the invention, and existing copies keep working. |
@@ -1298,8 +1420,8 @@ be changed in review.
 | `remove-by` | Added | Cleaning up after one player should be one command. |
 | Boss spawn eggs | Denied by default | Otherwise a bow could fire Withers. The config can allow them. |
 | The strongest explosion | 16 by default | Four times a block of TNT. Larger blasts stall a server. |
-| TNT, eggs and water ask "could build there" | Added | Spawn protection should hold for all three. |
-| A copy is refused by the anvil, the grindstone and the crafting grid | Added | Vanilla would merge two copies and so give durability away. It also means a copy cannot be renamed. |
+| TNT, eggs and water ask "could build there" | Added | Spawn protection and the game mode should hold for all three. |
+| A copy is refused by the anvil, the grindstone and the crafting grid | Added | Vanilla would merge two copies and so give durability away, and a grindstone would take a copy's enchantments off and pay their XP back. It also means a copy cannot be renamed. |
 | The result slot only shows | A button does the taking | A vanilla slot cannot refuse a take after the fact, and creative players can clone what one shows. |
 | A potion part | The named potion only | A made-up effect list has no size limit. |
 | Pages have ids | A random UUID each | A name can be freed and taken again; an id cannot. Part 2's recipes will want it too. |
