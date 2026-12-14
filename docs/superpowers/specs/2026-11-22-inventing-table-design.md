@@ -1,7 +1,7 @@
 # Spellcraft: the Inventing Table, part 1: inventing items (design)
 
 **Date:** 2026-11-22
-**Status:** draft; awaiting review of the written spec
+**Status:** approved
 **Target:** Minecraft Java 26.3, NeoForge 26.3.0.23-beta, Java 25, ModDevGradle
 **Idea by:** Liam (the idea as first written is in the appendix). Brainstormed 2026-11-22; §16 lists
 the decisions nobody stated.
