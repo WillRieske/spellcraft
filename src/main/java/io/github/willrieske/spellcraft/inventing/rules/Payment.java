@@ -27,8 +27,14 @@ public final class Payment {
     /**
      * The way to pay {@code owed} from {@code loose} loose items and {@code blocks} blocks, or nothing when they are
      * not worth enough.
+     *
+     * @throws IllegalArgumentException if {@code owed}, {@code loose} or {@code blocks} is negative
      */
     public static Optional<Take> plan(long owed, long loose, long blocks) {
+        if (owed < 0 || loose < 0 || blocks < 0) {
+            throw new IllegalArgumentException(
+                    "owed, loose and blocks must not be negative: " + owed + ", " + loose + ", " + blocks);
+        }
         long looseTaken = Math.min(loose, owed);
         long rest = owed - looseTaken;
         if (rest > Long.MAX_VALUE - BLOCK) {

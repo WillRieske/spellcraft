@@ -87,6 +87,27 @@ class NameRuleTest {
         }
     }
 
+    /** Tests for the length unit of {@link NameRule#check(String)}. */
+    @Nested
+    class Length {
+        /**
+         * When a name is 16 emoji (two UTF-16 units each), check should allow it, and 17 should be refused: length
+         * is counted in UTF-16 units, not in characters.
+         *
+         * <p>Method under test: {@link NameRule#check(String)}
+         */
+        @Test
+        void countsUtf16Units() {
+            // Arrange
+            String sixteen = "\uD83D\uDE00".repeat(16);
+            String seventeen = "\uD83D\uDE00".repeat(17);
+
+            // Act & Assert
+            assertThat(NameRule.check(sixteen)).isEqualTo(NameRule.Verdict.OK);
+            assertThat(NameRule.check(seventeen)).isEqualTo(NameRule.Verdict.NOT_ALLOWED);
+        }
+    }
+
     /** Tests for {@link NameRule#clean(String)}. */
     @Nested
     class Clean {

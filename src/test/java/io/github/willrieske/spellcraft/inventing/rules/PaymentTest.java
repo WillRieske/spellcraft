@@ -1,15 +1,29 @@
 package io.github.willrieske.spellcraft.inventing.rules;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** Unit tests for {@link Payment}. Inventing spec §7.4. */
 class PaymentTest {
     /** Tests for {@link Payment#plan(long, long, long)}. */
     @Nested
     class Plan {
+        /**
+         * When owed, loose or blocks is negative, plan should throw instead of planning a payment.
+         *
+         * <p>Method under test: {@link Payment#plan(long, long, long)}
+         */
+        @ParameterizedTest(name = "[{index}] owed {0}, loose {1}, blocks {2}")
+        @CsvSource({"-1, 5, 5", "5, -1, 5", "5, 5, -1"})
+        void refusesANegativeArgument(long owed, long loose, long blocks) {
+            assertThatThrownBy(() -> Payment.plan(owed, loose, blocks)).isInstanceOf(IllegalArgumentException.class);
+        }
+
         /**
          * When loose items cover what is owed, plan should take only loose items.
          *

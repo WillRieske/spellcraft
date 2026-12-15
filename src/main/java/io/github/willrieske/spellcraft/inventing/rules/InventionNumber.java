@@ -55,8 +55,13 @@ public enum InventionNumber {
     /**
      * The value after {@code steps} steps from {@code start}: {@code start + steps * max(start / 4, smallestStep)},
      * stopped at the ceiling. A start already at or past the ceiling stays as it is.
+     *
+     * @throws IllegalArgumentException if {@code steps} is negative
      */
     public double value(double start, int steps) {
+        if (steps < 0) {
+            throw new IllegalArgumentException("steps must not be negative: " + steps);
+        }
         if (start >= ceiling) {
             return start;
         }

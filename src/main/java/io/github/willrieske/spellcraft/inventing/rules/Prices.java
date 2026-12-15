@@ -19,14 +19,31 @@ public final class Prices {
     /** Not instantiable: every member is static. */
     private Prices() {}
 
-    /** Emeralds for all of a number's {@code steps} steps: two to the steps, less one. */
+    /**
+     * Emeralds for all of a number's {@code steps} steps: two to the steps, less one.
+     *
+     * @throws IllegalArgumentException if {@code steps} is negative
+     */
     public static long emeralds(int steps) {
+        requireNotNegative(steps);
         return steps >= STEPS_THAT_OVERFLOW ? Long.MAX_VALUE : (1L << steps) - 1;
     }
 
-    /** Emeralds for the one step after {@code steps}: 1, 2, 4, 8. */
+    /**
+     * Emeralds for the one step after {@code steps}: 1, 2, 4, 8.
+     *
+     * @throws IllegalArgumentException if {@code steps} is negative
+     */
     public static long nextStep(int steps) {
+        requireNotNegative(steps);
         return steps >= STEPS_THAT_OVERFLOW ? Long.MAX_VALUE : 1L << steps;
+    }
+
+    /** Fails closed on a negative step count, which would wrap a shift into a small or negative price. */
+    private static void requireNotNegative(int steps) {
+        if (steps < 0) {
+            throw new IllegalArgumentException("steps must not be negative: " + steps);
+        }
     }
 
     /** The sum of two prices, stopped at the largest value. */

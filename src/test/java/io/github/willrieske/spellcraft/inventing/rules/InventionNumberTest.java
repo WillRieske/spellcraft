@@ -1,6 +1,7 @@
 package io.github.willrieske.spellcraft.inventing.rules;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.data.Offset.offset;
 
 import org.junit.jupiter.api.Nested;
@@ -64,6 +65,16 @@ class InventionNumberTest {
         @CsvSource({"SHOT_SPEED, 12, 3, 12", "SHOT_SPEED, 10, 3, 10"})
         void leavesAStartPastTheCeilingAlone(InventionNumber number, double start, int steps, double expected) {
             assertThat(number.value(start, steps)).isEqualTo(expected);
+        }
+
+        /**
+         * When the step count is negative, value should throw instead of going below the start.
+         *
+         * <p>Method under test: {@link InventionNumber#value(double, int)}
+         */
+        @Test
+        void refusesANegativeStepCount() {
+            assertThatThrownBy(() -> InventionNumber.DAMAGE.value(8, -1)).isInstanceOf(IllegalArgumentException.class);
         }
     }
 

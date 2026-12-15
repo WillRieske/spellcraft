@@ -1,6 +1,7 @@
 package io.github.willrieske.spellcraft.inventing.rules;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,30 @@ class PricesTest {
         })
         void isTwoToTheStepsLessOne(int steps, long expected) {
             assertThat(Prices.emeralds(steps)).isEqualTo(expected);
+        }
+    }
+
+    /** Tests for {@link Prices#emeralds(int)} and {@link Prices#nextStep(int)} on a negative count. */
+    @Nested
+    class NegativeSteps {
+        /**
+         * When the step count is negative, emeralds should throw instead of giving a small or negative price.
+         *
+         * <p>Method under test: {@link Prices#emeralds(int)}
+         */
+        @Test
+        void emeraldsRefusesANegativeCount() {
+            assertThatThrownBy(() -> Prices.emeralds(-1)).isInstanceOf(IllegalArgumentException.class);
+        }
+
+        /**
+         * When the step count is negative, nextStep should throw instead of wrapping its shift.
+         *
+         * <p>Method under test: {@link Prices#nextStep(int)}
+         */
+        @Test
+        void nextStepRefusesANegativeCount() {
+            assertThatThrownBy(() -> Prices.nextStep(-1)).isInstanceOf(IllegalArgumentException.class);
         }
     }
 
