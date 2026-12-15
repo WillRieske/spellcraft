@@ -67,6 +67,8 @@ neoForge {
             sourceSet(sourceSets.main)
         }
     }
+
+    addModdingDependenciesTo(sourceSets.test)
 }
 
 // A full GameTest run takes about 3 minutes. A test whose structure chunks never start ticking never starts and
@@ -89,7 +91,10 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation 'net.jqwik:jqwik:1.10.1'
-    testImplementation 'com.tngtech.archunit:archunit:1.5.1'
+    // ArchUnit asks for slf4j-api 2.0.19, but Minecraft's libraries on the test classpath pin it strictly to 2.0.17.
+    testImplementation('com.tngtech.archunit:archunit:1.5.1') {
+        exclude group: 'org.slf4j', module: 'slf4j-api'
+    }
     testImplementation 'org.assertj:assertj-core:3.27.7'
 }
 
