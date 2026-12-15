@@ -100,7 +100,7 @@ class PaymentTest {
             // Act
             var plan = Payment.plan(owed, 0, Long.MAX_VALUE);
 
-            // Assert
+            // Assert (the block count is (Long.MAX_VALUE - 1) / 9)
             assertThat(plan).contains(new Payment.Take(0, 1024819115206086200L, 2));
         }
     }

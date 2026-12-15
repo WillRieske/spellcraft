@@ -331,15 +331,14 @@ Step 1a: the table, melee, tool and food.
 - [ ] The anvil, the grindstone and the crafting grid offer nothing for a copy.
 - [ ] `spellcraft/book-of-inventions.json` appears in the game folder after the first invention, and a second world
       on the same computer refuses the first world's names.
-- [ ] In a single-player world with cheats off, `/inventions remove <name> confirm` is offered and works for the
-      host; a LAN guest is not offered it, and cannot join under the host's name.
+- [ ] As the single-player host, once with cheats on and once with cheats off, `/inventions remove <name> confirm` is
+      offered and works; a second player on LAN, even an operator, is refused and is not offered it in tab completion,
+      and cannot join under the host's name. (No GameTest server has a host.)
 - [ ] From the dedicated server console, `inventions remove "<name>" confirm` removes the page and operators are told.
 - [ ] As the single-player host, run a datapack function (or `/function`) containing `inventions remove <name> confirm`:
       it must be refused.
 - [ ] After a crash or a restored backup that loses a copy, setting the same draft under the same name reads "You
       invented this. Taking it makes another copy." and works.
-- [ ] As the single-player host, once with cheats on and once with cheats off, `/inventions remove <name> confirm` works;
-      a second player on LAN, even an operator, is refused. (No GameTest server has a host.)
 - [ ] Shift-click a sword first and a stick second into the table: they go to the shape and power slots in that order
       (the menu routes by order, not by kind). Check that this reads sensibly, and that the reason line says what is
       wrong when the order is the wrong way round.

@@ -1436,12 +1436,12 @@ re-read on 2026-12-15. Where the plan's snippets disagreed with these, the sourc
 - **GUI names.** Drawing is `GuiGraphicsExtractor` (`extractBackground(graphics, mouseX, mouseY, a)`, `extractLabels(graphics, mouseX,
   mouseY)`, `text(...)`, `fill(...)`); there is no `GuiGraphics`, `renderBg` or `drawString`. Click and key handlers take
   `MouseButtonEvent` and `KeyEvent` (`InventingScreen.mouseClicked(MouseButtonEvent, boolean)`, `keyPressed(KeyEvent)`). `AnvilScreen.keyPressed`
-  (`AnvilScreen.java:71-78`) closes on `event.isEscape()`, and otherwise returns `true` when the text field handled the key or
+  (`client/gui/screens/inventory/AnvilScreen.java:71-79`) closes on `event.isEscape()`, and otherwise returns `true` when the text field handled the key or
   `canConsumeInput()` (so typing `E` in the field does not close the screen); only then does it fall to `super`. `InventingScreen`
   copies that shape.
 - **The left mouse button is `1`.** `InputConstants.MOUSE_BUTTON_LEFT = 1` (`com/mojang/blaze3d/platform/InputConstants.java:148`). A test for `0`
   never matches a left click; use the constant, never a literal. Left and right drag types in `AbstractContainerScreen` agree with it
-  (`:351-353`, `:417`).
+  (`:350-353`, `:417`).
 - **Escape is key code 41.** `KeyEvent.isEscape()` is a default method of `InputWithModifiers` (`client/input/InputWithModifiers.java:29-31`) that
   tests `input() == 41`, not GLFW's 256. Always call the method.
 - **`imageWidth` and `imageHeight` are `final`.** The 5-argument constructor `(menu, inventory, title, imageWidth, imageHeight)` sets them
@@ -1450,7 +1450,7 @@ re-read on 2026-12-15. Where the plan's snippets disagreed with these, the sourc
   `isInGameUi()` (`Screen.java:393-395`).
 - **`Screen.resize` rebuilds the widgets through `init()`** (`Screen.java:358-366`, `:450-458`), so typed text must be kept by the screen
   (`InventingScreen` keeps `nameText` and `durabilityText` and restores them in `init`). No `resize` override is needed
-  (`AnvilScreen.java:60-64` has one only because `ItemCombinerScreen` builds its widgets in `subInit`).
+  (`AnvilScreen.java:64-69` has one only because `ItemCombinerScreen` builds its widgets in `subInit`).
 - **A show-only slot needs all three overrides.** Every take asks `Slot.mayPickup` first (`Slot.java:89`, `:129`), but a creative player's
   middle-click clone asks only `safeClone` (`AbstractContainerMenu.java:511-514`; `Slot.safeClone` `Slot.java:156` copies the item at its full stack
   size). `ShowOnlySlot` overrides `mayPickup`, `mayPlace` (`Slot.java:44`) and `safeClone` (returns `ItemStack.EMPTY`). The probe (2026-11-23,
@@ -1495,7 +1495,7 @@ re-read on 2026-12-15. Where the plan's snippets disagreed with these, the sourc
   nothing in 26.3, but it is kept for the day it does. `InventionItemModel.update` reads the description for every drawn item every frame: a playtest
   item watches the frame rate.
 - **JOML needs `-Xlint:all,-classfile`.** `InventionItemModel.bake` must name `org.joml.Matrix4fc` (`ItemModel.Unbaked.bake` signature,
-  `ItemModel.java:59-60`), and JOML's class files are an old version, so javac's classfile lint warns and `-Werror` fails the build. The warning cannot be
+  `ItemModel.java:62`), and JOML's class files are an old version, so javac's classfile lint warns and `-Werror` fails the build. The warning cannot be
   suppressed by annotation; `build.gradle:137` passes `-Xlint:all,-classfile`, and `CLAUDE.md` says why. This is the first use of JOML in the mod.
 - **Smaller facts from the reviews.** Every item stack has an empty `ATTRIBUTE_MODIFIERS` component by default, so a test asserts the list is empty,
   never that the component is absent. Entity types are `EntityTypes.ZOMBIE` (class `EntityTypes`), not `EntityType.ZOMBIE`. Error Prone's `EnumOrdinal`
