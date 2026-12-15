@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -27,6 +28,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 import org.slf4j.Logger;
 
 /**
@@ -35,8 +37,12 @@ import org.slf4j.Logger;
  * <p>Every change is made under an exclusive operating-system lock on a lock file beside the book: the store reads
  * the file fresh, checks the change against what it just read, writes the result to a temporary file and renames
  * that over the book. So two games on one folder cannot erase each other's pages or both take a name, and a crash
- * cannot leave half a book. A file that cannot be opened for a moment is not a broken book: only content that does
- * not parse is set aside.
+ * cannot leave half a book. A file that cannot be opened or read for a moment is not a broken book: only content
+ * that cannot be understood is set aside, whether it is not UTF-8 text, not JSON, or not shaped like a book.
+ *
+ * <p>Pages are written back as they were read: a page-level member this build does not know stays on its page (see
+ * {@link StoredPage#extra()}). A page whose cover (id, name, inventor name or inventor id) cannot be read makes the
+ * whole file "not a book", and it is set aside whole; the store never keeps a book with a hole in it.
  *
  * <p>Inventing spec §8.1.
  */
@@ -58,6 +64,9 @@ public final class FileBookStore implements BookStore {
 
     /** After a busy read, how long reads give the last book without trying the file again. */
     private static final long BUSY_BACKOFF_NANOS = 1_000_000_000L;
+
+    /** The page members this build reads; any other member of a page is kept in {@link StoredPage#extra()}. */
+    private static final Set<String> KNOWN_MEMBERS = Set.of("id", "name", "inventor_name", "inventor_id", "body");
 
     /** Nulls are kept, so a page this world cannot understand is written back as it was read. */
     private static final Gson GSON = new GsonBuilder()
@@ -124,8 +133,17 @@ public final class FileBookStore implements BookStore {
     /** Whether the last read could not open the file. */
     private boolean busy;
 
-    /** When the last busy read gave up, in {@link System#nanoTime()}. */
+    /** When the last busy read gave up, in nanoseconds on {@link #clock}. */
     private long busyAtNanos;
+
+    /** The time source for the back-off, in nanoseconds. Tests pass one they can move. */
+    private final LongSupplier clock;
+
+    /** The file stamp whose "not a book" warning was already logged, so one broken file is logged once. */
+    private Stamp warnedFor = Stamp.MISSING;
+
+    /** The file stamp whose "could not be set aside" error was already logged. */
+    private Stamp setAsideFailedFor = Stamp.MISSING;
 
     /** A store on {@code file}, which need not exist yet. */
     public FileBookStore(Path file) {
@@ -134,6 +152,12 @@ public final class FileBookStore implements BookStore {
 
     /** A store on {@code file} that reads through {@code reader}. */
     public FileBookStore(Path file, TextReader reader) {
+        this(file, reader, System::nanoTime);
+    }
+
+    /** A store on {@code file} that reads through {@code reader} and times its back-off on {@code clock}. */
+    FileBookStore(Path file, TextReader reader, LongSupplier clock) {
+        this.clock = clock;
         this.file = file.toAbsolutePath().normalize();
         this.lockFile = this.file.resolveSibling(this.file.getFileName() + ".lock");
         this.reader = reader;
@@ -147,7 +171,7 @@ public final class FileBookStore implements BookStore {
     @Override
     public Snapshot read() {
         synchronized (monitor) {
-            if (busy && System.nanoTime() - busyAtNanos < BUSY_BACKOFF_NANOS) {
+            if (busy && clock.getAsLong() - busyAtNanos < BUSY_BACKOFF_NANOS) {
                 return new Snapshot(pages, state);
             }
             if (!everRead || changedOnDisk()) {
@@ -274,6 +298,11 @@ public final class FileBookStore implements BookStore {
         for (int attempt = 0; attempt < TRIES && text == null; attempt++) {
             try {
                 text = reader.read(file);
+            } catch (CharacterCodingException e) {
+                // The bytes were read but are not UTF-8 text: unreadable content, not a busy file (Inventing spec
+                // §8.1).
+                logNotABook(logBroken, before, e);
+                return Loaded.BROKEN;
             } catch (IOException e) {
                 if (attempt < TRIES - 1) {
                     pause();
@@ -284,7 +313,7 @@ public final class FileBookStore implements BookStore {
             LOGGER.warn("The book of inventions could not be opened; keeping the last one read: {}", file);
             state = Outcome.NOT_READ;
             busy = true;
-            busyAtNanos = System.nanoTime();
+            busyAtNanos = clock.getAsLong();
             return Loaded.BUSY;
         }
         try {
@@ -298,13 +327,18 @@ public final class FileBookStore implements BookStore {
             List<StoredPage> read = new ArrayList<>();
             for (JsonElement element : root.getAsJsonArray("pages")) {
                 JsonObject page = element.getAsJsonObject();
+                JsonObject extra = new JsonObject();
+                page.entrySet().stream()
+                        .filter(member -> !KNOWN_MEMBERS.contains(member.getKey()))
+                        .forEach(member -> extra.add(member.getKey(), member.getValue()));
                 read.add(new StoredPage(
                         new PageCover(
                                 UUID.fromString(page.get("id").getAsString()),
                                 page.get("name").getAsString(),
                                 page.get("inventor_name").getAsString(),
                                 UUID.fromString(page.get("inventor_id").getAsString())),
-                        page.get("body").getAsJsonObject()));
+                        page.get("body").getAsJsonObject(),
+                        extra));
             }
             pages = List.copyOf(read);
             state = Outcome.DONE;
@@ -312,10 +346,16 @@ public final class FileBookStore implements BookStore {
             return Loaded.OK;
         } catch (RuntimeException e) {
             // Gson reports every malformed shape with an unchecked exception of one kind or another.
-            if (logBroken) {
-                LOGGER.warn("The book of inventions is not a book: {}", file, e);
-            }
+            logNotABook(logBroken, before, e);
             return Loaded.BROKEN;
+        }
+    }
+
+    /** Logs that the file is not a book, once for each state of the file, and only if {@code logBroken}. */
+    private void logNotABook(boolean logBroken, Stamp stamp, Exception cause) {
+        if (logBroken && !stamp.equals(warnedFor)) {
+            warnedFor = stamp;
+            LOGGER.warn("The book of inventions is not a book: {}", file, cause);
         }
     }
 
@@ -332,11 +372,15 @@ public final class FileBookStore implements BookStore {
                 }
             }
         } catch (IOException e) {
-            LOGGER.error("The broken book of inventions could not be set aside: {}", file, e);
+            Stamp now = stamp();
+            if (!now.equals(setAsideFailedFor)) {
+                setAsideFailedFor = now;
+                LOGGER.error("The broken book of inventions could not be set aside: {}", file, e);
+            }
             // keep the last good book and back off, as for a file that cannot be opened (Inventing spec §8.1)
             state = Outcome.NOT_READ;
             busy = true;
-            busyAtNanos = System.nanoTime();
+            busyAtNanos = clock.getAsLong();
         }
     }
 
@@ -362,6 +406,7 @@ public final class FileBookStore implements BookStore {
             json.addProperty("inventor_name", page.cover().inventorName());
             json.addProperty("inventor_id", page.cover().inventorId().toString());
             json.add("body", page.body());
+            page.extra().entrySet().forEach(member -> json.add(member.getKey(), member.getValue()));
             array.add(json);
         }
         root.add("pages", array);
@@ -375,7 +420,17 @@ public final class FileBookStore implements BookStore {
             // The data must be on disk before the rename, or a power cut could leave the new name with an empty file.
             out.force(true);
         }
-        move(temporary, file);
+        try {
+            move(temporary, file);
+        } catch (IOException e) {
+            // The rename never happened, so the temporary file is garbage; do not leave it beside the book.
+            try {
+                Files.deleteIfExists(temporary);
+            } catch (IOException cleanup) {
+                e.addSuppressed(cleanup);
+            }
+            throw e;
+        }
     }
 
     /** Renames {@code from} over {@code to}, trying again while another program holds either. */

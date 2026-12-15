@@ -15,6 +15,10 @@ import net.minecraft.world.item.ItemStack;
  *
  * <p>Inventing spec §4.1.
  *
+ * <p>Format policy: the codec reads the current field shapes and never fails on an unknown id (an item or potion id is
+ * only a name, never looked up). A later format may add optional fields, but must not change the shape of an
+ * existing field: a description that fails to decode is dropped from the stack on load.
+ *
  * @param body what the invention is
  * @param name its name, as typed
  * @param inventorName the inventor's name when it was invented

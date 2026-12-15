@@ -4,6 +4,8 @@ import static io.github.willrieske.spellcraft.inventing.MemoryBookStoreTest.LIAM
 import static io.github.willrieske.spellcraft.inventing.MemoryBookStoreTest.page;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -13,6 +15,7 @@ import java.nio.file.attribute.FileTime;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -21,7 +24,12 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Unit tests for {@link FileBookStore}, against a temporary folder. Inventing spec §8.1, §13.2. */
+/**
+ * Unit tests for {@link FileBookStore}, against a temporary folder. Inventing spec §8.1, §13.2.
+ *
+ * <p>No test here exercises the operating-system lock between two processes: the stores in these tests share one
+ * JVM, so they share a monitor. That check is on the playtest list.
+ */
 class FileBookStoreTest {
     /** A second sample inventor. */
     private static final UUID WILL = new UUID(0, 2);
@@ -185,6 +193,28 @@ class FileBookStoreTest {
         }
 
         /**
+         * When the file's bytes are not valid UTF-8, read should treat it as a broken book, not a busy one: set it
+         * aside under a broken name and start empty.
+         *
+         * <p>Method under test: {@link FileBookStore#read()}
+         */
+        @Test
+        void setsAsideAFileThatIsNotUtf8() throws IOException {
+            // Arrange
+            Files.createDirectories(file.getParent());
+            Files.write(file, new byte[] {'{', (byte) 0xC3, (byte) 0x28, (byte) 0xFF, '}'});
+
+            // Act
+            BookStore.Snapshot snapshot = new FileBookStore(file).read();
+
+            // Assert
+            assertThat(snapshot.pages()).isEmpty();
+            assertThat(snapshot.state()).isEqualTo(BookStore.Outcome.DONE);
+            assertThat(file).doesNotExist();
+            assertThat(files()).anyMatch(f -> f.getFileName().toString().startsWith("book-of-inventions.broken-"));
+        }
+
+        /**
          * When the file is not a book and cannot be renamed, read should keep the book it last read, say it could
          * not read, and not look at the file again inside the back-off.
          *
@@ -217,6 +247,55 @@ class FileBookStoreTest {
                 assertThat(snapshot.state()).isEqualTo(BookStore.Outcome.NOT_READ);
                 assertThat(snapshot.pages()).extracting(p -> p.cover().name()).containsExactly("Sunblade");
                 assertThat(reads[0]).isEqualTo(readsByFirstRead);
+                assertThat(files()).noneMatch(f -> f.getFileName().toString().contains("broken-"));
+            }
+        }
+
+        /**
+         * When a broken file cannot be renamed, two reads past the back-off should each look at the file again and
+         * keep saying the book could not be read, and set nothing aside.
+         *
+         * <p>The log-once rule (the "not a book" warning and the "could not be set aside" error are written once
+         * for each state of the file) is not asserted: the log cannot be read here. It rests on the stamp the store
+         * remembers (the {@code warnedFor} and {@code setAsideFailedFor} fields), so this test checks the path.
+         *
+         * <p>The rename is made to fail by holding the file open with a legacy {@link FileInputStream}.
+         *
+         * <p>Method under test: {@link FileBookStore#read()}
+         */
+        @Test
+        @EnabledOnOs(OS.WINDOWS)
+        void staysBackedOffAcrossReadsWhenABrokenFileCannotBeSetAside() throws IOException {
+            // Arrange
+            new FileBookStore(file).add(page(1, "Sunblade", LIAM), 1000, 50, false);
+            AtomicLong now = new AtomicLong(1_000_000_000_000L);
+            int[] reads = {0};
+            FileBookStore store = new FileBookStore(
+                    file,
+                    path -> {
+                        reads[0]++;
+                        return Files.readString(path, StandardCharsets.UTF_8);
+                    },
+                    now::get);
+            store.read();
+            Files.writeString(file, "{ broken", StandardCharsets.UTF_8);
+
+            try (FileInputStream holder = new FileInputStream(file.toFile())) {
+                // Act
+                store.read();
+                int afterFirst = reads[0];
+                now.addAndGet(2_000_000_000L);
+                store.read();
+                int afterSecond = reads[0];
+                now.addAndGet(2_000_000_000L);
+                BookStore.Snapshot snapshot = store.read();
+
+                // Assert
+                assertThat(holder).isNotNull();
+                assertThat(afterSecond).isGreaterThan(afterFirst);
+                assertThat(reads[0]).isGreaterThan(afterSecond);
+                assertThat(snapshot.state()).isEqualTo(BookStore.Outcome.NOT_READ);
+                assertThat(snapshot.pages()).extracting(p -> p.cover().name()).containsExactly("Sunblade");
                 assertThat(files()).noneMatch(f -> f.getFileName().toString().contains("broken-"));
             }
         }
@@ -355,6 +434,32 @@ class FileBookStoreTest {
         }
 
         /**
+         * When the rename keeps failing because another program holds the book, add should say the book was not
+         * saved and leave no temporary file beside it.
+         *
+         * <p>The book is held with a legacy {@link FileInputStream}, which blocks a rename on Windows.
+         *
+         * <p>Method under test: {@link FileBookStore#add}
+         */
+        @Test
+        @EnabledOnOs(OS.WINDOWS)
+        void leavesNoTemporaryFileWhenTheRenameFails() throws IOException {
+            // Arrange
+            FileBookStore store = new FileBookStore(file);
+            store.add(page(1, "Sunblade", LIAM), 1000, 50, false);
+
+            try (FileInputStream holder = new FileInputStream(file.toFile())) {
+                // Act
+                BookStore.Outcome outcome = store.add(page(2, "Pie", WILL), 1000, 50, false);
+
+                // Assert
+                assertThat(holder).isNotNull();
+                assertThat(outcome).isEqualTo(BookStore.Outcome.NOT_SAVED);
+                assertThat(files()).noneMatch(f -> f.getFileName().toString().endsWith(".tmp"));
+            }
+        }
+
+        /**
          * When the folder cannot be written, add should say the book was not saved and keep the book as it was.
          *
          * <p>Method under test: {@link FileBookStore#add}
@@ -409,6 +514,36 @@ class FileBookStoreTest {
             assertThat(sameName).isEqualTo(BookStore.Outcome.NAME_TAKEN);
             assertThat(store.remove(Set.of(before.cover().id()))).isEqualTo(BookStore.Outcome.DONE);
             assertThat(names(store)).containsExactly("Pie");
+        }
+    }
+
+    /** Tests for the UnknownPageMembers behavior of {@link FileBookStore}. */
+    @Nested
+    class UnknownPageMembers {
+        /**
+         * When a page carries a member this build does not know beside its body, adding another page should write
+         * the first page back with its compact JSON text unchanged.
+         *
+         * <p>Method under test: {@link FileBookStore#add}
+         */
+        @Test
+        void keepsAPageLevelMemberItDoesNotKnow() throws IOException {
+            // Arrange
+            Files.createDirectories(file.getParent());
+            String page = "{\"id\":\"00000000-0000-0001-0000-000000000009\",\"name\":\"Moonhat\","
+                    + "\"inventor_name\":\"Ada\",\"inventor_id\":\"00000000-0000-0000-0000-000000000007\","
+                    + "\"body\":{\"format\":1},\"mood\":{\"glow\":[1,2],\"on\":true}}";
+            Files.writeString(file, "{\"format\":1,\"pages\":[" + page + "]}", StandardCharsets.UTF_8);
+            FileBookStore store = new FileBookStore(file);
+
+            // Act
+            store.add(page(1, "Sunblade", LIAM), 1000, 50, false);
+
+            // Assert
+            JsonObject written = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8))
+                    .getAsJsonObject();
+            assertThat(written.getAsJsonArray("pages")).hasSize(2);
+            assertThat(written.getAsJsonArray("pages").get(0).toString()).isEqualTo(page);
         }
     }
 

@@ -16,6 +16,10 @@ import net.minecraft.resources.Identifier;
  *
  * <p>Inventing spec §4.1, §8.1.
  *
+ * <p>Format policy: the codec reads the current field shapes and never fails on an unknown id (an item or potion id is
+ * only a name, never looked up). A later format may add optional fields, but must not change the shape of an
+ * existing field: a body that fails to decode is dropped from the stack on load.
+ *
  * @param format the format version this was written in
  * @param kind the kind's id
  * @param shape the part that decides the look
