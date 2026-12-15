@@ -6199,7 +6199,7 @@ One detail worth knowing before reading the code:
 
 - **The preview's page id.** The preview is built from a description, and a description has a page id. A fresh random id every tick would make the preview a different stack every tick, and vanilla would resend the slot 20 times a second. So the menu keeps one id for its next page and makes a new one only after a take (Task 10c); until then it never changes. The menu also keeps the last description and the preview built from it, and reuses the preview while the description is equal, so vanilla's `ItemStack.matches` is an identity hit.
 
-- [ ] **Step 1: Write the test support**
+- [x] **Step 1: Write the test support**
 
 In `InventingTestSupport.java`:
 
@@ -6267,7 +6267,7 @@ In `InventingTestSupport.java`:
     }
 ```
 
-- [ ] **Step 2: Write the failing slot preview GameTest**
+- [x] **Step 2: Write the failing slot preview GameTest**
 
 Task 10a left `InventingSlotGameTests` with a `SlotMenu` that stands in for the real menu. Now the same twenty clicks run against the real result slot. First two edits to the class:
 
@@ -6322,7 +6322,7 @@ Then the test, on the real menu. It keeps all twenty scenarios: the scenario's `
 
 This compiles because Task 10a's `Rig` already holds an `AbstractContainerMenu`, the scenarios already click `RESULT`, and `SlotMenu` puts its slot under test at 2 and its inventory at 3, where the real menu has them.
 
-- [ ] **Step 3: Write the failing menu GameTests**
+- [x] **Step 3: Write the failing menu GameTests**
 
 `InventingMenuGameTests.java`. Every test below is `static void name(GameTestHelper helper)` and has the Javadoc shown. None of them clicks the invent button: taking is Task 10c.
 
@@ -6828,12 +6828,12 @@ public final class InventingMenuGameTests {
 
 Add `InventingMenuGameTests.registerAll();` at the end of `SpellcraftGameTests`'s static block.
 
-- [ ] **Step 4: Run to see it fail**
+- [x] **Step 4: Run to see it fail**
 
 Run: `./gradlew compileJava`
 Expected: FAIL (compilation: `InventingMenu` and `Book.store()` do not exist).
 
-- [ ] **Step 5: Write `InventingMenu`**
+- [x] **Step 5: Write `InventingMenu`**
 
 ```java
 package io.github.willrieske.spellcraft.inventing;
@@ -7175,7 +7175,7 @@ Add to `Book.java` (Task 6's class) the accessor the test uses:
     }
 ```
 
-- [ ] **Step 6: Register the menu type and open it from the block**
+- [x] **Step 6: Register the menu type and open it from the block**
 
 In `ModInventing.java`:
 
@@ -7240,7 +7240,7 @@ In `en_us.json`, insert these lines directly after the `"block.spellcraft.invent
   "message.spellcraft.inventing.newer_book": "The book of inventions was made by a newer version of Spellcraft.",
 ```
 
-- [ ] **Step 7: Run the new GameTests**
+- [x] **Step 7: Run the new GameTests**
 
 Run: `./gradlew spotlessApply build`, then the inner-loop runs:
 
@@ -7251,7 +7251,7 @@ Run: `./gradlew spotlessApply build`, then the inner-loop runs:
 
 Expected: `All 15 required tests passed :)` and `All 3 required tests passed :)` (the two slot tests of Task 10a and the new preview test).
 
-- [ ] **Step 8: Run the full GameTest suite twice, then commit**
+- [x] **Step 8: Run the full GameTest suite twice, then commit**
 
 Run: `./gradlew runGameTestServer` (twice). Expected both times: Task 10a's total + 16 (15 menu tests and the slot preview test).
 
@@ -7262,6 +7262,8 @@ git add src/main/java/io/github/willrieske/spellcraft src/main/resources/assets/
 ```bash
 git commit -m "feat(inventing): add the Inventing Table's menu and its draft" -m "GameTests: 16 required tests."
 ```
+
+> **As built (`40698c2`):** diverged — `takes` and `nextPageId` are `final` until Task 10c reassigns them; `EnumOrdinal` is suppressed at class level on `InventingMenu` (Task 10c narrows it to `recompute`) and on `InventingMenuGameTests`; no RED run was recorded for this task; reason: `-Werror` rejects fields that are never reassigned or read, and the implementer wrote tests and code before the first compile (task review approved, Minor notes passed to 10c).
 
 ---
 
@@ -9271,3 +9273,4 @@ git commit -m "docs(inventing): document step 1a of the Inventing Table" -m "Gam
 | 5 | `1bee9ec` | `Description.Readable` carries `@SuppressWarnings("AvoidCommonTypeNames")` with a comment (the name clashes with `java.lang.Readable`); the unit tests needed no `Bootstrap.bootStrap()`; reason: Error Prone flags the name under `-Werror`, and the plan and later tasks use it. |
 | 6 | `1db4bb4` | when a broken file cannot be renamed aside the store keeps the last good book, reports `NOT_READ` and starts the 1-second back-off (the plan emptied the pages and retried on every read); `load` takes a `logBroken` flag so the "not a book" warning is logged once; the rename-retry test is `waitsAndRetriesTheRenameWhileAnotherProgramHoldsTheBook`, holds the file with a `FileInputStream`, is Windows-only (as is the new broken-file test) and asserts at least 50 ms elapsed; reason: task review (Opus) and the coordinator's ruling in line with spec §8.1. |
 | 7 | `b6fda60` | `unreadableIsBlankHere` asserts the attribute-modifier list is empty (every stack carries an empty `ATTRIBUTE_MODIFIERS` by default, so "absent" can never hold); the tests use `EntityTypes.ZOMBIE` (the 26.3 name); reason: the sources won, task review accepted both. |
+| 10b | `40698c2` | `takes` and `nextPageId` are `final` until Task 10c reassigns them; `EnumOrdinal` is suppressed at class level on `InventingMenu` (Task 10c narrows it to `recompute`) and on `InventingMenuGameTests`; no RED run was recorded for this task; reason: `-Werror` rejects fields that are never reassigned or read, and the implementer wrote tests and code before the first compile (task review approved, Minor notes passed to 10c). |
