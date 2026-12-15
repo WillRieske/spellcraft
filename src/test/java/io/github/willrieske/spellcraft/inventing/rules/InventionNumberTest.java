@@ -100,6 +100,21 @@ class InventionNumberTest {
         }
     }
 
+    /** The least one step adds. */
+    @Nested
+    class SmallestStep {
+        /**
+         * When a number is asked for its smallest step, smallestStep should be the one its constant was made with.
+         *
+         * <p>Method under test: {@link InventionNumber#smallestStep()}
+         */
+        @Test
+        void isTheOneTheConstantWasMadeWith() {
+            assertThat(InventionNumber.DAMAGE.smallestStep()).isEqualTo(1.0);
+            assertThat(InventionNumber.ATTACK_SPEED.smallestStep()).isEqualTo(0.1);
+        }
+    }
+
     /** The stored name. */
     @Nested
     class Id {

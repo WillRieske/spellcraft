@@ -2,9 +2,11 @@
 
 <!-- organize-docs: pinned -->
 
-This is the short, easy version of the plan for the Inventing Table. The idea is Liam's. It is
-**not in the game yet**: this is what we plan to build. For every rule and number, see the full
+This is the short, easy version of the plan for the Inventing Table. The idea is Liam's. Part of it is in
+the game now, and the rest is what we plan to build. For every rule and number, see the full
 plan: [`2026-11-22-inventing-table-design.md`](2026-11-22-inventing-table-design.md).
+
+The table, and melee, tool and food inventions, are in the game now.
 
 ## What is it?
 

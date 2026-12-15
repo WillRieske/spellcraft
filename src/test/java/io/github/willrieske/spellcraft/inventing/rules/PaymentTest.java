@@ -86,5 +86,22 @@ class PaymentTest {
             assertThat(Payment.plan(inTheWindowOfOverflow, 0, 2304)).isEmpty();
             assertThat(Payment.plan(Long.MAX_VALUE, 2304, 2304)).isEmpty();
         }
+
+        /**
+         * When what is owed is the largest price that still fits, plan should pay it in blocks and not refuse it.
+         *
+         * <p>Method under test: {@link Payment#plan(long, long, long)}
+         */
+        @Test
+        void paysTheLargestPriceThatFits() {
+            // Arrange
+            long owed = Long.MAX_VALUE - Payment.BLOCK;
+
+            // Act
+            var plan = Payment.plan(owed, 0, Long.MAX_VALUE);
+
+            // Assert
+            assertThat(plan).contains(new Payment.Take(0, 1024819115206086200L, 2));
+        }
     }
 }

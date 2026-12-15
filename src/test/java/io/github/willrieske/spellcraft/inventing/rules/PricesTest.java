@@ -67,6 +67,16 @@ class PricesTest {
             assertThat(overflowing).isEqualTo(Long.MAX_VALUE);
             assertThat(small).isEqualTo(7);
         }
+
+        /**
+         * When both prices are zero, add should give zero and not the largest value.
+         *
+         * <p>Method under test: {@link Prices#add(long, long)}
+         */
+        @Test
+        void givesZeroForTwoZeros() {
+            assertThat(Prices.add(0, 0)).isZero();
+        }
     }
 
     /** Tests for {@link Prices#quarter(int)}. */

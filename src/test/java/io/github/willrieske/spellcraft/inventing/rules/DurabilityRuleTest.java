@@ -45,7 +45,7 @@ class DurabilityRuleTest {
          * <p>Method under test: {@link DurabilityRule#parse(String, int)}
          */
         @ParameterizedTest(name = "[{index}] \"{0}\" -> {1}")
-        @CsvSource({"1, 1", "465, 465", "' 465 ', 465", "524, 524"})
+        @CsvSource({"1, 1", "109, 109", "465, 465", "' 465 ', 465", "524, 524"})
         void readsDigits(String text, int expected) {
             assertThat(DurabilityRule.parse(text, 16)).isEqualTo(new DurabilityRule.Parsed(true, expected));
         }
