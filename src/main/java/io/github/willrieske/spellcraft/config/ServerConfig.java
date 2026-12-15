@@ -23,6 +23,12 @@ public final class ServerConfig {
     /** The {@code evoking.teamMoves} setting: automatic triggers, or the J and K keys only. Functional spec §11.1. */
     public static final ModConfigSpec.EnumValue<TeamMoveMode> TEAM_MOVES;
 
+    /** The most pages the book of inventions may hold (Inventing spec §8.2, §9). */
+    public static final ModConfigSpec.IntValue MAX_INVENTIONS;
+
+    /** The most pages one paying player may have in the book (Inventing spec §8.2, §9). */
+    public static final ModConfigSpec.IntValue MAX_INVENTIONS_PER_PLAYER;
+
     public static final ModConfigSpec SPEC;
 
     static {
@@ -54,10 +60,28 @@ public final class ServerConfig {
                                 + "MANUAL: only the J key (pick) and the K key (start) start them.")
                 .defineEnum("teamMoves", TeamMoveMode.AUTOMATIC);
         builder.pop();
+        builder.push("inventing");
+        MAX_INVENTIONS = builder.comment("The most pages the book of inventions may hold.")
+                .defineInRange("maxInventions", 1000, 1, 2000);
+        MAX_INVENTIONS_PER_PLAYER = builder.comment(
+                        "The most pages one paying player may have in the book. Operators and creative players are"
+                                + " exempt.")
+                .defineInRange("maxInventionsPerPlayer", 50, 1, 2000);
+        builder.pop();
         SPEC = builder.build();
     }
 
     private ServerConfig() {}
+
+    /** The most pages the book of inventions may hold. */
+    public static int maxInventions() {
+        return MAX_INVENTIONS.getAsInt();
+    }
+
+    /** The most pages one paying player may have in the book. */
+    public static int maxInventionsPerPlayer() {
+        return MAX_INVENTIONS_PER_PLAYER.getAsInt();
+    }
 
     public static int upsideDownDurationTicks() {
         return UPSIDE_DOWN_DURATION_SECONDS.getAsInt() * TICKS_PER_SECOND;

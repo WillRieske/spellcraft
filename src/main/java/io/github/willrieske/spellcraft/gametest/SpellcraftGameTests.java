@@ -109,6 +109,16 @@ public final class SpellcraftGameTests {
         ScrollMobGameTests.registerAll();
         VillagerGhostGameTests.registerAll();
         GolemGameTests.registerAll();
+        InventingCopyGameTests.registerAll();
+        InventingGuardGameTests.registerAll();
+        InventingBlockGameTests.registerAll();
+        InventingSlotGameTests.registerAll();
+        InventingWalletGameTests.registerAll();
+        InventingInventorsGameTests.registerAll();
+        InventingMenuGameTests.registerAll();
+        InventingTakeGameTests.registerAll();
+        InventingPacketGameTests.registerAll();
+        InventingCommandGameTests.registerAll();
     }
 
     private SpellcraftGameTests() {}

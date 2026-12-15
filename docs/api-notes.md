@@ -1427,3 +1427,84 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
 ## 27. Client-side entity ids (Mirror image crash, 2026-11-12)
 
 - **A client-created entity has id 0.** `Entity`'s constructor sets `id = level.getNextEntityId()`, and `Level.getNextEntityId()` returns `0` on the client (ids come from the server's spawn packet). `Entity.getId()` throws `IllegalStateException("Tried to access entity ID before ID assignment")` for 0. Vanilla reads it while extracting render state: `ItemModelResolver.updateForLiving` seeds the item model with `entity.getId() + displayContext.ordinal()`. So a stand-in made with `EntityType.create(level, ...)` and never added to the level must get `setId(<non-zero>)` before the dispatcher extracts it. `MirrorImageRenderer` uses the image's own id. `Entity.equals` and `hashCode` compare ids, so the stand-in equals its image: keep it out of every level, set and map key (the renderer's `standIns` map holds it only as a value). Crash seen on entering a world with a Mirror image in view; nothing automated constructs or renders it (`runData` does not fire `RegisterRenderers`), so only a client launch shows this class of error.
+
+## 28. Inventing Table, step 1a (Task 14)
+
+All paths below are under `build/mc-src` (vanilla with NeoForge patches) or `build/nf-src` (NeoForge), read on 2026-12-14 and
+re-read on 2026-12-15. Where the plan's snippets disagreed with these, the sources won.
+
+- **GUI names.** Drawing is `GuiGraphicsExtractor` (`extractBackground(graphics, mouseX, mouseY, a)`, `extractLabels(graphics, mouseX,
+  mouseY)`, `text(...)`, `fill(...)`); there is no `GuiGraphics`, `renderBg` or `drawString`. Click and key handlers take
+  `MouseButtonEvent` and `KeyEvent` (`InventingScreen.mouseClicked(MouseButtonEvent, boolean)`, `keyPressed(KeyEvent)`). `AnvilScreen.keyPressed`
+  (`client/gui/screens/inventory/AnvilScreen.java:71-79`) closes on `event.isEscape()`, and otherwise returns `true` when the text field handled the key or
+  `canConsumeInput()` (so typing `E` in the field does not close the screen); only then does it fall to `super`. `InventingScreen`
+  copies that shape.
+- **The left mouse button is `1`.** `InputConstants.MOUSE_BUTTON_LEFT = 1` (`com/mojang/blaze3d/platform/InputConstants.java:148`). A test for `0`
+  never matches a left click; use the constant, never a literal. Left and right drag types in `AbstractContainerScreen` agree with it
+  (`:350-353`, `:417`).
+- **Escape is key code 41.** `KeyEvent.isEscape()` is a default method of `InputWithModifiers` (`client/input/InputWithModifiers.java:29-31`) that
+  tests `input() == 41`, not GLFW's 256. Always call the method.
+- **`imageWidth` and `imageHeight` are `final`.** The 5-argument constructor `(menu, inventory, title, imageWidth, imageHeight)` sets them
+  (`AbstractContainerScreen.java:38-39`, `:64-76`); a subclass cannot assign them later, and `inventoryLabelY` starts as `imageHeight - 94`.
+- **`extractBackground` is `public`** with `(graphics, mouseX, mouseY, a)`; its `super` call draws the dimmed world behind the screen when
+  `isInGameUi()` (`Screen.java:393-395`).
+- **`Screen.resize` rebuilds the widgets through `init()`** (`Screen.java:358-366`, `:450-458`), so typed text must be kept by the screen
+  (`InventingScreen` keeps `nameText` and `durabilityText` and restores them in `init`). No `resize` override is needed
+  (`AnvilScreen.java:64-69` has one only because `ItemCombinerScreen` builds its widgets in `subInit`).
+- **A show-only slot needs all three overrides.** Every take asks `Slot.mayPickup` first (`Slot.java:89`, `:129`), but a creative player's
+  middle-click clone asks only `safeClone` (`AbstractContainerMenu.java:511-514`; `Slot.safeClone` `Slot.java:156` copies the item at its full stack
+  size). `ShowOnlySlot` overrides `mayPickup`, `mayPlace` (`Slot.java:44`) and `safeClone` (returns `ItemStack.EMPTY`). The probe (2026-11-23,
+  `2026-12-14-inventing-table-1a-probe.patch`, line 407) sends a `ContainerInput.CLONE` click on the shown slot; `InventingSlotGameTests` keeps the check (line 216).
+- **The menu is synced every tick.** `ServerPlayer.tick` calls `containerMenu.broadcastChanges()` (`ServerPlayer.java:598`, `:606`); a mock
+  player in a GameTest is never ticked, so tests call `menu.broadcastChanges()` by hand. NeoForge sends menu data values as whole ints,
+  `AdvancedContainerSetDataPayload(byte containerId, short dataId, int value)` (`nf-src/.../network/payload/AdvancedContainerSetDataPayload.java:25`), so a
+  value over 32767 is no problem and a fraction must be scaled by the menu.
+- **The component's codec reads an unknown id as an error.** `DataComponentPatch.CODEC` is a dispatched map over the component types
+  (`DataComponentPatch.java:22`) and `ItemStack`'s codec reads the count and the patch together (`ItemStack.java:119`), so a codec that fails on an
+  unknown id would make vanilla refuse the component, at worst the stack, on load. The `Description` codec therefore reads a copy whole or
+  not at all. Not verified beyond the codec's definition: no test loads a stack with an unknown id from disk.
+- **`Consumable.onConsume` shrinks the stack** (`Consumable.java:77-92`, `stack.consume(1, user)` at `:91`). `InventionItem.finishUsingItem`
+  calls it on `stack.copyWithCount(1)` (a throwaway twin) and then `hurtAndBreak(1, ...)` on the real stack, so a bite costs one use, not the invention.
+- **Give or drop is `placeItemBackInInventory(stack, Prediction.SERVER_ONLY)`** (`Inventory.java:306-310`); there is no one-argument form.
+  `Player.drop` takes `(ItemStack, boolean, Prediction)`.
+- **A `LootPool` reads one `"condition"`** (`LootPool.java:33`), an object with a `"type"` key, not a `"conditions"` list. The Inventing Table's table
+  uses `{"type": "minecraft:survives_explosion"}`, so a table blown up by TNT sometimes drops nothing, as a crafting table does.
+- **`PlayerList.op(NameAndId)` gives no permissions on a GameTest server** (`PlayerList.java:564`; the three-argument form `op(nameAndId,
+  Optional<LevelBasedPermissionSet>, Optional<Boolean>)` is at `:568`). A test that needs an operator takes
+  `player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER)`.
+- **Anvil, grindstone and crafting grid are three guards.** `Item.Properties.setNoCombineRepair()` (`Item.java:434`, used at `ModInventing.java:45`)
+  stops two copies combining in the crafting grid; it does nothing at the anvil or the grindstone (each GameTest has a control showing vanilla still
+  repairs an iron sword there). `AnvilUpdateEvent` (`nf-src/.../event/AnvilUpdateEvent.java:21`) cancelled for any copy in either slot stops repair,
+  rename and a creative player's book; `GrindstoneEvent.OnPlaceItem` (`GrindstoneEvent.java:79`) cancelled stops a copy being stripped of enchantments
+  for XP. Each alone leaves the other two open.
+- **Who a command's source is.** `CommandSourceStack.source` (`CommandSourceStack.java:56`) is a `CommandSource`. The console's is the
+  `MinecraftServer` itself (`MinecraftServer.java:190` implements `CommandSource`). A function run by the server has the server too, silent. A function
+  run as a player has a suppressed-output source whose `source` is that player's own `ServerPlayer.commandSource()` (`ServerPlayer.java:354`,
+  `:1901`). `Owners.isOwner` therefore refuses any silent source, accepts the server, and for a player's own source asks `isSingleplayerOwner`.
+  A GameTest server has no host: `isSingleplayerOwner` is always false there, so `Owners.isOwner` has a three-argument overload that takes the host
+  test.
+- **Windows 11, JDK 25.0.4.1: `Files.move` over an open file fails.** `Files.move(tmp, target, ATOMIC_MOVE, REPLACE_EXISTING)` while another
+  handle holds `target` open throws `AccessDeniedException`, whether the holder came from `Files.newInputStream` (what `Files.readString` uses) or
+  the older `new FileInputStream(file)` (probe run 2026-12-14, repeated in Task 6). The file store's rename retry is the only defence and has its
+  own Windows-only test (`waitsAndRetriesTheRenameWhileAnotherProgramHoldsTheBook`).
+- **The item model.** `RegisterItemModelsEvent` (`nf-src/.../client/event/RegisterItemModelsEvent.java:24`) has `register(Identifier, MapCodec<? extends
+  ItemModel.Unbaked>)` (`:32`) on the mod bus. `ItemModel.update(...)` (`ItemModel.java:22`) fills the render state;
+  `ItemModelResolver.appendItemLayers` (`ItemModelResolver.java:51`) takes a `Level`, not a `ClientLevel` (the model's `ClientLevel` passes as is).
+  `ItemModel.Unbaked extends ResolvableModel` (`ItemModel.java:59`), so it needs `resolveDependencies(ResolvableModel.Resolver)`, as
+  `BundleSelectedItemSpecialRenderer` does. `appendModelIdentityElement` (as the bundle model calls it, `BundleSelectedItemSpecialRenderer.java:30`) does
+  nothing in 26.3, but it is kept for the day it does. `InventionItemModel.update` reads the description for every drawn item every frame: a playtest
+  item watches the frame rate.
+- **JOML needs `-Xlint:all,-classfile`.** `InventionItemModel.bake` must name `org.joml.Matrix4fc` (`ItemModel.Unbaked.bake` signature,
+  `ItemModel.java:62`), and JOML's class files are an old version, so javac's classfile lint warns and `-Werror` fails the build. The warning cannot be
+  suppressed by annotation; `build.gradle:137` passes `-Xlint:all,-classfile`, and `CLAUDE.md` says why. This is the first use of JOML in the mod.
+- **Smaller facts from the reviews.** Every item stack has an empty `ATTRIBUTE_MODIFIERS` component by default, so a test asserts the list is empty,
+  never that the component is absent. Entity types are `EntityTypes.ZOMBIE` (class `EntityTypes`), not `EntityType.ZOMBIE`. Error Prone's `EnumOrdinal`
+  (suppress with a comment saying the ordinal is a wire value), `AvoidCommonTypeNames` (`Description.Readable` clashes with `java.lang.Readable`) and
+  `InvalidLink` (an unresolved `{@link}` fails the build) checks are on. Unit tests that use `Identifier`, codecs, `JsonOps` or Gson need no
+  `Bootstrap.bootStrap()`. `build.gradle` excludes `slf4j-api` from the ArchUnit dependency because Minecraft's libraries pin 2.0.17 strictly and
+  ArchUnit 1.5.1 asks for 2.0.19.
+- **Sources over snippets.** Where this plan's snippets disagreed with the sources, these were used: the mouse button constant (`1`, not `0`); the
+  `Level` parameter of `appendItemLayers`; `resolveDependencies` on the unbaked model; no `resize` override; `-Xlint:all,-classfile`; `EntityTypes`;
+  the `Prediction` form of `placeItemBackInInventory`; the `"condition"` loot key; the three-argument `op`.
+- **Baseline.** `./gradlew runGameTestServer`: `All 908 required tests passed` after the branch-review fixes and the creative-breaking fix (826 baseline + 82 registered: copy 23, guards 3,
+  block 3, slot, wallet and inventors 11, menu and preview slot 16, take 13, packet 4, command 9). Task 14's final runs are recorded in its report.

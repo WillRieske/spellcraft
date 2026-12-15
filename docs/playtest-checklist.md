@@ -292,6 +292,66 @@ Survival world, Strength of Evoking on, three Bound Vexes out. `/give @s spellcr
 - [ ] Villager ghosts: kill a villager with a zombie, then go hurt near it. Does the ghost float in (translucent pale blue, the profession clothes), hover about two blocks from you at your eye height, cast, and fade when the fight is over? Does the translucent texture look right at distance and in the dark? Does it glide smoothly (its update interval is 1 tick) rather than in steps? A hurt you with no monster anywhere near gets no ghost.
 - [ ] Config screen and keys: nothing new (Part 7 adds no setting and no key).
 
+## Inventing Table (part 1)
+
+Step 1a: the table, melee, tool and food.
+
+- [ ] The table looks like a table (smithing-table sides, crafting-table top), is in the Functional Blocks creative
+      tab, crafts from a crafting table + an anvil + an enchanting table in any arrangement, breaks fastest with an
+      axe and drops itself.
+- [ ] Right-clicking it opens the screen. At GUI scales 1 to 4 and in a small window, all three tabs (Parts, Numbers,
+      Settings) fit and read; the two part slots show only on Parts; the name field and the cost do not overlap.
+- [ ] Typing in the name or durability field does not close the screen on `E`; with the name field focused, Esc closes
+      the screen and both parts come back.
+- [ ] Type a name and a durability, then change the GUI scale (or resize the window): both are still there, and the
+      cost and reason line still match them.
+- [ ] The screen is laid out as designed (every width is an estimate): the cost never runs under the name field, even
+      with a large price; on the Numbers tab each row's name and value stay clear of its `<` `>` buttons and its next
+      price; a three-line reason stays above the "Inventory" label and clear of the result slot.
+- [ ] The tab and the kind that are showing are greyed out; the Settings tab shows "Starts at N" for the durability.
+- [ ] The cost shows emeralds and netherite, turns red when you cannot pay, and reads "Free" in creative and for an
+      operator.
+- [ ] The reason line reads well for each reason and wraps without covering the result slot. With the table open,
+      change what you hold or the parts: the reason line and the costs follow within a tick.
+- [ ] `<` and `>` change a number and its next price at once; `>` stops at "max". Hunger and saturation read as whole
+      or half numbers, not `6.00`.
+- [ ] Left-click on the result invents; right-click does not.
+- [ ] Clicking the result puts the invention on the cursor; shift-click sends it to the inventory; the name field
+      empties after a take; emeralds, netherite and one of each part are gone, with change for a block of emerald.
+- [ ] Middle-clicking the preview in creative gives nothing.
+- [ ] A copy looks like its shape part with its power part laid over it: in the hand (first and third person), in a
+      slot, on the ground and in an item frame. Two different inventions in neighboring slots look different. A
+      blank invention (`/give @s spellcraft:invention`) shows the missing model and does nothing. If the overlay
+      looks poor, say so: spec §4.2 names the next thing to try.
+- [ ] The tooltip reads: name, "Invented by …", the kind, "… with …".
+- [ ] A melee copy hits for its damage and swings at its attack speed; a tool copy mines what its power part mines,
+      at its speed; a food copy eats with the food's animation and sound, stays in the hand and loses one use a bite.
+- [ ] In creative mode, swinging a melee copy at a block breaks nothing (as with a sword); a tool copy made from a
+      pickaxe still breaks blocks there. In survival, a melee copy breaks blocks at bare-hand speed and loses no use.
+- [ ] The durability bar shows and the copy breaks on its last use; an unlimited copy shows no bar.
+- [ ] Everyone on the server sees "… invented the …!".
+- [ ] The anvil, the grindstone and the crafting grid offer nothing for a copy.
+- [ ] `spellcraft/book-of-inventions.json` appears in the game folder after the first invention, and a second world
+      on the same computer refuses the first world's names.
+- [ ] As the single-player host, once with cheats on and once with cheats off, `/inventions remove <name> confirm` is
+      offered and works; a second player on LAN, even an operator, is refused and is not offered it in tab completion,
+      and cannot join under the host's name. (No GameTest server has a host.)
+- [ ] From the dedicated server console, `inventions remove "<name>" confirm` removes the page and operators are told.
+- [ ] As the single-player host, run a datapack function (or `/function`) containing `inventions remove <name> confirm`:
+      it must be refused.
+- [ ] After a crash or a restored backup that loses a copy, setting the same draft under the same name reads "You
+      invented this. Taking it makes another copy." and works.
+- [ ] Shift-click a sword first and a stick second into the table: they go to the shape and power slots in that order
+      (the menu routes by order, not by kind). Check that this reads sensibly, and that the reason line says what is
+      wrong when the order is the wrong way round.
+- [ ] Two game windows open on the same game folder: invent in one, and the other sees the page (the name is taken)
+      within a tick or two; neither loses a page. A real dedicated or integrated server writes
+      `book-of-inventions.json` in the game folder (GameTests only ever use the in-memory store).
+- [ ] With many inventions on screen (a chest full of them, and the hotbar), the frame rate does not drop: the item
+      model reads each copy's description for every drawn item every frame.
+- [ ] Blow up an Inventing Table with TNT: it sometimes drops nothing (the loot table's `survives_explosion`), as a
+      crafting table does.
+
 ## Real profile
 
 - [ ] Will installs the new jar. From the repo root, in a normal PowerShell window (the Claude app's shells cannot write under `%APPDATA%`), he runs the command below. It builds, then copies the jar whose name carries `mod_version` into `%APPDATA%\.minecraft\mods` and removes every other `spellcraft-*.jar` there; the old `1.0.0` jar goes away and the `1.2.0` jar is replaced. He then launches the NeoForge 26.3 profile and casts each scroll once.

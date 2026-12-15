@@ -1,6 +1,6 @@
 # Spellcraft
 
-A NeoForge mod for Minecraft that adds spells cast from scrolls. It has six:
+A NeoForge mod for Minecraft that adds spells cast from scrolls, and an Inventing Table for inventing your own items. The spells are six:
 
 - <img src="src/main/resources/assets/spellcraft/textures/item/upside_down_scroll.png" alt="" width="24" height="24"> **Strength of Upside-Down**: for three minutes (configurable) your view rolls upside down while
   physics stays the same.
@@ -91,6 +91,24 @@ take any scroll from the Tools & Utilities tab, or use `/give @s spellcraft:<spe
 
 Minecraft 26.3, NeoForge 26.3.0.23-beta, Java 25. Windows is the development platform.
 
+## The Inventing Table
+
+Craft one from a crafting table, an anvil and an enchanting table (in any arrangement). Right-click it to invent an item of
+your own:
+
+- Put in a **shape part** (what it looks like) and a **power part** (how it acts).
+- Pick a kind: **melee**, **tool** or **food**. A tool needs a tool as its power part and a food needs a food.
+- Raise its numbers for emeralds; each step of one number costs twice the step before (1, 2, 4, 8).
+- Set its durability for netherite: one ingot per quarter above where it starts, 128 for unlimited (type `oo`).
+- Type a name nobody has used and click the result.
+
+Operators and creative players pay nothing, but the parts are still used up. Every invention is written to the
+host's book of inventions (`spellcraft/book-of-inventions.json` in the game folder, shared by every world on that
+computer) and everyone on the server is told. The console, or the host of a single-player or LAN world, can take a
+page out with `/inventions remove <name> confirm`; copies players already hold keep working.
+
+Not built yet: enchantments, thrown and ranged inventions, special ammo, The Book of Inventions item.
+
 ## Run it
 
 Build, test and launch the dev client in one step (from the repo root, in PowerShell or cmd):
@@ -122,6 +140,8 @@ The first build downloads and decompiles Minecraft and takes 5-15 minutes.
 - [`docs/superpowers/specs/`](docs/superpowers/specs/): designs.
 - [`docs/superpowers/specs/evoking/evoking-functional-spec.md`](docs/superpowers/specs/evoking/evoking-functional-spec.md):
   everything Strength of Evoking does, in one document.
+- [`docs/superpowers/specs/2026-11-22-inventing-table-design.md`](docs/superpowers/specs/2026-11-22-inventing-table-design.md):
+  the Inventing Table's design.
 - [`docs/playtest-checklist.md`](docs/playtest-checklist.md): what to check by hand in game.
 
 ## License

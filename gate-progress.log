@@ -135,3 +135,19 @@ ff499bf Part 7 Task 11: All 770 required tests passed x2 (plan 767, offset +3)
 80c98ce Part 7 Task 13: build green, Python 15 OK, runData exit 0, All 788 required tests passed x2
 be07a02 Part 7 Task 14: build green, runData exit 0, All 788 required tests passed x2
 2675609 Part 7 Task 15: build green (700 unit), Python 15 OK, runData exit 0, All 788 required tests passed x2, pitest 555/562
+7b04f89 inventing-1a Task 1: unit tests green (build), GameTest baseline 826
+055401b inventing-1a Task 2: build green (Prices/Payment unit and property tests)
+ea17946 inventing-1a Task 3: build green (NameRule/DurabilityRule unit tests)
+4d4ccda inventing-1a Task 4: build green (ResultCheck/ButtonIds/BookRules/Reason unit tests)
+1bee9ec inventing-1a Task 5: build green (DescriptionTest 10/10), All 826 required tests passed
+1db4bb4 inventing-1a Task 6: build green (16 file-store + 3 memory tests, 3 runs), All 826 required tests passed
+b6fda60 inventing-1a Task 7: build green, 21 inventing GameTests, All 847 required tests passed x2
+3ec5120 inventing-1a Task 8: build green, 3 guard GameTests, All 850 required tests passed x2
+38b46ed inventing-1a Task 9: build green, 3 block GameTests, All 853 required tests passed x2
+238d6c8 inventing-1a Task 10a: build green, 11 slot/wallet/inventors GameTests, All 864 required tests passed x2
+40698c2 inventing-1a Task 10b: build green, 16 menu/preview GameTests, All 880 required tests passed x2 (one earlier run failed on pre-existing villager_ghost_is_sent_for_a_record_46_blocks_away, a flake outside this diff)
+e2ba706 inventing-1a Task 10c: build green, 13 take/menu GameTests, All 893 required tests passed x2
+4ff9aea inventing-1a Task 11: build green, 4 packet GameTests, All 897 required tests passed x2
+83eaaaf inventing-1a Task 12: build green, 9 command GameTests, All 906 required tests passed x2
+795f65b inventing-1a Task 13: build green, runData OK, All 906 required tests passed (no new GameTests; screen and look unverified until the playtest)
+cb336f7 inventing-1a Task 14: build green, runData OK, pitest 710/721 (98%), All 906 required tests passed x2

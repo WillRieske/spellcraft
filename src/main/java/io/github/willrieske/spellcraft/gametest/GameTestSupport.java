@@ -76,6 +76,20 @@ public final class GameTestSupport {
         return messages;
     }
 
+    /**
+     * Empties the mock player's outbound packet buffer, as {@link #drainActionBar} does, and returns the chat-window
+     * system messages it held (not the action-bar ones). Draining drops every other packet too.
+     */
+    public static List<Component> drainChat(ServerPlayer player) {
+        List<Component> messages = new ArrayList<>();
+        for (Object packet : drainOutbound(player)) {
+            if (packet instanceof ClientboundSystemChatPacket chat && !chat.overlay()) {
+                messages.add(chat.content());
+            }
+        }
+        return messages;
+    }
+
     /** Flushes and empties the mock player's outbound packet buffer, returning every packet it held. */
     private static List<Object> drainOutbound(ServerPlayer player) {
         EmbeddedChannel channel =
