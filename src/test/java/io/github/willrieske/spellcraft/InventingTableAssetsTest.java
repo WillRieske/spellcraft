@@ -28,6 +28,22 @@ class InventingTableAssetsTest {
     }
 
     /**
+     * When the blockstate and the item definition are read, each should name the block model
+     * {@code spellcraft:block/inventing_table}.
+     *
+     * <p>Method under test: the blockstate and item definition files
+     *
+     * @param folder the asset folder under the mod's assets
+     * @throws IOException if a file cannot be read
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"blockstates", "items"})
+    void namesTheBlockModel(String folder) throws IOException {
+        assertThat(Files.readString(ASSETS.resolve(folder + "/inventing_table.json")))
+                .contains("\"spellcraft:block/inventing_table\"");
+    }
+
+    /**
      * When the English lang file is read, it should name the block.
      *
      * <p>Method under test: the lang key {@code block.spellcraft.inventing_table}

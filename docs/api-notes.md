@@ -1506,5 +1506,5 @@ re-read on 2026-12-15. Where the plan's snippets disagreed with these, the sourc
 - **Sources over snippets.** Where this plan's snippets disagreed with the sources, these were used: the mouse button constant (`1`, not `0`); the
   `Level` parameter of `appendItemLayers`; `resolveDependencies` on the unbaked model; no `resize` override; `-Xlint:all,-classfile`; `EntityTypes`;
   the `Prediction` form of `placeItemBackInInventory`; the `"condition"` loot key; the three-argument `op`.
-- **Baseline.** `./gradlew runGameTestServer`: `All 906 required tests passed` at the end of this plan (826 baseline + 80 registered: copy 21, guards 3,
+- **Baseline.** `./gradlew runGameTestServer`: `All 907 required tests passed` after the branch-review fixes (826 baseline + 81 registered: copy 22, guards 3,
   block 3, slot, wallet and inventors 11, menu and preview slot 16, take 13, packet 4, command 9). Task 14's final runs are recorded in its report.

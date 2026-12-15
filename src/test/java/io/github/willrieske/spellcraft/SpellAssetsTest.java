@@ -221,7 +221,12 @@ class SpellAssetsTest {
         assertThat(keys).isNotEmpty();
         for (String name : keys) {
             if (!name.endsWith(".")) {
-                assertThat(lang).as("lang key " + name).contains("\"" + name + "\"");
+                // the key form, a quoted name then a colon: a name that is only a value would not do
+                assertThat(Pattern.compile(Pattern.quote("\"" + name + "\"") + "\\s*:")
+                                .matcher(lang)
+                                .find())
+                        .as("lang key " + name)
+                        .isTrue();
             }
         }
     }
