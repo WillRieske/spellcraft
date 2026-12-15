@@ -151,3 +151,5 @@ e2ba706 inventing-1a Task 10c: build green, 13 take/menu GameTests, All 893 requ
 83eaaaf inventing-1a Task 12: build green, 9 command GameTests, All 906 required tests passed x2
 795f65b inventing-1a Task 13: build green, runData OK, All 906 required tests passed (no new GameTests; screen and look unverified until the playtest)
 cb336f7 inventing-1a Task 14: build green, runData OK, pitest 710/721 (98%), All 906 required tests passed x2
+0ff76ed Task 1: docs only; baseline All 908 required tests passed
+4b58bcc Task 2: MorphRules unit tests, 44 invocations passing
