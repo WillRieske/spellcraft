@@ -2327,7 +2327,7 @@ A description holds only plain ids and numbers, and its codec accepts any well-f
 
 `read()` and `Part.stack()` need the registries, so they are not unit tested here; Task 7's `inventing_copy_*` GameTests cover them (a newer format, an unknown kind, an unknown shape item, an unknown power item, an unknown potion, and a body that carries enchantments). The config defaults (1000 and 50) are checked by the GameTest `inventing_menu_config_defaults` that Task 10b adds.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 `DescriptionTest.java` (plain JUnit: Minecraft's libraries are on the test classpath since Task 1; if `Identifier.parse` or a codec throws because the game is not bootstrapped, call `net.minecraft.server.Bootstrap.bootStrap()` in a `@BeforeAll`; only if that fails, move these tests into Task 7's GameTest class and say so in the commit body):
 
@@ -2522,12 +2522,12 @@ class DescriptionTest {
 }
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `./gradlew test --tests "*DescriptionTest"`
 Expected: FAIL (compilation).
 
-- [ ] **Step 3: Write `Part`, `Body`, `Description`**
+- [x] **Step 3: Write `Part`, `Body`, `Description`**
 
 `Part.java`:
 
@@ -2724,7 +2724,7 @@ public record Description(Body body, String name, String inventorName, UUID inve
 }
 ```
 
-- [ ] **Step 4: Register the component and add the config section**
+- [x] **Step 4: Register the component and add the config section**
 
 `ModInventing.java`:
 
@@ -2793,12 +2793,12 @@ And the accessors:
     }
 ```
 
-- [ ] **Step 5: Run the tests and the build**
+- [x] **Step 5: Run the tests and the build**
 
 Run: `./gradlew spotlessApply build`
 Expected: BUILD SUCCESSFUL.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/main/java/io/github/willrieske/spellcraft src/test/java/io/github/willrieske/spellcraft/inventing
@@ -2807,6 +2807,8 @@ git add src/main/java/io/github/willrieske/spellcraft src/test/java/io/github/wi
 ```bash
 git commit -m "feat(inventing): add the description component and the inventing config section"
 ```
+
+> **As built (`1bee9ec`):** diverged — `Description.Readable` carries `@SuppressWarnings("AvoidCommonTypeNames")` with a comment (the name clashes with `java.lang.Readable`); the unit tests needed no `Bootstrap.bootStrap()`; reason: Error Prone flags the name under `-Werror`, and the plan and later tasks use it.
 
 ---
 
@@ -9256,3 +9258,4 @@ git commit -m "docs(inventing): document step 1a of the Inventing Table" -m "Gam
 |---|---|---|
 | 1 | `7b04f89` | `build.gradle` also excludes `slf4j-api` from the ArchUnit test dependency (Minecraft's libraries pin 2.0.17 strictly, ArchUnit 1.5.1 asks for 2.0.19), and `.gitignore` gained `logs/`; reason: test resolution failed without the exclusion (task review accepted it). |
 | 4 | `4d4ccda` | `ReasonTest.givesTheReasonAtItsOrdinal` carries `@SuppressWarnings("EnumOrdinal")` with a comment; reason: Error Prone flags `ordinal()` under `-Werror`, and the ordinal is the wire value under test. |
+| 5 | `1bee9ec` | `Description.Readable` carries `@SuppressWarnings("AvoidCommonTypeNames")` with a comment (the name clashes with `java.lang.Readable`); the unit tests needed no `Bootstrap.bootStrap()`; reason: Error Prone flags the name under `-Werror`, and the plan and later tasks use it. |
