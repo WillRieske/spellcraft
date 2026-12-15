@@ -149,3 +149,4 @@ b6fda60 inventing-1a Task 7: build green, 21 inventing GameTests, All 847 requir
 e2ba706 inventing-1a Task 10c: build green, 13 take/menu GameTests, All 893 required tests passed x2
 4ff9aea inventing-1a Task 11: build green, 4 packet GameTests, All 897 required tests passed x2
 83eaaaf inventing-1a Task 12: build green, 9 command GameTests, All 906 required tests passed x2
+795f65b inventing-1a Task 13: build green, runData OK, All 906 required tests passed (no new GameTests; screen and look unverified until the playtest)

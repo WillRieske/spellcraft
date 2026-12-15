@@ -8569,7 +8569,7 @@ git commit -m "feat(inventing): add /inventions remove for the console and the h
 
 Nothing here can be checked by a test that runs: `runData` loads these classes and constructs none of them (CLAUDE.md). The screen decides nothing; it draws what the menu's data says and sends clicks and the two typed fields. Before writing these two classes, read these in `build/mc-src` and follow their signatures where this plan's differ: `AnvilScreen.java:36-79` (a container screen with a text field: `setInitialFocus`, `resize`, `keyPressed`), `AbstractContainerScreen.java:60-141`, `305-385` and `514-540` (constructor, rendering, clicks), and `renderer/item/BundleSelectedItemSpecialRenderer.java` (the model `ItemModels.java:21` registers as `bundle/selected_item`: an item model whose `update` appends itself and then calls `resolver.appendItemLayers`). Where a source differs from a snippet below, the source wins; the commit body in Step 6 lists each such place.
 
-- [ ] **Step 1: Write the lang-key test (RED)**
+- [x] **Step 1: Write the lang-key test (RED)**
 
 In `SpellAssetsTest.java` add:
 
@@ -8660,7 +8660,7 @@ In `SpellAssetsTest.java` add:
 Run: `./gradlew test --tests "*SpellAssetsTest"`
 Expected: `inventingKeysAreInTheLangFile` FAILS on `lang key gui.spellcraft.inventing.kind.food` (the first of the screen's keys, in sorted order, that the lang file does not have yet); `inventionItemDefinitionNamesTheRegisteredModelType` FAILS with `NoSuchFileException` (Step 4 creates the file); `langFileIsWellFormed` PASSES (the file is well formed before this task touches it).
 
-- [ ] **Step 2: Add the screen's lang lines**
+- [x] **Step 2: Add the screen's lang lines**
 
 Insert these lines directly after the last line the previous task added to `en_us.json` (Task 12's last lang line), never at the end of the file. Every line below ends in a comma, and the file's original last line (the one before the closing brace) has none; pasting this block at the end would leave a comma before `}`, and the game would reject the whole file. `langFileIsWellFormed` fails on that mistake.
 
@@ -8693,7 +8693,7 @@ Insert these lines directly after the last line the previous task added to `en_u
 
 The ids after `kind.` and `number.` must equal `Kind.id()` and `InventionNumber.id()` as Task 1 wrote them; if a number's id differs from the line above (for example `attackSpeed`), the lang line follows the code.
 
-- [ ] **Step 3: Write `InventingScreen`**
+- [x] **Step 3: Write `InventingScreen`**
 
 The panel is 176 wide and 222 high and is drawn with plain fills: no new texture. Positions are relative to the panel's top left corner.
 
@@ -8994,7 +8994,7 @@ public final class InventingScreen extends AbstractContainerScreen<InventingMenu
 
 Every pixel position and width in the table and the code is an estimate from vanilla's font (about 6 pixels a character); nothing here measures them. The playtest checklist (Task 14) asks Will to look at each: the cost against the name field, the number rows against their buttons and next price, and a three-line reason against the inventory label.
 
-- [ ] **Step 4: Write `InventionItemModel`, `InventingClient` and the item definition**
+- [x] **Step 4: Write `InventionItemModel`, `InventingClient` and the item definition**
 
 `InventionItemModel.java`:
 
@@ -9093,12 +9093,12 @@ public final class InventingClient {
 }
 ```
 
-- [ ] **Step 5: Run every automated check there is for client code**
+- [x] **Step 5: Run every automated check there is for client code**
 
 Run: `./gradlew spotlessApply build` (the lang-key test passes; ArchUnit rule 1 passes with the three classes under `client`), then `./gradlew runData`.
 Expected: both BUILD SUCCESSFUL (all three `SpellAssetsTest` tests above now pass), and the `runData` log has no error that names `invention`, `inventing_table` or `InventingClient`. This proves the registration code runs; the item definition is parsed and baked by the model manager's resource reload, which `runData` does not reach, and the unit test only checks the model's type id in the JSON text. It does not prove the screen or the look: say so in the commit body.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/main/java/io/github/willrieske/spellcraft/client/inventing src/main/resources/assets/spellcraft src/test/java/io/github/willrieske/spellcraft/SpellAssetsTest.java
@@ -9109,6 +9109,8 @@ Write the commit body from what you actually found: one line for each place wher
 ```bash
 git commit -m "feat(inventing): add the Inventing Table's screen and the invention's look" -m "<one line per place the sources won, with file:line>. Loaded by runData only; the screen and the look are unverified until the playtest."
 ```
+
+> **As built (`795f65b`):** diverged — `build.gradle` passes `-Xlint:all,-classfile` (JOML's `Matrix4fc`, which `InventionItemModel.bake` must name, is an old-version class file, and that lint cannot be suppressed by annotation), and `CLAUDE.md` says so; the screen has no `resize` override (`Screen.resize` rebuilds the widgets through `init`, which restores the two typed fields); `inventingKeysAreInTheLangFile` also loops over `Reason.values()`; reason: the sources won (task review checked every override against 26.3), and the Minor review findings were fixed.
 
 ---
 
@@ -9282,3 +9284,4 @@ git commit -m "docs(inventing): document step 1a of the Inventing Table" -m "Gam
 | 10b | `40698c2` | `takes` and `nextPageId` are `final` until Task 10c reassigns them; `EnumOrdinal` is suppressed at class level on `InventingMenu` (Task 10c narrows it to `recompute`) and on `InventingMenuGameTests`; no RED run was recorded for this task; reason: `-Werror` rejects fields that are never reassigned or read, and the implementer wrote tests and code before the first compile (task review approved, Minor notes passed to 10c). |
 | 10c | `e2ba706` | 13 GameTests, not 11: `inventing_menu_opens_on_use` (from the Task 10b review) and `inventing_take_a_name_taken_at_the_save_charges_nothing` (from the Task 10c review) were added, so the suite total after this task is 893; `take` checks both prices with `Wallet.covers` before paying either; the `EnumOrdinal` suppression sits on `recompute`; reason: task reviews (10b Sonnet, 10c Opus) and the coordinator's ruling to fix their Minor findings. |
 | 12 | `83eaaaf` | 9 GameTests, not 8: `inventing_command_host_is_the_owner` was added, with a public three-argument `Owners.isOwner(source, server, Predicate<ServerPlayer>)` that the one-argument form delegates to (it exists for tests of the host rule), so the suite total after this task is 906; `isRegistered` removes its page before failing on a parse error; reason: the task review found no test reached the host branch of the owner check. |
+| 13 | `795f65b` | `build.gradle` passes `-Xlint:all,-classfile` (JOML's `Matrix4fc`, which `InventionItemModel.bake` must name, is an old-version class file, and that lint cannot be suppressed by annotation), and `CLAUDE.md` says so; the screen has no `resize` override (`Screen.resize` rebuilds the widgets through `init`, which restores the two typed fields); `inventingKeysAreInTheLangFile` also loops over `Reason.values()`; reason: the sources won (task review checked every override against 26.3), and the Minor review findings were fixed. |
