@@ -73,7 +73,10 @@ function Select-OldSpellcraftJars {
 .SYNOPSIS
     Whether another process holds a file open, so it cannot be replaced or deleted.
 .DESCRIPTION
-    A running Minecraft keeps every loaded mod jar open.
+    A running Minecraft keeps every loaded mod jar open. The file is opened for reading with no
+    sharing, which fails while any other handle is open whatever sharing mode the holder used, and
+    needs no write access (a read-only jar is not 'locked'). Access denied also counts as locked: the
+    deploy cannot replace or delete such a file either.
 .PARAMETER Path
     The file.
 .OUTPUTS
@@ -83,10 +86,12 @@ function Test-FileLocked {
     param([Parameter(Mandatory)][string] $Path)
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
     try {
-        $stream = [System.IO.File]::Open($Path, 'Open', 'ReadWrite', 'None')
+        $stream = [System.IO.File]::Open($Path, 'Open', 'Read', 'None')
         $stream.Dispose()
         $false
     } catch [System.IO.IOException] {
+        $true
+    } catch [System.UnauthorizedAccessException] {
         $true
     }
 }
@@ -99,11 +104,15 @@ function Test-FileLocked {
     created in the app's private copy (%LOCALAPPDATA%\Packages\<app>\LocalCache\Roaming), while a
     folder that already exists is written in place (both verified 2026-12-15). The process has no
     package identity, so the only reliable test is to write a probe file and look for it in every
-    package's private copy. The probe is removed afterwards.
+    package's private copy (LocalCache\Roaming for %APPDATA%, LocalCache\Local for %LOCALAPPDATA%).
+    The probe is removed afterwards. Paths are compared as written: a folder that reaches AppData
+    through a junction, a subst drive or a short (8.3) name is not probed.
 .PARAMETER Dir
-    The folder to test. One outside AppDataDir is never redirected.
+    The folder to test (a full path). One outside both AppData folders is never redirected.
 .PARAMETER AppDataDir
     The roaming AppData folder (default $env:APPDATA).
+.PARAMETER LocalAppDataDir
+    The local AppData folder (default $env:LOCALAPPDATA).
 .PARAMETER PackagesDir
     The folder holding the packages' private copies (default %LOCALAPPDATA%\Packages).
 .OUTPUTS
@@ -113,19 +122,27 @@ function Test-WriteRedirected {
     param(
         [Parameter(Mandatory)][string] $Dir,
         [string] $AppDataDir = $env:APPDATA,
+        [string] $LocalAppDataDir = $env:LOCALAPPDATA,
         [string] $PackagesDir = (Join-Path $env:LOCALAPPDATA 'Packages')
     )
     $full = [System.IO.Path]::GetFullPath($Dir).TrimEnd('\')
-    $appData = [System.IO.Path]::GetFullPath($AppDataDir).TrimEnd('\')
-    if (-not $full.StartsWith($appData + '\', [StringComparison]::OrdinalIgnoreCase)) { return $false }
-    $relative = $full.Substring($appData.Length + 1)
+    $relative = $null
+    foreach ($root in @(@{ Dir = $AppDataDir; Copy = 'Roaming' }, @{ Dir = $LocalAppDataDir; Copy = 'Local' })) {
+        if (-not $root.Dir) { continue }
+        $rootFull = [System.IO.Path]::GetFullPath($root.Dir).TrimEnd('\')
+        if ($full.StartsWith($rootFull + '\', [StringComparison]::OrdinalIgnoreCase)) {
+            $relative = Join-Path "LocalCache\$($root.Copy)" $full.Substring($rootFull.Length + 1)
+            break
+        }
+    }
+    if (-not $relative) { return $false }
     $probeName = '.spellcraft-deploy-probe-' + [guid]::NewGuid().ToString('N') + '.tmp'
     $probe = Join-Path $full $probeName
     [System.IO.File]::WriteAllText($probe, 'probe')
     try {
         if (-not (Test-Path -LiteralPath $PackagesDir)) { return $false }
         foreach ($package in @(Get-ChildItem -LiteralPath $PackagesDir -Directory -ErrorAction SilentlyContinue)) {
-            $copy = Join-Path $package.FullName (Join-Path 'LocalCache\Roaming' (Join-Path $relative $probeName))
+            $copy = Join-Path $package.FullName (Join-Path $relative $probeName)
             if (Test-Path -LiteralPath $copy) { return $true }
         }
         $false
@@ -137,16 +154,66 @@ function Test-WriteRedirected {
 
 <#
 .SYNOPSIS
+    Copy a jar to a '.partial' file, check it, and rename it over the target.
+.DESCRIPTION
+    Every error, thrown or not, ends the step: the '.partial' file is removed and the reason is
+    returned. A read-only target is made writable first, since it is about to be replaced. .NET
+    calls, not cmdlets, so a caller's -WhatIf cannot turn any of it into a no-op.
+.PARAMETER Jar
+    The built jar.
+.PARAMETER Target
+    The jar's path in the mods folder (full path).
+.PARAMETER Partial
+    The temporary file to copy into (full path).
+.OUTPUTS
+    [string] why it failed, or $null when the target now matches the jar.
+#>
+function Install-JarFile {
+    param(
+        [Parameter(Mandatory)][string] $Jar,
+        [Parameter(Mandatory)][string] $Target,
+        [Parameter(Mandatory)][string] $Partial
+    )
+    $ErrorActionPreference = 'Stop'
+    try {
+        [System.IO.File]::Copy($Jar, $Partial, $true)
+        $sourceHash = (Get-FileHash -LiteralPath $Jar -Algorithm SHA256).Hash
+        if ((Get-FileHash -LiteralPath $Partial -Algorithm SHA256).Hash -ne $sourceHash) {
+            [System.IO.File]::Delete($Partial)
+            return 'the copy did not match the built jar.'
+        }
+        if ([System.IO.File]::Exists($Target)) {
+            # File.Replace swaps in place when the jar already exists (a redeploy of the same version).
+            [System.IO.File]::SetAttributes($Target, 'Normal')
+            [System.IO.File]::Replace($Partial, $Target, [NullString]::Value)
+        } else {
+            [System.IO.File]::Move($Partial, $Target)
+        }
+        if ((Get-FileHash -LiteralPath $Target -Algorithm SHA256).Hash -ne $sourceHash) {
+            return 'the installed jar did not match the built jar after the rename.'
+        }
+        $null
+    } catch {
+        if ([System.IO.File]::Exists($Partial)) { [System.IO.File]::Delete($Partial) }
+        $message = $_.Exception.Message
+        if ($_.Exception.InnerException) { $message = $_.Exception.InnerException.Message }
+        $message
+    }
+}
+
+<#
+.SYNOPSIS
     Build (optionally) and copy the Spellcraft jar into a Minecraft mods folder, replacing older ones.
 .DESCRIPTION
     Order: version, checkout, mods folder, redirect probe, build, jar, locks; then copy to a
-    '.partial' file, compare hashes, rename it over the jar, and only then delete the old jars. A
-    failed or mismatched copy therefore never costs the jar that was there. Every step that stops
-    says why on one line.
+    '.partial' file, compare hashes, rename it over the jar, check it again, and only then delete
+    the old jars. Any failure in that phase (a thrown error included) removes the '.partial' file and
+    keeps every old jar, so a failed install never costs the jar that was there. A '.partial' left
+    by an earlier crashed run is removed first. Every step that stops says why on one line.
 .PARAMETER RepoRoot
     The repo root.
 .PARAMETER ModsDir
-    The Minecraft mods folder.
+    The Minecraft mods folder. Resolved once to a full path, so PowerShell and .NET agree on it.
 .PARAMETER Build
     A script block that builds and returns Gradle's exit code; $null skips the build.
 .PARAMETER Force
@@ -156,7 +223,7 @@ function Test-WriteRedirected {
 .OUTPUTS
     [int] exit code: 0 deployed (or dry run done); 1 a check failed (version, checkout, mods folder,
     redirect, missing jar); 2 the build failed; 3 a Spellcraft jar is in use (Minecraft is running)
-    or an old jar could not be deleted; 4 the copy did not match the built jar.
+    or an old jar could not be deleted; 4 the jar could not be copied into place or did not match.
 #>
 function Invoke-MinecraftDeploy {
     param(
@@ -183,8 +250,9 @@ function Invoke-MinecraftDeploy {
         Write-Host "No mods folder at $ModsDir."
         return 1
     }
+    $ModsDir = (Resolve-Path -LiteralPath $ModsDir -ErrorAction Stop).ProviderPath.TrimEnd('\')
     if (Test-WriteRedirected -Dir $ModsDir) {
-        Write-Host "Writes to $ModsDir land in an app's private copy, not the real folder. Run this from a normal PowerShell window (or the Claude Terminal panel)."
+        Write-Host "Writes to $ModsDir land in an app's private copy, not the real folder. Run this from a normal PowerShell window."
         return 1
     }
     if ($Build) {
@@ -208,24 +276,19 @@ function Invoke-MinecraftDeploy {
         return 3
     }
     $built = (Get-Item -LiteralPath $jar).LastWriteTime.ToString('yyyy-MM-dd HH:mm')
+    foreach ($stale in @(Get-ChildItem -LiteralPath $ModsDir -File -ErrorAction Stop | Where-Object { $_.Name -match ($script:SpellcraftJarPattern.TrimEnd('$') + '\.partial$') })) {
+        if ($DryRun) { Write-Host "Dry run: would remove $($stale.Name) (left by an earlier run)." }
+        else { [System.IO.File]::Delete($stale.FullName); Write-Host "Removed $($stale.Name) (left by an earlier run)." }
+    }
     if ($DryRun) {
         Write-Host "Dry run: would copy $name (built $built) to $ModsDir."
         foreach ($file in $old) { Write-Host "Dry run: would remove $($file.Name)." }
         return 0
     }
     $partial = "$target.partial"
-    Copy-Item -LiteralPath $jar -Destination $partial -Force -ErrorAction Stop
-    $sourceHash = (Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash
-    if ((Get-FileHash -LiteralPath $partial -Algorithm SHA256).Hash -ne $sourceHash) {
-        Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
-        Write-Host "The copy of $name did not match the built jar; nothing changed."
-        return 4
-    }
-    # File.Replace swaps in place when the jar already exists (a redeploy of the same version).
-    if (Test-Path -LiteralPath $target) { [System.IO.File]::Replace($partial, $target, [NullString]::Value) }
-    else { [System.IO.File]::Move($partial, $target) }
-    if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $sourceHash) {
-        Write-Host "$target does not match the built jar after the rename; old jars kept."
+    $installError = Install-JarFile -Jar $jar -Target $target -Partial $partial
+    if ($installError) {
+        Write-Host "Could not install $name into $ModsDir`: $installError Old jars kept."
         return 4
     }
     $failed = @()
@@ -245,4 +308,4 @@ function Invoke-MinecraftDeploy {
     0
 }
 
-Export-ModuleMember -Function Get-ModVersion, Get-CheckoutProblem, Select-OldSpellcraftJars, Test-FileLocked, Test-WriteRedirected, Invoke-MinecraftDeploy
+Export-ModuleMember -Function Get-ModVersion, Get-CheckoutProblem, Select-OldSpellcraftJars, Test-FileLocked, Test-WriteRedirected, Install-JarFile, Invoke-MinecraftDeploy

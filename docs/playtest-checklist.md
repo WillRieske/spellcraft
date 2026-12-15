@@ -354,7 +354,7 @@ Step 1a: the table, melee, tool and food.
 
 ## Real profile
 
-- [ ] Will installs the new jar. From the repo root, in a normal PowerShell window or the Claude Terminal panel, on
+- [ ] Will installs the new jar. From the repo root, in a normal PowerShell window, on
       `main` with nothing uncommitted and Minecraft closed, he runs the command below. It builds, then copies the jar
       whose name carries `mod_version` into `%APPDATA%\.minecraft\mods` and removes every other Spellcraft jar there
       (other mods stay). He then launches the NeoForge 26.3 profile and casts each scroll once.

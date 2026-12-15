@@ -128,6 +128,11 @@ Describe 'Test-FileLocked' {
         try { Test-FileLocked -Path (Join-Path $mods 'a.jar') | Should Be $true }
         finally { $stream.Dispose() }
     }
+    It 'is false for a read-only file nobody holds' {
+        $mods = New-ModsDir 'readonly' @('a.jar')
+        Set-ItemProperty -LiteralPath (Join-Path $mods 'a.jar') -Name IsReadOnly -Value $true
+        Test-FileLocked -Path (Join-Path $mods 'a.jar') | Should Be $false
+    }
     It 'is false for a missing file' {
         Test-FileLocked -Path (Join-Path $TestDrive 'missing.jar') | Should Be $false
     }
@@ -136,12 +141,13 @@ Describe 'Test-FileLocked' {
 Describe 'Test-WriteRedirected' {
     # A fake AppData with a mods folder, and a fake Packages folder holding one package.
     $appData = New-Dir (Join-Path $TestDrive 'AppData\Roaming')
+    $localAppData = New-Dir (Join-Path $TestDrive 'AppData\Local')
     $mods = New-Dir (Join-Path $appData '.minecraft\mods')
     $packages = New-Dir (Join-Path $TestDrive 'Packages')
     $copy = New-Dir (Join-Path $packages 'App_1\LocalCache\Roaming\.minecraft\mods')
 
     It 'is false when the probe lands in the real folder only, and removes the probe' {
-        Test-WriteRedirected -Dir $mods -AppDataDir $appData -PackagesDir $packages | Should Be $false
+        Test-WriteRedirected -Dir $mods -AppDataDir $appData -LocalAppDataDir $localAppData -PackagesDir $packages | Should Be $false
         @(Get-ChildItem -LiteralPath $mods -Force).Count | Should Be 0
     }
     # A Context, because a Pester 3.4 Mock lasts until the end of its Describe or Context.
@@ -150,24 +156,39 @@ Describe 'Test-WriteRedirected' {
             # Stand-in for the redirect: the probe "exists" at the matching path in the package's copy.
             $expected = [regex]::Escape($copy + '\.spellcraft-deploy-probe-') + '[0-9a-f]{32}\.tmp$'
             Mock -ModuleName DeployToMinecraft Test-Path { $true } -ParameterFilter { $LiteralPath -match $expected }
-            Test-WriteRedirected -Dir $mods -AppDataDir $appData -PackagesDir $packages | Should Be $true
+            Test-WriteRedirected -Dir $mods -AppDataDir $appData -LocalAppDataDir $localAppData -PackagesDir $packages | Should Be $true
             @(Get-ChildItem -LiteralPath $mods -Force).Count | Should Be 0
         }
     }
     It 'removes the probe even when the caller runs with -WhatIf' {
         $global:WhatIfPreference = $true
-        try { Test-WriteRedirected -Dir $mods -AppDataDir $appData -PackagesDir $packages | Should Be $false }
+        try { Test-WriteRedirected -Dir $mods -AppDataDir $appData -LocalAppDataDir $localAppData -PackagesDir $packages | Should Be $false }
         finally { $global:WhatIfPreference = $false }
         @(Get-ChildItem -LiteralPath $mods -Force).Count | Should Be 0
     }
     It 'is false for a folder outside AppData, without writing a probe there' {
         $outside = New-Dir (Join-Path $TestDrive 'elsewhere')
-        Test-WriteRedirected -Dir $outside -AppDataDir $appData -PackagesDir $packages | Should Be $false
+        Test-WriteRedirected -Dir $outside -AppDataDir $appData -LocalAppDataDir $localAppData -PackagesDir $packages | Should Be $false
         @(Get-ChildItem -LiteralPath $outside -Force).Count | Should Be 0
     }
-    It 'is false for a folder whose name only starts like AppData' {
-        $sibling = New-Dir (Join-Path $TestDrive 'AppData\Roaming2\mods')
-        Test-WriteRedirected -Dir $sibling -AppDataDir $appData -PackagesDir $packages | Should Be $false
+    Context 'is false for a folder whose name only starts like AppData' {
+        It 'is false for a folder whose name only starts like AppData, without probing' {
+            $sibling = New-Dir (Join-Path $TestDrive 'AppData\Roaming2\mods')
+            # Any probe looked up in a private copy would be "found", so only not probing returns false.
+            $anyCopy = '^' + [regex]::Escape($packages + '\')
+            Mock -ModuleName DeployToMinecraft Test-Path { $true } -ParameterFilter { $LiteralPath -match $anyCopy }
+            Test-WriteRedirected -Dir $sibling -AppDataDir $appData -LocalAppDataDir $localAppData -PackagesDir $packages | Should Be $false
+            @(Get-ChildItem -LiteralPath $sibling -Force).Count | Should Be 0
+        }
+    }
+    Context 'is true when a folder under LocalAppData shows up in the LocalCache\Local copy' {
+        It 'is true when a folder under LocalAppData shows up in the LocalCache\Local copy' {
+            $launcher = New-Dir (Join-Path $localAppData 'Launcher\mods')
+            $expected = [regex]::Escape((Join-Path $packages 'App_1\LocalCache\Local\Launcher\mods\.spellcraft-deploy-probe-')) + '[0-9a-f]{32}\.tmp$'
+            Mock -ModuleName DeployToMinecraft Test-Path { $true } -ParameterFilter { $LiteralPath -match $expected }
+            Test-WriteRedirected -Dir $launcher -AppDataDir $appData -LocalAppDataDir $localAppData -PackagesDir $packages | Should Be $true
+            @(Get-ChildItem -LiteralPath $launcher -Force).Count | Should Be 0
+        }
     }
 }
 
@@ -293,5 +314,63 @@ Describe 'Invoke-MinecraftDeploy' {
             (Get-Names $mods) -join ',' | Should Be 'spellcraft-1.2.2.jar,spellcraft-9.9.9.jar'
             Assert-MockCalled -ModuleName DeployToMinecraft Write-Host -ParameterFilter { $Object -match 'Could not remove spellcraft-1\.2\.2\.jar' }
         }
+    }
+    It 'replaces a read-only jar of the same version' {
+        $repo = New-FakeRepo 'readonly-target' -JarText 'rebuilt'
+        $mods = New-ModsDir 'readonly-target' @('spellcraft-9.9.9.jar')
+        Set-ItemProperty -LiteralPath (Join-Path $mods 'spellcraft-9.9.9.jar') -Name IsReadOnly -Value $true
+        Invoke-MinecraftDeploy -RepoRoot $repo -ModsDir $mods | Should Be 0
+        [System.IO.File]::ReadAllText((Join-Path $mods 'spellcraft-9.9.9.jar')) | Should Be 'rebuilt'
+    }
+    It 'stops with 4, keeps the old jars and leaves no partial file when the rename throws' {
+        $repo = New-FakeRepo 'renamefail'
+        $mods = New-ModsDir 'renamefail' @('spellcraft-1.2.2.jar')
+        # A folder with the jar's name: the rename cannot put a file there.
+        New-Dir (Join-Path $mods 'spellcraft-9.9.9.jar') | Out-Null
+        Invoke-MinecraftDeploy -RepoRoot $repo -ModsDir $mods | Should Be 4
+        (Get-Names $mods) -join ',' | Should Be 'spellcraft-1.2.2.jar,spellcraft-9.9.9.jar'
+        Test-Path -LiteralPath (Join-Path $mods 'spellcraft-9.9.9.jar') -PathType Container | Should Be $true
+        Assert-MockCalled -ModuleName DeployToMinecraft Write-Host -ParameterFilter { $Object -match 'Could not install spellcraft-9\.9\.9\.jar.*Old jars kept' }
+    }
+    It 'removes a partial file left by an earlier run' {
+        $repo = New-FakeRepo 'stale-partial'
+        $mods = New-ModsDir 'stale-partial' @('spellcraft-1.2.2.jar.partial', 'other.jar.partial')
+        Invoke-MinecraftDeploy -RepoRoot $repo -ModsDir $mods | Should Be 0
+        (Get-Names $mods) -join ',' | Should Be 'other.jar.partial,spellcraft-9.9.9.jar'
+    }
+    It 'keeps a partial file left by an earlier run on a dry run' {
+        $repo = New-FakeRepo 'stale-partial-dry'
+        $mods = New-ModsDir 'stale-partial-dry' @('spellcraft-1.2.2.jar.partial')
+        Invoke-MinecraftDeploy -RepoRoot $repo -ModsDir $mods -DryRun | Should Be 0
+        (Get-Names $mods) -join ',' | Should Be 'spellcraft-1.2.2.jar.partial'
+    }
+    It 'prints the full mods path when given one with a trailing separator' {
+        $repo = New-FakeRepo 'trailing'
+        $mods = New-ModsDir 'trailing'
+        Invoke-MinecraftDeploy -RepoRoot $repo -ModsDir ($mods + '\') | Should Be 0
+        Assert-MockCalled -ModuleName DeployToMinecraft Write-Host -ParameterFilter { $Object -eq "Deployed spellcraft-9.9.9.jar (built $((Get-Item -LiteralPath (Join-Path $repo 'build\libs\spellcraft-9.9.9.jar')).LastWriteTime.ToString('yyyy-MM-dd HH:mm'))) to $mods." }
+    }
+    Context 'stops with 4 and keeps the old jars when the installed jar does not match after the rename' {
+        It 'stops with 4 and keeps the old jars when the installed jar does not match after the rename' {
+            $repo = New-FakeRepo 'badrename'
+            $mods = New-ModsDir 'badrename' @('spellcraft-1.2.2.jar')
+            $target = Join-Path $mods 'spellcraft-9.9.9.jar'
+            Mock -ModuleName DeployToMinecraft Get-FileHash { [pscustomobject]@{ Hash = 'TARGET' } } -ParameterFilter { $LiteralPath -eq $target }
+            Invoke-MinecraftDeploy -RepoRoot $repo -ModsDir $mods | Should Be 4
+            (Get-Names $mods) -join ',' | Should Be 'spellcraft-1.2.2.jar,spellcraft-9.9.9.jar'
+        }
+    }
+}
+
+Describe 'Deploy-ToMinecraft.ps1 (the real script; changes nothing)' {
+    It 'takes a relative -ModsDir from the folder it is run in' {
+        $script = Join-Path $PSScriptRoot '..\Deploy-ToMinecraft.ps1'
+        $cwd = New-Dir (Join-Path $TestDrive 'caller')
+        Push-Location -LiteralPath $cwd
+        try { $out = @(powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -SkipBuild -Force -ModsDir 'nope' 2>&1) }
+        finally { Pop-Location }
+        $LASTEXITCODE | Should Be 1
+        $expected = 'No mods folder at ' + (Join-Path $cwd 'nope') + '.'
+        ($out -join "`n") | Should Match ([regex]::Escape($expected))
     }
 }
