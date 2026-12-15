@@ -5338,7 +5338,7 @@ git commit -m "feat(inventing): refuse a copy at the anvil and the grindstone" -
 - Consumes: `ModInventing.ITEMS`.
 - Produces: `ModInventing.BLOCKS` (`DeferredRegister.Blocks`), `ModInventing.INVENTING_TABLE` (`DeferredBlock<InventingTableBlock>`, id `spellcraft:inventing_table`), `ModInventing.INVENTING_TABLE_ITEM` (`DeferredItem<BlockItem>`). The block does not open anything yet; Task 10b adds that.
 
-- [ ] **Step 1: Write the failing GameTests**
+- [x] **Step 1: Write the failing GameTests**
 
 `InventingBlockGameTests.java`:
 
@@ -5481,12 +5481,12 @@ class InventingTableAssetsTest {
 }
 ```
 
-- [ ] **Step 2: Run to see it fail**
+- [x] **Step 2: Run to see it fail**
 
 Run: `./gradlew compileJava`
 Expected: FAIL (`ModInventing.INVENTING_TABLE` does not exist).
 
-- [ ] **Step 3: Write the block and register it**
+- [x] **Step 3: Write the block and register it**
 
 `InventingTableBlock.java`:
 
@@ -5536,7 +5536,7 @@ In `Spellcraft.addToCreativeTabs`, after the existing `if`:
         }
 ```
 
-- [ ] **Step 4: Write the data and assets**
+- [x] **Step 4: Write the data and assets**
 
 `assets/spellcraft/blockstates/inventing_table.json`:
 
@@ -5633,12 +5633,12 @@ In `en_us.json`, insert this line directly after the `"tooltip.spellcraft.invent
   "block.spellcraft.inventing_table": "Inventing Table",
 ```
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 Run: `./gradlew spotlessApply build` then `./gradlew runGameTestServer "-PgameTests=spellcraft:inventing_block_*"`
 Expected: `build` passes, including `InventingTableAssetsTest`, and the GameTest run prints `All 3 required tests passed :)`. The `runGameTestServer` console output must show no "Couldn't parse" or "Unknown" line that names `inventing_table`.
 
-- [ ] **Step 6: Run the full GameTest suite twice, then commit**
+- [x] **Step 6: Run the full GameTest suite twice, then commit**
 
 Run: `./gradlew runGameTestServer` (twice). Expected both times: Task 8's total + 3.
 
@@ -5649,6 +5649,8 @@ git add src/main/java/io/github/willrieske/spellcraft src/main/resources src/tes
 ```bash
 git commit -m "feat(inventing): add the Inventing Table block, its recipe and its drop" -m "GameTests: M required tests."
 ```
+
+> **As built (`38b46ed`):** matches plan.
 
 ---
 

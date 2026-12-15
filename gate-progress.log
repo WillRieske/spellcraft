@@ -143,3 +143,4 @@ ea17946 inventing-1a Task 3: build green (NameRule/DurabilityRule unit tests)
 1db4bb4 inventing-1a Task 6: build green (16 file-store + 3 memory tests, 3 runs), All 826 required tests passed
 b6fda60 inventing-1a Task 7: build green, 21 inventing GameTests, All 847 required tests passed x2
 3ec5120 inventing-1a Task 8: build green, 3 guard GameTests, All 850 required tests passed x2
+38b46ed inventing-1a Task 9: build green, 3 block GameTests, All 853 required tests passed x2
