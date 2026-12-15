@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.willrieske.spellcraft.inventing.rules.InventionNumber;
 import io.github.willrieske.spellcraft.inventing.rules.Kind;
+import io.github.willrieske.spellcraft.inventing.rules.Reason;
 import io.github.willrieske.spellcraft.spell.rules.SpellDeclarations;
 import io.github.willrieske.spellcraft.spell.rules.SpellRules;
 import io.github.willrieske.spellcraft.spell.rules.TeamMove;
@@ -199,6 +200,9 @@ class SpellAssetsTest {
                     keys.add(matcher.group(1));
                 }
             }
+        }
+        for (Reason reason : Reason.values()) {
+            keys.add(reason.key());
         }
         for (Kind kind : Kind.values()) {
             keys.add("tooltip.spellcraft.invention.kind." + kind.id());

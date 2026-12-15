@@ -14,7 +14,7 @@ Run from the repo root. In the Bash tool use `./gradlew`; in PowerShell use `.\g
 | Command | What |
 |---|---|
 | `./gradlew test` | Unit tests: JUnit 5 + jqwik + ArchUnit (seconds) |
-| `./gradlew build` | spotlessCheck + Error Prone/`-Xlint:all -Werror` + tests + jar |
+| `./gradlew build` | spotlessCheck + Error Prone/`-Xlint:all,-classfile -Werror` + tests + jar |
 | `./gradlew spotlessApply` | Format (palantir-java-format) |
 | `./gradlew runGameTestServer` | GameTests (server rules and common Mixins); non-zero exit on failure. The task fails after 8 minutes (`build.gradle` `timeout`): a timeout most likely means a hung test (a test whose structure chunks never tick never starts and never times out). A full run took 2-4 minutes on 2026-11-12 (824 tests); raise the limit if the suite outgrows it. |
 | `./gradlew runGameTestServer "-PgameTests=spellcraft:bound_vex_gear_*"` | Only the GameTests whose ID matches the selector (wildcards allowed), for the inner loop while writing a test. A selector that matches nothing fails. Never a substitute for the full run: a name cannot tell which tests a change affects, and the gates run every test. |
@@ -65,7 +65,8 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   (`spellcraft.client.mixins.json`); a Mixin config's package holds only Mixins.
   `PlayerGhostrailMixin` (Ghostrail's `noPhysics`) is the one Mixin Part 7 adds; the Part 6 packet rule is unchanged: Part 7 adds no packet.
 - **Error Prone runs with `-Werror`.** Suppress a check only with `@SuppressWarnings("<Check>")`
-  plus a comment saying why (e.g. Mixin handlers → `UnusedMethod`).
+  plus a comment saying why (e.g. Mixin handlers → `UnusedMethod`). The `classfile` lint is off because JOML's
+  class files are an old version, an annotation cannot suppress it, and `InventionItemModel.bake` must name `Matrix4fc`.
 - **Evoking paragraph numbers.** Code and tests that implement a paragraph of the Evoking functional spec name it
   in a comment, written exactly `Functional spec §3.4` (a list is `Functional spec §3.4, §3.5`; no ranges). When
   Evoking behavior changes, update the functional spec and the comments in the same change; add a new number at the
