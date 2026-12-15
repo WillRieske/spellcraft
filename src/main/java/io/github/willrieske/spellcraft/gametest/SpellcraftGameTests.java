@@ -112,6 +112,9 @@ public final class SpellcraftGameTests {
         InventingCopyGameTests.registerAll();
         InventingGuardGameTests.registerAll();
         InventingBlockGameTests.registerAll();
+        InventingSlotGameTests.registerAll();
+        InventingWalletGameTests.registerAll();
+        InventingInventorsGameTests.registerAll();
     }
 
     private SpellcraftGameTests() {}
