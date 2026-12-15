@@ -7,6 +7,7 @@ import io.github.willrieske.spellcraft.evoking.ModEntities;
 import io.github.willrieske.spellcraft.gametest.SpellcraftGameTests;
 import io.github.willrieske.spellcraft.infinity.InfinityAttachments;
 import io.github.willrieske.spellcraft.inventing.ModInventing;
+import io.github.willrieske.spellcraft.morph.MorphAttachments;
 import io.github.willrieske.spellcraft.particle.ModParticles;
 import io.github.willrieske.spellcraft.scribing.Scribing;
 import io.github.willrieske.spellcraft.spell.AllyAttachments;
@@ -39,6 +40,7 @@ public final class Spellcraft {
         TrailingAttachments.ATTACHMENT_TYPES.register(modEventBus);
         AllyAttachments.ATTACHMENT_TYPES.register(modEventBus);
         EvokingAttachments.ATTACHMENT_TYPES.register(modEventBus);
+        MorphAttachments.ATTACHMENT_TYPES.register(modEventBus);
         ModInventing.register(modEventBus);
         SpellcraftGameTests.TEST_FUNCTIONS.register(modEventBus);
         SpellcraftGameTests.ENVIRONMENT_TYPES.register(modEventBus);
