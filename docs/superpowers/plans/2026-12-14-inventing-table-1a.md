@@ -5128,7 +5128,7 @@ git commit -m "feat(inventing): add the invention item and how a copy is built f
 
 The probe of 2026-11-23 proved these refusals on a bare test item (`2026-12-14-inventing-table-1a-probe.patch`, `InventingProbeGameTests`: `craftingGridRefuses`, `anvilRefuses`, `grindstoneRefuses`). This task carries those tests over to the real item, with vanilla's iron sword as the control that shows the anvil, grindstone and crafting grid doing each thing when nothing stops them. The crafting-grid refusal is already in place: Task 7 registered the item with `setNoCombineRepair()`.
 
-- [ ] **Step 1: Write the failing GameTests**
+- [x] **Step 1: Write the failing GameTests**
 
 `InventingGuardGameTests.java`:
 
@@ -5261,14 +5261,14 @@ public final class InventingGuardGameTests {
 
 Add `InventingGuardGameTests.registerAll();` at the end of `SpellcraftGameTests`'s static block.
 
-- [ ] **Step 2: Run them to see two fail**
+- [x] **Step 2: Run them to see two fail**
 
 Run: `./gradlew spotlessApply build` then `./gradlew runGameTestServer "-PgameTests=spellcraft:inventing_guard_*"`
 Expected: `inventing_guard_crafting_grid` passes; `inventing_guard_anvil` and `inventing_guard_grindstone` FAIL (the copy is repaired, renamed and stripped). Two assertions pass even now and are regression checks, not part of the failure: `two copies do not merge` (a copy's `setNoCombineRepair` already makes the grindstone's merge return empty) and `a copy in the right slot` (vanilla's anvil already returns empty for an enchanted book with a non-book, non-repair copy on the right). The failures come from the other copy assertions.
 
 First create `inventing/CopyGuards.java` as an empty final class (Javadoc, private constructor, `@EventBusSubscriber(modid = Spellcraft.MODID)`, no handlers) and import it in the test, so the tests' `{@link CopyGuards#onAnvil}` Javadoc compiles. Then run `./gradlew spotlessApply compileJava compileTestJava` and the GameTest command below.
 
-- [ ] **Step 3: Write `CopyGuards`**
+- [x] **Step 3: Write `CopyGuards`**
 
 ```java
 package io.github.willrieske.spellcraft.inventing;
@@ -5302,12 +5302,12 @@ public final class CopyGuards {
 }
 ```
 
-- [ ] **Step 4: Run them to see them pass**
+- [x] **Step 4: Run them to see them pass**
 
 Run: `./gradlew spotlessApply build` then `./gradlew runGameTestServer "-PgameTests=spellcraft:inventing_guard_*"`
 Expected: `All 3 required tests passed :)`.
 
-- [ ] **Step 5: Run the full GameTest suite twice, then commit**
+- [x] **Step 5: Run the full GameTest suite twice, then commit**
 
 Run: `./gradlew runGameTestServer` (twice). Expected both times: Task 7's total + 3.
 
@@ -5318,6 +5318,8 @@ git add src/main/java/io/github/willrieske/spellcraft
 ```bash
 git commit -m "feat(inventing): refuse a copy at the anvil and the grindstone" -m "GameTests: M required tests."
 ```
+
+> **As built (`3ec5120`):** matches plan.
 
 ---
 
