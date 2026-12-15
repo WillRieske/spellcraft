@@ -1,5 +1,6 @@
 package io.github.willrieske.spellcraft.inventing;
 
+import java.util.function.Predicate;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,17 +25,30 @@ public final class Owners {
      * @return true for the console and the host player, false for everything else
      */
     public static boolean isOwner(CommandSourceStack source) {
+        MinecraftServer server = source.getServer();
+        return isOwner(source, server, player -> server.isSingleplayerOwner(player.nameAndId()));
+    }
+
+    /**
+     * The owner test with the host decision passed in. It exists for tests of the host rule, because a GameTest
+     * server never has a host; callers use the one-argument form.
+     *
+     * @param source where the command came from
+     * @param server the server whose console and player list are checked
+     * @param isHost whether a player in the player list is the host of a single-player or LAN world
+     * @return true for the console and the host player, false for everything else
+     */
+    public static boolean isOwner(CommandSourceStack source, MinecraftServer server, Predicate<ServerPlayer> isHost) {
         if (source.isSilent()) {
             return false;
         }
-        MinecraftServer server = source.getServer();
         // The console's origin is the server itself.
         if (source.source.equals(server)) {
             return true;
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (source.source.equals(player.commandSource())) {
-                return server.isSingleplayerOwner(player.nameAndId());
+                return isHost.test(player);
             }
         }
         return false;

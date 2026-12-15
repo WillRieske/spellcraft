@@ -16,6 +16,7 @@ import io.github.willrieske.spellcraft.inventing.rules.PageCover;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
@@ -43,6 +44,8 @@ public final class InventingCommandGameTests {
         SpellcraftGameTests.add(
                 SHARED, "inventing_command_page_not_understood", InventingCommandGameTests::pageNotUnderstood);
         SpellcraftGameTests.add(SHARED, "inventing_command_is_registered", InventingCommandGameTests::isRegistered);
+        SpellcraftGameTests.add(
+                SHARED, "inventing_command_host_is_the_owner", InventingCommandGameTests::hostIsTheOwner);
     }
 
     /**
@@ -103,6 +106,9 @@ public final class InventingCommandGameTests {
         CommandSourceStack console = helper.getLevel().getServer().createCommandSourceStack();
 
         // Act & Assert
+        helper.assertTrue(
+                helper.getLevel().getServer().getPlayerList().getPlayers().contains(player),
+                "the mock player is in the player list, so the refusal comes from the host test");
         helper.assertValueEqual(
                 InventionsCommand.remove(player.createCommandSourceStack(), book, "Sunblade"),
                 0,
@@ -126,6 +132,9 @@ public final class InventingCommandGameTests {
                 player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER);
 
         // Act & Assert
+        helper.assertTrue(
+                helper.getLevel().getServer().getPlayerList().getPlayers().contains(player),
+                "the mock player is in the player list, so the refusal comes from the host test");
         helper.assertValueEqual(InventionsCommand.remove(operator, book, "Sunblade"), 0, "an operator is refused");
         helper.assertValueEqual(book.covers().size(), 1, "the page stays");
         helper.succeed();
@@ -242,6 +251,31 @@ public final class InventingCommandGameTests {
         // Assert
         helper.assertValueEqual(result, 1, "the command ran");
         helper.assertTrue(book.byName(name).isEmpty(), "the page is gone from the server's book");
+        helper.succeed();
+    }
+
+    /**
+     * When the host test says a player in the player list is the host, their own source should be the owner; when it
+     * says they are not, it should be refused; and a suppressed-output source of the host should be refused even
+     * when the test says host.
+     *
+     * <p>Method under test: {@link Owners#isOwner(CommandSourceStack, MinecraftServer, Predicate)}
+     */
+    static void hostIsTheOwner(GameTestHelper helper) {
+        // Arrange
+        MinecraftServer server = helper.getLevel().getServer();
+        ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        CommandSourceStack own = player.createCommandSourceStack();
+
+        // Act
+        boolean asHost = Owners.isOwner(own, server, candidate -> candidate.equals(player));
+        boolean notHost = Owners.isOwner(own, server, candidate -> false);
+        boolean silentHost = Owners.isOwner(own.withSuppressedOutput(), server, candidate -> true);
+
+        // Assert
+        helper.assertTrue(asHost, "the host's own source is the owner");
+        helper.assertFalse(notHost, "a player the test says is not the host is refused");
+        helper.assertFalse(silentHost, "the host's source with its output suppressed is refused");
         helper.succeed();
     }
 }
