@@ -16,6 +16,7 @@ public final class Prices {
     /** From this many steps on, two to the steps no longer fits in 64 bits. */
     private static final int STEPS_THAT_OVERFLOW = 63;
 
+    /** Not instantiable: every member is static. */
     private Prices() {}
 
     /** Emeralds for all of a number's {@code steps} steps: two to the steps, less one. */

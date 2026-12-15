@@ -12,6 +12,7 @@ public final class Payment {
     /** How many loose items one block is worth. */
     public static final long BLOCK = 9;
 
+    /** Not instantiable: every member is static. */
     private Payment() {}
 
     /**
