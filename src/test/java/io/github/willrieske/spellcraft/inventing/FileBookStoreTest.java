@@ -4,8 +4,8 @@ import static io.github.willrieske.spellcraft.inventing.MemoryBookStoreTest.LIAM
 import static io.github.willrieske.spellcraft.inventing.MemoryBookStoreTest.page;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,6 +17,8 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Unit tests for {@link FileBookStore}, against a temporary folder. Inventing spec §8.1, §13.2. */
@@ -183,6 +185,43 @@ class FileBookStoreTest {
         }
 
         /**
+         * When the file is not a book and cannot be renamed, read should keep the book it last read, say it could
+         * not read, and not look at the file again inside the back-off.
+         *
+         * <p>The rename is made to fail by holding the file open with a legacy {@link FileInputStream}, which
+         * blocks a rename on Windows (probed on 2026-12-15).
+         *
+         * <p>Method under test: {@link FileBookStore#read()}
+         */
+        @Test
+        @EnabledOnOs(OS.WINDOWS)
+        void keepsTheLastBookWhenABrokenFileCannotBeSetAside() throws IOException {
+            // Arrange
+            new FileBookStore(file).add(page(1, "Sunblade", LIAM), 1000, 50, false);
+            int[] reads = {0};
+            FileBookStore store = new FileBookStore(file, path -> {
+                reads[0]++;
+                return Files.readString(path, StandardCharsets.UTF_8);
+            });
+            store.read();
+            Files.writeString(file, "{ broken", StandardCharsets.UTF_8);
+
+            try (FileInputStream holder = new FileInputStream(file.toFile())) {
+                // Act
+                BookStore.Snapshot snapshot = store.read();
+                int readsByFirstRead = reads[0];
+                store.read();
+
+                // Assert
+                assertThat(holder).isNotNull();
+                assertThat(snapshot.state()).isEqualTo(BookStore.Outcome.NOT_READ);
+                assertThat(snapshot.pages()).extracting(p -> p.cover().name()).containsExactly("Sunblade");
+                assertThat(reads[0]).isEqualTo(readsByFirstRead);
+                assertThat(files()).noneMatch(f -> f.getFileName().toString().contains("broken-"));
+            }
+        }
+
+        /**
          * When the file was made by a newer Spellcraft, read should say so, and the store should neither write nor
          * rename it.
          *
@@ -278,16 +317,21 @@ class FileBookStoreTest {
         }
 
         /**
-         * When another program holds the book open for a moment, add should wait and still save.
+         * When another program holds the book open for a moment, add should retry the rename, wait for it, and still
+         * save. The holder lets go after 60 ms and a try waits 40 ms, so a save that took under 50 ms did not retry.
+         *
+         * <p>The book is held with a legacy {@link FileInputStream}; on Windows a rename over a file held open by
+         * either that or {@link Files#newInputStream} fails with an access-denied error (probed on 2026-12-15).
          *
          * <p>Method under test: {@link FileBookStore#add}
          */
         @Test
-        void retriesTheRenameWhileAnotherProgramHoldsTheBook() throws Exception {
+        @EnabledOnOs(OS.WINDOWS)
+        void waitsAndRetriesTheRenameWhileAnotherProgramHoldsTheBook() throws Exception {
             // Arrange
             FileBookStore store = new FileBookStore(file);
             store.add(page(1, "Sunblade", LIAM), 1000, 50, false);
-            InputStream holder = Files.newInputStream(file);
+            FileInputStream holder = new FileInputStream(file.toFile());
             Thread closer = new Thread(() -> {
                 try {
                     Thread.sleep(60);
@@ -297,13 +341,16 @@ class FileBookStoreTest {
                 }
             });
             closer.start();
+            long start = System.nanoTime();
 
             // Act
             BookStore.Outcome outcome = store.add(page(2, "Pie", WILL), 1000, 50, false);
+            long elapsedMillis = (System.nanoTime() - start) / 1_000_000;
             closer.join();
 
             // Assert
             assertThat(outcome).isEqualTo(BookStore.Outcome.DONE);
+            assertThat(elapsedMillis).isGreaterThanOrEqualTo(50);
             assertThat(names(new FileBookStore(file))).containsExactly("Sunblade", "Pie");
         }
 

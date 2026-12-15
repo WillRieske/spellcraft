@@ -84,7 +84,12 @@ public final class FileBookStore implements BookStore {
         BROKEN
     }
 
-    /** What the file looked like at one moment: its modified time and size, or a marker for missing or unknown. */
+    /**
+     * What the file looked like at one moment: its modified time and size, or a marker for missing or unknown.
+     *
+     * @param time the modified time in milliseconds
+     * @param size the size in bytes, or a negative marker
+     */
     private record Stamp(long time, long size) {
         /** The file is not there. */
         static final Stamp MISSING = new Stamp(0, -1);
@@ -135,6 +140,10 @@ public final class FileBookStore implements BookStore {
         this.monitor = MONITORS.computeIfAbsent(this.file, path -> new Object());
     }
 
+    /**
+     * Gives the book as last read, reading the file again if it changed on disk, unless the file was busy a moment
+     * ago.
+     */
     @Override
     public Snapshot read() {
         synchronized (monitor) {
@@ -142,7 +151,7 @@ public final class FileBookStore implements BookStore {
                 return new Snapshot(pages, state);
             }
             if (!everRead || changedOnDisk()) {
-                Loaded loaded = load();
+                Loaded loaded = load(true);
                 if (loaded == Loaded.BROKEN) {
                     setAsideUnderLock();
                 }
@@ -151,6 +160,7 @@ public final class FileBookStore implements BookStore {
         }
     }
 
+    /** Adds the page under the file lock, checked against the file as it is at that instant, and saves it. */
     @Override
     public Outcome add(StoredPage page, int maxInventions, int maxPerPlayer, boolean freeInventor) {
         return change(fresh -> {
@@ -168,6 +178,7 @@ public final class FileBookStore implements BookStore {
         });
     }
 
+    /** Removes the pages with these ids under the file lock and saves the rest. */
     @Override
     public Outcome remove(Set<UUID> ids) {
         return change(fresh -> {
@@ -192,7 +203,7 @@ public final class FileBookStore implements BookStore {
             }
             try (FileChannel channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
                     FileLock ignored = channel.lock()) {
-                Loaded loaded = load();
+                Loaded loaded = load(true);
                 if (loaded == Loaded.BROKEN) {
                     setAside();
                 } else if (loaded == Loaded.BUSY) {
@@ -244,8 +255,13 @@ public final class FileBookStore implements BookStore {
         seen = stamp;
     }
 
-    /** Reads the file fresh into {@link #pages} and {@link #state}. On {@link Loaded#BUSY} the old pages stay. */
-    private Loaded load() {
+    /**
+     * Reads the file fresh into {@link #pages} and {@link #state}. On {@link Loaded#BUSY} and {@link Loaded#BROKEN}
+     * the old pages stay.
+     *
+     * @param logBroken whether to log a file that is not a book (false for the re-read that follows a logged one)
+     */
+    private Loaded load(boolean logBroken) {
         // The stamp is taken before the read, so a rewrite that lands during the read is noticed by the next one.
         Stamp before = stamp();
         if (before.equals(Stamp.MISSING)) {
@@ -296,7 +312,9 @@ public final class FileBookStore implements BookStore {
             return Loaded.OK;
         } catch (RuntimeException e) {
             // Gson reports every malformed shape with an unchecked exception of one kind or another.
-            LOGGER.warn("The book of inventions is not a book: {}", file, e);
+            if (logBroken) {
+                LOGGER.warn("The book of inventions is not a book: {}", file, e);
+            }
             return Loaded.BROKEN;
         }
     }
@@ -309,14 +327,16 @@ public final class FileBookStore implements BookStore {
             Files.createDirectories(file.getParent());
             try (FileChannel channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
                     FileLock ignored = channel.lock()) {
-                if (load() == Loaded.BROKEN) {
+                if (load(false) == Loaded.BROKEN) {
                     setAside();
                 }
             }
         } catch (IOException e) {
             LOGGER.error("The broken book of inventions could not be set aside: {}", file, e);
-            pages = List.of();
+            // keep the last good book and back off, as for a file that cannot be opened (Inventing spec §8.1)
             state = Outcome.NOT_READ;
+            busy = true;
+            busyAtNanos = System.nanoTime();
         }
     }
 

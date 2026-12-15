@@ -46,7 +46,7 @@ public interface BookStore {
     }
 
     /**
-     * The book as the store last read it.
+     * The book as the store last read it. The pages' bodies are the store's own JSON: never change one.
      *
      * @param pages every page, in the order of the book
      * @param state {@link Outcome#DONE}, or {@link Outcome#NOT_READ} or {@link Outcome#NEWER_BOOK}

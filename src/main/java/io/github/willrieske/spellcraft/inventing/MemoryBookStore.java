@@ -11,11 +11,13 @@ public final class MemoryBookStore implements BookStore {
     /** The pages, in the order of the book. */
     private final List<StoredPage> pages = new ArrayList<>();
 
+    /** Gives a copy of the pages. */
     @Override
     public synchronized Snapshot read() {
         return new Snapshot(List.copyOf(pages), Outcome.DONE);
     }
 
+    /** Adds the page at the end if the room rules allow it. */
     @Override
     public synchronized Outcome add(StoredPage page, int maxInventions, int maxPerPlayer, boolean freeInventor) {
         Outcome outcome = Outcome.of(BookRules.room(
@@ -31,6 +33,7 @@ public final class MemoryBookStore implements BookStore {
         return outcome;
     }
 
+    /** Removes the pages with these ids. */
     @Override
     public synchronized Outcome remove(Set<UUID> ids) {
         pages.removeIf(page -> ids.contains(page.cover().id()));
