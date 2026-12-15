@@ -184,6 +184,8 @@ public final class InventingGuardGameTests {
                 grindstoneResult(player, sharp(helper, wornSword()), ItemStack.EMPTY)
                         .isEmpty(),
                 "control: a sword loses its enchantments");
+        // Vanilla already refuses to merge two copies (they do not combine for repair), so this line is a regression
+        // check; the enchanted-copy cases below are the ones that test CopyGuards.onGrindstone.
         helper.assertTrue(grindstoneResult(player, wornCopy(), wornCopy()).isEmpty(), "two copies do not merge");
         helper.assertTrue(
                 grindstoneResult(player, sharp(helper, wornCopy()), ItemStack.EMPTY)

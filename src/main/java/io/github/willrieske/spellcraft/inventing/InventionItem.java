@@ -25,9 +25,6 @@ import org.jspecify.annotations.Nullable;
  * <p>Inventing spec §4.1, §4.2, §5.4.
  */
 public final class InventionItem extends Item {
-    /** How often, in ticks, a held copy is checked against its description: once a second. */
-    private static final int SYNC_EVERY = 20;
-
     /** Tooltip line for a copy with no description. */
     public static final String BLANK_KEY = "tooltip.spellcraft.invention.blank";
 
@@ -42,6 +39,9 @@ public final class InventionItem extends Item {
 
     /** Prefix of the tooltip line naming the kind; the kind's id follows. */
     public static final String KIND_KEY = "tooltip.spellcraft.invention.kind.";
+
+    /** How often, in ticks, a held copy is checked against its description: once a second. */
+    private static final int SYNC_EVERY = 20;
 
     /**
      * Creates the item.
@@ -77,9 +77,12 @@ public final class InventionItem extends Item {
         }
     }
 
-    // appendHoverText is deprecated in favor of data-component tooltips, but it is still the hook vanilla calls for
-    // an item's own lines, and these lines are read from a mod component.
-    /** Writes the inventor, the kind and the two parts, or says why there is nothing to show. */
+    /**
+     * Writes the inventor, the kind and the two parts, or says why there is nothing to show.
+     *
+     * <p>{@code appendHoverText} is deprecated in favor of data-component tooltips, but it is still the hook vanilla
+     * calls for an item's own lines, and these lines are read from a mod component.
+     */
     @SuppressWarnings("deprecation")
     @Override
     public void appendHoverText(

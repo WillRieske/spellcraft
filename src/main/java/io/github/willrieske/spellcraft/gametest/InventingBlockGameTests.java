@@ -13,6 +13,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.Vec3;
 
 /** GameTests for the Inventing Table block's data: its recipe, its drop and its tool. Inventing spec §2.1. */
 public final class InventingBlockGameTests {
@@ -77,7 +80,10 @@ public final class InventingBlockGameTests {
     }
 
     /**
-     * When an Inventing Table is broken, it should drop itself.
+     * When an Inventing Table is broken, it should drop itself. In an explosion of radius 1 it should still drop
+     * itself every time, and in one of radius 1000 (each roll survives with chance 1 in 1000) it should drop nothing
+     * on at least one of 200 rolls, which shows the loot table's {@code survives_explosion} condition is there; the
+     * chance that 200 rolls all survive is 1 in 10 to the 600th.
      *
      * <p>Method under test: the loot table {@code spellcraft:blocks/inventing_table}
      *
@@ -95,7 +101,26 @@ public final class InventingBlockGameTests {
         // Assert
         helper.assertValueEqual(drops.size(), 1, "one stack");
         helper.assertTrue(drops.getFirst().is(ModInventing.INVENTING_TABLE_ITEM.get()), "the table itself");
+
+        // Act & Assert: explosions
+        int gentleEmpty = 0;
+        int violentEmpty = 0;
+        for (int roll = 0; roll < 200; roll++) {
+            gentleEmpty += explosionDrops(helper, pos, 1.0F).isEmpty() ? 1 : 0;
+            violentEmpty += explosionDrops(helper, pos, 1000.0F).isEmpty() ? 1 : 0;
+        }
+        helper.assertValueEqual(gentleEmpty, 0, "a radius of 1 always lets the table drop");
+        helper.assertTrue(violentEmpty > 0, "a radius of 1000 destroys the drop on some roll");
         helper.succeed();
+    }
+
+    /** What the table at {@code pos} drops when an explosion of {@code radius} destroys it. */
+    private static List<ItemStack> explosionDrops(GameTestHelper helper, BlockPos pos, float radius) {
+        LootParams.Builder params = new LootParams.Builder(helper.getLevel())
+                .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(helper.absolutePos(pos)))
+                .withParameter(LootContextParams.TOOL, ItemStack.EMPTY)
+                .withParameter(LootContextParams.EXPLOSION_RADIUS, radius);
+        return helper.getBlockState(pos).getDrops(params);
     }
 
     /**

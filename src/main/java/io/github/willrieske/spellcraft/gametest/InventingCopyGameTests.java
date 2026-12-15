@@ -11,6 +11,7 @@ import io.github.willrieske.spellcraft.inventing.Part;
 import io.github.willrieske.spellcraft.inventing.rules.InventionNumber;
 import io.github.willrieske.spellcraft.inventing.rules.Kind;
 import io.github.willrieske.spellcraft.inventing.rules.Prices;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,14 +35,17 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.component.Consumables;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.component.Tool;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
@@ -90,6 +94,8 @@ public final class InventingCopyGameTests {
         SpellcraftGameTests.add(SHARED, "inventing_copy_repaired_in_hand", 60, 0, InventingCopyGameTests::inHand);
         SpellcraftGameTests.add(SHARED, "inventing_part_keeps_type_and_potion", InventingCopyGameTests::partOf);
         SpellcraftGameTests.add(SHARED, "inventing_copy_refuses_enchanting", InventingCopyGameTests::notEnchantable);
+        SpellcraftGameTests.add(
+                SHARED, "inventing_copy_tooltip_tells_blank_from_unreadable", InventingCopyGameTests::tooltip);
     }
 
     /** The value {@code attribute} comes to on {@code stack} in the main hand, added to {@code base}. */
@@ -533,8 +539,8 @@ public final class InventingCopyGameTests {
     }
 
     /**
-     * When a tool copy, a sword's tool copy and a food copy are saved and loaded, then synced, sync should change
-     * nothing: a held copy that is in line with its description is not rewritten every second. The sword's cobweb rule
+     * When a melee copy, a tool copy, a sword's tool copy and a food copy are saved and loaded, then synced, sync
+     * should change nothing: a held copy that is in line with its description is not rewritten every second. The sword's cobweb rule
      * holds its blocks in a direct set, which is the likeliest to compare unequal after a load.
      *
      * <p>Method under test: {@link InventionStacks#sync(ItemStack)}
@@ -542,6 +548,8 @@ public final class InventingCopyGameTests {
     static void syncSkipsWhatMatches(GameTestHelper helper) {
         // Arrange
         List<ItemStack> copies = List.of(
+                InventingTestSupport.copy(
+                        Kind.MELEE, Items.STICK, Items.NETHERITE_SWORD, Map.of(InventionNumber.DAMAGE, 1), 100),
                 InventingTestSupport.copy(Kind.TOOL, Items.STICK, Items.IRON_PICKAXE, Map.of(), 250),
                 InventingTestSupport.copy(
                         Kind.TOOL, Items.STICK, Items.NETHERITE_SWORD, Map.of(InventionNumber.MINING_SPEED, 2), 100),
@@ -626,7 +634,9 @@ public final class InventingCopyGameTests {
 
     /**
      * When a tool copy that lost its tool data and a food copy that lost its food data are in a player's hand, the
-     * item should put the data back within a second and leave the wear (3 uses) as it was.
+     * item should put the data back within a second and leave the wear (3 uses) as it was. It should write nothing
+     * off its once-a-second schedule, and nothing to a copy that is not in a hand (an armor slot, or a plain
+     * inventory slot, which vanilla gives as no slot at all).
      *
      * <p>Method under test: {@link InventionItem#inventoryTick}
      */
@@ -640,11 +650,30 @@ public final class InventingCopyGameTests {
         tool.setDamageValue(3);
         food.setDamageValue(3);
         GameTestSupport.hold(player, tool);
+        ItemStack offSchedule = InventingTestSupport.copy(Kind.TOOL, Items.STICK, Items.IRON_PICKAXE, Map.of(), 250);
+        ItemStack inArmorSlot = InventingTestSupport.copy(Kind.TOOL, Items.STICK, Items.IRON_PICKAXE, Map.of(), 250);
+        ItemStack inInventory = InventingTestSupport.copy(Kind.TOOL, Items.STICK, Items.IRON_PICKAXE, Map.of(), 250);
+        offSchedule.remove(DataComponents.TOOL);
+        inArmorSlot.remove(DataComponents.TOOL);
+        inInventory.remove(DataComponents.TOOL);
+        boolean[] sawOffSchedule = {false};
 
         // Act & Assert: a mock player is never ticked, so the item's tick is called by hand each game tick
         helper.succeedWhen(() -> {
             tool.getItem().inventoryTick(tool, helper.getLevel(), player, EquipmentSlot.MAINHAND);
             food.getItem().inventoryTick(food, helper.getLevel(), player, EquipmentSlot.OFFHAND);
+            // a held copy ticked only on game ticks that are not on the schedule stays as it is
+            if (helper.getLevel().getGameTime() % 20 != 0) {
+                offSchedule.getItem().inventoryTick(offSchedule, helper.getLevel(), player, EquipmentSlot.MAINHAND);
+                sawOffSchedule[0] = true;
+            }
+            helper.assertFalse(offSchedule.has(DataComponents.TOOL), "nothing written off schedule");
+            // copies that are not held are ticked on every game tick, the scheduled ones too, and stay as they are
+            inArmorSlot.getItem().inventoryTick(inArmorSlot, helper.getLevel(), player, EquipmentSlot.HEAD);
+            inInventory.getItem().inventoryTick(inInventory, helper.getLevel(), player, null);
+            helper.assertFalse(inArmorSlot.has(DataComponents.TOOL), "nothing written in an armor slot");
+            helper.assertFalse(inInventory.has(DataComponents.TOOL), "nothing written in an inventory slot");
+            helper.assertTrue(sawOffSchedule[0], "a tick off the schedule was seen");
             helper.assertTrue(tool.has(DataComponents.TOOL), "tool data back");
             helper.assertTrue(food.has(DataComponents.FOOD), "food data back");
             helper.assertValueEqual(tool.getDamageValue(), 3, "tool wear unchanged");
@@ -684,6 +713,59 @@ public final class InventingCopyGameTests {
                         .is(Potions.HEALING),
                 "and back");
         helper.succeed();
+    }
+
+    /**
+     * When the tooltip of a blank copy, of a copy whose description this world cannot read, and of a readable copy is
+     * collected, each should name its own lines: the blank key alone; the inventor then the "missing" key; and the
+     * inventor, the kind and the two parts.
+     *
+     * <p>Method under test: {@link InventionItem#appendHoverText}
+     */
+    static void tooltip(GameTestHelper helper) {
+        // Arrange
+        ItemStack blank = new ItemStack(ModInventing.INVENTION.get());
+        Description good = InventingTestSupport.describe(
+                Kind.MELEE, Items.STICK, Items.NETHERITE_SWORD, Map.of(), SWORD_DURABILITY, "Moonhat");
+        ItemStack readable = InventionStacks.copy(good);
+        ItemStack unreadable = InventionStacks.copy(good);
+        Body body = good.body();
+        unreadable.set(
+                ModInventing.DESCRIPTION,
+                new Description(
+                        brokenBody(body, body.format(), "hat", body.shape(), body.power()),
+                        good.name(),
+                        good.inventorName(),
+                        good.inventorId(),
+                        good.pageId()));
+
+        // Act & Assert
+        helper.assertValueEqual(tooltipKeys(helper, blank), List.of(InventionItem.BLANK_KEY), "blank");
+        helper.assertValueEqual(
+                tooltipKeys(helper, unreadable),
+                List.of(InventionItem.INVENTOR_KEY, InventionItem.MISSING_KEY),
+                "unreadable");
+        helper.assertValueEqual(
+                tooltipKeys(helper, readable),
+                List.of(InventionItem.INVENTOR_KEY, InventionItem.KIND_KEY + Kind.MELEE.id(), InventionItem.PARTS_KEY),
+                "readable");
+        helper.succeed();
+    }
+
+    /** The translation key of each line {@code stack}'s item writes in its tooltip, in order. */
+    @SuppressWarnings("deprecation") // appendHoverText is the hook under test (see InventionItem)
+    private static List<String> tooltipKeys(GameTestHelper helper, ItemStack stack) {
+        List<Component> lines = new ArrayList<>();
+        stack.getItem()
+                .appendHoverText(
+                        stack,
+                        Item.TooltipContext.of(helper.getLevel()),
+                        TooltipDisplay.DEFAULT,
+                        lines::add,
+                        TooltipFlag.NORMAL);
+        return lines.stream()
+                .map(line -> line.getContents() instanceof TranslatableContents c ? c.getKey() : "not a translation")
+                .toList();
     }
 
     /**
