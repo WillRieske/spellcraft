@@ -9120,7 +9120,7 @@ git commit -m "feat(inventing): add the Inventing Table's screen and the inventi
 
 - Modify: `README.md`, `docs/api-notes.md`, `docs/playtest-checklist.md`, `docs/mutation-testing.md`, `src/main/templates/META-INF/neoforge.mods.toml`, `docs/superpowers/specs/inventing-table-kids-guide.md`, `docs/superpowers/specs/2026-11-22-inventing-table-design.md` (the `**Status:**` line only), this plan (Status)
 
-- [ ] **Step 1: README**
+- [x] **Step 1: README**
 
 The README has no per-spell sections: its spells are bullets under the intro, then the scribing paragraph, then `## Run it`. Add a new `## The Inventing Table` section directly before `## Run it`, in the README's own voice. Where the intro says the mod "adds spells cast from scrolls", add a short clause that it also adds an Inventing Table. Under `## Docs`, add a bullet linking `docs/superpowers/specs/2026-11-22-inventing-table-design.md` ("the Inventing Table's design").
 
@@ -9144,7 +9144,7 @@ page out with `/inventions remove <name> confirm`; copies players already hold k
 Not built yet: enchantments, thrown and ranged inventions, special ammo, The Book of Inventions item.
 ```
 
-- [ ] **Step 2: API notes**
+- [x] **Step 2: API notes**
 
 The last section of `docs/api-notes.md` is `## 27.`; its headings read `## N. Title (context)`. Add `## 28. Inventing Table, step 1a (Task 14)` in the file's own format, with every 26.3 fact this plan's code turned out to depend on, each with the `file:line` you read it at (re-read the line before citing it). First read the bodies of the Task 1-13 commits (`git log main..HEAD --format=%B`): each line there saying the sources won over a snippet is a bullet. At least:
 
@@ -9164,7 +9164,7 @@ The last section of `docs/api-notes.md` is `## 27.`; its headings read `## N. Ti
 - anything where the sources disagreed with this plan's snippets, and what you used instead;
 - the GameTest total after this plan (write it after Step 6's run, then amend this bullet).
 
-- [ ] **Step 3: Playtest checklist**
+- [x] **Step 3: Playtest checklist**
 
 Add a section "Inventing Table (part 1)" to `docs/playtest-checklist.md` directly before `## Real profile` (the file ends `## Evoking II (Part 7)`, `## Real profile`, `## Findings`), in the file's checkbox format (each existing item is one long line; the wrapped lines below are fine):
 
@@ -9217,17 +9217,17 @@ Step 1a: the table, melee, tool and food.
       invented this. Taking it makes another copy." and works.
 ```
 
-- [ ] **Step 4: Mutation testing**
+- [x] **Step 4: Mutation testing**
 
 Run: `./gradlew pitest` (in the background, with a timeout of 20 minutes).
 Expected: a report that lists `io.github.willrieske.spellcraft.inventing.rules`. The table in `docs/mutation-testing.md` is `| Date | Mutation score | Line coverage | Known survivors (equivalent mutants) |`, and each row is the total for the whole PIT scope (the last row reads 99%, 555/562 killed, 94%, 409/433). Add `| 2026-12-DD (Inventing Table 1a) | S% (K/N killed; from 99%, 555/562, on 2026-11-12) | L% (c/t) | <each new class by name with its mutant count; each survivor and why it is equivalent> |`, and add `io.github.willrieske.spellcraft.inventing.rules.*` to the `Scope:` line (line 3). For every surviving mutant either add the unit test that kills it (TDD: watch it fail against the mutant's behavior first) or write one line in the row saying why it is equivalent. Re-run `./gradlew pitest` if tests were added and record the final numbers.
 
-- [ ] **Step 5: Mod description and kids' guide**
+- [x] **Step 5: Mod description and kids' guide**
 
 - `src/main/templates/META-INF/neoforge.mods.toml`: the `description` is a `'''` literal (lines 45-47). Append one sentence after `...Strength of Ghostrail.` in its existing voice: "An Inventing Table lets players invent their own melee weapons, tools and foods from two parts."
 - `docs/superpowers/specs/inventing-table-kids-guide.md`: "not in the game yet" is a clause inside the intro paragraph (lines 5-7). Reword that clause so it reads "Part of it is in the game now, and the rest is what we plan to build.", and add a new line after the paragraph, before `## What is it?`: "The table, and melee, tool and food inventions, are in the game now."
 
-- [ ] **Step 6: The last full run**
+- [x] **Step 6: The last full run**
 
 Run, in this order, each to completion:
 
@@ -9250,7 +9250,7 @@ Run, in this order, each to completion:
 3. `./gradlew runData` — BUILD SUCCESSFUL.
 4. `powershell -ExecutionPolicy Bypass -File scripts\Deploy-TestEnv.ps1 -CheckOnly` — note its status line for the commit body in Step 7; do not launch the client.
 
-- [ ] **Step 7: Mark the plan and commit**
+- [x] **Step 7: Mark the plan and commit**
 
 Set this plan's `**Status:**` line (in the preamble, before the first `##` heading) to `implemented <YYYY-MM-DD>; playtest pending`, using today's date, as the repo's earlier plans carry the date. The spec defines steps 1b to 1f, which have no plan yet, so the spec's own `**Status:**` line (line 4) keeps the "more plans to come" form: confirm it reads ``**Status:** plan written (`2026-12-14-inventing-table-1a.md`); phase 2 plan not yet written`` and change it to that if it does not. Then:
 
@@ -9261,6 +9261,8 @@ git add README.md docs src/main/templates/META-INF/neoforge.mods.toml src/test
 ```bash
 git commit -m "docs(inventing): document step 1a of the Inventing Table" -m "GameTests: M required tests. Deploy-TestEnv -CheckOnly: <its status line>. Screen and look unverified until the playtest."
 ```
+
+> **As built (`cb336f7`):** diverged — four unit tests were added to kill mutation survivors (`Prices.add(0, 0)`, `InventionNumber.smallestStep`, `Payment.plan` at `Long.MAX_VALUE - 9`, `DurabilityRule.parse("109")`), their RED being the surviving mutant in the pitest report; the registrations were counted with `SpellcraftGameTests.add(` (80), because many registration lines wrap and the plan's grep matched 31; five playtest items were added for what the task reviews could not verify; reason: the plan's pitest step and the task reviews.
 
 ---
 
@@ -9285,3 +9287,12 @@ git commit -m "docs(inventing): document step 1a of the Inventing Table" -m "Gam
 | 10c | `e2ba706` | 13 GameTests, not 11: `inventing_menu_opens_on_use` (from the Task 10b review) and `inventing_take_a_name_taken_at_the_save_charges_nothing` (from the Task 10c review) were added, so the suite total after this task is 893; `take` checks both prices with `Wallet.covers` before paying either; the `EnumOrdinal` suppression sits on `recompute`; reason: task reviews (10b Sonnet, 10c Opus) and the coordinator's ruling to fix their Minor findings. |
 | 12 | `83eaaaf` | 9 GameTests, not 8: `inventing_command_host_is_the_owner` was added, with a public three-argument `Owners.isOwner(source, server, Predicate<ServerPlayer>)` that the one-argument form delegates to (it exists for tests of the host rule), so the suite total after this task is 906; `isRegistered` removes its page before failing on a parse error; reason: the task review found no test reached the host branch of the owner check. |
 | 13 | `795f65b` | `build.gradle` passes `-Xlint:all,-classfile` (JOML's `Matrix4fc`, which `InventionItemModel.bake` must name, is an old-version class file, and that lint cannot be suppressed by annotation), and `CLAUDE.md` says so; the screen has no `resize` override (`Screen.resize` rebuilds the widgets through `init`, which restores the two typed fields); `inventingKeysAreInTheLangFile` also loops over `Reason.values()`; reason: the sources won (task review checked every override against 26.3), and the Minor review findings were fixed. |
+| 14 | `cb336f7` | four unit tests were added to kill mutation survivors (`Prices.add(0, 0)`, `InventionNumber.smallestStep`, `Payment.plan` at `Long.MAX_VALUE - 9`, `DurabilityRule.parse("109")`), their RED being the surviving mutant in the pitest report; the registrations were counted with `SpellcraftGameTests.add(` (80), because many registration lines wrap and the plan's grep matched 31; five playtest items were added for what the task reviews could not verify; reason: the plan's pitest step and the task reviews. |
+
+## Resume State
+
+- Last completed task: Task 13: The screen and the look
+- Commit SHA: cb336f7
+- Checkboxes: 100/123 ticked
+- Next task: none (plan complete)
+- Known-failing tests / caveats: Plan complete: all 16 tasks built and task-reviewed. Automated checks at cb336f7: build green, runData OK, pitest 710/721 (98%), All 906 required tests passed twice (826 baseline + 80). Not verified by any automated check: the screen, the item's look, the real single-player host, two games on one folder (see docs/playtest-checklist.md). Known flake outside this feature: villager_ghost_is_sent_for_a_record_46_blocks_away. Three spec wording changes (8.1 file handling, 4.1 unknown ids, 8.2 name length) await the owner's decision; the spec body is untouched. Deferred Minor findings are in the SDD ledger for /review-will.
