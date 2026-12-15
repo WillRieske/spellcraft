@@ -479,9 +479,15 @@ public final class InventingMenu extends AbstractContainerMenu {
                 return;
             }
         }
-        // 2. The payment and the parts. `recompute` has just found both prices covered, so a failure here is a bug:
-        // log it and take no parts. The page stays, and the next click makes the player's own invention again.
-        boolean paid = Wallet.pay(inventor, Items.EMERALD, Items.EMERALD_BLOCK, owedEmeralds)
+        // 2. The payment and the parts. `recompute` has just found both prices covered, so a failure here is a bug.
+        // Both amounts are checked before either is paid, so a failure takes nothing: log it and stop with the parts
+        // and the money untouched. The page stays, and the next click makes the player's own invention again.
+        Inventory inventory = inventor.getInventory();
+        boolean covered = Wallet.covers(inventory, Items.EMERALD, Items.EMERALD_BLOCK, owedEmeralds)
+                && Wallet.covers(inventory, Items.NETHERITE_INGOT, Items.NETHERITE_BLOCK, owedNetherite);
+        // A payment that still fails after both were covered is logged the same way; nothing more is taken.
+        boolean paid = covered
+                && Wallet.pay(inventor, Items.EMERALD, Items.EMERALD_BLOCK, owedEmeralds)
                 && Wallet.pay(inventor, Items.NETHERITE_INGOT, Items.NETHERITE_BLOCK, owedNetherite);
         if (!paid) {
             LOGGER.error(

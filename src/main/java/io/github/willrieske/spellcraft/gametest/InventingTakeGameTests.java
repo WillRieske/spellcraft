@@ -15,6 +15,7 @@ import io.github.willrieske.spellcraft.inventing.rules.Reason;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -41,6 +42,10 @@ public final class InventingTakeGameTests {
 
     /** Registers every test of this class. */
     static void registerAll() {
+        SpellcraftGameTests.add(
+                SHARED,
+                "inventing_take_a_name_taken_at_the_save_charges_nothing",
+                InventingTakeGameTests::aNameTakenAtTheSaveChargesNothing);
         SpellcraftGameTests.add(
                 SHARED, "inventing_take_charges_and_gives_change", InventingTakeGameTests::chargesAndGivesChange);
         SpellcraftGameTests.add(
@@ -203,7 +208,7 @@ public final class InventingTakeGameTests {
     /**
      * When a creative player takes an invention that costs emeralds and netherite, nothing should be charged and both
      * parts should still be used. (That an operator is free, and that Strength of Infinity does not make a player
-     * free, are tested on {@link Inventors#isFree} in Task 10a.)
+     * free, are tested on {@link io.github.willrieske.spellcraft.inventing.Inventors#isFree}.)
      *
      * <p>Method under test: {@link InventingMenu#clickMenuButton}, the invent button
      */
@@ -349,6 +354,76 @@ public final class InventingTakeGameTests {
         }
     }
 
+    /** A store whose book looks empty but whose every add is answered with one fixed outcome. */
+    private static final class AnsweringStore implements BookStore {
+        /** The outcome every add gets. */
+        private final Outcome answer;
+
+        /** Makes a store that answers {@code answer} to every add. */
+        AnsweringStore(Outcome answer) {
+            this.answer = answer;
+        }
+
+        /** Reads an empty book. */
+        @Override
+        public Snapshot read() {
+            return new Snapshot(List.of(), Outcome.DONE);
+        }
+
+        /** Answers with the fixed outcome. */
+        @Override
+        public Outcome add(StoredPage page, int maxInventions, int maxPerPlayer, boolean freeInventor) {
+            return answer;
+        }
+
+        /** Removes nothing. */
+        @Override
+        public Outcome remove(Set<UUID> ids) {
+            return Outcome.DONE;
+        }
+    }
+
+    /**
+     * When the store refuses the page at the moment of saving (another game took the name after the check), taking
+     * should charge nothing, leave the parts, give no copy, send no notice, and show the store's reason; every other
+     * refusal the store can give should show its own reason the same way. Inventing spec §2.7.
+     *
+     * <p>Method under test: {@link InventingMenu#clickMenuButton}, the invent button, and {@link InventingMenu#reasonOf}
+     */
+    static void aNameTakenAtTheSaveChargesNothing(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer other = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        Map<BookStore.Outcome, Reason> expected = Map.of(
+                BookStore.Outcome.NAME_TAKEN, Reason.NAME_TAKEN,
+                BookStore.Outcome.BOOK_FULL, Reason.BOOK_FULL,
+                BookStore.Outcome.PLAYER_FULL, Reason.PLAYER_FULL,
+                BookStore.Outcome.NOT_READ, Reason.NOT_READ,
+                BookStore.Outcome.NEWER_BOOK, Reason.NEWER_BOOK);
+        for (Map.Entry<BookStore.Outcome, Reason> entry : expected.entrySet()) {
+            ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+            player.getInventory().clearContent();
+            Book book = new Book(new AnsweringStore(entry.getKey()));
+            InventingMenu menu = new InventingMenu(1, player.getInventory(), ContainerLevelAccess.NULL, book);
+            InventingTestSupport.Table table = new InventingTestSupport.Table(player, menu, book);
+            table.parts(new ItemStack(Items.STICK), new ItemStack(Items.NETHERITE_SWORD));
+            give(player, Items.EMERALD, 1);
+            table.type("Sunblade", "");
+            table.click(ButtonIds.Action.STEP_UP, DAMAGE);
+            GameTestSupport.drainChat(other);
+
+            // Act
+            table.click(ButtonIds.Action.INVENT, 0);
+
+            // Assert
+            helper.assertValueEqual(table.reason(), entry.getValue(), "the reason for " + entry.getKey());
+            helper.assertValueEqual(count(player, Items.EMERALD), 1, "nothing charged for " + entry.getKey());
+            helper.assertFalse(menu.getSlot(InventingMenu.POWER_SLOT).getItem().isEmpty(), "the parts stay");
+            helper.assertTrue(menu.getCarried().isEmpty(), "no copy");
+            helper.assertTrue(GameTestSupport.drainChat(other).isEmpty(), "no notice");
+        }
+        helper.succeed();
+    }
+
     /**
      * When the store keeps the page but reports that the save failed (a failure after the rename), the first click
      * should charge nothing and report it, and the second click on the same draft should make the player's own
@@ -421,7 +496,8 @@ public final class InventingTakeGameTests {
      * add no page, send no notice and give a copy equal to the first; a different draft under that name should be
      * refused as taken, and so should another player's same draft.
      *
-     * <p>Method under test: {@link InventingMenu#broadcastChanges}, making your own invention again
+     * <p>Method under test: {@link InventingMenu#broadcastChanges} and {@link InventingMenu#clickMenuButton}, making your own
+     * invention again
      */
     static void makingYourOwnAgain(GameTestHelper helper) {
         // Arrange
