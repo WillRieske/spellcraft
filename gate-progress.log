@@ -155,3 +155,4 @@ cb336f7 inventing-1a Task 14: build green, runData OK, pitest 710/721 (98%), All
 4b58bcc Task 2: MorphRules unit tests, 44 invocations passing
 62b66f4 Task 3: All 923 required tests passed x2 (908 + 15)
 ca7ec57 Task 4: All 940 required tests passed x2 (923 + 17); sweep: 91 mob kinds steered, not steered = ender_dragon, glow_squid, shulker, squid; full run about 2 min 12 s
+10f8cf1 Task 5: All 954 required tests passed x2 (940 + 14)
