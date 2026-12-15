@@ -137,3 +137,4 @@ be07a02 Part 7 Task 14: build green, runData exit 0, All 788 required tests pass
 2675609 Part 7 Task 15: build green (700 unit), Python 15 OK, runData exit 0, All 788 required tests passed x2, pitest 555/562
 7b04f89 inventing-1a Task 1: unit tests green (build), GameTest baseline 826
 055401b inventing-1a Task 2: build green (Prices/Payment unit and property tests)
+ea17946 inventing-1a Task 3: build green (NameRule/DurabilityRule unit tests)

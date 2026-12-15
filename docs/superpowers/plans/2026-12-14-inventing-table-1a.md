@@ -1075,7 +1075,7 @@ git commit -m "feat(inventing): add emerald and netherite prices and payment"
   - `enum NameRule.Verdict { OK, EMPTY, NOT_ALLOWED }`, `NameRule.MAX_LENGTH = 32`, `static NameRule.Verdict NameRule.check(String typed)`, `static String NameRule.clean(String typed)` (trimmed, runs of spaces made one), `static String NameRule.key(String name)` (two names are the same when their keys are equal).
   - `record DurabilityRule.Parsed(boolean valid, int durability)`, `static DurabilityRule.Parsed DurabilityRule.parse(String text, int start)`, `static long DurabilityRule.bound(int start)`, `DurabilityRule.MAX_TEXT = 10`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `NameRuleTest.java`:
 
@@ -1335,12 +1335,12 @@ class DurabilityRuleTest {
 }
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `./gradlew test --tests "*NameRuleTest" --tests "*DurabilityRuleTest"`
 Expected: FAIL (compilation).
 
-- [ ] **Step 3: Write the two classes**
+- [x] **Step 3: Write the two classes**
 
 `NameRule.java`:
 
@@ -1479,12 +1479,12 @@ public final class DurabilityRule {
 
 Note for the implementer: the snippets above write `\u221e` and other escapes inside string literals on purpose. Type them as the six characters backslash-u-2-2-1-e, not as the character itself, so the source stays ASCII. If your editor tool turns the escape into the real character, write the file from a shell instead.
 
-- [ ] **Step 4: Run the tests to see them pass**
+- [x] **Step 4: Run the tests to see them pass**
 
 Run: `./gradlew spotlessApply test --tests "*NameRule*" --tests "*DurabilityRule*"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/main/java/io/github/willrieske/spellcraft/inventing/rules src/test/java/io/github/willrieske/spellcraft/inventing/rules
@@ -1493,6 +1493,8 @@ git add src/main/java/io/github/willrieske/spellcraft/inventing/rules src/test/j
 ```bash
 git commit -m "feat(inventing): add the name rule and the durability field's rule"
 ```
+
+> **As built (`ea17946`):** matches plan.
 
 ---
 
