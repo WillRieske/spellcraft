@@ -125,6 +125,7 @@ public final class SpellcraftGameTests {
         ShellTravelGameTests.registerAll();
         MorphEntryGameTests.registerAll();
         ShellSetupGameTests.registerAll();
+        ShellDamageGameTests.registerAll();
     }
 
     private SpellcraftGameTests() {}

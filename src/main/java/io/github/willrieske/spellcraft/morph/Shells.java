@@ -3,6 +3,7 @@ package io.github.willrieske.spellcraft.morph;
 import io.github.willrieske.spellcraft.Spellcraft;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -19,9 +20,11 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingConversionEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.MobDespawnEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
@@ -424,6 +427,76 @@ public final class Shells {
     public static void onClick(PlayerInteractEvent.EntityInteract event) {
         Entity target = event.getTarget() instanceof PartEntity<?> part ? part.getParent() : event.getTarget();
         if (isShell(target)) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** True only while a hit on a shell is being given to its rider: the one hit a rider takes. */
+    private static boolean passing;
+
+    /**
+     * Gives a hit on a shell to its rider. This event comes after the kind's own immunities and before blocking and
+     * armor (docs/api-notes.md §29, Damage), so its amount is the amount before armor. The rider takes it through its
+     * own {@code hurtServer}, with the same damage source: the player's armor, enchantments, totem, PvP rule, cooldown
+     * and death are vanilla's. A hit the rider took costs the shell nothing (amount 0), and the shell still flinches;
+     * a hit the rider refused is canceled for the shell too. The shell's own invulnerability window is set to 0
+     * ticks: without that, vanilla's cooldown test in {@code LivingEntity.hurtServer} (a hit of at most
+     * {@code lastHurt} inside the window is dropped) would see the shell's 0-damage hit and answer "not hurt", with no
+     * flinch, to a second hit that the rider did take. Only the rider's own cooldown should count. Runs last, so it
+     * passes the amount other mods settled on. Morph spec §6.11, §6.15, §14 (Health and damage).
+     *
+     * @param event a hit about to land on any living entity
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onShellHurt(LivingIncomingDamageEvent event) {
+        LivingEntity shell = event.getEntity();
+        if (!(shell.level() instanceof ServerLevel level) || !(riderOf(shell) instanceof ServerPlayer rider)) {
+            return;
+        }
+        boolean wasPassing = passing;
+        passing = true;
+        boolean taken;
+        try {
+            taken = rider.hurtServer(level, event.getSource(), event.getAmount());
+        } finally {
+            passing = wasPassing;
+        }
+        if (taken && !shell.isRemoved()) {
+            event.setAmount(0.0F);
+            event.setInvulnerabilityTicks(0);
+        } else {
+            event.setCanceled(true);
+        }
+    }
+
+    /**
+     * Refuses damage aimed at a rider itself. Only two kinds get through: a hit passed from its shell
+     * ({@link #onShellHurt}) and damage that bypasses invulnerability ({@code /kill}, the void), which kills the
+     * player the normal way. Runs first. Morph spec §6.15, §7.5.
+     *
+     * @param event a hit about to land on any living entity
+     */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onRiderHurt(LivingIncomingDamageEvent event) {
+        if (!passing
+                && event.getEntity() instanceof Player player
+                && shellOf(player) != null
+                && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            event.setCanceled(true);
+        }
+    }
+
+    /**
+     * A rider is never a goal-based mob's target, nor the target of a brain mob that goes through
+     * {@code StartAttacking}; the shell around it is targeted as the mob it is. Canceling keeps the mob's old target
+     * (docs/api-notes.md §26). Not covered: {@code Creaking}, {@code Warden}, {@code HoglinAi} and {@code Zoglin} write
+     * the {@code ATTACK_TARGET} brain memory themselves and bypass this event. Morph spec §6.11, §6.15.
+     *
+     * @param event a mob about to change its target
+     */
+    @SubscribeEvent
+    public static void onTarget(LivingChangeTargetEvent event) {
+        if (event.getNewAboutToBeSetTarget() instanceof Player player && shellOf(player) != null) {
             event.setCanceled(true);
         }
     }
