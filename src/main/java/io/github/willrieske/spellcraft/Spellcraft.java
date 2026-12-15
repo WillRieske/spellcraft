@@ -57,5 +57,8 @@ public final class Spellcraft {
                 event.accept(scroll);
             }
         }
+        if (CreativeModeTabs.FUNCTIONAL_BLOCKS.equals(event.getTabKey())) {
+            event.accept(ModInventing.INVENTING_TABLE_ITEM);
+        }
     }
 }

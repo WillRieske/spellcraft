@@ -3,8 +3,14 @@ package io.github.willrieske.spellcraft.inventing;
 import io.github.willrieske.spellcraft.Spellcraft;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
+import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -36,6 +42,23 @@ public final class ModInventing {
             InventionItem::new,
             () -> new Item.Properties().stacksTo(1).setNoCombineRepair());
 
+    /** The register of the feature's blocks. */
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Spellcraft.MODID);
+
+    /** The Inventing Table. It is wood, as a crafting table is: the same strength, sound and note. */
+    public static final DeferredBlock<InventingTableBlock> INVENTING_TABLE = BLOCKS.registerBlock(
+            "inventing_table",
+            InventingTableBlock::new,
+            () -> BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .instrument(NoteBlockInstrument.BASS)
+                    .strength(2.5F)
+                    .sound(SoundType.WOOD)
+                    .ignitedByLava());
+
+    /** The Inventing Table as an item. */
+    public static final DeferredItem<BlockItem> INVENTING_TABLE_ITEM = ITEMS.registerSimpleBlockItem(INVENTING_TABLE);
+
     /** Not instantiable: every member is static. */
     private ModInventing() {}
 
@@ -45,6 +68,7 @@ public final class ModInventing {
      * @param modEventBus the mod event bus
      */
     public static void register(IEventBus modEventBus) {
+        BLOCKS.register(modEventBus);
         DATA_COMPONENTS.register(modEventBus);
         ITEMS.register(modEventBus);
     }
