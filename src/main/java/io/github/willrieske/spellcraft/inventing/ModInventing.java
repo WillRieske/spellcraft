@@ -3,8 +3,10 @@ package io.github.willrieske.spellcraft.inventing;
 import io.github.willrieske.spellcraft.Spellcraft;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /** Everything the Inventing Table registers. Inventing spec §10.5. */
@@ -22,6 +24,18 @@ public final class ModInventing {
                     "invention",
                     builder -> builder.persistent(Description.CODEC).cacheEncoding());
 
+    /** The register of the feature's items. */
+    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Spellcraft.MODID);
+
+    /**
+     * The invention item. One to a stack; never repaired by combining two in the crafting grid or the grindstone,
+     * which would give durability away (Inventing spec §4.4).
+     */
+    public static final DeferredItem<InventionItem> INVENTION = ITEMS.registerItem(
+            "invention",
+            InventionItem::new,
+            () -> new Item.Properties().stacksTo(1).setNoCombineRepair());
+
     /** Not instantiable: every member is static. */
     private ModInventing() {}
 
@@ -32,5 +46,6 @@ public final class ModInventing {
      */
     public static void register(IEventBus modEventBus) {
         DATA_COMPONENTS.register(modEventBus);
+        ITEMS.register(modEventBus);
     }
 }
