@@ -7971,7 +7971,7 @@ git commit -m "feat(inventing): take an invention from the table" -m "GameTests:
 - Consumes: `InventingMenu.setText`, `InventingMenu.stillValid`, `InventingMenu.DATA_DURABILITY`, `InventingMenu.data(int)` and its public constructor `InventingMenu(int, Inventory, ContainerLevelAccess, Book)` (Task 10b); `InventingTestSupport.Table` (with `menu()`, `data(int)`, `reason()`) and `InventingTestSupport.ready` (Task 10b); `Reason` (`NO_NAME`, `CANNOT_PAY`); `Prices.UNLIMITED`; `NameRule.MAX_LENGTH`, `DurabilityRule.MAX_TEXT`; `Book`, `MemoryBookStore`.
 - Produces: `record InventingText(String name, String durability) implements CustomPacketPayload` with `InventingText.TYPE` and `InventingText.STREAM_CODEC` (`StreamCodec<ByteBuf, InventingText>`); `static void InventingNetwork.apply(ServerPlayer player, InventingText text)`.
 
-- [ ] **Step 1: Write the failing GameTests**
+- [x] **Step 1: Write the failing GameTests**
 
 `InventingPacketGameTests.java`, registered in `SHARED` as `inventing_packet_sets_the_fields`, `inventing_packet_ignored_without_the_menu`, `inventing_packet_ignored_when_not_valid` and `inventing_packet_refuses_long_text`:
 
@@ -8091,12 +8091,12 @@ public final class InventingPacketGameTests {
 
 Add `InventingPacketGameTests.registerAll();` (four `add` lines) at the end of `SpellcraftGameTests`'s static block.
 
-- [ ] **Step 2: Run to see it fail**
+- [x] **Step 2: Run to see it fail**
 
 Run: `./gradlew compileJava`
 Expected: FAIL (`InventingText`, `InventingNetwork` do not exist).
 
-- [ ] **Step 3: Write the packet and its registration**
+- [x] **Step 3: Write the packet and its registration**
 
 `InventingText.java`:
 
@@ -8171,7 +8171,7 @@ public final class InventingNetwork {
 }
 ```
 
-- [ ] **Step 4: Stop calling Evoking's packet the only one**
+- [x] **Step 4: Stop calling Evoking's packet the only one**
 
 - `EvokingNetwork.java:14`: change `the mod's one payload` to `Evoking's one payload`. `EvokingRequest.java:14`: change `the mod's one custom packet` to `Evoking's one custom packet`. Nothing else on those lines changes; if the longer text pushes a line past the file's wrap width, rewrap that Javadoc paragraph.
 - `CLAUDE.md`, the rule **Server owns state; the client renders it.**: replace "The one custom packet is Evoking's client→server `EvokingRequest` (…), which the server validates in full; nothing is sent clientbound. Add no other packets without a spec that says why vanilla's sync cannot carry the state." with:
@@ -8182,7 +8182,7 @@ public final class InventingNetwork {
 
 - `CLAUDE.md`, Reference docs, the Networking line: "one client-to-server packet only (Evoking's `EvokingRequest`)" becomes "two client-to-server packets only (`EvokingRequest`, `InventingText`)".
 
-- [ ] **Step 5: Run the tests, the full suite twice, and commit**
+- [x] **Step 5: Run the tests, the full suite twice, and commit**
 
 Run: `./gradlew spotlessApply build`, then `./gradlew runGameTestServer "-PgameTests=spellcraft:inventing_packet_*"` (expected: `All 4 required tests passed :)`), then `./gradlew runGameTestServer` twice (expected: Task 10c's total + 4).
 
@@ -8193,6 +8193,8 @@ git add src/main/java/io/github/willrieske/spellcraft CLAUDE.md
 ```bash
 git commit -m "feat(inventing): add the packet for the name and durability fields" -m "GameTests: M required tests."
 ```
+
+> **As built (`4ff9aea`):** matches plan.
 
 ---
 
