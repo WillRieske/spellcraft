@@ -118,6 +118,7 @@ public final class SpellcraftGameTests {
         InventingMenuGameTests.registerAll();
         InventingTakeGameTests.registerAll();
         InventingPacketGameTests.registerAll();
+        InventingCommandGameTests.registerAll();
     }
 
     private SpellcraftGameTests() {}
