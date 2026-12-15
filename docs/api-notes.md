@@ -1783,3 +1783,8 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   0.7 (the attribute's default, so such a shell is very fast; Part 3's playtest shows whether it needs a cap): bat,
   cod, ghast, phantom, pufferfish, salmon, slime, sulfur_cube, tropical_fish, vex, wandering_trader and
   `spellcraft:bound_vex`, plus the four kinds that do not steer.
+- **Kinds that build no shell (Task 7b).** `every_kind_builds_a_shell` ran `Shells.spawn` in one tick for every
+  registered type with default attributes except the player (95 kinds), releasing the rider after each. Log line:
+  `Kinds that build a shell: 91 of 95; not built: [minecraft:armor_stand, minecraft:mannequin, spellcraft:mirror_image,
+  spellcraft:villager_ghost]`. The four are the kinds that are not mobs (`MorphEntry.create` answers null), the same four
+  Task 4's sweep skipped, as predicted. Every `Mob` kind built a marked shell with the rider in it.

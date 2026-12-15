@@ -1,19 +1,29 @@
 package io.github.willrieske.spellcraft.morph;
 
 import io.github.willrieske.spellcraft.Spellcraft;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.entity.PartEntity;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
+import net.neoforged.neoforge.event.entity.living.LivingConversionEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
+import net.neoforged.neoforge.event.entity.living.MobDespawnEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.jspecify.annotations.Nullable;
 
@@ -276,6 +286,145 @@ public final class Shells {
             release(player);
         } else if (riderOf(traveler) instanceof ServerPlayer rider) {
             release(rider);
+        }
+    }
+
+    /**
+     * Builds a shell from {@code entry} where {@code rider} stands and puts the rider in it: creates the mob, places
+     * it, marks it (before it joins the level, so the marker reaches clients with the mob), sets it up, makes the rider
+     * its owner where the kind can be owned, adds it to the level and mounts the rider by force. A rider already in a
+     * shell is released first, even if the new shell then fails. Null, with no new shell left in the level, if the kind
+     * cannot be created here or a step is refused. Morph spec §6.2.
+     *
+     * @param level the rider's level
+     * @param entry the look to build
+     * @param rider the player who will be inside
+     * @return the shell with the rider in it, or null
+     */
+    public static @Nullable Mob spawn(ServerLevel level, MorphEntry entry, ServerPlayer rider) {
+        release(rider);
+        Mob shell = entry.create(level);
+        if (shell == null) {
+            return null;
+        }
+        shell.snapTo(rider.getX(), rider.getY(), rider.getZ(), rider.getYRot(), 0.0F);
+        mark(shell);
+        apply(shell);
+        own(shell, rider);
+        if (!level.addFreshEntity(shell)) {
+            return null;
+        }
+        if (!rider.startRiding(shell, true, false)) {
+            shell.discard();
+            return null;
+        }
+        return shell;
+    }
+
+    /**
+     * Sets a mob up as a shell. Safe to run again: it runs at creation and each time a marked mob joins a level (a
+     * shell loaded with its rider is rebuilt by vanilla with its kind's goals). Persistent, picks up no items, no
+     * target, no goals. A ridden shell's goals and brain do not run anyway (docs/api-notes.md §29, Who simulates);
+     * clearing the goals covers the moment before the rider is on. Morph spec §14 (Shell).
+     *
+     * @param shell the mob
+     */
+    public static void apply(Mob shell) {
+        shell.setPersistenceRequired();
+        shell.setCanPickUpLoot(false);
+        shell.setTarget(null);
+        shell.goalSelector.removeAllGoals(goal -> true);
+        shell.targetSelector.removeAllGoals(goal -> true);
+    }
+
+    /**
+     * Makes {@code rider} the owner of a shell whose kind can be owned, so a wolf shell is tame to the player riding
+     * it whoever owned the wolf collected. Without {@code tame(Player)}: that fires the taming advancement. The owner
+     * is saved with the mob, so a loaded shell keeps it. Morph spec §2.3.
+     */
+    private static void own(Mob shell, ServerPlayer rider) {
+        if (shell instanceof TamableAnimal pet) {
+            pet.setTame(true, false);
+            pet.setOwner(rider);
+        } else if (shell instanceof AbstractHorse horse) {
+            horse.setTamed(true);
+            horse.setOwner(rider);
+        }
+    }
+
+    /**
+     * Sets a marked mob up again when it joins a level on the server (a login, a chunk load). Morph spec §14 (Shell).
+     *
+     * @param event any entity joining a level
+     */
+    @SubscribeEvent
+    public static void onJoin(EntityJoinLevelEvent event) {
+        if (!event.getLevel().isClientSide() && event.getEntity() instanceof Mob mob && isShell(mob)) {
+            apply(mob);
+        }
+    }
+
+    /**
+     * Keeps a shell from despawning. The persistence flag alone is not enough: vanilla discards a persistent monster on
+     * Peaceful (docs/api-notes.md §29, Keeping a shell). Morph spec §14 (Shell).
+     *
+     * @param event the despawn check of any mob
+     */
+    @SubscribeEvent
+    public static void onDespawn(MobDespawnEvent event) {
+        if (isShell(event.getEntity())) {
+            event.setResult(MobDespawnEvent.Result.DENY);
+        }
+    }
+
+    /**
+     * A shell that dies anyway drops nothing. Morph spec §7.2.
+     *
+     * @param event the drops of any dying entity
+     */
+    @SubscribeEvent
+    public static void onDrops(LivingDropsEvent event) {
+        if (isShell(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    /**
+     * A shell that dies anyway gives no experience. Morph spec §7.2.
+     *
+     * @param event the experience of any dying entity
+     */
+    @SubscribeEvent
+    public static void onExperience(LivingExperienceDropEvent event) {
+        if (isShell(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    /**
+     * A shell never turns into another kind (a zombie shell under water, a pig shell struck by lightning). Morph spec
+     * §14 (Shell).
+     *
+     * @param event a conversion about to start
+     */
+    @SubscribeEvent
+    public static void onConversion(LivingConversionEvent.Pre event) {
+        if (isShell(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    /**
+     * Nobody can use a shell as a mob: a click on it (or on a part of it) does nothing and passes, on both sides, so
+     * it cannot be leashed, fed, mounted, sheared, milked, dyed, named or traded with. Morph spec §14 (Shell).
+     *
+     * @param event a player's click on any entity
+     */
+    @SubscribeEvent
+    public static void onClick(PlayerInteractEvent.EntityInteract event) {
+        Entity target = event.getTarget() instanceof PartEntity<?> part ? part.getParent() : event.getTarget();
+        if (isShell(target)) {
+            event.setCanceled(true);
         }
     }
 }
