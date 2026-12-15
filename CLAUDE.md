@@ -19,7 +19,7 @@ Run from the repo root. In the Bash tool use `./gradlew`; in PowerShell use `.\g
 | `./gradlew runGameTestServer` | GameTests (server rules and common Mixins); non-zero exit on failure. The task fails after 8 minutes (`build.gradle` `timeout`): a timeout most likely means a hung test (a test whose structure chunks never tick never starts and never times out). A full run took 2-4 minutes on 2026-11-12 (824 tests); raise the limit if the suite outgrows it. |
 | `./gradlew runGameTestServer "-PgameTests=spellcraft:bound_vex_gear_*"` | Only the GameTests whose ID matches the selector (wildcards allowed), for the inner loop while writing a test. A selector that matches nothing fails. Never a substitute for the full run: a name cannot tell which tests a change affects, and the gates run every test. |
 | `./gradlew runData` | Headless client-dist boot (loads client classes and config specs); the only automated check of client code, and it proves the `ArmPose` enum wiring (`EvokingArmPoseCheck`); it never fires `RegisterRenderers`, so no renderer, layer, model or particle provider is constructed and no texture is resolved: a green `runData` is no proof of the renderers |
-| `./gradlew runClient` | Dev client, for Will's playtest only |
+| `./gradlew runClient` | Dev client, for the tester's playtest only |
 | `powershell -ExecutionPolicy Bypass -File scripts\Deploy-TestEnv.ps1` | Gate checks + GameTests, then launch the dev client (or keep a current one); asks before stopping a stale one. Skips the checks and GameTests when `src/`, the Gradle files, `.gitattributes`, the Evoking functional spec and the compiled classes are identical to the last passing run (`-Force` runs them anyway; use it after a change outside those, such as the JDK). `-CheckOnly`: status only (says whether the next run skips). Exit codes in the script header |
 | `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Deploy-ToMinecraft.ps1` | Build, then put `spellcraft-<mod_version>.jar` into the dev's real `%APPDATA%\.minecraft\mods`, replacing older Spellcraft jars; never launches. Refuses off `main` or with uncommitted changes (`-Force`), while Minecraft holds a jar, and when a probe shows its writes landing in the Claude app's private copy (run it from a normal PowerShell window). A failed install keeps the old jar. `-SkipBuild`, `-WhatIf`, `-ModsDir`; exit codes in the script header |
 | `powershell -NoProfile -ExecutionPolicy Bypass -Command "Import-Module Pester -RequiredVersion 3.4.0; Invoke-Pester -Path scripts/tests -EnableExit"` | Deploy-script unit tests (Pester 3.4, pinned because a newer Pester on the module path rejects `-EnableExit`; also a pre-commit hook on Windows, skipped in CI) |
@@ -48,7 +48,7 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
 
 ## Rules
 
-- **Visual verification belongs to Will.** Never claim a visual/feel behaviour works. Add or
+- **Visual verification belongs to the tester.** Never claim a visual/feel behaviour works. Add or
   point to an item in `docs/playtest-checklist.md` and hand it over.
 - **Server owns state; the client renders it.** The client reads vanilla-synced state (effects, the
   effect-particle list) and never decides anything. The two custom packets are both
