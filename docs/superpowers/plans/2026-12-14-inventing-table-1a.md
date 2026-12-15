@@ -3979,7 +3979,7 @@ git commit -m "feat(inventing): add the book of inventions and its file and memo
 
 How a copy works (Inventing spec §4.1, §5.1–§5.4). A copy is one `spellcraft:invention` stack with a `Description`. `InventionStacks.sync` writes the vanilla data that makes it behave, all worked out from the description, and vanilla then does the rest: `ItemStack.postHurtEnemy` takes durability through the `WEAPON` component, `Item.mineBlock` through `TOOL`, and `Item.use` starts eating through `CONSUMABLE`. The one thing the item itself does is finish a bite without shrinking the stack. `sync` is also the repair: when a copy's description is unreadable in this world, `sync` leaves only the name, so the copy does nothing here; when it is readable again, `sync` puts everything back. The item calls `sync` once a second for a copy in a hand.
 
-- [ ] **Step 1: Write the test support and the failing GameTests**
+- [x] **Step 1: Write the test support and the failing GameTests**
 
 `InventingTestSupport.java`:
 
@@ -4667,12 +4667,12 @@ Check these names against the sources as you write the tests, and use what the s
 
 Add `InventingCopyGameTests.registerAll();` at the end of `SpellcraftGameTests`'s static block.
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `./gradlew compileJava`
 Expected: FAIL (compilation: `InventionStacks`, `PartReader`, `InventionItem`, `ModInventing.INVENTION` do not exist).
 
-- [ ] **Step 3: Write `PartReader`**
+- [x] **Step 3: Write `PartReader`**
 
 ```java
 package io.github.willrieske.spellcraft.inventing;
@@ -4731,7 +4731,7 @@ public final class PartReader {
 }
 ```
 
-- [ ] **Step 4: Write `InventionStacks`**
+- [x] **Step 4: Write `InventionStacks`**
 
 ```java
 package io.github.willrieske.spellcraft.inventing;
@@ -4963,7 +4963,7 @@ public final class InventionStacks {
 
 A copy starts at 0 wear because `sync` ends by setting `DAMAGE` to 0 on a stack that has `MAX_DAMAGE` and no `DAMAGE`; `copy` does not write it again.
 
-- [ ] **Step 5: Write `InventionItem` and register it**
+- [x] **Step 5: Write `InventionItem` and register it**
 
 ```java
 package io.github.willrieske.spellcraft.inventing;
@@ -5090,17 +5090,17 @@ In `en_us.json`, after the last `item.spellcraft.*` line, add:
   "tooltip.spellcraft.invention.kind.ranged": "Ranged",
 ```
 
-- [ ] **Step 6: Run the new GameTests**
+- [x] **Step 6: Run the new GameTests**
 
 Run: `./gradlew spotlessApply build` then `./gradlew runGameTestServer "-PgameTests=spellcraft:inventing_*"`
 Expected: `All 21 required tests passed :)`.
 
-- [ ] **Step 7: Run the full GameTest suite twice**
+- [x] **Step 7: Run the full GameTest suite twice**
 
 Run: `./gradlew runGameTestServer` (twice)
 Expected both times: `All M required tests passed :)`, M = Task 1's baseline + 21.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add src/main/java/io/github/willrieske/spellcraft src/main/resources/assets/spellcraft/lang/en_us.json
@@ -5109,6 +5109,8 @@ git add src/main/java/io/github/willrieske/spellcraft src/main/resources/assets/
 ```bash
 git commit -m "feat(inventing): add the invention item and how a copy is built from its description" -m "GameTests: M required tests."
 ```
+
+> **As built (`b6fda60`):** diverged — `unreadableIsBlankHere` asserts the attribute-modifier list is empty (every stack carries an empty `ATTRIBUTE_MODIFIERS` by default, so "absent" can never hold); the tests use `EntityTypes.ZOMBIE` (the 26.3 name); reason: the sources won, task review accepted both.
 
 ---
 
@@ -9262,3 +9264,4 @@ git commit -m "docs(inventing): document step 1a of the Inventing Table" -m "Gam
 | 4 | `4d4ccda` | `ReasonTest.givesTheReasonAtItsOrdinal` carries `@SuppressWarnings("EnumOrdinal")` with a comment; reason: Error Prone flags `ordinal()` under `-Werror`, and the ordinal is the wire value under test. |
 | 5 | `1bee9ec` | `Description.Readable` carries `@SuppressWarnings("AvoidCommonTypeNames")` with a comment (the name clashes with `java.lang.Readable`); the unit tests needed no `Bootstrap.bootStrap()`; reason: Error Prone flags the name under `-Werror`, and the plan and later tasks use it. |
 | 6 | `1db4bb4` | when a broken file cannot be renamed aside the store keeps the last good book, reports `NOT_READ` and starts the 1-second back-off (the plan emptied the pages and retried on every read); `load` takes a `logBroken` flag so the "not a book" warning is logged once; the rename-retry test is `waitsAndRetriesTheRenameWhileAnotherProgramHoldsTheBook`, holds the file with a `FileInputStream`, is Windows-only (as is the new broken-file test) and asserts at least 50 ms elapsed; reason: task review (Opus) and the coordinator's ruling in line with spec §8.1. |
+| 7 | `b6fda60` | `unreadableIsBlankHere` asserts the attribute-modifier list is empty (every stack carries an empty `ATTRIBUTE_MODIFIERS` by default, so "absent" can never hold); the tests use `EntityTypes.ZOMBIE` (the 26.3 name); reason: the sources won, task review accepted both. |
