@@ -1,13 +1,20 @@
 package io.github.willrieske.spellcraft.morph;
 
 import io.github.willrieske.spellcraft.Spellcraft;
+import io.github.willrieske.spellcraft.spell.rules.MorphRules;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityAttachment;
+import net.minecraft.world.entity.EntityAttachments;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
@@ -16,6 +23,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.entity.PartEntity;
+import net.neoforged.neoforge.event.entity.EntityEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
@@ -174,6 +182,7 @@ public final class Shells {
         } finally {
             releasing = null;
         }
+        rider.refreshDimensions();
         shell.discard();
     }
 
@@ -321,6 +330,7 @@ public final class Shells {
             shell.discard();
             return null;
         }
+        rider.refreshDimensions();
         return shell;
     }
 
@@ -498,6 +508,98 @@ public final class Shells {
     public static void onTarget(LivingChangeTargetEvent event) {
         if (event.getNewAboutToBeSetTarget() instanceof Player player && shellOf(player) != null) {
             event.setCanceled(true);
+        }
+    }
+
+    /** A rider's width and height: small enough that nothing can click or hit it inside its shell. */
+    private static final float RIDER_SIZE = 0.1F;
+
+    /** A rider's eye height above its feet. */
+    private static final float RIDER_EYE = 0.05F;
+
+    /** The id of the transient scale modifier on a shell; fixed, so setting it again replaces it. */
+    private static final Identifier SCALE_ID = Spellcraft.id("morph_scale");
+
+    /**
+     * Gives a rider its size: tiny, with its seat chosen so that its eyes are at the shell's eyes
+     * ({@code MorphRules.riderSeatY}). Posted on both sides whenever a player's size is worked out, so the client's
+     * camera sits at the shell's eyes too. A player who is in no shell keeps vanilla's size. Morph spec §6.9, §14
+     * (Rider).
+     *
+     * @param event the size of any entity being worked out
+     */
+    @SubscribeEvent
+    public static void onSize(EntityEvent.Size event) {
+        if (event.getEntity() instanceof Player player) {
+            Mob shell = shellOf(player);
+            if (shell != null) {
+                event.setNewSize(riderSize(shell, player));
+            }
+        }
+    }
+
+    /**
+     * The rider's size in {@code shell}: 0.1 square, its eyes {@code RIDER_EYE} up, its vehicle attachment at
+     * {@code MorphRules.riderSeatY}.
+     *
+     * @param shell the shell the player rides
+     * @param rider the player
+     * @return the size to give the player
+     */
+    private static EntityDimensions riderSize(Mob shell, Player rider) {
+        float seat = (float) (shell.getPassengerRidingPosition(rider).y - shell.getY());
+        float attach = MorphRules.riderSeatY(shell.getEyeHeight(), seat, RIDER_EYE);
+        return EntityDimensions.fixed(RIDER_SIZE, RIDER_SIZE)
+                .withEyeHeight(RIDER_EYE)
+                .withAttachments(EntityAttachments.builder().attach(EntityAttachment.VEHICLE, 0.0F, attach, 0.0F));
+    }
+
+    /**
+     * Keeps a rider's size current, on both sides: each tick while it is in a shell (the shell's eyes move while it
+     * grows), and after it left one for as long as its box is narrower than the size vanilla gives it (it is still tiny
+     * then). The check compares with the exact vanilla size, so a player whose own scale attribute makes it small is
+     * not refreshed every tick. Vanilla only works a player's size out again when its pose changes. Morph spec §6.9.
+     *
+     * @param event the end of any entity's tick
+     */
+    @SubscribeEvent
+    public static void onRiderTick(EntityTickEvent.Post event) {
+        if (event.getEntity() instanceof Player player
+                && (shellOf(player) != null
+                        || player.getBbWidth()
+                                < player.getDimensions(player.getPose()).width())) {
+            player.refreshDimensions();
+        }
+    }
+
+    /**
+     * Sets a shell's scale through one transient modifier (not saved; Part 3 re-applies it from the morph state).
+     * Vanilla changes the box on the shell's next tick and, on the server, shifts a grown mob to nearby free space if
+     * it is at most 4 wide and tall, except cube mobs and the vex (docs/api-notes.md §29, Size). Vanilla clamps the
+     * scale to {@code MorphRules.MIN_SCALE} to {@code MorphRules.MAX_SCALE} in the attribute, so this does not.
+     * Kinds that sanitize their scale (the ender dragon always 1, the shulker at most 3, the happy ghast at most 1)
+     * show less than asked. Morph spec §6.3, §6.5.
+     *
+     * @param shell the shell
+     * @param scale the scale to show, inside Minecraft's 0.0625 to 16
+     */
+    public static void setScale(Mob shell, float scale) {
+        AttributeInstance instance = shell.getAttribute(Attributes.SCALE);
+        if (instance != null) {
+            instance.addOrUpdateTransientModifier(
+                    new AttributeModifier(SCALE_ID, scale - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        }
+    }
+
+    /**
+     * Removes the scale modifier, so the shell is exactly its true size. Morph spec §14 (The change).
+     *
+     * @param shell the shell
+     */
+    public static void clearScale(Mob shell) {
+        AttributeInstance instance = shell.getAttribute(Attributes.SCALE);
+        if (instance != null) {
+            instance.removeModifier(SCALE_ID);
         }
     }
 }
