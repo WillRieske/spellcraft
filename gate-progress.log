@@ -140,3 +140,4 @@ be07a02 Part 7 Task 14: build green, runData exit 0, All 788 required tests pass
 ea17946 inventing-1a Task 3: build green (NameRule/DurabilityRule unit tests)
 4d4ccda inventing-1a Task 4: build green (ResultCheck/ButtonIds/BookRules/Reason unit tests)
 1bee9ec inventing-1a Task 5: build green (DescriptionTest 10/10), All 826 required tests passed
+1db4bb4 inventing-1a Task 6: build green (16 file-store + 3 memory tests, 3 runs), All 826 required tests passed

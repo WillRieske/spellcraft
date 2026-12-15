@@ -2834,14 +2834,14 @@ The file store never decodes a page's body: it keeps each body as the JSON it re
 
 Two things this task leaves to others. `Book.description` returns empty for a body it cannot understand, and `Book.remove(name)` on such a page works; the GameTest `inventing_command_page_not_understood`, which Task 12 adds, covers both. The once-only warning that Inventing spec §8.1 asks for when a page is not understood belongs to the first real caller of `description` (none in step 1a logs it), so nobody adds it twice.
 
-- [ ] **Step 1: Check that the test classpath has what this task needs**
+- [x] **Step 1: Check that the test classpath has what this task needs**
 
 Task 1 put Minecraft's libraries on the test classpath (it, not this task, edits `build.gradle`). Confirm it before writing tests that import Gson:
 
 Run: `./gradlew dependencies --configuration testCompileClasspath`
 Expected: the output lists `gson`, `slf4j-api` and `com.mojang:logging`. If one is missing, stop: Task 1's `addModdingDependenciesTo(sourceSets.test)` step did not take effect, and this task cannot compile its tests.
 
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 2: Write the failing tests**
 
 `MemoryBookStoreTest.java`:
 
@@ -3340,12 +3340,12 @@ class FileBookStoreTest {
 }
 ```
 
-- [ ] **Step 3: Run them to see them fail**
+- [x] **Step 3: Run them to see them fail**
 
 Run: `./gradlew test --tests "*BookStoreTest"`
 Expected: FAIL (compilation).
 
-- [ ] **Step 4: Write `StoredPage`, `BookStore`, `MemoryBookStore`**
+- [x] **Step 4: Write `StoredPage`, `BookStore`, `MemoryBookStore`**
 
 `StoredPage.java`:
 
@@ -3459,7 +3459,7 @@ public final class MemoryBookStore implements BookStore {
 }
 ```
 
-- [ ] **Step 5: Write `FileBookStore`**
+- [x] **Step 5: Write `FileBookStore`**
 
 ```java
 package io.github.willrieske.spellcraft.inventing;
@@ -3805,7 +3805,7 @@ Two things to know as you write it:
 - `FileLock ignored` needs `@SuppressWarnings("try")` (javac `-Xlint:try`, verified on JDK 25), as the snippet has it; Error Prone 2.50.0 has no `Thread.sleep` check.
 - `StoredPage`'s `equals` relies on `JsonObject.equals`, which compares content (verified, including a built `Integer 1` against a parsed `1`).
 
-- [ ] **Step 6: Write `Book` and `Books`**
+- [x] **Step 6: Write `Book` and `Books`**
 
 `Book.java`:
 
@@ -3940,12 +3940,12 @@ Imports to get right (the `net.minecraft.gametest.framework` and `net.neoforged.
 - `net.neoforged.neoforge.event.server.ServerStartedEvent` and `net.neoforged.neoforge.event.server.ServerStoppedEvent` (both have `getServer()`).
 - `com.mojang.serialization.JsonOps` (in `Book`), `java.nio.ByteBuffer`, `java.nio.file.NoSuchFileException` and `java.nio.file.attribute.BasicFileAttributes` (in `FileBookStore`).
 
-- [ ] **Step 7: Run the tests and the build**
+- [x] **Step 7: Run the tests and the build**
 
 Run: `./gradlew spotlessApply build`
 Expected: BUILD SUCCESSFUL. If `leavesAPageItCannotUnderstandUntouched` or `noticesAChangeOfSizeWithTheSameModifiedTime` fails, the store is wrong, not the test: the first means a body was decoded or re-shaped, the second that the change check looks at the time alone.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add src/main/java/io/github/willrieske/spellcraft/inventing src/test/java/io/github/willrieske/spellcraft/inventing
@@ -3954,6 +3954,8 @@ git add src/main/java/io/github/willrieske/spellcraft/inventing src/test/java/io
 ```bash
 git commit -m "feat(inventing): add the book of inventions and its file and memory stores"
 ```
+
+> **As built (`1db4bb4`):** diverged — when a broken file cannot be renamed aside the store keeps the last good book, reports `NOT_READ` and starts the 1-second back-off (the plan emptied the pages and retried on every read); `load` takes a `logBroken` flag so the "not a book" warning is logged once; the rename-retry test is `waitsAndRetriesTheRenameWhileAnotherProgramHoldsTheBook`, holds the file with a `FileInputStream`, is Windows-only (as is the new broken-file test) and asserts at least 50 ms elapsed; reason: task review (Opus) and the coordinator's ruling in line with spec §8.1.
 
 ---
 
@@ -9259,3 +9261,4 @@ git commit -m "docs(inventing): document step 1a of the Inventing Table" -m "Gam
 | 1 | `7b04f89` | `build.gradle` also excludes `slf4j-api` from the ArchUnit test dependency (Minecraft's libraries pin 2.0.17 strictly, ArchUnit 1.5.1 asks for 2.0.19), and `.gitignore` gained `logs/`; reason: test resolution failed without the exclusion (task review accepted it). |
 | 4 | `4d4ccda` | `ReasonTest.givesTheReasonAtItsOrdinal` carries `@SuppressWarnings("EnumOrdinal")` with a comment; reason: Error Prone flags `ordinal()` under `-Werror`, and the ordinal is the wire value under test. |
 | 5 | `1bee9ec` | `Description.Readable` carries `@SuppressWarnings("AvoidCommonTypeNames")` with a comment (the name clashes with `java.lang.Readable`); the unit tests needed no `Bootstrap.bootStrap()`; reason: Error Prone flags the name under `-Werror`, and the plan and later tasks use it. |
+| 6 | `1db4bb4` | when a broken file cannot be renamed aside the store keeps the last good book, reports `NOT_READ` and starts the 1-second back-off (the plan emptied the pages and retried on every read); `load` takes a `logBroken` flag so the "not a book" warning is logged once; the rename-retry test is `waitsAndRetriesTheRenameWhileAnotherProgramHoldsTheBook`, holds the file with a `FileInputStream`, is Windows-only (as is the new broken-file test) and asserts at least 50 ms elapsed; reason: task review (Opus) and the coordinator's ruling in line with spec §8.1. |
