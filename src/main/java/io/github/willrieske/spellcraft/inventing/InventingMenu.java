@@ -8,6 +8,7 @@ import io.github.willrieske.spellcraft.inventing.rules.DurabilityRule;
 import io.github.willrieske.spellcraft.inventing.rules.InventionNumber;
 import io.github.willrieske.spellcraft.inventing.rules.Kind;
 import io.github.willrieske.spellcraft.inventing.rules.NameRule;
+import io.github.willrieske.spellcraft.inventing.rules.PageCover;
 import io.github.willrieske.spellcraft.inventing.rules.Prices;
 import io.github.willrieske.spellcraft.inventing.rules.Reason;
 import io.github.willrieske.spellcraft.inventing.rules.ResultCheck;
@@ -218,7 +219,14 @@ public final class InventingMenu extends AbstractContainerMenu {
 
     /** A part slot, hidden while the screen shows another tab. */
     private final class PartSlot extends Slot {
-        /** Makes a part slot in {@code container}. */
+        /**
+         * Makes a part slot in {@code container}.
+         *
+         * @param container the container holding the part
+         * @param index the slot's index in that container
+         * @param x the slot's x position on the screen
+         * @param y the slot's y position on the screen
+         */
         PartSlot(Container container, int index, int x, int y) {
             super(container, index, x, y);
         }
@@ -290,9 +298,9 @@ public final class InventingMenu extends AbstractContainerMenu {
     /**
      * Works out the reason, the costs, the preview and every data value from the draft, and returns the reason.
      * Inventing spec §2.6. The book is read once, through one snapshot, so a busy book file costs one failed read a
-     * tick and not one for each question.
+     * tick and not one for each question. The menu's data values are enum positions on the wire, so the ordinals are
+     * the data.
      */
-    // The menu's data values are enum positions on the wire, so the ordinals are the data.
     @SuppressWarnings("EnumOrdinal")
     private Reason recompute(ServerPlayer inventor, Book book) {
         BookStore.Snapshot snapshot = book.snapshot();
@@ -327,7 +335,23 @@ public final class InventingMenu extends AbstractContainerMenu {
                         inventor.getGameProfile().name(),
                         inventor.getUUID(),
                         nextPageId));
-        Optional<Description> own = drafted.flatMap(draft -> ownPage(book, snapshot, inventor, clean, draft));
+        // The book's covers are built once, and only when the typed name can be used: with a name that is empty or not
+        // allowed the result check stops before it asks about the book, so neither lookup is needed.
+        NameRule.Verdict nameVerdict = NameRule.check(name);
+        boolean nameUsable = nameVerdict == NameRule.Verdict.OK;
+        List<PageCover> covers = nameUsable ? Book.covers(snapshot) : List.of();
+        Optional<Description> own = nameUsable
+                ? drafted.flatMap(draft -> ownPage(book, snapshot, covers, inventor, clean, draft))
+                : Optional.empty();
+        BookRules.Room room = nameUsable
+                ? BookRules.room(
+                        covers,
+                        clean,
+                        inventor.getUUID(),
+                        ServerConfig.maxInventions(),
+                        ServerConfig.maxInventionsPerPlayer(),
+                        free)
+                : BookRules.Room.OK;
         Reason reason = ResultCheck.first(new ResultCheck.Inputs(
                 !shape.isEmpty(),
                 !power.isEmpty(),
@@ -336,15 +360,9 @@ public final class InventingMenu extends AbstractContainerMenu {
                 PartReader.isTool(power),
                 PartReader.isFood(power),
                 durability.valid(),
-                NameRule.check(name),
+                nameVerdict,
                 own.isPresent(),
-                BookRules.room(
-                        Book.covers(snapshot),
-                        clean,
-                        inventor.getUUID(),
-                        ServerConfig.maxInventions(),
-                        ServerConfig.maxInventionsPerPlayer(),
-                        free),
+                room,
                 canEmeralds && canNetherite));
         if (storeReason != null && !draftKey().equals(storeReasonDraft)) {
             storeReason = null;
@@ -397,11 +415,19 @@ public final class InventingMenu extends AbstractContainerMenu {
 
     /**
      * The page the player is making again, if the typed name is the name of a page they invented and the draft is that
-     * same invention. {@code snapshot} is the one book read of this tick.
+     * same invention. {@code snapshot} is the one book read of this tick and {@code covers} its covers.
      */
     private static Optional<Description> ownPage(
-            Book book, BookStore.Snapshot snapshot, ServerPlayer inventor, String name, Description draft) {
-        return Book.byName(snapshot, name)
+            Book book,
+            BookStore.Snapshot snapshot,
+            List<PageCover> covers,
+            ServerPlayer inventor,
+            String name,
+            Description draft) {
+        return BookRules.byName(covers, name)
+                .flatMap(cover -> snapshot.pages().stream()
+                        .filter(page -> page.cover().id().equals(cover.id()))
+                        .findFirst())
                 .filter(page -> page.cover().inventorId().equals(inventor.getUUID()))
                 .flatMap(book::description)
                 .filter(page -> page.body().sameInvention(draft.body()));

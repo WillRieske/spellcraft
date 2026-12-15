@@ -146,7 +146,8 @@ public final class InventingWalletGameTests {
     }
 
     /**
-     * When the player cannot pay, pay should say so and take nothing.
+     * When the player cannot pay, pay should say so and take nothing: not with loose items alone, and not with loose
+     * items and blocks that are together still short.
      *
      * <p>Method under test: {@link Wallet#pay}
      */
@@ -161,6 +162,17 @@ public final class InventingWalletGameTests {
         // Assert
         helper.assertFalse(paid, "not paid");
         helper.assertValueEqual(count(player, Items.EMERALD), 3, "nothing taken");
+
+        // Arrange: 3 loose and 1 block are worth 12, against 13 owed
+        give(player, Items.EMERALD_BLOCK, 1);
+
+        // Act
+        boolean paidWithBlocks = Wallet.pay(player, Items.EMERALD, Items.EMERALD_BLOCK, 13);
+
+        // Assert
+        helper.assertFalse(paidWithBlocks, "not paid when loose items and blocks are still short");
+        helper.assertValueEqual(count(player, Items.EMERALD), 3, "no loose item taken");
+        helper.assertValueEqual(count(player, Items.EMERALD_BLOCK), 1, "no block taken");
         helper.succeed();
     }
 }

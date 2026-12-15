@@ -44,9 +44,10 @@ import net.minecraft.world.phys.Vec3;
 /**
  * GameTests for the Inventing Table's menu: opening, the draft, the reasons and what the screen is told. Inventing spec
  * §2.4 to §2.7, §10.1.
+ *
+ * <p>The menu's data values and button arguments are enum positions on the wire; the tests build and read them the same
+ * way.
  */
-// The menu's data values and button arguments are enum positions on the wire; the tests build and read them the same
-// way.
 @SuppressWarnings("EnumOrdinal")
 public final class InventingMenuGameTests {
     /** The durability of a netherite sword. */

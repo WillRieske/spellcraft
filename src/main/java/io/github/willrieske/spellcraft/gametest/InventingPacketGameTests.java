@@ -94,6 +94,9 @@ public final class InventingPacketGameTests {
                 ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(new BlockPos(1, 1, 1))),
                 new Book(new MemoryBookStore()));
         int before = menu.data(InventingMenu.DATA_DURABILITY);
+        int reasonBefore = menu.data(InventingMenu.DATA_REASON);
+        // the packet's "oo" would make the durability unlimited, so the durability before must not be unlimited
+        helper.assertTrue(before != Prices.UNLIMITED, "the durability before is not unlimited");
         player.containerMenu = menu;
         try {
             // Act
@@ -102,6 +105,7 @@ public final class InventingPacketGameTests {
 
             // Assert
             helper.assertValueEqual(menu.data(InventingMenu.DATA_DURABILITY), before, "the durability did not change");
+            helper.assertValueEqual(menu.data(InventingMenu.DATA_REASON), reasonBefore, "the reason did not change");
         } finally {
             player.containerMenu = player.inventoryMenu;
         }
