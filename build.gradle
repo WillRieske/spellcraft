@@ -131,7 +131,9 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.compilerArgs.addAll(['-Xlint:all', '-Werror'])
+    // -classfile: JOML 1.10.9 (Matrix4fc, in the item model's bake signature) is a version 46 class file, and javac
+    // warns that it ignores its type annotations; nothing in this project can change that.
+    options.compilerArgs.addAll(['-Xlint:all,-classfile', '-Werror'])
     options.errorprone.disableWarningsInGeneratedCode = true
 }
 

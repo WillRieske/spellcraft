@@ -2,6 +2,8 @@ package io.github.willrieske.spellcraft;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.willrieske.spellcraft.inventing.rules.InventionNumber;
+import io.github.willrieske.spellcraft.inventing.rules.Kind;
 import io.github.willrieske.spellcraft.spell.rules.SpellDeclarations;
 import io.github.willrieske.spellcraft.spell.rules.SpellRules;
 import io.github.willrieske.spellcraft.spell.rules.TeamMove;
@@ -11,6 +13,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -168,5 +172,86 @@ class SpellAssetsTest {
         assertThat(lang).contains("\"effect.spellcraft.casting_scroll\"");
         assertThat(lang).contains("\"entity.spellcraft.mirror_image\"");
         assertThat(lang).contains("\"entity.spellcraft.villager_ghost\"");
+    }
+
+    /**
+     * When the Inventing Table's code names a translation key, should the lang file have it: every string literal
+     * under the inventing packages that looks like one of this mod's keys, and the keys built from each reason, kind
+     * and number.
+     *
+     * <p>Method under test: the lang file against the keys used in {@code inventing} and {@code client.inventing}
+     */
+    @Test
+    void inventingKeysAreInTheLangFile() throws IOException {
+        // Arrange
+        String lang = Files.readString(ASSETS.resolve("lang/en_us.json"));
+        Path sources = Path.of("src/main/java/io/github/willrieske/spellcraft");
+        Pattern key = Pattern.compile(
+                "\"((?:message|container|tooltip|commands|gui|block|item)\\.spellcraft\\.[a-z0-9_.]+)\"");
+        Set<String> keys = new TreeSet<>();
+        try (Stream<Path> files = Files.walk(sources)) {
+            List<Path> inventing = files.filter(path -> path.toString().endsWith(".java"))
+                    .filter(path -> path.toString().replace('\\', '/').contains("/inventing/"))
+                    .toList();
+            for (Path file : inventing) {
+                Matcher matcher = key.matcher(Files.readString(file));
+                while (matcher.find()) {
+                    keys.add(matcher.group(1));
+                }
+            }
+        }
+        for (Kind kind : Kind.values()) {
+            keys.add("tooltip.spellcraft.invention.kind." + kind.id());
+            keys.add("gui.spellcraft.inventing.kind." + kind.id());
+        }
+        for (InventionNumber number : InventionNumber.values()) {
+            keys.add("gui.spellcraft.inventing.number." + number.id());
+        }
+        for (String tab : List.of("parts", "numbers", "settings")) {
+            keys.add("gui.spellcraft.inventing.tab." + tab);
+        }
+        keys.add("block.spellcraft.inventing_table");
+        keys.add("item.spellcraft.invention");
+
+        // Act & Assert
+        assertThat(keys).isNotEmpty();
+        for (String name : keys) {
+            if (!name.endsWith(".")) {
+                assertThat(lang).as("lang key " + name).contains("\"" + name + "\"");
+            }
+        }
+    }
+
+    /**
+     * When the lang file is read as text, should it be one object with no comma before the closing brace and no key
+     * twice.
+     *
+     * <p>Method under test: the lang file's shape
+     */
+    @Test
+    void langFileIsWellFormed() throws IOException {
+        // Arrange
+        String lang = Files.readString(ASSETS.resolve("lang/en_us.json"));
+        List<String> keys = Pattern.compile("(?m)^\\s*\"([^\"]+)\"\\s*:")
+                .matcher(lang)
+                .results()
+                .map(match -> match.group(1))
+                .toList();
+
+        // Act & Assert
+        assertThat(lang.strip()).startsWith("{").endsWith("}");
+        assertThat(lang).doesNotContainPattern("(?s),\\s*\\}\\s*\\z");
+        assertThat(keys).doesNotHaveDuplicates();
+    }
+
+    /**
+     * When the invention's item definition is read as text, should its model be of the type the client registers.
+     *
+     * <p>Method under test: {@code assets/spellcraft/items/invention.json}
+     */
+    @Test
+    void inventionItemDefinitionNamesTheRegisteredModelType() throws IOException {
+        assertThat(Files.readString(ASSETS.resolve("items/invention.json")))
+                .containsPattern("\"type\"\\s*:\\s*\"spellcraft:invention\"");
     }
 }
