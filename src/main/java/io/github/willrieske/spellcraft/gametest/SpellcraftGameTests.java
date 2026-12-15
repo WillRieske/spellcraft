@@ -115,6 +115,7 @@ public final class SpellcraftGameTests {
         InventingSlotGameTests.registerAll();
         InventingWalletGameTests.registerAll();
         InventingInventorsGameTests.registerAll();
+        InventingMenuGameTests.registerAll();
     }
 
     private SpellcraftGameTests() {}

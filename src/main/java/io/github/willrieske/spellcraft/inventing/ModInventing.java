@@ -3,6 +3,8 @@ package io.github.willrieske.spellcraft.inventing;
 import io.github.willrieske.spellcraft.Spellcraft;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.SoundType;
@@ -59,6 +61,14 @@ public final class ModInventing {
     /** The Inventing Table as an item. */
     public static final DeferredItem<BlockItem> INVENTING_TABLE_ITEM = ITEMS.registerSimpleBlockItem(INVENTING_TABLE);
 
+    /** The register of the feature's menu types. */
+    public static final DeferredRegister<MenuType<?>> MENUS =
+            DeferredRegister.create(Registries.MENU, Spellcraft.MODID);
+
+    /** The Inventing Table's menu. */
+    public static final DeferredHolder<MenuType<?>, MenuType<InventingMenu>> INVENTING_MENU =
+            MENUS.register("inventing_table", () -> new MenuType<>(InventingMenu::new, FeatureFlags.DEFAULT_FLAGS));
+
     /** Not instantiable: every member is static. */
     private ModInventing() {}
 
@@ -71,5 +81,6 @@ public final class ModInventing {
         BLOCKS.register(modEventBus);
         DATA_COMPONENTS.register(modEventBus);
         ITEMS.register(modEventBus);
+        MENUS.register(modEventBus);
     }
 }

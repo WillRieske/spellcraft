@@ -27,6 +27,11 @@ public final class Book {
         this.store = store;
     }
 
+    /** The store beneath this book. */
+    public BookStore store() {
+        return store;
+    }
+
     /** The book as it is now. */
     public BookStore.Snapshot snapshot() {
         return store.read();

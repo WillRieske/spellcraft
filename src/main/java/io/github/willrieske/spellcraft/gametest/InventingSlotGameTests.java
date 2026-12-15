@@ -2,6 +2,7 @@ package io.github.willrieske.spellcraft.gametest;
 
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
+import io.github.willrieske.spellcraft.inventing.InventingMenu;
 import io.github.willrieske.spellcraft.inventing.ShowOnlySlot;
 import io.github.willrieske.spellcraft.inventing.rules.Kind;
 import java.util.List;
@@ -38,8 +39,10 @@ public final class InventingSlotGameTests {
     /** The slot number a click uses to mean "outside the window". */
     private static final int CLICKED_AWAY = AbstractContainerMenu.SLOT_CLICKED_OUTSIDE;
 
-    /** The slot under test in {@link SlotMenu}: where Task 10b's real result slot is, so every scenario clicks it. */
-    private static final int RESULT = 2;
+    /**
+     * The slot under test in {@link SlotMenu} and the real menu's result slot; every scenario clicks it.
+     */
+    private static final int RESULT = InventingMenu.RESULT_SLOT;
 
     /** The first main-inventory slot in {@link SlotMenu} and in the real menu; empty in every scenario. */
     private static final int EMPTY_INVENTORY_SLOT = 3;
@@ -61,10 +64,16 @@ public final class InventingSlotGameTests {
                 TICKS,
                 PADDING,
                 InventingSlotGameTests::plainSlotGivesToEveryClick);
+        SpellcraftGameTests.add(
+                SHARED,
+                "inventing_slot_preview_gives_nothing",
+                TICKS,
+                PADDING,
+                InventingSlotGameTests::previewGivesNothing);
     }
 
     /**
-     * One player at one menu: a {@link SlotMenu} or, from Task 10b, the real {@code InventingMenu}.
+     * One player at one menu: a {@link SlotMenu} or the real {@link InventingMenu}.
      *
      * @param player the player who clicks
      * @param menu the menu they click in
@@ -330,6 +339,39 @@ public final class InventingSlotGameTests {
                         gave(rig(player, scenario, false), scenario),
                         expected,
                         scenario.name() + " in " + player.gameMode().getName() + " on an ordinary slot");
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * When the real menu shows a preview, clicking the result slot in each of vanilla's ways should take nothing: the
+     * preview stays, the book gains no page, and no invention is anywhere else, in survival and in creative.
+     *
+     * <p>Method under test: {@link AbstractContainerMenu#clicked}, through the result slot of {@link InventingMenu}
+     */
+    static void previewGivesNothing(GameTestHelper helper) {
+        for (ServerPlayer player : players(helper)) {
+            for (Scenario scenario : scenarios()) {
+                // Arrange
+                InventingTestSupport.Table table = InventingTestSupport.ready(player, "Sunblade");
+                table.menu().setCarried(scenario.carried().copy());
+                player.getInventory().setItem(0, scenario.hotbar().copy());
+                ItemStack preview = table.preview().copy();
+                helper.assertFalse(preview.isEmpty(), "the draft shows a preview");
+                Item invention = preview.getItem();
+
+                // Act: the same clicks, aimed at the real result slot
+                Rig rig = new Rig(player, table.menu());
+                scenario.clicks().accept(rig);
+                table.menu().broadcastChanges();
+
+                // Assert
+                String where = scenario.name() + " in " + player.gameMode().getName();
+                helper.assertTrue(ItemStack.matches(table.preview(), preview), where + ": the preview stays");
+                helper.assertValueEqual(outside(rig, invention), 0, where + ": no invention outside the slot");
+                helper.assertValueEqual(table.book().covers().size(), 0, where + ": no page");
+                dropped(rig).forEach(ItemEntity::discard);
             }
         }
         helper.succeed();
