@@ -623,7 +623,7 @@ git commit -m "feat(inventing): add the pure core's kinds and step rule" -m "Gam
   - `static long Prices.emeralds(int steps)` (all steps of one number), `static long Prices.nextStep(int steps)` (the price of step `steps + 1`), `static long Prices.add(long a, long b)` (saturating), `static int Prices.quarter(int start)`, `static long Prices.netherite(int start, int durability)`.
   - `record Payment.Take(long loose, long blocks, long change)`, `static Optional<Payment.Take> Payment.plan(long owed, long loose, long blocks)`, `Payment.BLOCK = 9`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `PricesTest.java`:
 
@@ -926,12 +926,12 @@ class PaymentPropertiesTest {
 }
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `./gradlew test --tests "*PricesTest" --tests "*PaymentTest"`
 Expected: FAIL (compilation).
 
-- [ ] **Step 3: Write the two classes**
+- [x] **Step 3: Write the two classes**
 
 `Prices.java`:
 
@@ -1042,12 +1042,12 @@ public final class Payment {
 }
 ```
 
-- [ ] **Step 4: Run the tests to see them pass**
+- [x] **Step 4: Run the tests to see them pass**
 
 Run: `./gradlew spotlessApply test --tests "*Prices*" --tests "*Payment*"`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/main/java/io/github/willrieske/spellcraft/inventing/rules src/test/java/io/github/willrieske/spellcraft/inventing/rules
@@ -1056,6 +1056,8 @@ git add src/main/java/io/github/willrieske/spellcraft/inventing/rules src/test/j
 ```bash
 git commit -m "feat(inventing): add emerald and netherite prices and payment"
 ```
+
+> **As built (`055401b`):** matches plan.
 
 ---
 
