@@ -7288,7 +7288,7 @@ One detail worth knowing before reading the code:
 
 - **A store's refusal sticks between ticks, not between clicks.** When the book cannot be saved, the reason line must say so, but the next tick's `recompute` knows nothing of it. So `take` remembers the store's reason together with the draft it was for, and `recompute` shows it until the draft changes. Every click on INVENT first forgets it and asks the store again: the line says "Try again", and a store that failed after keeping the page (spec §2.7: the page is kept, the failure reported) must let the same click make that page again.
 
-- [ ] **Step 1: Write the test support**
+- [x] **Step 1: Write the test support**
 
 In `GameTestSupport.java`, beside `drainActionBar`:
 
@@ -7308,7 +7308,7 @@ In `GameTestSupport.java`, beside `drainActionBar`:
     }
 ```
 
-- [ ] **Step 2: Write the failing take GameTests**
+- [x] **Step 2: Write the failing take GameTests**
 
 `InventingTakeGameTests.java`. Every test below is `static void name(GameTestHelper helper)` and has the Javadoc shown; the class registers each in `registerAll` in `SHARED`, under the names in the `registerAll` below. Every test makes its own book (`ready()` and `table()` each give the menu a `MemoryBookStore` of its own), so names never clash between tests.
 
@@ -7801,12 +7801,12 @@ public final class InventingTakeGameTests {
 
 Add `InventingTakeGameTests.registerAll();` at the end of `SpellcraftGameTests`'s static block.
 
-- [ ] **Step 3: Run to see it fail**
+- [x] **Step 3: Run to see it fail**
 
 Run: `./gradlew spotlessApply build`, then `./gradlew runGameTestServer "-PgameTests=spellcraft:inventing_take_*"`
 Expected: `build` passes (the tests compile against Task 10b's menu), and the GameTest run FAILS in 10 of the 11 tests: the invent buttons are decoded and ignored, so no copy is made. The eleventh, `inventing_take_rechecks_at_the_click`, only asserts that nothing happens and passes for now; it earns its place after Step 4, when the click really runs.
 
-- [ ] **Step 4: Add taking to `InventingMenu`**
+- [x] **Step 4: Add taking to `InventingMenu`**
 
 Five edits to `InventingMenu.java`, in this order. Imports to add: `com.mojang.logging.LogUtils`, `org.slf4j.Logger`, `net.minecraft.network.chat.Component`, `net.minecraft.util.Prediction`.
 
@@ -7938,12 +7938,12 @@ and directly after the statement `Reason reason = ResultCheck.first(...);` (befo
 
 `take` reads its own reason from `recompute`'s return value, not from the menu's data slots. `inventor.level().getServer()` is not null on a server player.
 
-- [ ] **Step 5: Run the new GameTests**
+- [x] **Step 5: Run the new GameTests**
 
 Run: `./gradlew spotlessApply build`, then `./gradlew runGameTestServer "-PgameTests=spellcraft:inventing_take_*"`
 Expected: `All 11 required tests passed :)`.
 
-- [ ] **Step 6: Run the full GameTest suite twice, then commit**
+- [x] **Step 6: Run the full GameTest suite twice, then commit**
 
 Run: `./gradlew runGameTestServer` (twice). Expected both times: Task 10b's total + 11.
 
@@ -7954,6 +7954,8 @@ git add src/main/java/io/github/willrieske/spellcraft
 ```bash
 git commit -m "feat(inventing): take an invention from the table" -m "GameTests: 11 required tests."
 ```
+
+> **As built (`e2ba706`):** diverged — 13 GameTests, not 11: `inventing_menu_opens_on_use` (from the Task 10b review) and `inventing_take_a_name_taken_at_the_save_charges_nothing` (from the Task 10c review) were added, so the suite total after this task is 893; `take` checks both prices with `Wallet.covers` before paying either; the `EnumOrdinal` suppression sits on `recompute`; reason: task reviews (10b Sonnet, 10c Opus) and the coordinator's ruling to fix their Minor findings.
 
 ---
 
@@ -9233,10 +9235,10 @@ Run, in this order, each to completion:
    | 9 (block) | 3 |
    | 10a (slot, wallet, inventors) | 11 |
    | 10b (menu, preview slot) | 16 |
-   | 10c (take) | 11 |
+   | 10c (take, plus `inventing_menu_opens_on_use` and the save-race test from the task reviews) | 13 |
    | 11 (packet) | 4 |
    | 12 (command) | 8 |
-   | **Total** | **77** |
+   | **Total** | **79** |
 
    Count the registrations in the code with `git diff main -- src/main/java | grep -c '^+ *SpellcraftGameTests.add(SHARED, "inventing_'` (run it from the repo root in the Bash tool). If that count differs from the numbers above, the count from the code is the truth; say which in the commit body.
 3. `./gradlew runData` — BUILD SUCCESSFUL.
@@ -9274,3 +9276,4 @@ git commit -m "docs(inventing): document step 1a of the Inventing Table" -m "Gam
 | 6 | `1db4bb4` | when a broken file cannot be renamed aside the store keeps the last good book, reports `NOT_READ` and starts the 1-second back-off (the plan emptied the pages and retried on every read); `load` takes a `logBroken` flag so the "not a book" warning is logged once; the rename-retry test is `waitsAndRetriesTheRenameWhileAnotherProgramHoldsTheBook`, holds the file with a `FileInputStream`, is Windows-only (as is the new broken-file test) and asserts at least 50 ms elapsed; reason: task review (Opus) and the coordinator's ruling in line with spec §8.1. |
 | 7 | `b6fda60` | `unreadableIsBlankHere` asserts the attribute-modifier list is empty (every stack carries an empty `ATTRIBUTE_MODIFIERS` by default, so "absent" can never hold); the tests use `EntityTypes.ZOMBIE` (the 26.3 name); reason: the sources won, task review accepted both. |
 | 10b | `40698c2` | `takes` and `nextPageId` are `final` until Task 10c reassigns them; `EnumOrdinal` is suppressed at class level on `InventingMenu` (Task 10c narrows it to `recompute`) and on `InventingMenuGameTests`; no RED run was recorded for this task; reason: `-Werror` rejects fields that are never reassigned or read, and the implementer wrote tests and code before the first compile (task review approved, Minor notes passed to 10c). |
+| 10c | `e2ba706` | 13 GameTests, not 11: `inventing_menu_opens_on_use` (from the Task 10b review) and `inventing_take_a_name_taken_at_the_save_charges_nothing` (from the Task 10c review) were added, so the suite total after this task is 893; `take` checks both prices with `Wallet.covers` before paying either; the `EnumOrdinal` suppression sits on `recompute`; reason: task reviews (10b Sonnet, 10c Opus) and the coordinator's ruling to fix their Minor findings. |
