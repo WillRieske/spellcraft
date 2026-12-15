@@ -71,6 +71,8 @@ public final class InventingCopyGameTests {
         SpellcraftGameTests.add(SHARED, "inventing_copy_last_use_breaks", InventingCopyGameTests::lastUseBreaks);
         SpellcraftGameTests.add(SHARED, "inventing_copy_unlimited_never_wears", InventingCopyGameTests::unlimited);
         SpellcraftGameTests.add(SHARED, "inventing_copy_creative_uses_none", InventingCopyGameTests::creativeUsesNone);
+        SpellcraftGameTests.add(
+                SHARED, "inventing_copy_melee_breaks_nothing_in_creative", InventingCopyGameTests::meleeInCreative);
         SpellcraftGameTests.add(SHARED, "inventing_copy_tool_mines", InventingCopyGameTests::toolMines);
         SpellcraftGameTests.add(
                 SHARED, "inventing_copy_tool_sword_block_rate", InventingCopyGameTests::toolSwordBlockRate);
@@ -127,6 +129,35 @@ public final class InventingCopyGameTests {
         helper.assertValueEqual(copy.getMaxDamage(), SWORD_DURABILITY, "durability");
         helper.assertValueEqual(copy.getDamageValue(), 0, "starts with every use left");
         helper.assertValueEqual(copy.getMaxStackSize(), 1, "one to a stack");
+        helper.succeed();
+    }
+
+    /**
+     * When a creative player swings a melee copy at a block, it should not break, as with a sword; a survival player
+     * should still break it, at bare-hand speed and with no use taken.
+     *
+     * <p>Method under test: {@link InventionStacks#copy(Description)}
+     */
+    static void meleeInCreative(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer creative = MockPlayers.inLevel(helper, GameType.CREATIVE);
+        ServerPlayer survival = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        ItemStack copy = InventingTestSupport.copy(Kind.MELEE, Items.STICK, Items.NETHERITE_SWORD, Map.of(), 100);
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.setBlock(new BlockPos(1, 1, 1), Blocks.STONE);
+
+        // Act
+        boolean creativeBreaks = copy.getItem().canDestroyBlock(copy, stone, helper.getLevel(), pos, creative);
+        boolean survivalBreaks = copy.getItem().canDestroyBlock(copy, stone, helper.getLevel(), pos, survival);
+        copy.mineBlock(helper.getLevel(), stone, pos, survival);
+
+        // Assert
+        helper.assertFalse(creativeBreaks, "a creative player breaks nothing with it");
+        helper.assertTrue(survivalBreaks, "a survival player still breaks blocks");
+        helper.assertValueEqual(copy.getDestroySpeed(stone), 1.0F, "bare-hand speed");
+        helper.assertFalse(copy.isCorrectToolForDrops(stone), "no tool's drops");
+        helper.assertValueEqual(copy.getDamageValue(), 0, "no use for the block");
         helper.succeed();
     }
 

@@ -397,7 +397,7 @@ from the description:
 | Maximum damage and damage | The durability, with 0 damage. Unlimited: no maximum damage, and unbreakable |
 | Attribute modifiers | Melee, thrown and tool: main-hand attack damage and attack speed from §3.3 |
 | Weapon | Melee, thrown and tool: 1 durability per hit, and the power part's shield-disabling time when it has one (an axe's) |
-| Tool | Tool: the power part's mining rules with every speed, the default speed included, multiplied by the mining speed number; 1 durability per block; the power part's own flag for breaking blocks in creative mode (a sword's is off) |
+| Tool | Tool: the power part's mining rules with every speed, the default speed included, multiplied by the mining speed number; 1 durability per block; the power part's own flag for breaking blocks in creative mode (a sword's is off). Melee: no mining rules, bare-hand speed, no durability per block, and breaking blocks in creative mode off, so a creative player's swing breaks nothing, as with a sword (without tool data, vanilla lets any item break blocks in creative, `Item.java:205`) |
 | Food and consumable | Food: the hunger and saturation numbers, the power part's own eating time, sound and after-effects |
 
 The vanilla data is a convenience for the game, not a second source of truth. Everything the mod

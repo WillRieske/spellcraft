@@ -326,6 +326,8 @@ Step 1a: the table, melee, tool and food.
 - [ ] The tooltip reads: name, "Invented by …", the kind, "… with …".
 - [ ] A melee copy hits for its damage and swings at its attack speed; a tool copy mines what its power part mines,
       at its speed; a food copy eats with the food's animation and sound, stays in the hand and loses one use a bite.
+- [ ] In creative mode, swinging a melee copy at a block breaks nothing (as with a sword); a tool copy made from a
+      pickaxe still breaks blocks there. In survival, a melee copy breaks blocks at bare-hand speed and loses no use.
 - [ ] The durability bar shows and the copy breaks on its last use; an unlimited copy shows no bar.
 - [ ] Everyone on the server sees "… invented the …!".
 - [ ] The anvil, the grindstone and the crafting grid offer nothing for a copy.

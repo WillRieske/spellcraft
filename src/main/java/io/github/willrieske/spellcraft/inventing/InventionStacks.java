@@ -47,6 +47,12 @@ public final class InventionStacks {
             DataComponents.FOOD,
             DataComponents.CONSUMABLE);
 
+    /**
+     * The tool data of a melee copy: no mining rules, bare-hand speed, no use taken per block, and no breaking blocks
+     * in creative mode, as with a sword. Without it, a creative player's swing breaks whatever block it meets.
+     */
+    private static final Tool WEAPON_ONLY = new Tool(List.of(), 1.0F, 0, false);
+
     /** The whole hunger bar. */
     private static final int MAX_HUNGER = 20;
 
@@ -186,6 +192,7 @@ public final class InventionStacks {
                         DataComponents.ATTRIBUTE_MODIFIERS,
                         attack(body.value(InventionNumber.DAMAGE), body.value(InventionNumber.ATTACK_SPEED)));
                 wanted.set(DataComponents.WEAPON, weapon(power));
+                wanted.set(DataComponents.TOOL, WEAPON_ONLY);
             }
             case TOOL -> {
                 wanted.set(
