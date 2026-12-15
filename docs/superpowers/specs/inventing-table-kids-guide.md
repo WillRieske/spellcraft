@@ -2,119 +2,119 @@
 
 <!-- organize-docs: pinned -->
 
-This is the short, easy version of the plan for the Inventing Table. The idea is Liam's. Part of it is in
-the game now, and the rest is what we plan to build. For every rule and number, see the full
-plan: [`2026-11-22-inventing-table-design.md`](2026-11-22-inventing-table-design.md).
-
-The table, and melee, tool and food inventions, are in the game now.
+This is the short, easy version. It tells you the main things the Inventing Table does. The idea is Liam's. For
+every rule and number, see the full plan: [`2026-11-22-inventing-table-design.md`](2026-11-22-inventing-table-design.md).
 
 ## What is it?
 
-The **Inventing Table** is a new block. You use it to make your own item that nobody has made
-before. Your item is called an **invention**.
+The **Inventing Table** is a block. You use it to make your very own item, one that nobody has ever made
+before. Your item is called an **invention**. You get to name it, too.
 
-You make the table from a crafting table, an anvil and an enchanting table. Put all three in the
-crafting grid in any order.
+## Making the table
+
+Put a **crafting table**, an **anvil** and an **enchanting table** in the crafting grid. Any order works.
+
+To pick the table back up, break it. An axe breaks it fastest. If TNT blows it up, it might be lost.
 
 ## How to invent something
 
-Right-click the table. A screen opens. Then:
+Right-click the table. A screen opens with three tabs: **Parts**, **Numbers** and **Settings**.
 
-1. **Pick a kind.** This is what your invention does. There are five kinds (see below).
+1. **Pick a kind.** This is what your invention does (see the table below).
 2. **Put in two items.** They are called **parts**.
    - The **shape part** decides what your invention looks like.
-   - The **power part** decides what it does and how strong it is.
-3. **Make it better,** if you want. You can raise its numbers, give it more uses and add
-   enchantments.
+   - The **power part** decides what it does and how strong it starts.
+3. **Make it stronger,** if you want. Raise its numbers and give it more uses.
 4. **Type a name.** No two inventions can have the same name.
 5. **Click your invention** to take it. You pay, and it is yours.
 
-Here is Liam's example. Pick "ranged". Put in a crossbow as the shape and a netherite sword as
-the power part. You get a crossbow that shoots netherite swords!
-
 Both parts get used up. They are what your invention is made of.
 
-## The five kinds
+Here is an example. Pick **melee**. Put in a stick as the shape and a netherite sword as the power. You get
+something that looks like a stick but hits like a netherite sword!
 
-| Kind | What you do with it |
+If something is missing, a line on the screen tells you what, like "Put in a power part." or "That name is
+taken."
+
+## The three kinds
+
+| Kind | What you do with it | Its power part |
+|---|---|---|
+| **Melee** | Hit things with it, like a sword | Anything |
+| **Tool** | Dig and mine with it, like a pickaxe | Must be a tool |
+| **Food** | Eat it | Must be a food |
+
+A tool invention mines what its power part mines. A food invention keeps the power part's eating sound and
+any special effects (a golden apple's, for example).
+
+## The numbers
+
+On the **Numbers** tab you can raise your invention's numbers with the `>` button.
+
+| Kind | Numbers you can raise |
 |---|---|
-| **Melee** | Hit things with it, like a sword |
-| **Ranged** | Shoot with it, like a bow |
-| **Thrown** | Throw it, like a trident. Only you can pick it back up |
-| **Tool** | Dig and mine with it |
-| **Food** | Eat it |
+| Melee | Damage, attack speed |
+| Tool | Damage, mining speed |
+| Food | Hunger, saturation (how long the food keeps you full) |
 
 ## Uses
 
-Every invention has a number of **uses**. One hit, one shot, one throw, one block mined or one
-bite takes one use. When the uses run out, the invention breaks.
+Every invention has a number of **uses**. One hit, one block mined or one bite takes one use. When the uses
+run out, the invention breaks, just like a worn-out sword.
 
-A ranged invention needs no arrows. Its uses are its ammo.
-
-## Special ammo
-
-Some power parts do something special when you pick "ranged":
-
-| Power part | What the shot does |
-|---|---|
-| TNT | Explodes where it lands |
-| Echo shard | Fires the Warden's sonic boom |
-| Spawn egg | The mob appears where it lands |
-| Potion | Whatever it hits gets the potion's effects |
-| Wither rose | Whatever it hits gets the Wither effect |
-| Scroll of Evoking | A fang pops up and bites |
-| Water bucket | Puts water where it lands |
-
-A healing potion still heals your friends. But if the server says players cannot hurt each
-other, your harmful shots will not hurt them.
+Your invention starts with as many uses as its power part. If the power part never wears out (like bread
+or a stick), it starts with 16. On the **Settings** tab you can type a bigger
+number. Type `oo` (two letter o's, like the infinity sign) for uses that never run out.
 
 ## What it costs
 
 | To get this | You pay |
 |---|---|
-| Bigger numbers (more damage, more speed) | Emeralds. Each step costs double the one before: 1, 2, 4, 8, 16 |
-| Enchantments | XP levels. They can go much higher than normal, but high levels cost a lot |
-| More uses | Netherite ingots. 128 ingots gives uses that never run out |
+| Bigger numbers | **Emeralds.** Each step costs double the one before: 1, 2, 4, 8, 16, and so on |
+| More uses | **Netherite ingots.** One ingot for each extra quarter of the starting uses |
+| Uses that never run out | **128 netherite ingots** |
 
-The cost shows in the top left of the screen. It turns red when you cannot pay yet.
+Blocks of emerald count too, and the table gives you change.
 
-Operators and players in creative mode pay nothing. They still use up the two parts.
+The cost shows on the screen. It turns red when you cannot pay yet.
 
-## The Book of Inventions
+Players in creative mode and operators pay nothing. They still use up the two parts.
 
-Every invention is written into one big book. All the worlds on the same computer share it.
+## The book of inventions
 
-- When you invent something, everyone sees "\<your name\> invented the \<its name\>!"
-- Your first invention finishes the challenge **Making something new**.
-- In creative mode, every invention is in the Tools & Utilities tab.
-- You can craft **The Book of Inventions** from a book and an emerald. Open it to read about
-  every invention. After 100 inventions there is a second book, "The Book of Inventions Two".
+Every invention is written into one big **book of inventions**. All the worlds on the same computer share it.
+So once you name an invention "Sword Slinger", nobody can use that name again, in any of your worlds.
 
-## Commands
+- When you invent something, everyone on the server sees "**\<your name\> invented the \<its name\>!**"
+- Want another one of your own invention? Set up the table the same way and type the same name. You pay
+  again and get another copy.
+- Each player can make up to 50 inventions, and the book holds up to 1000. This stops one player from
+  filling the whole book.
 
-- `/inventions help` tells you how the commands work. Anyone can use it.
-- `/inventions give Liam "Sword Slinger"` gives Liam one Sword Slinger. Only operators can use
-  it.
-- `/inventions remove "Sword Slinger"` takes that invention out of the book. Only the owner of
-  the server can do it, and the game asks "Are you sure?" first. Inventions that players already
-  hold keep working.
+## Taking an invention out of the book
+
+Only the owner of the world or server can do this. In a single-player or LAN world that is the person who
+started it; on a server it is the server console. Type:
+
+`/inventions remove "Sword Slinger" confirm`
+
+The name is free again. Inventions that players already hold keep working.
 
 ## Things to know
 
-- Once you take an invention, it cannot be changed. An anvil, a grindstone and an enchanting
-  table will not work on it. So pick your enchantments and your name carefully!
-- Want another one of your own invention? Set up the table the same way and type the same name.
-  You pay again and get another copy.
-- The game does not pause or restart when you invent. Your invention is in your hand right away.
-- You can make up to 50 inventions. This stops one player from filling the whole book.
+- **Once you take an invention, it cannot be changed.** An anvil, a grindstone and the crafting grid will
+  not work on it. So pick your name carefully!
+- An invention cannot be a part of another invention.
+- In creative mode, a melee invention will not break blocks when you swing it, just like a sword.
 
 ## Coming later
 
-The first idea had even more in it. These come in later parts:
+These are planned but not in the game yet:
 
-1. A crafting recipe for each invention
-2. Commands on an invention (paid for with diamonds)
-3. Invented blocks
-4. Armor
-5. Villager trades
-6. Animations
+1. **Enchantments**, paid for with XP, going much higher than normal
+2. **Ranged** inventions that shoot (no arrows needed), like Liam's crossbow that shoots netherite swords
+3. **Thrown** inventions, like a trident
+4. **Special ammo**: TNT that explodes, the Warden's sonic boom, spawn eggs, potions and more
+5. **The Book of Inventions** item, which you can craft and read
+6. The challenge **Making something new**, every invention in the creative tab, and `/inventions give`
+7. After that: crafting recipes for inventions, invented blocks, armor, villager trades and animations
