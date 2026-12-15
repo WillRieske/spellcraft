@@ -110,6 +110,7 @@ public final class SpellcraftGameTests {
         VillagerGhostGameTests.registerAll();
         GolemGameTests.registerAll();
         InventingCopyGameTests.registerAll();
+        InventingGuardGameTests.registerAll();
     }
 
     private SpellcraftGameTests() {}
