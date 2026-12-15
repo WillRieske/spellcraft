@@ -1755,3 +1755,19 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   (`monster/hoglin/HoglinAi.java:212`) and `Zoglin` (`monster/Zoglin.java:220`). Their sensors normally pick up the shell
   first (the rider is hidden and tiny), but that is unverified; Task 12 and Part 3 handle it.
 - **Baseline.** `./gradlew runGameTestServer`: `All 908 required tests passed` on 2026-12-15 (`./gradlew runGameTestServer` at HEAD a3f6bb0, after `main` was merged into this branch; same number as §28). Every Part 1 gate is this number plus the tests registered so far.
+- **Kinds that do not steer (Task 4).** A rider cannot move these shells by its keys; the shell turns but stands still,
+  and the kinds can still be morphed into. Ender dragon: `EnderDragon.aiStep` skips all movement when `isNoAi()`
+  (`boss/enderdragon/EnderDragon.java:212`) and never calls `travel`; Task 10 gives it its own movement. Squid and glow
+  squid (`GlowSquid` extends `Squid`): `Squid.travel` is only `move(MoverType.SELF, getDeltaMovement())`
+  (`animal/squid/Squid.java:210-212`), so the input is never read, and the velocity is set by `Squid.aiStep`, which a
+  no-AI shell does not run. Shulker: `getDeltaMovement()` always answers `Vec3.ZERO` and `setDeltaMovement` is empty
+  (`monster/Shulker.java:323-329`), so `moveRelative` accumulates nothing; it does not teleport either, because
+  `teleportSomewhere` needs `!isNoAi()` (`:391`). The sweep measured exactly this set, as predicted.
+- **Sweep (Task 4).** `shell_steering_sweep_every_kind` swept 95 kinds (every registered type with default attributes
+  except the player), each built as a raw marked mob with the no-AI and no-gravity flags, ridden by a server-simulated
+  mock player holding forward for 6 ticks. Not mobs, so skipped: `minecraft:armor_stand`, `minecraft:mannequin`,
+  `spellcraft:mirror_image`, `spellcraft:villager_ghost`. The other 91 are mobs; none died or was removed while steered,
+  so nothing is skipped by id. 87 moved; the four that did not are the ones above. Kinds whose movement-speed attribute is
+  0.7 (the attribute's default, so such a shell is very fast; Part 3's playtest shows whether it needs a cap): bat,
+  cod, ghast, phantom, pufferfish, salmon, slime, sulfur_cube, tropical_fish, vex, wandering_trader and
+  `spellcraft:bound_vex`, plus the four kinds that do not steer.

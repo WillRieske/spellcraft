@@ -4,7 +4,9 @@ import io.github.willrieske.spellcraft.Spellcraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.common.EventBusSubscriber;
 import org.jspecify.annotations.Nullable;
 
@@ -74,5 +76,45 @@ public final class Shells {
     public static @Nullable LivingEntity controller(Mob mob, @Nullable LivingEntity vanilla) {
         Player rider = riderOf(mob);
         return rider != null ? rider : vanilla;
+    }
+
+    /**
+     * The input a shell moves by: its rider's strafe and forward input, unchanged (a ridden horse halves the strafe
+     * and slows walking backward; a shell does neither, it walks as its rider would). On the controlling client these
+     * are the keys; on the server they are 0 for a real player, and the server does not move the shell anyway
+     * (docs/api-notes.md §29, Who simulates). Morph spec §6.12.
+     *
+     * @param rider the player in the shell
+     * @return the input vector for {@code LivingEntity.travel}
+     */
+    public static Vec3 riddenInput(Player rider) {
+        return new Vec3(rider.xxa, 0.0, rider.zza);
+    }
+
+    /**
+     * Turns {@code shell} to where its rider looks (body and head at once, as a ridden horse turns) and passes the
+     * rider's jump key on. Runs every tick on both sides. Morph spec §6.12.
+     *
+     * @param shell the shell
+     * @param rider the player in it
+     */
+    public static void turnToRider(LivingEntity shell, Player rider) {
+        shell.setYRot(rider.getYRot());
+        shell.setXRot(rider.getXRot() * 0.5F);
+        shell.yRotO = shell.getYRot();
+        shell.yBodyRot = shell.getYRot();
+        shell.yHeadRot = shell.getYRot();
+        shell.setJumping(rider.isJumping());
+    }
+
+    /**
+     * The speed a shell is steered at: the kind's movement-speed attribute. Not {@code getSpeed()}, which is 0 for a
+     * mob whose AI does not run. Morph spec §14 (Steering 2).
+     *
+     * @param shell the shell
+     * @return the speed for {@code LivingEntity.setSpeed}
+     */
+    public static float riddenSpeed(LivingEntity shell) {
+        return (float) shell.getAttributeValue(Attributes.MOVEMENT_SPEED);
     }
 }

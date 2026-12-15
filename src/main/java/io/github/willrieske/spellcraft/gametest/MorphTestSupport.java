@@ -59,6 +59,22 @@ final class MorphTestSupport {
     }
 
     /**
+     * A survival mock player riding {@code shell} whose moves the server simulates
+     * ({@link MockPlayers#serverSimulated}), for tests of the steering code. Like {@link #rider}, the player is
+     * discarded when the test ends, after its shell.
+     *
+     * @param helper the test's helper
+     * @param shell the shell to ride
+     * @return the rider
+     */
+    static ServerPlayer simRider(GameTestHelper helper, Mob shell) {
+        ServerPlayer player = MockPlayers.serverSimulated(helper, GameType.SURVIVAL);
+        GameTestSupport.whenDone(helper, player::discard);
+        mount(helper, player, shell);
+        return player;
+    }
+
+    /**
      * Puts {@code player} on {@code shell} the way a morph does (forced, no advancement trigger) and fails the test if
      * the mount is refused.
      *
