@@ -1618,6 +1618,12 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   passes `canUsePortal(false)`, and a riding player does not, so the credits never show; the shell is the entity inside
   the portal and `canTeleport` refuses it (2). In all three no teleport runs, so no travel event fires and the rider
   is not released: a morphed player who has not seen the credits stands in the End exit until Part 3's change-back.
+  Task 6 built `Shells.onTravel` (`EntityTravelToDimensionEvent`: the player, or the rider of the shell) and
+  `Shells.onTeleport` (`EntityTeleportEvent`, players only: `/tp`, pearls, chorus fruit; a shell's own teleport, such
+  as an Enderman's, keeps its rider), both at lowest priority so a canceled event releases nobody. The limits above are
+  findings for Will, not rules. A GameTest cannot drive a portal or the End; `shell_travel_*` posts the events by hand
+  and runs the real `/tp` command and chorus fruit effect. `/tp` needs `%f`-formatted coordinates in the command text:
+  a `double`'s `toString` gives `-6.9E6`, which the command parser rejects.
 - **Login and logout as a rider.** `ServerPlayer.saveParentVehicle` (`ServerPlayer.java:454`) writes `RootVehicle`
   (`Attach` and `Entity`) when the root vehicle has exactly one player passenger; such a vehicle is not saved with its
   chunk (`Entity.shouldBeSaved`, `Entity.java:4125`). On login `PrepareSpawnTask` (`server/network/config/PrepareSpawnTask.java:181-189`)

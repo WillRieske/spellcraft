@@ -8,9 +8,12 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
+import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
+import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.jspecify.annotations.Nullable;
 
@@ -219,6 +222,60 @@ public final class Shells {
         if (!entity.level().isClientSide() && isShell(entity) && riderOf(entity) == null) {
             entity.discard();
             event.setCanceled(true);
+        }
+    }
+
+    /**
+     * Lets a rider out before it, or its shell, travels. {@code ServerPlayer.teleport} posts this event for every
+     * teleport, in the same dimension too ({@code /tp}, ender pearls, portals), and {@code Entity.teleport} posts it
+     * for a shell that stands in a portal (a riding player cannot use one). The released player then travels as
+     * vanilla moves any player; a shell is discarded by the release, so it does not travel. Runs last, and not for an
+     * event another mod canceled. Morph spec §6.16.
+     *
+     * <p>Limits, reported to Will, with no rule added in Part 1: a portal reaches this event only if the shell passes
+     * {@code canUsePortal(false)} and {@code canTeleport}. Dragon and wither shells never do
+     * ({@code EnderDragon.java:879-881}, {@code WitherBoss.java:558-560}); a heart-bound Creaking does not
+     * ({@code Creaking.java:351}); and the End's exit never does for a rider who has not seen the credits
+     * ({@code EndPortalBlock.java:54-60}, {@code Entity.java:2740-2744}, {@code Entity.java:3346-3353}). In those
+     * cases no event fires and the rider stays in.
+     *
+     * @param event the travel about to happen
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onTravel(EntityTravelToDimensionEvent event) {
+        releaseBeforeTravel(event.getEntity());
+    }
+
+    /**
+     * Lets a rider out before a command, an ender pearl or chorus fruit teleports it. Chorus fruit moves the player
+     * without {@code ServerPlayer.teleport}, so only this event sees it. Only a player's own teleport counts: the same
+     * event also fires for a shell's own teleport (an Enderman hurt by fire, a fall or an arrow; a shulker), where
+     * vanilla carries the rider along, and a shell that travels by {@code /tp} or a portal reaches {@link #onTravel}
+     * through {@code Entity.teleport}. Runs last, and not for a canceled event.
+     *
+     * <p>The event comes before the later failure points, so a try that is refused afterwards (an out-of-bounds
+     * {@code /tp}, a pearl whose travel another mod cancels) leaves a player changed back who did not move. That is
+     * within the spec ("change the player back first"); do not move the release later. Morph spec §6.16.
+     *
+     * @param event the teleport about to happen (every kind of {@code EntityTeleportEvent})
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onTeleport(EntityTeleportEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            release(player);
+        }
+    }
+
+    /**
+     * Lets out the player who travels, or the rider of the shell that does.
+     *
+     * @param traveler the entity that is about to travel
+     */
+    private static void releaseBeforeTravel(Entity traveler) {
+        if (traveler instanceof ServerPlayer player) {
+            release(player);
+        } else if (riderOf(traveler) instanceof ServerPlayer rider) {
+            release(rider);
         }
     }
 }
