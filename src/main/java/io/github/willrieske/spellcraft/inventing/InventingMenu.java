@@ -1,5 +1,6 @@
 package io.github.willrieske.spellcraft.inventing;
 
+import com.mojang.logging.LogUtils;
 import io.github.willrieske.spellcraft.config.ServerConfig;
 import io.github.willrieske.spellcraft.inventing.rules.BookRules;
 import io.github.willrieske.spellcraft.inventing.rules.ButtonIds;
@@ -11,10 +12,13 @@ import io.github.willrieske.spellcraft.inventing.rules.Prices;
 import io.github.willrieske.spellcraft.inventing.rules.Reason;
 import io.github.willrieske.spellcraft.inventing.rules.ResultCheck;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -27,6 +31,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 
 /**
  * The Inventing Table's menu. The server's copy holds the draft and decides everything; the client's copy holds only
@@ -34,9 +39,10 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Inventing spec §2.4 to §2.7, §10.1.
  */
-// The menu's data values and button arguments are enum positions on the wire, so the ordinals are the data.
-@SuppressWarnings("EnumOrdinal")
 public final class InventingMenu extends AbstractContainerMenu {
+    /** Where an impossible payment failure is logged. */
+    private static final Logger LOGGER = LogUtils.getLogger();
+
     /** The slot of the shape part. */
     public static final int SHAPE_SLOT = 0;
 
@@ -155,10 +161,22 @@ public final class InventingMenu extends AbstractContainerMenu {
     private String durabilityText = "";
 
     /** How many times this menu has taken an invention. */
-    private final int takes = 0;
+    private int takes;
 
     /** The id the next page will have; it changes only after a take. */
-    private final UUID nextPageId = UUID.randomUUID();
+    private UUID nextPageId = UUID.randomUUID();
+
+    /** The emeralds the draft costs this player, 0 for a free inventor; set by {@link #recompute}. */
+    private long owedEmeralds;
+
+    /** The netherite the draft costs this player, 0 for a free inventor; set by {@link #recompute}. */
+    private long owedNetherite;
+
+    /** The reason the store gave when it refused the page, shown until the draft changes. */
+    private @Nullable Reason storeReason;
+
+    /** The draft {@link #storeReason} was for, as {@link #draftKey} made it. */
+    private @Nullable Object storeReasonDraft;
 
     /** The description the preview was built from. */
     private @Nullable Description lastDescription;
@@ -258,11 +276,24 @@ public final class InventingMenu extends AbstractContainerMenu {
         return steps.getOrDefault(number, 0);
     }
 
+    /** Everything a stored refusal belongs to: when any of it changes, the refusal is forgotten. */
+    private Object draftKey() {
+        return List.of(
+                kind,
+                Map.copyOf(steps),
+                name,
+                durabilityText,
+                Part.of(parts.getItem(SHAPE_SLOT)),
+                Part.of(parts.getItem(POWER_SLOT)));
+    }
+
     /**
      * Works out the reason, the costs, the preview and every data value from the draft, and returns the reason.
      * Inventing spec §2.6. The book is read once, through one snapshot, so a busy book file costs one failed read a
      * tick and not one for each question.
      */
+    // The menu's data values are enum positions on the wire, so the ordinals are the data.
+    @SuppressWarnings("EnumOrdinal")
     private Reason recompute(ServerPlayer inventor, Book book) {
         BookStore.Snapshot snapshot = book.snapshot();
         ItemStack shape = parts.getItem(SHAPE_SLOT);
@@ -280,6 +311,8 @@ public final class InventingMenu extends AbstractContainerMenu {
         boolean canEmeralds = free || Wallet.covers(inventory, Items.EMERALD, Items.EMERALD_BLOCK, emeralds);
         boolean canNetherite =
                 free || Wallet.covers(inventory, Items.NETHERITE_INGOT, Items.NETHERITE_BLOCK, netherite);
+        owedEmeralds = free ? 0 : emeralds;
+        owedNetherite = free ? 0 : netherite;
 
         String clean = NameRule.clean(name);
         Optional<Description> drafted = shape.isEmpty() || power.isEmpty() || !durability.valid()
@@ -313,6 +346,13 @@ public final class InventingMenu extends AbstractContainerMenu {
                         ServerConfig.maxInventionsPerPlayer(),
                         free),
                 canEmeralds && canNetherite));
+        if (storeReason != null && !draftKey().equals(storeReasonDraft)) {
+            storeReason = null;
+            storeReasonDraft = null;
+        }
+        if (reason.ok() && storeReason != null) {
+            reason = storeReason;
+        }
 
         // The preview is built from the page when there is one, so every copy of one invention is the same. It is
         // built again only when the description changes: an equal description keeps the same stack, so vanilla's
@@ -368,12 +408,14 @@ public final class InventingMenu extends AbstractContainerMenu {
     }
 
     /**
-     * A click on one of the screen's buttons. An id that decodes to nothing, or to something the draft does not allow,
-     * changes nothing and returns false, so vanilla sends nothing.
+     * A click on one of the screen's buttons. An id that does not decode changes nothing and returns false, so vanilla
+     * sends nothing. Any id that decodes to a known action for this menu returns true, even when the draft does not
+     * allow it (an unavailable kind, a number of another kind, a step at the ceiling or a step down at 0): that click
+     * changes nothing either.
      */
     @Override
     public boolean clickMenuButton(Player clicker, int id) {
-        if (!(clicker instanceof ServerPlayer) || book == null) {
+        if (!(clicker instanceof ServerPlayer inventor) || book == null) {
             return false;
         }
         Optional<ButtonIds.Click> click = ButtonIds.decode(id);
@@ -388,10 +430,8 @@ public final class InventingMenu extends AbstractContainerMenu {
                 number(argument)
                         .ifPresent(
                                 number -> steps.computeIfPresent(number, (key, taken) -> taken > 1 ? taken - 1 : null));
-            case INVENT, INVENT_SHIFT -> {
-                // Decoded and ignored until Task 10c adds `take`.
-                return false;
-            }
+            case INVENT -> take(inventor, book, false);
+            case INVENT_SHIFT -> take(inventor, book, true);
         }
         return true;
     }
@@ -415,6 +455,79 @@ public final class InventingMenu extends AbstractContainerMenu {
         if (!number.atCeiling(start, steps(number))) {
             steps.put(number, steps(number) + 1);
         }
+    }
+
+    /** Takes the invention: every check again, then the four steps of Inventing spec §2.7, in order. */
+    private void take(ServerPlayer inventor, Book book, boolean shift) {
+        // A store's refusal lasts between ticks, not between clicks: every click asks the store again.
+        storeReason = null;
+        storeReasonDraft = null;
+        Reason reason = recompute(inventor, book);
+        Description described = result.getItem(0).get(ModInventing.DESCRIPTION);
+        if (!reason.ok() || described == null) {
+            return;
+        }
+        boolean free = Inventors.isFree(inventor);
+        // 1. The page. Making your own invention again adds nothing.
+        if (reason == Reason.NONE) {
+            BookStore.Outcome outcome =
+                    book.add(described, ServerConfig.maxInventions(), ServerConfig.maxInventionsPerPlayer(), free);
+            if (outcome != BookStore.Outcome.DONE) {
+                storeReason = reasonOf(outcome);
+                storeReasonDraft = draftKey();
+                recompute(inventor, book);
+                return;
+            }
+        }
+        // 2. The payment and the parts. `recompute` has just found both prices covered, so a failure here is a bug:
+        // log it and take no parts. The page stays, and the next click makes the player's own invention again.
+        boolean paid = Wallet.pay(inventor, Items.EMERALD, Items.EMERALD_BLOCK, owedEmeralds)
+                && Wallet.pay(inventor, Items.NETHERITE_INGOT, Items.NETHERITE_BLOCK, owedNetherite);
+        if (!paid) {
+            LOGGER.error(
+                    "{} could not pay for the invention '{}' although every check had passed",
+                    inventor.getGameProfile().name(),
+                    described.name());
+            return;
+        }
+        parts.removeItem(SHAPE_SLOT, 1);
+        parts.removeItem(POWER_SLOT, 1);
+        // 3. The copy.
+        ItemStack copy = InventionStacks.copy(described);
+        if (!shift && getCarried().isEmpty()) {
+            setCarried(copy);
+        } else {
+            inventor.getInventory().placeItemBackInInventory(copy, Prediction.SERVER_ONLY);
+        }
+        // 4. The notice.
+        if (reason == Reason.NONE) {
+            inventor.level()
+                    .getServer()
+                    .getPlayerList()
+                    .broadcastSystemMessage(
+                            Component.translatable(NOTICE_KEY, inventor.getDisplayName(), described.name()), false);
+        }
+        name = "";
+        takes++;
+        nextPageId = UUID.randomUUID();
+        recompute(inventor, book);
+    }
+
+    /**
+     * The reason line for a store's refusal; also used by the remove command.
+     *
+     * @param outcome how the store's change went
+     * @return the reason that says so
+     */
+    static Reason reasonOf(BookStore.Outcome outcome) {
+        return switch (outcome) {
+            case NAME_TAKEN -> Reason.NAME_TAKEN;
+            case BOOK_FULL -> Reason.BOOK_FULL;
+            case PLAYER_FULL -> Reason.PLAYER_FULL;
+            case NOT_READ -> Reason.NOT_READ;
+            case NEWER_BOOK -> Reason.NEWER_BOOK;
+            case NOT_SAVED, DONE -> Reason.NOT_SAVED;
+        };
     }
 
     /** Shift-click: a part goes back to the inventory, an inventory item goes to a part slot. The result stays. */

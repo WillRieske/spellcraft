@@ -23,8 +23,10 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -36,6 +38,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -59,6 +62,7 @@ public final class InventingMenuGameTests {
     static void registerAll() {
         SpellcraftGameTests.add(
                 SHARED, "inventing_menu_opens_from_the_block", InventingMenuGameTests::opensFromTheBlock);
+        SpellcraftGameTests.add(SHARED, "inventing_menu_opens_on_use", InventingMenuGameTests::opensOnUse);
         SpellcraftGameTests.add(
                 SHARED, "inventing_menu_parts_return_on_close", InventingMenuGameTests::partsReturnOnClose);
         SpellcraftGameTests.add(
@@ -133,6 +137,31 @@ public final class InventingMenuGameTests {
         MockPlayers.moveIntoTest(helper, player);
         helper.setBlock(pos, Blocks.AIR);
         helper.assertFalse(menu.stillValid(player), "not valid once the block is gone");
+        helper.succeed();
+    }
+
+    /**
+     * When a player uses an Inventing Table on the server, the player's open menu should be an Inventing Table menu and
+     * the use should succeed.
+     *
+     * <p>Method under test: {@link InventingTableBlock#useWithoutItem}
+     */
+    static void opensOnUse(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        MockPlayers.moveIntoTest(helper, player);
+        BlockPos pos = new BlockPos(1, 1, 2);
+        helper.setBlock(pos, ModInventing.INVENTING_TABLE.get());
+        BlockHitResult hit = new BlockHitResult(
+                Vec3.atCenterOf(helper.absolutePos(pos)), Direction.UP, helper.absolutePos(pos), false);
+
+        // Act
+        InteractionResult result = helper.getBlockState(pos).useWithoutItem(helper.getLevel(), player, hit);
+
+        // Assert
+        helper.assertTrue(player.containerMenu instanceof InventingMenu, "the player's open menu is an Inventing menu");
+        helper.assertValueEqual(result, InteractionResult.SUCCESS, "the use succeeds");
+        player.closeContainer();
         helper.succeed();
     }
 
