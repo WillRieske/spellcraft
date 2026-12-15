@@ -241,6 +241,11 @@ public final class Shells {
      * {@code EntityJoinLevelEvent}: a login adds the saved shell to the level before its rider mounts it
      * (docs/api-notes.md §29, Login and logout as a rider). Server only. Morph spec §17.
      *
+     * <p>Also sets a ridden dragon shell's no-AI and no-gravity flags again if something cleared them ({@code /data
+     * merge}, another mod): with the flag clear, the dragon's own {@code aiStep} runs its phases and moves it on a side
+     * that may not simulate it, which throws and stops the server's tick. Morph spec §14 (Special kinds); row 17 of
+     * the plan's departures from the spec.
+     *
      * @param event the tick about to run for any entity
      */
     @SubscribeEvent
@@ -249,7 +254,22 @@ public final class Shells {
         if (!entity.level().isClientSide() && isShell(entity) && riderOf(entity) == null) {
             entity.discard();
             event.setCanceled(true);
+        } else if (entity instanceof EnderDragon dragon
+                && !dragon.isNoAi()
+                && !entity.level().isClientSide()
+                && isShell(dragon)) {
+            applyDragonFlags(dragon);
         }
+    }
+
+    /**
+     * Gives a dragon shell the flags that keep its own phases from running and its rider from being kicked for floating.
+     *
+     * @param dragon the dragon shell
+     */
+    private static void applyDragonFlags(EnderDragon dragon) {
+        dragon.setNoAi(true);
+        dragon.setNoGravity(true);
     }
 
     /**
@@ -495,12 +515,11 @@ public final class Shells {
         shell.setTarget(null);
         shell.goalSelector.removeAllGoals(goal -> true);
         shell.targetSelector.removeAllGoals(goal -> true);
-        if (shell instanceof EnderDragon) {
+        if (shell instanceof EnderDragon dragon) {
             // The dragon's aiStep runs its phases unless it has the no-AI flag: it does not ask who controls it. The
             // dragon has no gravity of its own, and the no-gravity flag keeps a server that forbids flight from
             // kicking its rider for floating (docs/api-notes.md §29, Ender dragon shell).
-            shell.setNoAi(true);
-            shell.setNoGravity(true);
+            applyDragonFlags(dragon);
         }
     }
 

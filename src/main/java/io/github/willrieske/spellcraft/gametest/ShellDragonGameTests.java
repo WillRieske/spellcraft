@@ -62,6 +62,9 @@ final class ShellDragonGameTests {
         add("a_mobs_hit_never_reaches_the_rider", ShellDragonGameTests::aMobsHitNeverReachesTheRider);
         add("an_explosion_reaches_the_rider", ShellDragonGameTests::anExplosionReachesTheRider);
         add(
+                "a_cleared_no_ai_flag_is_set_again_on_the_next_tick",
+                ShellDragonGameTests::aClearedNoAiFlagIsSetAgainOnTheNextTick);
+        add(
                 "kill_removes_a_dragon_shell_and_frees_its_rider",
                 ShellDragonGameTests::killRemovesADragonShellAndFreesItsRider);
     }
@@ -530,5 +533,32 @@ final class ShellDragonGameTests {
         helper.assertTrue(rider.isAlive(), "its rider lives");
         helper.assertTrue(rider.getVehicle() == null, "and is out of the shell");
         helper.succeed();
+    }
+
+    /**
+     * When the no-AI flag of a ridden dragon shell is cleared (a {@code /data merge} or another mod), the shell's next
+     * tick should set it again, and the server should keep ticking: with the flag clear, the dragon's own {@code
+     * aiStep} runs its phases and moves it on a side that may not simulate it, which throws.
+     *
+     * <p>Method under test: {@link Shells#onShellTick}
+     *
+     * <p>Morph spec §14 (Special kinds); docs/api-notes.md §29, Ender dragon shell.
+     */
+    static void aClearedNoAiFlagIsSetAgainOnTheNextTick(GameTestHelper helper) {
+        // Arrange
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = MorphTestSupport.rider(helper, dragon);
+
+        // Act
+        dragon.setNoAi(false);
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    helper.assertTrue(dragon.isNoAi(), "the no-AI flag is set again");
+                    helper.assertTrue(dragon.isNoGravity(), "and so is the no-gravity flag");
+                    helper.assertTrue(dragon.equals(rider.getVehicle()), "the rider is still in the shell");
+                })
+                .thenSucceed();
     }
 }
