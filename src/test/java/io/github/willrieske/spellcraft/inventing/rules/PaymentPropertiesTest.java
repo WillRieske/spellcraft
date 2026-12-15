@@ -11,9 +11,8 @@ import net.jqwik.api.constraints.LongRange;
 /** Properties of {@link Payment}. Inventing spec §7.4. */
 class PaymentPropertiesTest {
     /** Properties of {@link Payment#plan(long, long, long)}. */
-    // jqwik refuses static @Group classes ("@Group classes must not be static"), so ClassCanBeStatic cannot apply.
     @Group
-    @SuppressWarnings("ClassCanBeStatic")
+    @SuppressWarnings("ClassCanBeStatic") // jqwik refuses static @Group classes
     class Plan {
         /**
          * For any amount owed and any holdings, a plan should exist exactly when the holdings are worth enough; then

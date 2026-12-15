@@ -10,9 +10,8 @@ import net.jqwik.api.constraints.IntRange;
 /** Properties of {@link ButtonIds}. Inventing spec §10.1. */
 class ButtonIdsPropertiesTest {
     /** Properties of {@link ButtonIds#decode(int)}. */
-    // jqwik refuses static @Group classes ("@Group classes must not be static"), so ClassCanBeStatic cannot apply.
     @Group
-    @SuppressWarnings("ClassCanBeStatic")
+    @SuppressWarnings("ClassCanBeStatic") // jqwik refuses static @Group classes
     class Decode {
         /**
          * For any action and any argument that fits in 16 bits, decode should undo encode.

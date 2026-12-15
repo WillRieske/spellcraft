@@ -214,8 +214,9 @@ public final class FileBookStore implements BookStore {
     /**
      * Makes one change under the lock: a fresh read, then {@code edit} on a copy of the pages, then a write if
      * {@code edit} said {@link Outcome#DONE} and changed something.
+     *
+     * <p>The lock is held by the open resource and never read: -Xlint:try would warn about it.
      */
-    // The lock is held by the open resource and never read: -Xlint:try would warn about it.
     @SuppressWarnings("try")
     private Outcome change(Function<List<StoredPage>, Outcome> edit) {
         synchronized (monitor) {
@@ -359,8 +360,11 @@ public final class FileBookStore implements BookStore {
         }
     }
 
-    /** Takes the lock, reads once more, and sets the file aside if it is still not a book. */
-    // The lock is held by the open resource and never read: -Xlint:try would warn about it.
+    /**
+     * Takes the lock, reads once more, and sets the file aside if it is still not a book.
+     *
+     * <p>The lock is held by the open resource and never read: -Xlint:try would warn about it.
+     */
     @SuppressWarnings("try")
     private void setAsideUnderLock() {
         try {

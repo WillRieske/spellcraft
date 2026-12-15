@@ -10,10 +10,9 @@ import net.jqwik.api.constraints.IntRange;
 
 /** Properties of {@link InventionNumber}'s step rule. Inventing spec §3.3. */
 class InventionNumberPropertiesTest {
-    // jqwik refuses static @Group classes ("@Group classes must not be static"), so ClassCanBeStatic cannot apply.
     /** Properties of the step rule. */
     @Group
-    @SuppressWarnings("ClassCanBeStatic")
+    @SuppressWarnings("ClassCanBeStatic") // jqwik refuses static @Group classes
     class Value {
         /**
          * For any number, start and step count, one more step should never lower the value.

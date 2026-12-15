@@ -10,9 +10,8 @@ import net.jqwik.api.constraints.IntRange;
 /** Properties of {@link Prices}: a price never falls as its input rises and is never negative. Spec §7.1. */
 class PricesPropertiesTest {
     /** Properties of {@link Prices#emeralds(int)}. */
-    // jqwik refuses static @Group classes ("@Group classes must not be static"), so ClassCanBeStatic cannot apply.
     @Group
-    @SuppressWarnings("ClassCanBeStatic")
+    @SuppressWarnings("ClassCanBeStatic") // jqwik refuses static @Group classes
     class Emeralds {
         /**
          * For any step count, one more step should never cost less in all, and the price should never be negative.
@@ -26,9 +25,8 @@ class PricesPropertiesTest {
     }
 
     /** Properties of {@link Prices#netherite(int, int)}. */
-    // jqwik refuses static @Group classes ("@Group classes must not be static"), so ClassCanBeStatic cannot apply.
     @Group
-    @SuppressWarnings("ClassCanBeStatic")
+    @SuppressWarnings("ClassCanBeStatic") // jqwik refuses static @Group classes
     class Netherite {
         /**
          * For any start and durability, one more use should never cost less, and the price should never be negative.

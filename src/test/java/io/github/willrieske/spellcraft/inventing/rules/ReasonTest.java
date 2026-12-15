@@ -28,8 +28,9 @@ class ReasonTest {
          * order.
          *
          * <p>Method under test: {@link Reason#byIndex(int)}
+         *
+         * <p>The ordinal is the wire position under test, so EnumOrdinal does not apply.
          */
-        // The ordinal is the wire position under test, so EnumOrdinal does not apply.
         @SuppressWarnings("EnumOrdinal")
         @ParameterizedTest
         @EnumSource(Reason.class)

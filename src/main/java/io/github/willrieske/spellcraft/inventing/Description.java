@@ -41,8 +41,9 @@ public record Description(Body body, String name, String inventorName, UUID inve
      * @param kind the kind
      * @param shape one new item of the shape part
      * @param power one new item of the power part
+     *
+     * <p>the plan and later tasks name this type Description.Readable; it is only ever used qualified
      */
-    // the plan and later tasks name this type Description.Readable; it is only ever used qualified
     @SuppressWarnings("AvoidCommonTypeNames")
     public record Readable(Kind kind, ItemStack shape, ItemStack power) {}
 
