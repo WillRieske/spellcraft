@@ -36,6 +36,22 @@ something that looks like a stick but hits like a netherite sword!
 If something is missing, a line on the screen tells you what, like "Put in a power part." or "That name is
 taken."
 
+## A tour of the screen
+
+| Tab | What is on it |
+|---|---|
+| **Parts** | The kind buttons, the slot for the shape part and the slot for the power part |
+| **Numbers** | Your invention's numbers, each with a `<` button, a `>` button and the price of the next step |
+| **Settings** | The box where you type how many uses it gets. It shows "Starts at" and the number it starts with |
+
+Every tab also shows the **name box** (up to 32 letters), the **cost**, the line that tells you what is
+missing, and the **result slot**. Shift-click the result to send it straight to your inventory.
+
+If you shift-click items in from your inventory, the first one goes to the shape slot and the second one goes
+to the power slot. So shift-click the shape first!
+
+If you close the screen before you take your invention, your two parts come back to you. Nothing is lost.
+
 ## The three kinds
 
 | Kind | What you do with it | Its power part |
@@ -47,9 +63,12 @@ taken."
 A tool invention mines what its power part mines. A food invention keeps the power part's eating sound and
 any special effects (a golden apple's, for example).
 
+If you change the kind, all the numbers go back to the start. Your name and your uses stay.
+
 ## The numbers
 
-On the **Numbers** tab you can raise your invention's numbers with the `>` button.
+On the **Numbers** tab you can raise your invention's numbers with the `>` button. The `<` button takes a
+step back.
 
 | Kind | Numbers you can raise |
 |---|---|
@@ -57,14 +76,31 @@ On the **Numbers** tab you can raise your invention's numbers with the `>` butto
 | Tool | Damage, mining speed |
 | Food | Hunger, saturation (how long the food keeps you full) |
 
+Each number starts where the power part starts. Each step adds **one quarter** of that start. Every number
+has a top. When you get there, the screen says "max" and `>` stops working.
+
+**An example.** A netherite sword does 8 damage. One quarter of 8 is 2, so each damage step adds 2:
+
+| Steps | Damage | That step costs | Total so far |
+|---|---|---|---|
+| 1 | 10 | 1 emerald | 1 emerald |
+| 2 | 12 | 2 emeralds | 3 emeralds |
+| 3 | 14 | 4 emeralds | 7 emeralds |
+| 4 | 16 | 8 emeralds | 15 emeralds |
+
+Ten steps would cost 1,023 emeralds! A few steps are cheap; lots of steps get very expensive.
+
 ## Uses
 
 Every invention has a number of **uses**. One hit, one block mined or one bite takes one use. When the uses
-run out, the invention breaks, just like a worn-out sword.
+run out, the invention breaks, just like a worn-out sword. You can see the uses left in the bar under it.
 
 Your invention starts with as many uses as its power part. If the power part never wears out (like bread
-or a stick), it starts with 16. On the **Settings** tab you can type a bigger
-number. Type `oo` (two letter o's, like the infinity sign) for uses that never run out.
+or a stick), it starts with 16. On the **Settings** tab you can type a bigger number. Type `oo` (two letter
+o's, like the infinity sign) for uses that never run out.
+
+**An example.** An iron pickaxe has 250 uses. One quarter of 250 is about 63, so each netherite ingot adds
+about 63 uses. For 500 uses you need 4 ingots.
 
 ## What it costs
 
@@ -76,9 +112,15 @@ number. Type `oo` (two letter o's, like the infinity sign) for uses that never r
 
 Blocks of emerald count too, and the table gives you change.
 
-The cost shows on the screen. It turns red when you cannot pay yet.
+The cost shows on the screen. It turns red when you cannot pay yet: get more, or take a few steps back.
 
-Players in creative mode and operators pay nothing. They still use up the two parts.
+Players in creative mode and operators pay nothing. The cost says "Free". They still use up the two parts.
+
+## Looking at your invention
+
+Your invention looks like its shape part with its power part drawn on top of it, both at the same size.
+Hold your mouse over it to see its name, who invented it, its kind, and what it is made of, like "Stick
+with Netherite Sword".
 
 ## The book of inventions
 
@@ -86,8 +128,8 @@ Every invention is written into one big **book of inventions**. All the worlds o
 So once you name an invention "Sword Slinger", nobody can use that name again, in any of your worlds.
 
 - When you invent something, everyone on the server sees "**\<your name\> invented the \<its name\>!**"
-- Want another one of your own invention? Set up the table the same way and type the same name. You pay
-  again and get another copy.
+- Want another one of your own invention? Set up the table the same way and type the same name. The screen
+  says "You invented this. Taking it makes another copy." You pay again and get another copy.
 - Each player can make up to 50 inventions, and the book holds up to 1000. This stops one player from
   filling the whole book.
 
@@ -104,7 +146,6 @@ The name is free again. Inventions that players already hold keep working.
 
 - **Once you take an invention, it cannot be changed.** An anvil, a grindstone and the crafting grid will
   not work on it. So pick your name carefully!
-- An invention cannot be a part of another invention.
 - In creative mode, a melee invention will not break blocks when you swing it, just like a sword.
 
 ## Coming later
@@ -115,6 +156,5 @@ These are planned but not in the game yet:
 2. **Ranged** inventions that shoot (no arrows needed), like Liam's crossbow that shoots netherite swords
 3. **Thrown** inventions, like a trident
 4. **Special ammo**: TNT that explodes, the Warden's sonic boom, spawn eggs, potions and more
-5. **The Book of Inventions** item, which you can craft and read
-6. The challenge **Making something new**, every invention in the creative tab, and `/inventions give`
-7. After that: crafting recipes for inventions, invented blocks, armor, villager trades and animations
+5. **The Book of Inventions** item, the challenge **Making something new**, and `/inventions give`
+6. After that: crafting recipes for inventions, invented blocks, armor, villager trades and animations
