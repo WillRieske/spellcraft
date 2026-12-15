@@ -157,3 +157,4 @@ cb336f7 inventing-1a Task 14: build green, runData OK, pitest 710/721 (98%), All
 ca7ec57 Task 4: All 940 required tests passed x2 (923 + 17); sweep: 91 mob kinds steered, not steered = ender_dragon, glow_squid, shulker, squid; full run about 2 min 12 s
 10f8cf1 Task 5: All 954 required tests passed x2 (940 + 14)
 239aefc Task 6: All 963 required tests passed x2 (954 + 9)
+3894b0b Task 7a: All 971 required tests passed x2 (963 + 8)
