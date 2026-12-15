@@ -59,6 +59,18 @@ final class MorphTestSupport {
     }
 
     /**
+     * A survival mock player standing at {@link #HANG}.
+     *
+     * @param helper the test's helper
+     * @return the player
+     */
+    static ServerPlayer player(GameTestHelper helper) {
+        ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        MockPlayers.moveTo(helper, player, HANG);
+        return player;
+    }
+
+    /**
      * A survival mock player riding {@code shell}. Like a real player it is client authoritative, so the server leaves
      * the shell's brain off and never moves the shell. The rider is discarded when the test ends, after its shell (the
      * shell's own cleanup was registered first and listeners run in registration order), so the shell's removal ejects

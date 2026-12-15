@@ -123,6 +123,7 @@ public final class SpellcraftGameTests {
         ShellSteeringGameTests.registerAll();
         ShellMountGameTests.registerAll();
         ShellTravelGameTests.registerAll();
+        MorphEntryGameTests.registerAll();
     }
 
     private SpellcraftGameTests() {}
