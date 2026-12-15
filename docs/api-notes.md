@@ -1515,14 +1515,14 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
 `net/minecraft/` and `net/neoforged/neoforge/` respectively.
 
 - **Who steers.** `Entity.getControllingPassenger()` (`world/entity/Entity.java:3649`) is null; `Mob` overrides it
-  (`world/entity/Mob.java:227`) to return only a `Mob` first passenger that `canControlVehicle()` (slime, magma cube and sulfur cube
-  are in the `non_controlling_rider` tag, `data/tags/EntityTypeTagsProvider.java:138`), and nobody when the vehicle has the no-AI flag.
+  (`world/entity/Mob.java:227`) to return only a `Mob` first passenger that `canControlVehicle()` (a slime, magma cube or sulfur cube
+  as the rider is refused, `data/tags/EntityTypeTagsProvider.java:138`; a slime shell with a player rider is not affected), and nobody when the vehicle has the no-AI flag.
   `AbstractHorse` (`animal/equine/AbstractHorse.java:961`), `Pig` (`animal/pig/Pig.java:97`), `Strider`
   (`monster/Strider.java:203`), `HappyGhast` (`animal/happyghast/HappyGhast.java:343`) and `AbstractNautilus`
   (`animal/nautilus/AbstractNautilus.java:166`) override it again, and each returns its own rider only when it is
   equipped (`AbstractHorse`: saddled; `Pig`: saddled and the rider holds a carrot on a stick; `Strider`: saddled and
-  the rider holds a warped fungus on a stick; `HappyGhast`: wearing body armor, the harness, and not on its still
-  timeout; `AbstractNautilus`: saddled); otherwise each falls back to `super`, which is `Mob`'s answer. `Camel` extends
+  the rider holds a warped fungus on a stick; `HappyGhast` (`:344`): wearing body armor, not on its still
+  timeout, and the first passenger is a `Player`; `AbstractNautilus`: saddled); otherwise each falls back to `super`, which is `Mob`'s answer. `Camel` extends
   `AbstractHorse` and adds no override. So **Mixin 1 targets `Mob` only**: the "not equipped" case of all five reaches
   `Mob` through `super`, and the "equipped" case already returns the rider. No other vanilla `Mob` class overrides it
   (`AbstractBoat` overrides it for a player rider, `vehicle/boat/AbstractBoat.java:798-799`, but a boat is not a `Mob`;
@@ -1708,7 +1708,7 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   shell itself, before the `ClientboundSetPassengersPacket` that `ServerPlayer.startRiding` (`ServerPlayer.java:2324`)
   sends afterwards. For a client that starts tracking a shell that already has its rider (a login, a second player
   coming into range, a dimension change) the order is the other way round: `ServerEntity.sendPairingData` writes the
-  passengers packets first (`ServerEntity.java:340-346`) and the attachments last (`:352`), in one bundle. Client code
+  passengers packets first (`ServerEntity.java:340-342` and `:344-346`) and the attachments last (`:352`), in one bundle. Client code
   must not read the marker from a passenger-packet handler.
   Nothing is sent to a connection without the channel (`:161-197`, `hasChannel`), which is every GameTest mock player:
   **a GameTest cannot observe attachment sync or a custom payload.** `PacketDistributor.sendToPlayer(ServerPlayer,
