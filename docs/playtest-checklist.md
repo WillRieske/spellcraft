@@ -354,15 +354,13 @@ Step 1a: the table, melee, tool and food.
 
 ## Real profile
 
-- [ ] Will installs the new jar. From the repo root, in a normal PowerShell window (the Claude app's shells cannot write under `%APPDATA%`), he runs the command below. It builds, then copies the jar whose name carries `mod_version` into `%APPDATA%\.minecraft\mods` and removes every other `spellcraft-*.jar` there; the old `1.0.0` jar goes away and the `1.2.0` jar is replaced. He then launches the NeoForge 26.3 profile and casts each scroll once.
+- [ ] The tester installs the new jar. From the repo root, in a normal PowerShell window, on
+      `main` with nothing uncommitted and Minecraft closed, they run the command below. It builds, then copies the jar
+      whose name carries `mod_version` into `%APPDATA%\.minecraft\mods` and removes every other Spellcraft jar there
+      (other mods stay). They then launch the NeoForge 26.3 profile and cast each scroll once.
 
   ```powershell
-  $ver = (Select-String '^mod_version=(.+)$' gradle.properties).Matches[0].Groups[1].Value
-  $jar = "build\libs\spellcraft-$ver.jar"
-  & .\gradlew.bat build; if ($LASTEXITCODE -ne 0) { throw "build failed" }
-  if (-not (Test-Path $jar)) { throw "Build first: $jar is missing" }
-  Copy-Item $jar "$env:APPDATA\.minecraft\mods\"
-  Get-ChildItem "$env:APPDATA\.minecraft\mods\spellcraft-*.jar" | Where-Object Name -ne "spellcraft-$ver.jar" | Remove-Item
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Deploy-ToMinecraft.ps1
   ```
 
 ## Findings
