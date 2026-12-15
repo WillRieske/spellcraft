@@ -1,13 +1,17 @@
 package io.github.willrieske.spellcraft.morph;
 
 import io.github.willrieske.spellcraft.Spellcraft;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityMountEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -116,5 +120,105 @@ public final class Shells {
      */
     public static float riddenSpeed(LivingEntity shell) {
         return (float) shell.getAttributeValue(Attributes.MOVEMENT_SPEED);
+    }
+
+    /**
+     * The player whose dismount {@link #release} is making right now, else null: the one dismount from a live shell
+     * that is allowed. Naming the player (not a bare flag) keeps every other player's shell protected during the call.
+     */
+    private static @Nullable ServerPlayer releasing;
+
+    /**
+     * Whether {@code player} is in a shell, so the sneak key must not ask to get off. Called by
+     * {@code RiderSneakMixin}; the Mixin is applied on both sides, but its only callers (the rider's ride tick and
+     * {@code ServerPlayer.tick}) run on the server in practice. Morph spec §6.14.
+     *
+     * @param player any player
+     * @return true if the player rides a shell
+     */
+    public static boolean keepsRiding(Player player) {
+        return shellOf(player) != null;
+    }
+
+    /**
+     * Takes {@code rider} out of its shell and discards the shell (it drops nothing: a discard is not a death). The
+     * player stays where it is. Does nothing for a player who is in no shell. Part 3's change back builds on this.
+     * Morph spec §7.2.
+     *
+     * @param rider the player to let out
+     */
+    public static void release(ServerPlayer rider) {
+        Mob shell = shellOf(rider);
+        if (shell == null) {
+            return;
+        }
+        releasing = rider;
+        try {
+            rider.stopRiding();
+        } finally {
+            releasing = null;
+        }
+        shell.discard();
+    }
+
+    /**
+     * The mount rules, on the server (the client follows the server's passenger packets; canceling there would only
+     * desync it). Refused: a rider leaving its live shell, unless {@link #release} is doing it or vanilla must be let
+     * through (the rider died, became a spectator or disconnected); a rider mounting anything else; anybody mounting a
+     * shell that already has a passenger; a shell mounting anything. A removed shell always lets go. Morph spec
+     * §6.14, §14 (Dismount and mount rules).
+     *
+     * <p>Sleep is not a rule here, and Part 1 does not work around it: {@code LivingEntity.startSleeping} calls
+     * {@code stopRiding()} and ignores the refusal, so a rider can start sleeping while it stays a passenger
+     * ({@code LivingEntity.java:3964-3966}, {@code ServerPlayer.java:1275-1328}). Morph spec §6.14 does not mention
+     * sleep; this is a finding reported to Will, pinned by {@code ShellMountGameTests}.
+     *
+     * @param event the mount or dismount about to happen
+     */
+    @SubscribeEvent
+    public static void onMount(EntityMountEvent event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        Entity mounting = event.getEntityMounting();
+        Entity vehicle = event.getEntityBeingMounted();
+        if (event.isDismounting()) {
+            if (mounting instanceof ServerPlayer player && isShell(vehicle) && mustStay(player, vehicle)) {
+                event.setCanceled(true);
+            }
+        } else if (isShell(mounting)
+                || (isShell(vehicle) && vehicle.isVehicle())
+                || (mounting instanceof Player player && ridesAnotherShell(player, vehicle))) {
+            event.setCanceled(true);
+        }
+    }
+
+    private static boolean mustStay(ServerPlayer player, Entity shell) {
+        return !player.equals(releasing)
+                && shell.isAlive()
+                && player.isAlive()
+                && !player.isSpectator()
+                && !player.hasDisconnected();
+    }
+
+    private static boolean ridesAnotherShell(Player player, Entity vehicle) {
+        Mob shell = shellOf(player);
+        return shell != null && !shell.equals(vehicle);
+    }
+
+    /**
+     * Discards a shell that has no player in it, before its tick runs, so its own AI never gets a tick. Not at
+     * {@code EntityJoinLevelEvent}: a login adds the saved shell to the level before its rider mounts it
+     * (docs/api-notes.md §29, Login and logout as a rider). Server only. Morph spec §17.
+     *
+     * @param event the tick about to run for any entity
+     */
+    @SubscribeEvent
+    public static void onShellTick(EntityTickEvent.Pre event) {
+        Entity entity = event.getEntity();
+        if (!entity.level().isClientSide() && isShell(entity) && riderOf(entity) == null) {
+            entity.discard();
+            event.setCanceled(true);
+        }
     }
 }

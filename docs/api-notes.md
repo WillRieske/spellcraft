@@ -1563,6 +1563,12 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   `super.removeVehicle()` returns, even when the event canceled it, and `Player.removeVehicle` (`Player.java:897`)
   zeroes `boardingCooldown`. Under water, for a kind in the `dismounts_underwater` tag, that is one passengers packet
   per tick (see "Water"). It is harmless: the client just receives the same passenger list again.
+  **Measured (Task 5).** With the mount rule and no `RiderSneakMixin`, `shell_mount_*` ran 14 tests and exactly one
+  failed: `sneaking_rider_stays_on_and_follows_its_shell`, on "the sneaking rider was carried along" (the rider stayed
+  about 0.9 blocks behind its shell after 4 ticks). With the Mixin all 14 passed. So Mixin 3 is needed. The sleep and
+  water-packet costs above are pinned by `a_rider_that_starts_sleeping_stays_in_its_shell` and
+  `water_does_not_put_a_rider_off_a_pig_shell`; both are findings for Will, not rules. A 26.3 bed is
+  `Blocks.BED.pick(DyeColor.RED)`; there is no `Blocks.RED_BED`.
 - **Sleeping.** `LivingEntity.startSleeping` (`LivingEntity.java:3956`) calls `stopRiding()` when `isPassenger()` and
   ignores the result (`:3963-3972`), then moves the player to the bed, sets the sleeping pose and marks the bed
   occupied; `ServerPlayer.startSleepInBed` (`ServerPlayer.java:1275-1328`) has no passenger check. With the mount rule

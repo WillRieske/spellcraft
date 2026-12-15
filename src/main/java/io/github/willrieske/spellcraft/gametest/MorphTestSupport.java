@@ -42,6 +42,23 @@ final class MorphTestSupport {
     }
 
     /**
+     * An unmarked mob of {@code type} at {@link #HANG}, like {@link #shell} but no shell: no AI, no gravity,
+     * discarded when the test ends.
+     *
+     * @param helper the test's helper
+     * @param type the kind of mob
+     * @param <T> the mob's class
+     * @return the mob, in the level
+     */
+    static <T extends Mob> T plain(GameTestHelper helper, EntityType<T> type) {
+        T mob = helper.spawn(type, HANG);
+        mob.setNoAi(true);
+        mob.setNoGravity(true);
+        GameTestSupport.whenDone(helper, mob::discard);
+        return mob;
+    }
+
+    /**
      * A survival mock player riding {@code shell}. Like a real player it is client authoritative, so the server leaves
      * the shell's brain off and never moves the shell. The rider is discarded when the test ends, after its shell (the
      * shell's own cleanup was registered first and listeners run in registration order), so the shell's removal ejects
