@@ -56,7 +56,7 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   says why vanilla's sync cannot carry the state.
 - **Client-only code lives under `io.github.willrieske.spellcraft.client`.** ArchUnit rule 1
   enforces this; a violation crashes dedicated servers.
-- **Pure core** (`client.upsidedown`, `spell.rules`): no `net.minecraft`/NeoForge imports (ArchUnit rule 2). TDD
+- **Pure core** (`client.upsidedown`, `spell.rules`, `inventing.rules`): no `net.minecraft`/NeoForge imports (ArchUnit rule 2). TDD
   it; add jqwik properties for invariants; `./gradlew pitest` after changing it and update `docs/mutation-testing.md`.
 - **Mixins only where no event exists**, `require = 1`, handlers are thin and call shared code. Common
   Mixins live in `…spellcraft.mixin` (`spellcraft.mixins.json`), client ones in `…spellcraft.client.mixin`

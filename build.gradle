@@ -165,8 +165,8 @@ tasks.named('jacocoTestReport', JacocoReport) {
 pitest {
     pitestVersion = '1.30.0'
     junit5PluginVersion = '1.2.3'
-    targetClasses = ['io.github.willrieske.spellcraft.client.upsidedown.*', 'io.github.willrieske.spellcraft.spell.rules.*']
-    targetTests = ['io.github.willrieske.spellcraft.client.upsidedown.*', 'io.github.willrieske.spellcraft.spell.rules.*']
+    targetClasses = ['io.github.willrieske.spellcraft.client.upsidedown.*', 'io.github.willrieske.spellcraft.spell.rules.*', 'io.github.willrieske.spellcraft.inventing.rules.*']
+    targetTests = ['io.github.willrieske.spellcraft.client.upsidedown.*', 'io.github.willrieske.spellcraft.spell.rules.*', 'io.github.willrieske.spellcraft.inventing.rules.*']
     threads = Runtime.runtime.availableProcessors()
     outputFormats = ['HTML', 'XML']
     timestampedReports = false

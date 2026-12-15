@@ -55,4 +55,16 @@ class ArchitectureTest {
                 .because("the business rules must be unit-testable without Minecraft or NeoForge")
                 .check(PRODUCTION);
     }
+
+    @Test
+    void inventingRulesCoreIsPure() {
+        classes()
+                .that()
+                .resideInAPackage(ROOT + ".inventing.rules..")
+                .should()
+                .onlyDependOnClassesThat()
+                .resideInAnyPackage("java..", ROOT + ".inventing.rules..")
+                .because("the pure core must be unit-testable without Minecraft or NeoForge")
+                .check(PRODUCTION);
+    }
 }
