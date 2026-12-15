@@ -52,13 +52,13 @@ final class ShellSteeringGameTests {
     private static final double MOVED = 0.02;
 
     /**
-     * The kinds a rider cannot steer, by id, predicted from the sources and confirmed by the run (Step 6): the ender
-     * dragon (its no-AI {@code aiStep} never moves it), squid and glow squid ({@code Squid.travel} ignores the input)
-     * and the shulker ({@code getDeltaMovement} is always zero). Every change goes into docs/api-notes.md §29,
-     * "Kinds that do not steer", with the reason.
+     * The kinds a rider cannot steer, by id, predicted from the sources and confirmed by the run (Step 6): squid and
+     * glow squid ({@code Squid.travel} ignores the input) and the shulker ({@code getDeltaMovement} is always zero).
+     * The ender dragon is not one: {@code Shells.onDragonTick} flies it. Every change goes into docs/api-notes.md
+     * §29, "Kinds that do not steer", with the reason.
      */
     private static final Set<String> NOT_STEERED =
-            Set.of("minecraft:ender_dragon", "minecraft:glow_squid", "minecraft:shulker", "minecraft:squid");
+            Set.of("minecraft:glow_squid", "minecraft:shulker", "minecraft:squid");
 
     /** Logs the sweep's per-kind report, which Step 6 copies into docs/api-notes.md §29. */
     private static final Logger LOGGER = LogUtils.getLogger();

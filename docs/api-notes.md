@@ -1768,13 +1768,13 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   first (the rider is hidden and tiny), but that is unverified; Task 12 and Part 3 handle it.
 - **Baseline.** `./gradlew runGameTestServer`: `All 908 required tests passed` on 2026-12-15 (`./gradlew runGameTestServer` at HEAD a3f6bb0, after `main` was merged into this branch; same number as §28). Every Part 1 gate is this number plus the tests registered so far.
 - **Kinds that do not steer (Task 4).** A rider cannot move these shells by its keys; the shell turns but stands still,
-  and the kinds can still be morphed into. Ender dragon: `EnderDragon.aiStep` skips all movement when `isNoAi()`
-  (`boss/enderdragon/EnderDragon.java:212`) and never calls `travel`; Task 10 gives it its own movement. Squid and glow
+  and the kinds can still be morphed into. Squid and glow
   squid (`GlowSquid` extends `Squid`): `Squid.travel` is only `move(MoverType.SELF, getDeltaMovement())`
   (`animal/squid/Squid.java:210-212`), so the input is never read, and the velocity is set by `Squid.aiStep`, which a
   no-AI shell does not run. Shulker: `getDeltaMovement()` always answers `Vec3.ZERO` and `setDeltaMovement` is empty
   (`monster/Shulker.java:323-329`), so `moveRelative` accumulates nothing; it does not teleport either, because
-  `teleportSomewhere` needs `!isNoAi()` (`:391`). The sweep measured exactly this set, as predicted.
+  `teleportSomewhere` needs `!isNoAi()` (`:391`). The sweep measured exactly this
+  set, as predicted (Task 10 took the ender dragon out of it).
 - **Sweep (Task 4).** `shell_steering_sweep_every_kind` swept 95 kinds (every registered type with default attributes
   except the player), each built as a raw marked mob with the no-AI and no-gravity flags, ridden by a server-simulated
   mock player holding forward for 6 ticks. Not mobs, so skipped: `minecraft:armor_stand`, `minecraft:mannequin`,
@@ -1788,3 +1788,43 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   `Kinds that build a shell: 91 of 95; not built: [minecraft:armor_stand, minecraft:mannequin, spellcraft:mirror_image,
   spellcraft:villager_ghost]`. The four are the kinds that are not mobs (`MorphEntry.create` answers null), the same four
   Task 4's sweep skipped, as predicted. Every `Mob` kind built a marked shell with the rider in it.
+- **Ender dragon shell (Task 10).** This adds to the bullet "Ender dragon" above, which has the parts, their offsets
+  and the rule for hits. `EnderDragon.aiStep` tests only `isNoAi()` before it runs the phases
+  (`boss/enderdragon/EnderDragon.java:212`), never who controls the dragon, so `Shells.apply` gives a dragon shell the
+  no-AI flag. With the flag nothing moves it, no part is placed and its flight history is not recorded (`:215`).
+  `Shells.onDragonTick` (`EntityTickEvent.Post`, both sides) does all three. **Flight:** the handler moves the dragon
+  on the side where `canSimulateMovement()` is true (`world/entity/Entity.java:3746`): the rider's client in play, which
+  sends the move as for any vehicle (`client/player/LocalPlayer.java:266-284`). It turns the dragon before it records
+  the history, so a new shell's first record (which fills the whole history, `DragonFlightHistory.java:21-25`) holds
+  its final yaw and the tail does not swing after a morph. **Drawing:** the renderer takes the
+  drawn yaw and tilt from `flightHistory` (`client/renderer/entity/EnderDragonRenderer.java:50-53`), seven ticks back,
+  so the handler records it each tick (`DragonFlightHistory.record`, public). A new dragon is in the HOVERING phase
+  (`phases/EnderDragonPhaseManager.java:17`), which counts as sitting (`phases/DragonHoverPhase.java:23`): the head is
+  held one block low (`EnderDragon.java:364-367`), the neck is drawn in the sitting pose and knockback is skipped
+  (`:518-522`). With the no-AI flag the wings do not beat (`flapTime` is pinned to 0.5, `:212-213`). `checkCrystals`
+  still runs (`:199`), so a dragon shell near an End crystal shows the healing beam. **Touch:** with the no-AI flag the
+  dragon knocks nothing back, hurts nothing with its head (`:292-307`) and breaks no blocks (`checkWalls`,
+  `:339-342`). **Hits:** by the rule in the bullet above, the rider of a dragon shell is hurt only by a player's hit
+  or an explosion (`always_hurts_ender_dragons` is the explosion tag, `data/tags/DamageTypeTagsProvider.java:129`),
+  never by a mob, a fall, fire or drowning. **`/kill`:** `EnderDragon.kill` (`:525-532`)
+  removes the dragon and hurts nothing, so `/kill` on a dragon shell frees its rider alive; every other shell passes
+  `/kill` to its rider. **Blocks:** the dragon is `noPhysics` (`:103`), so the handler's `move` passes through blocks
+  on the rider's client, but the server refuses a vehicle move that ends inside a block the vehicle was not in before
+  (`server/network/ServerGamePacketListenerImpl.java:508`, `:1323-1335`; `CollisionGetter.getPreMoveCollisions`,
+  `world/level/CollisionGetter.java:90-94`, asks for block shapes whatever `noPhysics` says) and sends the old position
+  back. The test is on the dragon's own box, which is 16 wide and 8 tall (`world/entity/EntityTypes.java:410`), so a
+  dragon shell is pulled back wherever that whole box would enter a block: up to 8 blocks from a wall, and near the
+  ground. Part 1 adds no rule; it is a playtest item and a decision for Will (leave it, give the handler collision, or
+  break blocks as vanilla's dragon does).
+- **Floating vehicles (Task 10).** The server kicks a player ("multiplayer.disconnect.flying") whose vehicle floated
+  for more than 80 ticks (`ServerGamePacketListenerImpl.java:350-355`, `getMaximumFlyingTicks` `:369-377`). A vehicle
+  floats when its last move did not go down, it rests on nothing, no block is around it, the server's `allowFlight()`
+  is false, it is not `isFlyingVehicle()` and it does not have the no-gravity flag (`:525-530`). `allowFlight()` is
+  true except on a dedicated server with `allow-flight=false` (`server/MinecraftServer.java:1382`,
+  `server/dedicated/DedicatedServer.java:338-339`), and false is that property's default
+  (`server/dedicated/DedicatedServerProperties.java:59`). Only `HappyGhast` is a flying
+  vehicle (`animal/happyghast/HappyGhast.java:589`). So on such a server the rider of a hovering shell is kicked after
+  four seconds. The dragon shell has the no-gravity flag and is exempt. The kinds whose `travel` is `travelFlying`
+  hover as shells and are **not** exempt: ghast, phantom and allay (`monster/Ghast.java`, `monster/Phantom.java`,
+  `animal/allay/Allay.java`); a vex sets the flag itself (`monster/Vex.java:78`). A GameTest cannot show this (no
+  client sends vehicle moves). **Part 1 adds no rule for them; it is reported to Will.**
