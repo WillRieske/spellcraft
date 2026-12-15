@@ -1508,3 +1508,250 @@ re-read on 2026-12-15. Where the plan's snippets disagreed with these, the sourc
   the `Prediction` form of `placeItemBackInInventory`; the `"condition"` loot key; the three-argument `op`.
 - **Baseline.** `./gradlew runGameTestServer`: `All 908 required tests passed` after the branch-review fixes and the creative-breaking fix (826 baseline + 82 registered: copy 23, guards 3,
   block 3, slot, wallet and inventors 11, menu and preview slot 16, take 13, packet 4, command 9). Task 14's final runs are recorded in its report.
+
+## 29. Morph, Part 1: riding a mob as its shell (Morph Part 1, Task 1)
+
+Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-src`; paths are under
+`net/minecraft/` and `net/neoforged/neoforge/` respectively.
+
+- **Who steers.** `Entity.getControllingPassenger()` (`world/entity/Entity.java:3649`) is null; `Mob` overrides it
+  (`world/entity/Mob.java:227`) to return only a `Mob` first passenger that `canControlVehicle()` (slime, magma cube and sulfur cube
+  are in the `non_controlling_rider` tag, `data/tags/EntityTypeTagsProvider.java:138`), and nobody when the vehicle has the no-AI flag.
+  `AbstractHorse` (`animal/equine/AbstractHorse.java:961`), `Pig` (`animal/pig/Pig.java:97`), `Strider`
+  (`monster/Strider.java:203`), `HappyGhast` (`animal/happyghast/HappyGhast.java:343`) and `AbstractNautilus`
+  (`animal/nautilus/AbstractNautilus.java:166`) override it again, and each returns its own rider only when it is
+  equipped (`AbstractHorse`: saddled; `Pig`: saddled and the rider holds a carrot on a stick; `Strider`: saddled and
+  the rider holds a warped fungus on a stick; `HappyGhast`: wearing body armor, the harness, and not on its still
+  timeout; `AbstractNautilus`: saddled); otherwise each falls back to `super`, which is `Mob`'s answer. `Camel` extends
+  `AbstractHorse` and adds no override. So **Mixin 1 targets `Mob` only**: the "not equipped" case of all five reaches
+  `Mob` through `super`, and the "equipped" case already returns the rider. No other vanilla `Mob` class overrides it
+  (`AbstractBoat` overrides it for a player rider, `vehicle/boat/AbstractBoat.java:798-799`, but a boat is not a `Mob`;
+  `Ravager` only reads it). A modded class that overrides without calling `super` would not be covered.
+- **Who simulates.** `Player.isClientAuthoritative()` is always true (`world/entity/player/Player.java:1320`), so a
+  vehicle a player controls is client authoritative (`Entity.isClientAuthoritative`, `Entity.java:3737`) and on the
+  server `isLocalInstanceAuthoritative()` (`:3728`) is false for it. Consequences on the server: `isEffectiveAi()`
+  (`:3754`; `Mob.java:1338` adds `!isNoAi()`) is false, so `LivingEntity.aiStep` skips `serverAiStep`
+  (`world/entity/LivingEntity.java:3181-3183`): goals and brains do not run; and `canSimulateMovement()` (`Entity.java:3746`)
+  is false, so `travelRidden` (`LivingEntity.java:2736`) still calls `getRiddenInput` and `tickRidden` but then sets
+  the velocity to zero instead of calling `getRiddenSpeed` and `travel`. **The server never moves a ridden mob.** The
+  controlling client does (`client/player/LocalPlayer.java:266-284` sends `ServerboundMoveVehiclePacket` when the
+  vehicle is locally authoritative) and the server applies it in `ServerGamePacketListenerImpl.handleMoveVehicle`
+  (`server/network/ServerGamePacketListenerImpl.java:452`), which rejects a move that ends inside a new collision
+  (`:508`, `isEntityCollidingWithAnythingNew` `:1323`). A GameTest has no client, so the steering tests use a mock
+  player whose `isClientAuthoritative()` is false (`MockPlayers.serverSimulated`): the server then simulates the shell.
+- **The rider's input.** `LivingEntity.xxa`, `yya`, `zza` are public (`LivingEntity.java:257-259`) and `isJumping()` is
+  public (`:3285`), `setJumping` `:3425`. On the client `LocalPlayer.applyInput` (`LocalPlayer.java:717-722`) fills
+  `xxa`, `zza` and `jumping` from the keys. On the server a real player's `xxa`/`zza` stay 0 (the server only has
+  `ServerPlayer.getLastClientInput()`, `server/level/ServerPlayer.java:2408`). `LivingEntity.maxUpStep()` (`:4191`)
+  is at least 1 while a player controls the mob, so a shell steps up full blocks with no code of ours.
+- **Vanilla's ridden steering.** `travelRidden` calls, on `this`, `getRiddenInput(Player, Vec3)`, `tickRidden(Player,
+  Vec3)` and `getRiddenSpeed(Player)` (`LivingEntity.java:2737-2740`; defaults `:2747-2756`). `AbstractHorse` turns
+  itself to its rider in `tickRidden` (`AbstractHorse.java:722-726`: `setRot`, then `yRotO = yBodyRot = yHeadRot =
+  getYRot()`) and uses `Attributes.MOVEMENT_SPEED` as its speed (`:768`). `Attributes.MOVEMENT_SPEED` defaults to 0.7
+  (`world/entity/ai/attributes/Attributes.java:77-80`), so a kind that never sets it is very fast when steered.
+- **Getting off.** `Player.rideTick` (`Player.java:449-455`): on the server, `wantsToStopRiding()` (`:308`, the sneak
+  key) and `isPassenger()` call `stopRiding()` **instead of** `super.rideTick()`. So refusing the dismount in
+  `EntityMountEvent` is not enough: while sneak is held the rider's `tick()` and `positionRider` are skipped. The Mixin
+  on `wantsToStopRiding` stays. `Entity.startRiding` asks `EventHooks.canMountEntity(this, vehicle, true)` before the
+  `force` test (`Entity.java:2523`), `removeVehicle` asks it with `false` (`:2568`); both run on both sides, so the
+  mount rule acts on the server only. `EntityMountEvent` (`event/entity/EntityMountEvent.java:25`, cancellable):
+  `isMounting()`, `isDismounting()`, `getEntityMounting()`, `getEntityBeingMounted()`, `getLevel()`. A canceled event
+  also snaps the refused entity back to its current position and its old rotation (`EventHooks.canMountEntity`,
+  `event/EventHooks.java:565-573`, `absSnapTo(x, y, z, yRotO, xRotO)`), so a sneaking rider may see its camera snap.
+  A refused dismount still sends packets: `ServerPlayer.removeVehicle` (`ServerPlayer.java:2340-2351`) sends a
+  `ClientboundRemoveMobEffectPacket` per shell effect and a `ClientboundSetPassengersPacket` after
+  `super.removeVehicle()` returns, even when the event canceled it, and `Player.removeVehicle` (`Player.java:897`)
+  zeroes `boardingCooldown`. Under water, for a kind in the `dismounts_underwater` tag, that is one passengers packet
+  per tick (see "Water"). It is harmless: the client just receives the same passenger list again.
+- **Sleeping.** `LivingEntity.startSleeping` (`LivingEntity.java:3956`) calls `stopRiding()` when `isPassenger()` and
+  ignores the result (`:3963-3972`), then moves the player to the bed, sets the sleeping pose and marks the bed
+  occupied; `ServerPlayer.startSleepInBed` (`ServerPlayer.java:1275-1328`) has no passenger check. With the mount rule
+  refusing the dismount, a rider who starts sleeping is asleep while still a passenger, and `rideTick` moves it back to
+  the shell each tick (`Entity.java:2459-2461`). `EventHooks.canPlayerStartSleeping` (`event/EventHooks.java:579`) has
+  no caller in `build/mc-src`, so no event can refuse the bed. **Part 1 adds no rule for this**: Task 5 pins the vanilla
+  behavior with a test, and it is reported to Will.
+- **Dismounts that must go through.** The rider's own removal or death (`Entity.setRemoved` calls `stopRiding()` when
+  the removal reason destroys, `Entity.java:4106-4108`; `PlayerList.respawn` removes the old player first, which is why
+  a dying rider must be let through); a removed vehicle's passengers (`Entity.setRemoved` calls `stopRiding` on every
+  passenger, `Entity.java:4110`; `ServerLevel.tickPassenger` does the same for a passenger whose `getVehicle()` is not
+  the vehicle, `ServerLevel.java:874-876`); spectator mode (`ServerPlayer.setGameMode`,
+  `ServerPlayer.java:1881`, calls `stopRiding()` after the mode changed, so `isSpectator()` is already true); logout
+  (`ServerGamePacketListenerImpl.removePlayerFromWorld` `:1557-1558` calls `player.disconnect()`, which sets
+  `hasDisconnected()`, and then `PlayerList.remove`, `server/players/PlayerList.java:315-335`, which saves the player,
+  calls `player.stopRiding()` and removes the vehicle with `UNLOADED_WITH_PLAYER`).
+- **Water.** Vanilla's own under-water dismount is dead code (`LivingEntity.java:460`, `if (false)`); NeoForge's
+  `CommonHooks.onLivingBreathe` (`common/CommonHooks.java:1422`, the `stopRiding()` call at `:1458-1460`) calls `stopRiding()` when the rider's eyes are in a
+  fluid the vehicle `canBeRiddenUnderFluidType` refuses (`FluidType.canRideVehicleUnder`, `fluids/FluidType.java:358-361`).
+  Water refuses exactly the vehicles in the `dismounts_underwater` entity-type tag (`Entity.dismountsUnderwater`,
+  `Entity.java:2782`; members in `data/tags/EntityTypeTagsProvider.java:122-137`: camel, chicken, donkey, happy ghast,
+  horse, llama, mule, pig, ravager, spider, strider, trader llama, zombie horse; a wolf or a cow is not one); no other
+  fluid refuses anything. It goes through `EntityMountEvent`, so the mount rule covers it. A refused dismount still
+  sends a passengers packet (see "Getting off"), so a rider on a kind in the tag, under water, costs one packet per
+  tick. It is harmless, and the plan still builds no `canBeRiddenUnderFluidType` override: the refusal is the rule, and
+  the override would be a second place to keep in step with it.
+- **Travel.** `ServerPlayer.teleport(TeleportTransition)` (`ServerPlayer.java:1176`) posts
+  `EntityTravelToDimensionEvent` (`CommonHooks.onTravelToDimension`, `CommonHooks.java:841`) first, **for every
+  teleport, in the same dimension too**, then calls `removeVehicle()` unless the transition is `asPassenger`. `/tp`
+  (`server/commands/TeleportCommand.java:234`, `EntityTeleportEvent.TeleportCommand`, then `Entity.teleportTo(ServerLevel,
+  …)`, `Entity.java:3466`, which calls `teleport`), an ender pearl (`ThrownEnderpearl.java:107`,
+  `EntityTeleportEvent.EnderPearl`, then `player.teleport`) and a cross-dimension move all reach it. Chorus fruit does
+  not: `TeleportRandomlyConsumeEffect.apply` (`world/item/consume_effects/TeleportRandomlyConsumeEffect.java:61-67`)
+  calls `stopRiding()` and then `randomTeleport`, which posts `EntityTeleportEvent.ItemConsumption`
+  (`LivingEntity.java:3862`) only for a try that found a spot, and moves with `teleportTo(x, y, z)`. A riding player
+  cannot use a portal (`Entity.canUsePortal(false)`, `Entity.java:3342`, is false for a passenger; the callers are
+  `NetherPortalBlock.java:106`, `EndPortalBlock.java:55`, `EndGatewayBlock.java:82`); its vehicle does, and
+  `Entity.teleport` (`:3177`) posts the same event for the vehicle. Every `EntityTeleportEvent` subclass is
+  cancellable (`event/entity/EntityTeleportEvent.java:35`). **Portal limits (Part 1 records them and adds no rule; they
+  are reported to Will, because Morph spec §6.16 expects a portal and the End exit to release the rider):** a portal
+  releases the rider only if the shell passes `canUsePortal(false)` and `canTeleport`, and three cases never get there.
+  (1) `EnderDragon.canUsePortal` and `WitherBoss.canUsePortal` are false (`EnderDragon.java:879`, `WitherBoss.java:558`),
+  and the rider cannot use a portal as a passenger; `Creaking.canUsePortal` is false for a heart-bound one
+  (`Creaking.java:351`). (2) `Entity.canTeleport` (`Entity.java:3346-3353`) is false for a vehicle whose passenger is a
+  `ServerPlayer` that has not seen the credits, when going from the End to the Overworld. (3) `EndPortalBlock.entityInside`
+  (`world/level/block/EndPortalBlock.java:54-60`) shows the credits only for an entity that is a `ServerPlayer` and
+  passes `canUsePortal(false)`, and a riding player does not, so the credits never show; the shell is the entity inside
+  the portal and `canTeleport` refuses it (2). In all three no teleport runs, so no travel event fires and the rider
+  is not released: a morphed player who has not seen the credits stands in the End exit until Part 3's change-back.
+- **Login and logout as a rider.** `ServerPlayer.saveParentVehicle` (`ServerPlayer.java:454`) writes `RootVehicle`
+  (`Attach` and `Entity`) when the root vehicle has exactly one player passenger; such a vehicle is not saved with its
+  chunk (`Entity.shouldBeSaved`, `Entity.java:4125`). On login `PrepareSpawnTask` (`server/network/config/PrepareSpawnTask.java:181-189`)
+  runs `player.load`, then `placeNewPlayer` (which fires `PlayerLoggedInEvent`), **then**
+  `loadAndSpawnParentVehicle` (`ServerPlayer.java:464`): the vehicle joins the level (`addWithUUID`, so a vehicle whose
+  UUID is already in the level is dropped) and only then does the player mount it (`startRiding(vehicle, true,
+  false)`). So at `PlayerLoggedInEvent` and at the shell's `EntityJoinLevelEvent` a morphed player is not riding yet.
+- **Building a mob from part of its save.** `Entity.load` (`Entity.java:2203`): a missing `Pos` is (0, 0, 0), so place
+  the mob after loading; a missing `UUID` leaves the random UUID of construction (`:2226`); a missing `CustomName` is
+  null; `Tags` are cleared. A missing `Health` is full health (`LivingEntity.java:840`). `EntityType.create(Level,
+  EntitySpawnReason)` (`world/entity/EntityType.java:343`) returns null for a kind that may not spawn (a monster on
+  Peaceful). `AgeableMob` saves `Age`, `ForcedAge`, `AgeLocked` (`world/entity/AgeableMob.java:164-166`);
+  `setAgeLocked` is protected, so a locked baby is made through the save keys.
+- **Look keys** (each class's `addAdditionalSaveData`): `variant` (`VariantUtils.writeVariant`,
+  `world/entity/variant/VariantUtils.java:27`: wolf, cat, pig, cow, chicken, frog, zombie nautilus
+  (`animal/nautilus/ZombieNautilus.java:136`)), `sound_variant` (wolf, cat, pig,
+  cow, chicken), `Variant` (horse, llama, axolotl, tropical fish, parrot), `Type` (fox, mooshroom), `RabbitType`,
+  `MainGene`/`HiddenGene` (panda), `Color` (sheep, shulker), `CollarColor` (wolf, cat), `Size` (slime and magma cube,
+  `monster/cubemob/AbstractCubeMob.java:102`, stored as size minus 1), `PuffState`, `VillagerData` (villager, zombie
+  villager), `LeftHanded` (`Mob.java:398`), `powered` (creeper), `Sheared`, `HasLeftHorn`/`HasRightHorn` (goat),
+  `IsScreamingGoat` (goat, `animal/goat/Goat.java:260`), `Pumpkin` (snow golem), `CustomName`, `CustomNameVisible`.
+  **Finding for Will:** `weather_state` (copper golem, `animal/golem/CopperGolem.java:170`) is a look key too (its
+  visible oxidation) but is not on Morph spec §13's list; a collected oxidized copper golem would morph as the
+  unweathered one. No allow-list gets it until Will decides; Part 2 writes the per-kind list. Keys that must never be copied and where they are written:
+  `UUID`; `Owner` (`TamableAnimal.java:61`, `AbstractHorse.java:796`) and `owner` (`Vex.java:132`); `ignited` and `Fuse`
+  (`Creeper.java:109-111`); `life_ticks` (`Vex.java:129`); `Invul` (`WitherBoss.java:121`); `ConversionTime` and
+  `ConversionPlayer` (`ZombieVillager.java:103-104`); `Offers`, `Gossips`; `NoAI`, `PersistenceRequired`,
+  `CanPickUpLoot` (`Mob.java:386-405`).
+- **Owning a shell.** `TamableAnimal.setTame(boolean, boolean)` (`world/entity/TamableAnimal.java:119`) and
+  `setOwner(LivingEntity)` (`:162`); `tame(Player)` (`:170`) also fires the advancement trigger, so it is not used.
+  `AbstractHorse.setTamed(boolean)` (`AbstractHorse.java:186`) and `setOwner` (`:182`).
+- **Keeping a shell.** `Mob.checkDespawn` (`Mob.java:711`) posts `MobDespawnEvent` first
+  (`event/entity/living/MobDespawnEvent.java`; `setResult(Result.DENY)` keeps the mob) and otherwise discards a
+  monster on Peaceful even when it is persistent. `Mob.setPersistenceRequired()` (`:1132`), `setCanPickUpLoot(boolean)`
+  (`:1146`), `goalSelector`/`targetSelector` are public (`:135-136`), `GoalSelector.removeAllGoals(Predicate<Goal>)`
+  (`world/entity/ai/goal/GoalSelector.java:32`). `LivingDropsEvent`, `LivingExperienceDropEvent` and
+  `LivingConversionEvent.Pre` are cancellable. `PlayerInteractEvent.EntityInteract`
+  (`event/entity/player/PlayerInteractEvent.java:61`) is the only entity-click event (there is no
+  `EntityInteractSpecific`); it is posted from `Player.interactOn(Entity, InteractionHand, Vec3)` (`Player.java:850`)
+  on both sides, and a canceled event returns its `getCancellationResult()` (default `PASS`) without calling
+  `Entity.interact`.
+- **Damage.** `LivingEntity.hurtServer` (`LivingEntity.java:1223`): `isInvulnerableTo` (`:1224`; fire immunity, the
+  fall-immune tag, the invulnerable flag) and a subclass's own refusals (`WitherBoss.hurtServer`,
+  `boss/wither/WitherBoss.java:455-488`) come first; then `LivingIncomingDamageEvent` (`:1237`,
+  `event/entity/living/LivingIncomingDamageEvent.java`: `getSource()`, `getAmount()`, `setAmount(float)`, cancellable)
+  with the amount before blocking, the helmet rule, armor, enchantments and absorption; then the cooldown test (`:1272`).
+  With the amount set to 0 the mob loses no health (`actuallyHurt`, `:2035`, skips `setHealth` for 0) but still gets
+  `hurtTime`, `broadcastDamageEvent`, `markHurt` and its hurt sound (`:1294-1329`). `Player.hurtServer`
+  (`Player.java:699`) returns false for 0 damage. `LivingEntity.kill` (`:331`) is `hurtServer(genericKill(),
+  Float.MAX_VALUE)`; `generic_kill` and `out_of_world` are the two types in the `bypasses_invulnerability` tag.
+  The totem test is `checkTotemDeathProtection` (`:1465`), on the entity that is hurt.
+- **Size.** `Attributes.SCALE` is 0.0625 to 16 (`Attributes.java:90`). `LivingEntity.getScale()` (`:581`) passes it
+  through `sanitizeScale` (`:586`): `EnderDragon` returns 1 (`boss/enderdragon/EnderDragon.java:909`), `Shulker` caps at
+  3 (`monster/Shulker.java:569`), `HappyGhast` caps at 1 (`HappyGhast.java:162`). A changed scale reaches the box on the
+  next tick: `refreshDirtyAttributes` (`LivingEntity.java:1164`, from `tick`) calls `onAttributeUpdated` (`:1174`),
+  which calls `refreshDimensions()` for `SCALE`. `Entity.refreshDimensions` (`Entity.java:3519`) posts `EntityEvent.Size`
+  (`event/entity/EntityEvent.java:126`: `getNewSize()`, `setNewSize(EntityDimensions)`; also posted from the entity's
+  constructor) and calls `fudgePositionAfterSizeChange` (`:3539`) only on the server, after the first tick, without
+  `noPhysics`, when the entity grew and the new box is at most 4 wide and 4 tall, and never for a player
+  (`Entity.java:3528-3536`). **Two more exceptions:** `AbstractCubeMob` (slime, magma cube, sulfur cube) restores its
+  position after `super.refreshDimensions()` (`monster/cubemob/AbstractCubeMob.java:159-165`), so the shift never
+  happens for it; and a `Vex` runs its whole `tick` with `noPhysics = true` (`monster/Vex.java:75-77`), and
+  `refreshDirtyAttributes` runs inside that tick, so the `!noPhysics` condition skips the shift for it.
+  `AttributeInstance.addOrUpdateTransientModifier(AttributeModifier)` (`world/entity/ai/attributes/AttributeInstance.java:83`),
+  `removeModifier(Identifier)` (`:121`); `AttributeModifier(Identifier, double, Operation)` with
+  `ADD_MULTIPLIED_TOTAL`.
+- **Where a rider sits.** `Entity.positionRider` (`Entity.java:2470`) puts the passenger at
+  `getPassengerRidingPosition(passenger)` (`:2483`, public; kinds override the attachment point) minus the passenger's
+  `getVehicleAttachmentPoint` (`:2479`, its `EntityAttachment.VEHICLE` point). A player's is (0, 0.6, 0) and its eye
+  height 1.62 (`world/entity/Avatar.java:16-23`). `EntityDimensions.fixed(w, h).withEyeHeight(e).withAttachments(
+  EntityAttachments.builder().attach(EntityAttachment.VEHICLE, x, y, z))` (`world/entity/EntityDimensions.java`). The
+  client's camera uses the camera entity's `getEyeHeight()` (`client/Camera.java:84-92`), and the camera entity while
+  riding is still the player.
+- **Ender dragon.** `EnderDragon.aiStep` (`EnderDragon.java:156`) calls neither `super.aiStep()` nor `travel`. With the
+  no-AI flag it skips everything from `:215` to `:356`: the phases, every move, and every `tickPart` call (`:289-336`),
+  so the parts stay behind. The parts are `getSubEntities()` (`:781`) in the order head, neck, body, tail 1 to 3, wing
+  1, wing 2 (`:101`); only `head` is a public field. Vanilla's offsets from the dragon's position, with `s` and `c` the
+  sine and cosine of its yaw: body (0.5s, 0, -0.5c), wings (±4.5c, 2, ±4.5s), head (6.5s, y, -6.5c), neck (5.5s, y,
+  -5.5c), tail n (-(1.5 + 2n)s, 1.5, (1.5 + 2n)c). **The head points away from the yaw's forward**, so a dragon facing
+  where its rider looks has the rider's yaw plus 180. `EnderDragon.hurtServer` (`:501`) hurts the body part;
+  `hurt(ServerLevel, EnderDragonPart, DamageSource, float)` (`:471-487`) returns false in the DYING phase, quarters
+  (damage / 4 plus at most 1) a hit on any part but the head and the neck, returns false below 0.01 damage after that,
+  and only reaches `reallyHurt` (`:487`, which calls `super.hurtServer`, `:505-506`, and so the damage event) when the
+  source's entity is a player or the type is in `always_hurts_ender_dragons`. `EnderDragonPart` (`boss/enderdragon/EnderDragonPart.java:17`) is a NeoForge
+  `PartEntity<EnderDragon>` with the public `parentMob`; `ServerLevel.getEntityOrPart(int)`
+  (`server/level/ServerLevel.java:1557`, deprecated) is how a click packet finds it
+  (`ServerGamePacketListenerImpl.java:1942`), so `EntityInteract`'s target can be a part.
+- **Attachment sync.** `AttachmentType.Builder.sync(StreamCodec)` (`attachment/AttachmentType.java:274`) sends to every
+  tracker and to the holder itself if it is a player; `sync(BiPredicate, StreamCodec)` (`:286`) filters updates only.
+  `setData` sends at once (`attachment/AttachmentHolder.java:97-103`, `AttachmentSync.syncEntityUpdate`,
+  `attachment/AttachmentSync.java:136`). A player who starts tracking the holder gets every synced attachment as the
+  last packet of the pairing bundle (`server/level/ServerEntity.java:352`), the bundle that also carries the
+  passengers. So at the moment of a morph a marker set before the shell joins the level reaches a client with the
+  shell itself, before the `ClientboundSetPassengersPacket` that `ServerPlayer.startRiding` (`ServerPlayer.java:2324`)
+  sends afterwards. For a client that starts tracking a shell that already has its rider (a login, a second player
+  coming into range, a dimension change) the order is the other way round: `ServerEntity.sendPairingData` writes the
+  passengers packets first (`ServerEntity.java:340-346`) and the attachments last (`:352`), in one bundle. Client code
+  must not read the marker from a passenger-packet handler.
+  Nothing is sent to a connection without the channel (`:161-197`, `hasChannel`), which is every GameTest mock player:
+  **a GameTest cannot observe attachment sync or a custom payload.** `PacketDistributor.sendToPlayer(ServerPlayer,
+  CustomPacketPayload, …)` (`network/PacketDistributor.java:36`) writes to that one connection, which is what makes a
+  library payload owner-only. Two limits hold a clientbound custom payload. 1 048 576 bytes is vanilla's cap for a payload it does not know and
+  reads as a `DiscardedPayload` (`network/protocol/common/ClientboundCustomPayloadPacket.java:16-18`); a registered
+  payload is decoded by its own codec (`network/protocol/common/custom/CustomPacketPayload.java:32-33`) and is only held
+  by the packet frame, a 3-byte length, so 2 097 151 bytes (`network/Varint21FrameDecoder.java:12`).
+- **Config sync.** SERVER-type configs are sent to a connecting client in the configuration phase
+  (`network/ConfigurationInitialization.java:54`, `network/ConfigSync.java:55-65`) and again on reload, so a
+  `ModConfigSpec` value read on a client connected to a dedicated server is the server's. No screen exists yet to read
+  one; Part 5 adds the playtest item.
+- **The inventory key.** `Minecraft.handleKeybinds` (`client/Minecraft.java:1987-1994`) sends `OPEN_INVENTORY` instead
+  of opening the player's inventory only when the vehicle is a `HasCustomInventoryScreen`
+  (`MultiPlayerGameMode.isServerControlledInventory`, `client/multiplayer/MultiPlayerGameMode.java:584`); the server
+  then opens the vehicle's screen (`ServerGamePacketListenerImpl.java:1844`). So on a horse, donkey or llama shell the
+  key opens the mob's screen until Part 4 takes the key first (spec §15); on every other shell it already opens the
+  player's inventory.
+- **Respawn.** `PlayerList.respawn` (`PlayerList.java:402`) gives the new player the old connection (`:413`) before
+  `restoreFrom` (`:414`) fires `PlayerEvent.Clone`, so `addEffect` on the new player inside a Clone handler is safe;
+  `sendActivePlayerEffects` (`:445`) sends every effect again after the respawn packet.
+- **Commands and dev mode.** `Commands.literal(…).requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))`
+  (`server/commands/GiveCommand.java:38`); the entity-type argument is `ResourceArgument.resource(buildContext,
+  Registries.ENTITY_TYPE)` with `SuggestionProviders.SUMMONABLE_ENTITIES`, read back with
+  `ResourceArgument.getSummonableEntityType` (`server/commands/SummonCommand.java:39-44`). The suggestions are passed as
+  `.suggests(SuggestionProviders.cast(SuggestionProviders.SUMMONABLE_ENTITIES))` (`SummonCommand.java:41`;
+  `SUMMONABLE_ENTITIES` is a `SuggestionProvider<SharedSuggestionProvider>`, `commands/synchronization/SuggestionProviders.java:23`,
+  and `cast` is at `:45`): passing it to `.suggests(...)` directly does not compile.
+  `RegisterCommandsEvent.getDispatcher()`, `getBuildContext()` (`event/RegisterCommandsEvent.java:36-50`).
+  `FMLEnvironment.isProduction()` (FML `loading/FMLEnvironment.java:27`; FML's sources are not in `build/nf-src`, so this and the next sentence are not re-read here; `AttachmentHolder.java:28` shows NeoForge itself using it as an in-dev test) is false in every dev run. It is a guess
+  from the class path, not a setting: `FMLLoader.detectProduction` (FML `loading/FMLLoader.java:583-610`) looks for
+  FML's own name in the bytes of `net/minecraft/SharedConstants.class` and answers "production" when the class is
+  missing or unpatched. Nothing automated shows what it answers in an installed game.
+- **Ticks.** `ServerLevel.tickNonPassenger` (`ServerLevel.java:857`) posts `EntityTickEvent.Pre` (cancellable) and
+  `Post` around `tick()`; a passenger is ticked through `rideTick()` (`:874-889`), a player passenger included, and
+  `Entity.rideTick` (`Entity.java:2452`) posts the same two events. `ClientLevel` posts them too
+  (`client/multiplayer/ClientLevel.java:489-492`). `PlayerTickEvent` is posted by `Player.tick` (`Player.java:242`,
+  `EventHooks.firePlayerTickPre`), reached only from `ServerPlayer.doTick()` (`ServerPlayer.java:668-671`), which only
+  the connection calls; the level's `rideTick()` calls `ServerPlayer.tick()` (`:598`), a separate light method that
+  does not call `Player.tick`. So it never fires for a GameTest mock player; `EntityTickEvent` does.
+- **Mob targets.** A rider is kept out of `Mob.setTarget` and `StartAttacking` by the target rule, but four kinds write
+  `MemoryModuleType.ATTACK_TARGET` themselves, so a target event handler does not see them: `Creaking`
+  (`monster/creaking/Creaking.java:498`), `Warden` (`monster/warden/Warden.java:515`), `HoglinAi`
+  (`monster/hoglin/HoglinAi.java:212`) and `Zoglin` (`monster/Zoglin.java:220`). Their sensors normally pick up the shell
+  first (the rider is hidden and tiny), but that is unverified; Task 12 and Part 3 handle it.
+- **Baseline.** `./gradlew runGameTestServer`: `All 908 required tests passed` on 2026-12-15 (`./gradlew runGameTestServer` at HEAD a3f6bb0, after `main` was merged into this branch; same number as §28). Every Part 1 gate is this number plus the tests registered so far.
