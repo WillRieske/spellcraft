@@ -67,6 +67,8 @@ neoForge {
             sourceSet(sourceSets.main)
         }
     }
+
+    addModdingDependenciesTo(sourceSets.test)
 }
 
 // A full GameTest run takes about 3 minutes. A test whose structure chunks never start ticking never starts and
@@ -89,7 +91,10 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation 'net.jqwik:jqwik:1.10.1'
-    testImplementation 'com.tngtech.archunit:archunit:1.5.1'
+    // ArchUnit asks for slf4j-api 2.0.19, but Minecraft's libraries on the test classpath pin it strictly to 2.0.17.
+    testImplementation('com.tngtech.archunit:archunit:1.5.1') {
+        exclude group: 'org.slf4j', module: 'slf4j-api'
+    }
     testImplementation 'org.assertj:assertj-core:3.27.7'
 }
 
@@ -126,7 +131,10 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.compilerArgs.addAll(['-Xlint:all', '-Werror'])
+    // -classfile: JOML 1.10.9 (Matrix4fc, in the item model's bake signature) is a version 46 class file, and javac
+    // warns that it ignores its type annotations; an annotation cannot suppress that lint and
+    // InventionItemModel.bake must name Matrix4fc, so the lint is off.
+    options.compilerArgs.addAll(['-Xlint:all,-classfile', '-Werror'])
     options.errorprone.disableWarningsInGeneratedCode = true
 }
 
@@ -160,8 +168,8 @@ tasks.named('jacocoTestReport', JacocoReport) {
 pitest {
     pitestVersion = '1.30.0'
     junit5PluginVersion = '1.2.3'
-    targetClasses = ['io.github.willrieske.spellcraft.client.upsidedown.*', 'io.github.willrieske.spellcraft.spell.rules.*']
-    targetTests = ['io.github.willrieske.spellcraft.client.upsidedown.*', 'io.github.willrieske.spellcraft.spell.rules.*']
+    targetClasses = ['io.github.willrieske.spellcraft.client.upsidedown.*', 'io.github.willrieske.spellcraft.spell.rules.*', 'io.github.willrieske.spellcraft.inventing.rules.*']
+    targetTests = ['io.github.willrieske.spellcraft.client.upsidedown.*', 'io.github.willrieske.spellcraft.spell.rules.*', 'io.github.willrieske.spellcraft.inventing.rules.*']
     threads = Runtime.runtime.availableProcessors()
     outputFormats = ['HTML', 'XML']
     timestampedReports = false

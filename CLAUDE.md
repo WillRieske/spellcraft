@@ -14,13 +14,14 @@ Run from the repo root. In the Bash tool use `./gradlew`; in PowerShell use `.\g
 | Command | What |
 |---|---|
 | `./gradlew test` | Unit tests: JUnit 5 + jqwik + ArchUnit (seconds) |
-| `./gradlew build` | spotlessCheck + Error Prone/`-Xlint:all -Werror` + tests + jar |
+| `./gradlew build` | spotlessCheck + Error Prone/`-Xlint:all,-classfile -Werror` + tests + jar |
 | `./gradlew spotlessApply` | Format (palantir-java-format) |
 | `./gradlew runGameTestServer` | GameTests (server rules and common Mixins); non-zero exit on failure. The task fails after 8 minutes (`build.gradle` `timeout`): a timeout most likely means a hung test (a test whose structure chunks never tick never starts and never times out). A full run took 2-4 minutes on 2026-11-12 (824 tests); raise the limit if the suite outgrows it. |
 | `./gradlew runGameTestServer "-PgameTests=spellcraft:bound_vex_gear_*"` | Only the GameTests whose ID matches the selector (wildcards allowed), for the inner loop while writing a test. A selector that matches nothing fails. Never a substitute for the full run: a name cannot tell which tests a change affects, and the gates run every test. |
 | `./gradlew runData` | Headless client-dist boot (loads client classes and config specs); the only automated check of client code, and it proves the `ArmPose` enum wiring (`EvokingArmPoseCheck`); it never fires `RegisterRenderers`, so no renderer, layer, model or particle provider is constructed and no texture is resolved: a green `runData` is no proof of the renderers |
-| `./gradlew runClient` | Dev client, for Will's playtest only |
+| `./gradlew runClient` | Dev client, for the tester's playtest only |
 | `powershell -ExecutionPolicy Bypass -File scripts\Deploy-TestEnv.ps1` | Gate checks + GameTests, then launch the dev client (or keep a current one); asks before stopping a stale one. Skips the checks and GameTests when `src/`, the Gradle files, `.gitattributes`, the Evoking functional spec and the compiled classes are identical to the last passing run (`-Force` runs them anyway; use it after a change outside those, such as the JDK). `-CheckOnly`: status only (says whether the next run skips). Exit codes in the script header |
+| `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Deploy-ToMinecraft.ps1` | Build, then put `spellcraft-<mod_version>.jar` into the dev's real `%APPDATA%\.minecraft\mods`, replacing older Spellcraft jars; never launches. Refuses off `main` or with uncommitted changes (`-Force`), while Minecraft holds a jar, and when a probe shows its writes landing in the Claude app's private copy (run it from a normal PowerShell window). A failed install keeps the old jar. `-SkipBuild`, `-WhatIf`, `-ModsDir`; exit codes in the script header |
 | `powershell -NoProfile -ExecutionPolicy Bypass -Command "Import-Module Pester -RequiredVersion 3.4.0; Invoke-Pester -Path scripts/tests -EnableExit"` | Deploy-script unit tests (Pester 3.4, pinned because a newer Pester on the module path rejects `-EnableExit`; also a pre-commit hook on Windows, skipped in CI) |
 | `./gradlew pitest` | Mutation testing of the pure core (on demand) |
 | `./gradlew test jacocoTestReport` | Coverage report (on demand) |
@@ -47,23 +48,26 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
 
 ## Rules
 
-- **Visual verification belongs to Will.** Never claim a visual/feel behaviour works. Add or
+- **Visual verification belongs to the tester.** Never claim a visual/feel behaviour works. Add or
   point to an item in `docs/playtest-checklist.md` and hand it over.
 - **Server owns state; the client renders it.** The client reads vanilla-synced state (effects, the
-  effect-particle list) and never decides anything. The one custom packet is Evoking's
-  client→server `EvokingRequest` ("this key was pressed"; two request kinds: cast, team move), which
-  the server validates in full; nothing is sent clientbound. Add no other packets without a spec that
-  says why vanilla's sync cannot carry the state.
+  effect-particle list) and never decides anything. The two custom packets are both
+  client→server and the server validates each in full: Evoking's `EvokingRequest` ("this key was
+  pressed"; two request kinds: cast, team move) and the Inventing Table's `InventingText` (the two
+  typed fields of the open screen). Nothing is sent clientbound. Add no other packets without a spec
+  that says why vanilla's sync cannot carry the state.
 - **Client-only code lives under `io.github.willrieske.spellcraft.client`.** ArchUnit rule 1
   enforces this; a violation crashes dedicated servers.
-- **Pure core** (`client.upsidedown`, `spell.rules`): no `net.minecraft`/NeoForge imports (ArchUnit rule 2). TDD
-  it; add jqwik properties for invariants; `./gradlew pitest` after changing it and update `docs/mutation-testing.md`.
+- **Pure core** (`client.upsidedown`, `spell.rules`, `inventing.rules`): no
+  `net.minecraft`/NeoForge imports (ArchUnit rule 2). TDD it; add jqwik properties for invariants;
+  `./gradlew pitest` after changing it and update `docs/mutation-testing.md`.
 - **Mixins only where no event exists**, `require = 1`, handlers are thin and call shared code. Common
   Mixins live in `…spellcraft.mixin` (`spellcraft.mixins.json`), client ones in `…spellcraft.client.mixin`
   (`spellcraft.client.mixins.json`); a Mixin config's package holds only Mixins.
   `PlayerGhostrailMixin` (Ghostrail's `noPhysics`) is the one Mixin Part 7 adds; the Part 6 packet rule is unchanged: Part 7 adds no packet.
 - **Error Prone runs with `-Werror`.** Suppress a check only with `@SuppressWarnings("<Check>")`
-  plus a comment saying why (e.g. Mixin handlers → `UnusedMethod`).
+  plus a comment saying why (e.g. Mixin handlers → `UnusedMethod`). The `classfile` lint is off because JOML's
+  class files are an old version, an annotation cannot suppress it, and `InventionItemModel.bake` must name `Matrix4fc`.
 - **Evoking paragraph numbers.** Code and tests that implement a paragraph of the Evoking functional spec name it
   in a comment, written exactly `Functional spec §3.4` (a list is `Functional spec §3.4, §3.5`; no ranges). When
   Evoking behavior changes, update the functional spec and the comments in the same change; add a new number at the
@@ -94,6 +98,6 @@ paradigms only. For exact signatures, the decompiled sources in `build/mc-src` a
 - [GameTests](https://docs.neoforged.net/docs/misc/gametest) - test environments, functions, instances.
 - [Access transformers](https://docs.neoforged.net/docs/advanced/accesstransformers) - widening access.
 - [Resources and data generation](https://docs.neoforged.net/docs/resources/) - assets, data, datagen.
-- [Networking](https://docs.neoforged.net/docs/networking/) - one client-to-server packet only (Evoking's `EvokingRequest`).
+- [Networking](https://docs.neoforged.net/docs/networking/) - two client-to-server packets only (`EvokingRequest`, `InventingText`).
 - [Mixin wiki](https://github.com/SpongePowered/Mixin/wiki) - Mixin fundamentals.
 - [MixinExtras wiki](https://github.com/LlamaLad7/MixinExtras/wiki) - `WrapOperation` etc.

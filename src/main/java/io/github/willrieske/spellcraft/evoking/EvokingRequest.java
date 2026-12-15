@@ -11,7 +11,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
 /**
- * The client's "I pressed this key" (spec §4; Part 6 spec §3.2): the mod's one custom packet. A request, never a
+ * The client's "I pressed this key" (spec §4; Part 6 spec §3.2): Evoking's one custom packet. A request, never a
  * command: {@link EvokingNetwork#handle} validates everything. Two kinds: {@link Kind#CAST} (the argument is the
  * {@link EvokerSpell} ordinal) and {@link Kind#TEAM_MOVE} (the {@link TeamMove} ordinal, Shield 0 to Raid 3).
  *

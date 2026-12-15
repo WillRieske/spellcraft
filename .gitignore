@@ -46,3 +46,6 @@ reviews/
 
 ### Python ###
 __pycache__/
+
+# GameTest runs leave a logs folder
+logs/

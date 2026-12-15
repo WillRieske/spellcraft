@@ -55,4 +55,22 @@ class ArchitectureTest {
                 .because("the business rules must be unit-testable without Minecraft or NeoForge")
                 .check(PRODUCTION);
     }
+
+    /**
+     * When the production classes of the inventing rules package are checked, they should depend only on java and on
+     * their own package.
+     *
+     * <p>Method under test: the {@code inventing.rules} package's dependencies
+     */
+    @Test
+    void inventingRulesCoreIsPure() {
+        classes()
+                .that()
+                .resideInAPackage(ROOT + ".inventing.rules..")
+                .should()
+                .onlyDependOnClassesThat()
+                .resideInAnyPackage("java..", ROOT + ".inventing.rules..")
+                .because("the pure core must be unit-testable without Minecraft or NeoForge")
+                .check(PRODUCTION);
+    }
 }
