@@ -1515,7 +1515,7 @@ git commit -m "feat(inventing): add the name rule and the durability field's rul
   - `record ResultCheck.Inputs(boolean hasShape, boolean hasPower, boolean partIsInvention, Kind kind, boolean powerIsTool, boolean powerIsFood, boolean durabilityValid, NameRule.Verdict name, boolean makingAgain, BookRules.Room room, boolean canPay)`, `static Reason ResultCheck.first(ResultCheck.Inputs inputs)`.
   - `enum ButtonIds.Action { SET_KIND, STEP_UP, STEP_DOWN, INVENT, INVENT_SHIFT }`, `record ButtonIds.Click(ButtonIds.Action action, int argument)`, `static int ButtonIds.encode(ButtonIds.Action action, int argument)`, `static Optional<ButtonIds.Click> ButtonIds.decode(int id)`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `BookRulesTest.java`:
 
@@ -1972,12 +1972,12 @@ class ButtonIdsPropertiesTest {
 }
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `./gradlew test --tests "*ReasonTest" --tests "*ResultCheckTest" --tests "*ButtonIds*" --tests "*BookRulesTest"`
 Expected: FAIL (compilation).
 
-- [ ] **Step 3: Write the five classes**
+- [x] **Step 3: Write the five classes**
 
 `Reason.java`:
 
@@ -2286,12 +2286,12 @@ public final class ButtonIds {
 }
 ```
 
-- [ ] **Step 4: Run the whole unit suite**
+- [x] **Step 4: Run the whole unit suite**
 
 Run: `./gradlew spotlessApply test`
 Expected: BUILD SUCCESSFUL (the ArchUnit purity rule of Task 1 passes with these five classes).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/main/java/io/github/willrieske/spellcraft/inventing/rules src/test/java/io/github/willrieske/spellcraft/inventing/rules
@@ -2300,6 +2300,8 @@ git add src/main/java/io/github/willrieske/spellcraft/inventing/rules src/test/j
 ```bash
 git commit -m "feat(inventing): add the result check, button ids and the book's room rules"
 ```
+
+> **As built (`4d4ccda`):** diverged — `ReasonTest.givesTheReasonAtItsOrdinal` carries `@SuppressWarnings("EnumOrdinal")` with a comment; reason: Error Prone flags `ordinal()` under `-Werror`, and the ordinal is the wire value under test.
 
 ---
 
@@ -9253,3 +9255,4 @@ git commit -m "docs(inventing): document step 1a of the Inventing Table" -m "Gam
 | Task | SHA | Divergence |
 |---|---|---|
 | 1 | `7b04f89` | `build.gradle` also excludes `slf4j-api` from the ArchUnit test dependency (Minecraft's libraries pin 2.0.17 strictly, ArchUnit 1.5.1 asks for 2.0.19), and `.gitignore` gained `logs/`; reason: test resolution failed without the exclusion (task review accepted it). |
+| 4 | `4d4ccda` | `ReasonTest.givesTheReasonAtItsOrdinal` carries `@SuppressWarnings("EnumOrdinal")` with a comment; reason: Error Prone flags `ordinal()` under `-Werror`, and the ordinal is the wire value under test. |
