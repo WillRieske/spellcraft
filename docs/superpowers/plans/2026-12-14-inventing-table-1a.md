@@ -8212,7 +8212,7 @@ git commit -m "feat(inventing): add the packet for the name and durability field
 
 Only the first two owners of Inventing spec §8.6 are built here: the console and the host player. The test looks at where a command came from (`CommandSourceStack.source`), never at who it runs as, so `/execute as <host> run …` from an operator stays the operator's.
 
-- [ ] **Step 1: Write the failing GameTests**
+- [x] **Step 1: Write the failing GameTests**
 
 `InventingCommandGameTests.java`, registered in `SHARED` as `inventing_command_console_removes`, `inventing_command_player_refused`, `inventing_command_operator_refused`, `inventing_command_rcon_refused`, `inventing_command_function_refused`, `inventing_command_unknown_name`, `inventing_command_page_not_understood` and `inventing_command_is_registered`. `.requires` with a refused source is not tested here; step 1f tests it.
 
@@ -8415,12 +8415,12 @@ public final class InventingCommandGameTests {
 }
 ```
 
-- [ ] **Step 2: Run to see it fail**
+- [x] **Step 2: Run to see it fail**
 
 Run: `./gradlew compileJava`
 Expected: FAIL (`Owners`, `InventionsCommand` do not exist).
 
-- [ ] **Step 3: Write `Owners` and `InventionsCommand`**
+- [x] **Step 3: Write `Owners` and `InventionsCommand`**
 
 `Owners.java`:
 
@@ -8538,7 +8538,7 @@ In `en_us.json`, insert these lines directly after the last `message.spellcraft.
   "commands.spellcraft.inventions.removed": "Removed the invention %s from the book.",
 ```
 
-- [ ] **Step 4: Run the tests, the full suite twice, and commit**
+- [x] **Step 4: Run the tests, the full suite twice, and commit**
 
 Run: `./gradlew spotlessApply build`, then `./gradlew runGameTestServer "-PgameTests=spellcraft:inventing_command_*"` (expected: `All 8 required tests passed :)`), then `./gradlew runGameTestServer` twice (expected: Task 11's total + 8).
 
@@ -8549,6 +8549,8 @@ git add src/main/java/io/github/willrieske/spellcraft src/main/resources/assets/
 ```bash
 git commit -m "feat(inventing): add /inventions remove for the console and the host" -m "GameTests: M required tests."
 ```
+
+> **As built (`83eaaaf`):** diverged — 9 GameTests, not 8: `inventing_command_host_is_the_owner` was added, with a public three-argument `Owners.isOwner(source, server, Predicate<ServerPlayer>)` that the one-argument form delegates to (it exists for tests of the host rule), so the suite total after this task is 906; `isRegistered` removes its page before failing on a parse error; reason: the task review found no test reached the host branch of the owner check.
 
 ---
 
@@ -9239,8 +9241,8 @@ Run, in this order, each to completion:
    | 10b (menu, preview slot) | 16 |
    | 10c (take, plus `inventing_menu_opens_on_use` and the save-race test from the task reviews) | 13 |
    | 11 (packet) | 4 |
-   | 12 (command) | 8 |
-   | **Total** | **79** |
+   | 12 (command, plus `inventing_command_host_is_the_owner` from the task review) | 9 |
+   | **Total** | **80** |
 
    Count the registrations in the code with `git diff main -- src/main/java | grep -c '^+ *SpellcraftGameTests.add(SHARED, "inventing_'` (run it from the repo root in the Bash tool). If that count differs from the numbers above, the count from the code is the truth; say which in the commit body.
 3. `./gradlew runData` — BUILD SUCCESSFUL.
@@ -9279,3 +9281,4 @@ git commit -m "docs(inventing): document step 1a of the Inventing Table" -m "Gam
 | 7 | `b6fda60` | `unreadableIsBlankHere` asserts the attribute-modifier list is empty (every stack carries an empty `ATTRIBUTE_MODIFIERS` by default, so "absent" can never hold); the tests use `EntityTypes.ZOMBIE` (the 26.3 name); reason: the sources won, task review accepted both. |
 | 10b | `40698c2` | `takes` and `nextPageId` are `final` until Task 10c reassigns them; `EnumOrdinal` is suppressed at class level on `InventingMenu` (Task 10c narrows it to `recompute`) and on `InventingMenuGameTests`; no RED run was recorded for this task; reason: `-Werror` rejects fields that are never reassigned or read, and the implementer wrote tests and code before the first compile (task review approved, Minor notes passed to 10c). |
 | 10c | `e2ba706` | 13 GameTests, not 11: `inventing_menu_opens_on_use` (from the Task 10b review) and `inventing_take_a_name_taken_at_the_save_charges_nothing` (from the Task 10c review) were added, so the suite total after this task is 893; `take` checks both prices with `Wallet.covers` before paying either; the `EnumOrdinal` suppression sits on `recompute`; reason: task reviews (10b Sonnet, 10c Opus) and the coordinator's ruling to fix their Minor findings. |
+| 12 | `83eaaaf` | 9 GameTests, not 8: `inventing_command_host_is_the_owner` was added, with a public three-argument `Owners.isOwner(source, server, Predicate<ServerPlayer>)` that the one-argument form delegates to (it exists for tests of the host rule), so the suite total after this task is 906; `isRegistered` removes its page before failing on a parse error; reason: the task review found no test reached the host branch of the owner check. |
