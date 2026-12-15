@@ -5672,7 +5672,7 @@ git commit -m "feat(inventing): add the Inventing Table block, its recipe and it
 
 These three classes need no menu, so they come first and have their own tests. Task 10b's menu stands on them, and Task 10c's taking uses `Wallet.pay`.
 
-- [ ] **Step 1: Write the failing slot GameTests**
+- [x] **Step 1: Write the failing slot GameTests**
 
 `InventingSlotGameTests.java` carries the probe's slot tests over (`inventing-probe.patch`, from `// ---- §2.7: a slot that only shows` to the end of `InventingProbeGameTests`). Take with them the three class constants that sit above that marker and that the copied code uses: `PADDING = 8`, `TICKS = 20` and `CLICKED_AWAY = AbstractContainerMenu.SLOT_CLICKED_OUTSIDE` (patch lines 185-187). Do not take `WORN` (only the anvil tests use it, and an unused private constant fails Error Prone `UnusedVariable`). Change the copied text as listed here, and in no other way:
 
@@ -5761,7 +5761,7 @@ All twenty scenarios, the `Takers` enum, `gave`, `outside`, `countIn`, `dropped`
 
 Add `InventingSlotGameTests.registerAll();`, `InventingWalletGameTests.registerAll();` and `InventingInventorsGameTests.registerAll();` at the end of `SpellcraftGameTests`'s static block.
 
-- [ ] **Step 2: Write the failing wallet GameTests**
+- [x] **Step 2: Write the failing wallet GameTests**
 
 `InventingWalletGameTests.java`, five tests that fill a survival player's inventory and call `Wallet` directly. `Payment.plan` (Task 2) is the rule for what to take; these tests prove the wallet applies it to a real inventory (loose items first, then blocks, the change given back, and nothing taken when the player cannot pay).
 
@@ -5925,7 +5925,7 @@ public final class InventingWalletGameTests {
 
 `Inventory.countItem(Item)` is `Container.countItem` (a default method, `Container.java:66`).
 
-- [ ] **Step 3: Write the failing inventors GameTests**
+- [x] **Step 3: Write the failing inventors GameTests**
 
 `InventingInventorsGameTests.java`: who is free is one rule, and these four tests pin it. They need the imports `net.minecraft.server.players.PlayerList`, `net.minecraft.server.permissions.LevelBasedPermissionSet`, `net.minecraft.server.permissions.Permissions`, `java.util.Optional` and `io.github.willrieske.spellcraft.infinity.AbilitySync`.
 
@@ -6012,12 +6012,12 @@ public final class InventingInventorsGameTests {
 }
 ```
 
-- [ ] **Step 4: Run to see it fail**
+- [x] **Step 4: Run to see it fail**
 
 Run: `./gradlew compileJava`
 Expected: FAIL (compilation: `Inventors`, `Wallet` and `ShowOnlySlot` do not exist).
 
-- [ ] **Step 5: Write `Inventors`, `Wallet`, `ShowOnlySlot`**
+- [x] **Step 5: Write `Inventors`, `Wallet`, `ShowOnlySlot`**
 
 `Inventors.java`:
 
@@ -6144,7 +6144,7 @@ public final class ShowOnlySlot extends Slot {
 }
 ```
 
-- [ ] **Step 6: Run the new GameTests**
+- [x] **Step 6: Run the new GameTests**
 
 Run: `./gradlew spotlessApply build`, then the three inner-loop runs:
 
@@ -6156,7 +6156,7 @@ Run: `./gradlew spotlessApply build`, then the three inner-loop runs:
 
 Expected: `All 2 required tests passed :)`, `All 5 required tests passed :)` and `All 4 required tests passed :)`.
 
-- [ ] **Step 7: Run the full GameTest suite twice, then commit**
+- [x] **Step 7: Run the full GameTest suite twice, then commit**
 
 Run: `./gradlew runGameTestServer` (twice). Expected both times: Task 9's total + 11.
 
@@ -6167,6 +6167,8 @@ git add src/main/java/io/github/willrieske/spellcraft
 ```bash
 git commit -m "feat(inventing): add the wallet, the free-inventor rule and the show-only slot" -m "GameTests: 11 required tests."
 ```
+
+> **As built (`238d6c8`):** matches plan.
 
 ---
 
