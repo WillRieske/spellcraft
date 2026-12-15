@@ -1,0 +1,539 @@
+diff --git a/src/main/java/io/github/willrieske/spellcraft/Spellcraft.java b/src/main/java/io/github/willrieske/spellcraft/Spellcraft.java
+index d70d141..01d0be2 100644
+--- a/src/main/java/io/github/willrieske/spellcraft/Spellcraft.java
++++ b/src/main/java/io/github/willrieske/spellcraft/Spellcraft.java
+@@ -32,6 +32,7 @@ public final class Spellcraft {
+         ModEffects.MOB_EFFECTS.register(modEventBus);
+         ModParticles.PARTICLE_TYPES.register(modEventBus);
+         ModItems.ITEMS.register(modEventBus);
++        io.github.willrieske.spellcraft.gametest.InventingProbe.ITEMS.register(modEventBus);
+         ModEntities.ENTITIES.register(modEventBus);
+         InfinityAttachments.ATTACHMENT_TYPES.register(modEventBus);
+         ModBlocks.BLOCKS.register(modEventBus);
+diff --git a/src/main/java/io/github/willrieske/spellcraft/gametest/InventingProbe.java b/src/main/java/io/github/willrieske/spellcraft/gametest/InventingProbe.java
+new file mode 100644
+index 0000000..ae3f7b0
+--- /dev/null
++++ b/src/main/java/io/github/willrieske/spellcraft/gametest/InventingProbe.java
+@@ -0,0 +1,124 @@
++package io.github.willrieske.spellcraft.gametest;
++
++import io.github.willrieske.spellcraft.Spellcraft;
++import net.minecraft.world.Container;
++import net.minecraft.world.SimpleContainer;
++import net.minecraft.world.entity.player.Inventory;
++import net.minecraft.world.entity.player.Player;
++import net.minecraft.world.inventory.AbstractContainerMenu;
++import net.minecraft.world.inventory.Slot;
++import net.minecraft.world.item.Item;
++import net.minecraft.world.item.ItemStack;
++import net.neoforged.bus.api.SubscribeEvent;
++import net.neoforged.fml.common.EventBusSubscriber;
++import net.neoforged.neoforge.event.AnvilUpdateEvent;
++import net.neoforged.neoforge.event.GrindstoneEvent;
++import net.neoforged.neoforge.registries.DeferredItem;
++import net.neoforged.neoforge.registries.DeferredRegister;
++
++/**
++ * Throwaway probe for the Inventing Table spec (§12, the two items marked "probe"). It holds the smallest pieces the
++ * spec relies on, so GameTests can prove them before any plan is written: a test item set up as §4.4 says a copy is,
++ * and a slot that only shows (§2.7). Never merged.
++ */
++@EventBusSubscriber(modid = Spellcraft.MODID)
++public final class InventingProbe {
++    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Spellcraft.MODID);
++
++    private static final int DURABILITY = 100;
++
++    /** Set up as §4.4 says: wears out, and the crafting grid may not combine two of them. */
++    static final DeferredItem<Item> COPY = ITEMS.registerItem(
++            "probe_copy",
++            Item::new,
++            () -> new Item.Properties().durability(DURABILITY).setNoCombineRepair());
++
++    /** The control: the same item with nothing closed. It shows what vanilla does when left alone. */
++    static final DeferredItem<Item> PLAIN =
++            ITEMS.registerItem("probe_plain", Item::new, () -> new Item.Properties().durability(DURABILITY));
++
++    private InventingProbe() {}
++
++    /** §4.4: the anvil refuses a copy in either slot. */
++    @SubscribeEvent
++    public static void onAnvil(AnvilUpdateEvent event) {
++        if (isCopy(event.getLeft()) || isCopy(event.getRight())) {
++            event.setCanceled(true);
++        }
++    }
++
++    /** §4.4: the grindstone refuses a copy in either slot. */
++    @SubscribeEvent
++    public static void onGrindstone(GrindstoneEvent.OnPlaceItem event) {
++        if (isCopy(event.getTopItem()) || isCopy(event.getBottomItem())) {
++            event.setCanceled(true);
++        }
++    }
++
++    private static boolean isCopy(ItemStack stack) {
++        return stack.is(COPY.get());
++    }
++
++    /** §2.7: a slot that only shows. Nothing may be taken from it, put into it, or cloned from it. */
++    static final class ShowOnlySlot extends Slot {
++        ShowOnlySlot(Container container, int index) {
++            super(container, index, 0, 0);
++        }
++
++        @Override
++        public boolean mayPickup(Player player) {
++            return false;
++        }
++
++        @Override
++        public boolean mayPlace(ItemStack stack) {
++            return false;
++        }
++
++        @Override
++        public ItemStack safeClone(Player player) {
++            return ItemStack.EMPTY;
++        }
++    }
++
++    /**
++     * A menu with one slot under test (number 0) above the player's inventory (1 to 27 main, 28 to 36 hotbar). Its
++     * shift-click moves slot 0 into the inventory the way a crafting result's does, so only the slot can stop it.
++     */
++    static final class ProbeMenu extends AbstractContainerMenu {
++        static final int SHOWN = 0;
++
++        final Container shown = new SimpleContainer(1);
++
++        ProbeMenu(Inventory inventory, boolean showOnly) {
++            super(null, 1);
++            addSlot(showOnly ? new ShowOnlySlot(shown, 0) : new Slot(shown, 0, 0, 0));
++            addStandardInventorySlots(inventory, 0, 0);
++        }
++
++        @Override
++        public ItemStack quickMoveStack(Player player, int index) {
++            Slot slot = slots.get(index);
++            if (index != SHOWN || !slot.hasItem()) {
++                return ItemStack.EMPTY;
++            }
++            ItemStack stack = slot.getItem();
++            ItemStack moved = stack.copy();
++            if (!moveItemStackTo(stack, SHOWN + 1, slots.size(), true)) {
++                return ItemStack.EMPTY;
++            }
++            if (stack.isEmpty()) {
++                slot.setByPlayer(ItemStack.EMPTY);
++            } else {
++                slot.setChanged();
++            }
++            slot.onTake(player, moved);
++            return moved;
++        }
++
++        @Override
++        public boolean stillValid(Player player) {
++            return true;
++        }
++    }
++}
+diff --git a/src/main/java/io/github/willrieske/spellcraft/gametest/InventingProbeGameTests.java b/src/main/java/io/github/willrieske/spellcraft/gametest/InventingProbeGameTests.java
+new file mode 100644
+index 0000000..1df1494
+--- /dev/null
++++ b/src/main/java/io/github/willrieske/spellcraft/gametest/InventingProbeGameTests.java
+@@ -0,0 +1,379 @@
++package io.github.willrieske.spellcraft.gametest;
++
++import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
++
++import io.github.willrieske.spellcraft.gametest.InventingProbe.ProbeMenu;
++import java.util.List;
++import java.util.function.Consumer;
++import net.minecraft.core.Holder;
++import net.minecraft.core.component.DataComponents;
++import net.minecraft.core.registries.Registries;
++import net.minecraft.gametest.framework.GameTestHelper;
++import net.minecraft.resources.ResourceKey;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.world.entity.item.ItemEntity;
++import net.minecraft.world.entity.player.Inventory;
++import net.minecraft.world.inventory.AbstractContainerMenu;
++import net.minecraft.world.inventory.AnvilMenu;
++import net.minecraft.world.inventory.ContainerInput;
++import net.minecraft.world.inventory.GrindstoneMenu;
++import net.minecraft.world.item.Item;
++import net.minecraft.world.item.ItemStack;
++import net.minecraft.world.item.Items;
++import net.minecraft.world.item.component.BundleContents;
++import net.minecraft.world.item.crafting.CraftingInput;
++import net.minecraft.world.item.crafting.RecipeType;
++import net.minecraft.world.item.enchantment.Enchantment;
++import net.minecraft.world.item.enchantment.Enchantments;
++import net.minecraft.world.level.GameType;
++
++/**
++ * Throwaway probes for the Inventing Table spec (§12): that the anvil, the grindstone and the crafting grid refuse an
++ * item set up as §4.4 says, and that a slot that only shows (§2.7) gives nothing up to any kind of click. Every probe
++ * has a control that shows vanilla doing the thing when nothing stops it, so a pass means the refusal is real.
++ */
++public final class InventingProbeGameTests {
++    private static final int WORN = 60;
++    private static final int PADDING = 8;
++    private static final int TICKS = 20;
++    private static final int CLICKED_AWAY = AbstractContainerMenu.SLOT_CLICKED_OUTSIDE;
++
++    /** The first main-inventory slot of {@link ProbeMenu}; empty in every scenario. */
++    private static final int EMPTY_INVENTORY_SLOT = 1;
++
++    private InventingProbeGameTests() {}
++
++    static void registerAll() {
++        SpellcraftGameTests.add(
++                SHARED, "inventing_probe_crafting_grid_refuses", InventingProbeGameTests::craftingGridRefuses);
++        SpellcraftGameTests.add(SHARED, "inventing_probe_anvil_refuses", InventingProbeGameTests::anvilRefuses);
++        SpellcraftGameTests.add(
++                SHARED, "inventing_probe_grindstone_refuses", InventingProbeGameTests::grindstoneRefuses);
++        SpellcraftGameTests.add(
++                SHARED,
++                "inventing_probe_show_only_slot_gives_nothing",
++                TICKS,
++                PADDING,
++                InventingProbeGameTests::showOnlySlotGivesNothing);
++        SpellcraftGameTests.add(
++                SHARED,
++                "inventing_probe_plain_slot_gives_to_every_click",
++                TICKS,
++                PADDING,
++                InventingProbeGameTests::plainSlotGivesToEveryClick);
++    }
++
++    // ---- §4.4: the crafting grid, the anvil, the grindstone
++
++    private static ItemStack worn(Item item) {
++        ItemStack stack = new ItemStack(item);
++        stack.setDamageValue(WORN);
++        return stack;
++    }
++
++    private static Holder<Enchantment> enchantment(GameTestHelper helper, ResourceKey<Enchantment> key) {
++        return helper.getLevel()
++                .registryAccess()
++                .lookupOrThrow(Registries.ENCHANTMENT)
++                .getOrThrow(key);
++    }
++
++    private static ItemStack sharp(GameTestHelper helper, ItemStack stack) {
++        stack.enchant(enchantment(helper, Enchantments.SHARPNESS), 1);
++        return stack;
++    }
++
++    private static boolean craftsFromTwo(GameTestHelper helper, Item item) {
++        CraftingInput grid = CraftingInput.of(2, 1, List.of(worn(item), worn(item)));
++        return helper.getLevel()
++                .recipeAccess()
++                .getRecipeFor(RecipeType.CRAFTING, grid, helper.getLevel())
++                .isPresent();
++    }
++
++    /** When two worn copies are put in the crafting grid, it should offer nothing; two plain items combine. */
++    static void craftingGridRefuses(GameTestHelper helper) {
++        helper.assertTrue(craftsFromTwo(helper, InventingProbe.PLAIN.get()), "control: two plain items combine");
++        helper.assertFalse(craftsFromTwo(helper, InventingProbe.COPY.get()), "two copies do not combine");
++        helper.succeed();
++    }
++
++    private static ItemStack anvilResult(ServerPlayer player, ItemStack left, ItemStack right, String name) {
++        AnvilMenu menu = new AnvilMenu(1, player.getInventory());
++        menu.getSlot(AnvilMenu.INPUT_SLOT).set(left);
++        menu.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(right);
++        if (!name.isEmpty()) {
++            menu.setItemName(name);
++        }
++        return menu.getSlot(AnvilMenu.RESULT_SLOT).getItem();
++    }
++
++    /** When a copy is on an anvil (to repair, rename or take a book), the anvil should offer nothing. */
++    static void anvilRefuses(GameTestHelper helper) {
++        ServerPlayer survivor = MockPlayers.inLevel(helper, GameType.SURVIVAL);
++        ServerPlayer creator = MockPlayers.inLevel(helper, GameType.CREATIVE);
++        Item plain = InventingProbe.PLAIN.get();
++        Item copy = InventingProbe.COPY.get();
++        ItemStack book = sharp(helper, new ItemStack(Items.ENCHANTED_BOOK));
++
++        helper.assertFalse(
++                anvilResult(survivor, worn(plain), worn(plain), "").isEmpty(), "control: two plain items repair");
++        helper.assertFalse(
++                anvilResult(survivor, worn(plain), ItemStack.EMPTY, "Renamed").isEmpty(), "control: a plain rename");
++        helper.assertFalse(
++                anvilResult(creator, worn(plain), book.copy(), "").isEmpty(),
++                "control: a creative player puts any book on a plain item");
++
++        helper.assertTrue(anvilResult(survivor, worn(copy), worn(copy), "").isEmpty(), "two copies do not repair");
++        helper.assertTrue(
++                anvilResult(survivor, worn(copy), ItemStack.EMPTY, "Renamed").isEmpty(), "a copy is not renamed");
++        helper.assertTrue(
++                anvilResult(creator, worn(copy), book.copy(), "").isEmpty(), "a copy takes no book, even in creative");
++        helper.succeed();
++    }
++
++    private static ItemStack grindstoneResult(ServerPlayer player, ItemStack top, ItemStack bottom) {
++        GrindstoneMenu menu = new GrindstoneMenu(1, player.getInventory());
++        menu.getSlot(0).set(top);
++        menu.getSlot(1).set(bottom);
++        return menu.getSlot(2).getItem();
++    }
++
++    /** When a copy is on a grindstone (to merge, or to lose its enchantments), it should offer nothing. */
++    static void grindstoneRefuses(GameTestHelper helper) {
++        ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
++        Item plain = InventingProbe.PLAIN.get();
++        Item copy = InventingProbe.COPY.get();
++
++        helper.assertFalse(
++                grindstoneResult(player, worn(plain), worn(plain)).isEmpty(), "control: two plain items merge");
++        helper.assertFalse(
++                grindstoneResult(player, sharp(helper, worn(plain)), ItemStack.EMPTY)
++                        .isEmpty(),
++                "control: a plain item loses its enchantments");
++
++        helper.assertTrue(grindstoneResult(player, worn(copy), worn(copy)).isEmpty(), "two copies do not merge");
++        helper.assertTrue(
++                grindstoneResult(player, sharp(helper, worn(copy)), ItemStack.EMPTY)
++                        .isEmpty(),
++                "a copy keeps its enchantments (top slot)");
++        helper.assertTrue(
++                grindstoneResult(player, ItemStack.EMPTY, sharp(helper, worn(copy)))
++                        .isEmpty(),
++                "a copy keeps its enchantments (bottom slot)");
++        helper.succeed();
++    }
++
++    // ---- §2.7: a slot that only shows
++
++    /** One player at one {@link ProbeMenu}. */
++    private record Rig(ServerPlayer player, ProbeMenu menu) {
++        void click(int slot, int button, ContainerInput input) {
++            menu.clicked(slot, button, input, player);
++        }
++    }
++
++    /**
++     * One way a player can click the slot.
++     *
++     * @param shown what the slot under test holds
++     * @param carried what the cursor holds
++     * @param hotbar what the first hotbar slot holds
++     * @param plainSlotGives who vanilla lets take from an ordinary slot this way
++     */
++    private record Scenario(
++            String name,
++            ItemStack shown,
++            ItemStack carried,
++            ItemStack hotbar,
++            Takers plainSlotGives,
++            Consumer<Rig> clicks) {}
++
++    /** Who gets something out of an ordinary slot with a given click. */
++    private enum Takers {
++        ANYONE,
++        CREATIVE_ONLY,
++        /** The click only matters on a slot that refuses pickup: vanilla then gathers from the other slots. */
++        NO_ONE
++    }
++
++    private static ItemStack copy() {
++        return new ItemStack(InventingProbe.COPY.get());
++    }
++
++    private static ItemStack dirt(int count) {
++        return new ItemStack(Items.DIRT, count);
++    }
++
++    private static Scenario click(String name, ItemStack carried, int button, ContainerInput input) {
++        return new Scenario(
++                name,
++                copy(),
++                carried,
++                ItemStack.EMPTY,
++                Takers.ANYONE,
++                rig -> rig.click(ProbeMenu.SHOWN, button, input));
++    }
++
++    private static void drag(Rig rig, int type) {
++        rig.click(CLICKED_AWAY, AbstractContainerMenu.getQuickcraftMask(0, type), ContainerInput.QUICK_CRAFT);
++        rig.click(ProbeMenu.SHOWN, AbstractContainerMenu.getQuickcraftMask(1, type), ContainerInput.QUICK_CRAFT);
++        rig.click(EMPTY_INVENTORY_SLOT, AbstractContainerMenu.getQuickcraftMask(1, type), ContainerInput.QUICK_CRAFT);
++        rig.click(CLICKED_AWAY, AbstractContainerMenu.getQuickcraftMask(2, type), ContainerInput.QUICK_CRAFT);
++    }
++
++    /** Every vanilla way of clicking a slot (the branches of {@code AbstractContainerMenu.doClick}). */
++    private static List<Scenario> scenarios() {
++        ItemStack none = ItemStack.EMPTY;
++        return List.of(
++                click("left click", none, 0, ContainerInput.PICKUP),
++                click("right click", none, 1, ContainerInput.PICKUP),
++                click("left click holding another item", dirt(1), 0, ContainerInput.PICKUP),
++                click("right click holding another item", dirt(1), 1, ContainerInput.PICKUP),
++                new Scenario(
++                        "left click holding a matching item",
++                        dirt(1),
++                        dirt(1),
++                        none,
++                        Takers.ANYONE,
++                        rig -> rig.click(ProbeMenu.SHOWN, 0, ContainerInput.PICKUP)),
++                click("left click holding a bundle", new ItemStack(Items.BUNDLE), 0, ContainerInput.PICKUP),
++                click("right click holding a bundle", new ItemStack(Items.BUNDLE), 1, ContainerInput.PICKUP),
++                click("shift click", none, 0, ContainerInput.QUICK_MOVE),
++                click("shift right click", none, 1, ContainerInput.QUICK_MOVE),
++                click("number key onto an empty hotbar slot", none, 0, ContainerInput.SWAP),
++                new Scenario(
++                        "number key onto a full hotbar slot",
++                        copy(),
++                        none,
++                        dirt(1),
++                        Takers.ANYONE,
++                        rig -> rig.click(ProbeMenu.SHOWN, 0, ContainerInput.SWAP)),
++                click("offhand key", none, Inventory.SLOT_OFFHAND, ContainerInput.SWAP),
++                new Scenario(
++                        "middle click",
++                        copy(),
++                        none,
++                        none,
++                        Takers.CREATIVE_ONLY,
++                        rig -> rig.click(ProbeMenu.SHOWN, 2, ContainerInput.CLONE)),
++                click("drop key", none, 0, ContainerInput.THROW),
++                click("drop-all key", none, 1, ContainerInput.THROW),
++                new Scenario(
++                        "double click on an empty slot holding a matching item",
++                        dirt(1),
++                        dirt(1),
++                        none,
++                        Takers.ANYONE,
++                        rig -> rig.click(EMPTY_INVENTORY_SLOT, 0, ContainerInput.PICKUP_ALL)),
++                new Scenario(
++                        "double click on the slot holding a matching item",
++                        dirt(1),
++                        dirt(1),
++                        none,
++                        Takers.NO_ONE,
++                        rig -> rig.click(ProbeMenu.SHOWN, 0, ContainerInput.PICKUP_ALL)),
++                new Scenario("left drag across the slot", dirt(1), dirt(2), none, Takers.ANYONE, rig -> drag(rig, 0)),
++                new Scenario("right drag across the slot", dirt(1), dirt(2), none, Takers.ANYONE, rig -> drag(rig, 1)),
++                new Scenario(
++                        "middle drag across the slot",
++                        dirt(1),
++                        dirt(2),
++                        none,
++                        Takers.CREATIVE_ONLY,
++                        rig -> drag(rig, 2)));
++    }
++
++    private static Rig rig(ServerPlayer player, Scenario scenario, boolean showOnly) {
++        player.getInventory().clearContent();
++        ProbeMenu menu = new ProbeMenu(player.getInventory(), showOnly);
++        menu.shown.setItem(0, scenario.shown().copy());
++        menu.setCarried(scenario.carried().copy());
++        player.getInventory().setItem(0, scenario.hotbar().copy());
++        return new Rig(player, menu);
++    }
++
++    private static int countIn(ItemStack stack, Item item) {
++        int count = stack.is(item) ? stack.getCount() : 0;
++        BundleContents inside = stack.get(DataComponents.BUNDLE_CONTENTS);
++        if (inside != null) {
++            count += inside.itemCopies()
++                    .filter(held -> held.is(item))
++                    .mapToInt(ItemStack::getCount)
++                    .sum();
++        }
++        return count;
++    }
++
++    private static List<ItemEntity> dropped(Rig rig) {
++        return rig.player()
++                .level()
++                .getEntitiesOfClass(
++                        ItemEntity.class, rig.player().getBoundingBox().inflate(PADDING / 2.0));
++    }
++
++    /** How many of {@code item} the player has outside the slot under test: cursor, inventory, bundles, the floor. */
++    private static int outside(Rig rig, Item item) {
++        int count = countIn(rig.menu().getCarried(), item);
++        Inventory inventory = rig.player().getInventory();
++        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
++            count += countIn(inventory.getItem(slot), item);
++        }
++        for (ItemEntity entity : dropped(rig)) {
++            count += countIn(entity.getItem(), item);
++        }
++        return count;
++    }
++
++    /** Whether the scenario's clicks moved, copied or changed what the slot under test held. */
++    private static boolean gave(Rig rig, Scenario scenario) {
++        Item item = scenario.shown().getItem();
++        int before = outside(rig, item);
++        scenario.clicks().accept(rig);
++        boolean slotChanged = !ItemStack.matches(rig.menu().shown.getItem(0), scenario.shown());
++        boolean more = outside(rig, item) != before;
++        dropped(rig).forEach(ItemEntity::discard);
++        return slotChanged || more;
++    }
++
++    private static List<ServerPlayer> players(GameTestHelper helper) {
++        ServerPlayer survivor = MockPlayers.inLevel(helper, GameType.SURVIVAL);
++        ServerPlayer creator = MockPlayers.inLevel(helper, GameType.CREATIVE);
++        MockPlayers.moveIntoTest(helper, survivor);
++        MockPlayers.moveIntoTest(helper, creator);
++        return List.of(survivor, creator);
++    }
++
++    /** When a slot only shows, no kind of click should move, copy or change what it holds, in any game mode. */
++    static void showOnlySlotGivesNothing(GameTestHelper helper) {
++        for (ServerPlayer player : players(helper)) {
++            for (Scenario scenario : scenarios()) {
++                helper.assertFalse(
++                        gave(rig(player, scenario, true), scenario),
++                        scenario.name() + " in " + player.gameMode().getName() + " took from a slot that only shows");
++            }
++        }
++        helper.succeed();
++    }
++
++    /**
++     * The control: the same clicks on an ordinary slot do take, copy or change what it holds, so each scenario above
++     * really reaches the vanilla code it names.
++     */
++    static void plainSlotGivesToEveryClick(GameTestHelper helper) {
++        for (ServerPlayer player : players(helper)) {
++            for (Scenario scenario : scenarios()) {
++                boolean expected = switch (scenario.plainSlotGives()) {
++                    case ANYONE -> true;
++                    case CREATIVE_ONLY -> player.hasInfiniteMaterials();
++                    case NO_ONE -> false;
++                };
++                helper.assertValueEqual(
++                        gave(rig(player, scenario, false), scenario),
++                        expected,
++                        scenario.name() + " in " + player.gameMode().getName() + " on an ordinary slot");
++            }
++        }
++        helper.succeed();
++    }
++}
+diff --git a/src/main/java/io/github/willrieske/spellcraft/gametest/SpellcraftGameTests.java b/src/main/java/io/github/willrieske/spellcraft/gametest/SpellcraftGameTests.java
+index 7f92cde..ad3f3c7 100644
+--- a/src/main/java/io/github/willrieske/spellcraft/gametest/SpellcraftGameTests.java
++++ b/src/main/java/io/github/willrieske/spellcraft/gametest/SpellcraftGameTests.java
+@@ -109,6 +109,7 @@ public final class SpellcraftGameTests {
+         ScrollMobGameTests.registerAll();
+         VillagerGhostGameTests.registerAll();
+         GolemGameTests.registerAll();
++        InventingProbeGameTests.registerAll();
+     }
+
+     private SpellcraftGameTests() {}
