@@ -11,6 +11,7 @@ import net.jqwik.api.constraints.IntRange;
 /** Properties of {@link InventionNumber}'s step rule. Inventing spec §3.3. */
 class InventionNumberPropertiesTest {
     // jqwik refuses static @Group classes ("@Group classes must not be static"), so ClassCanBeStatic cannot apply.
+    /** Properties of the step rule. */
     @Group
     @SuppressWarnings("ClassCanBeStatic")
     class Value {

@@ -56,6 +56,12 @@ class ArchitectureTest {
                 .check(PRODUCTION);
     }
 
+    /**
+     * When the production classes of the inventing rules package are checked, they should depend only on java and on
+     * their own package.
+     *
+     * <p>Method under test: the {@code inventing.rules} package's dependencies
+     */
     @Test
     void inventingRulesCoreIsPure() {
         classes()

@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 /** Unit tests for {@link Kind}. Inventing spec §1.2, §3.1, §3.3. */
 class KindTest {
+    /** The numbers of each kind. */
     @Nested
     class Numbers {
         /**
@@ -24,6 +25,7 @@ class KindTest {
         }
     }
 
+    /** The kinds a step offers. */
     @Nested
     class Available {
         /**
@@ -37,6 +39,7 @@ class KindTest {
         }
     }
 
+    /** The lookup by stored name. */
     @Nested
     class ById {
         /**
@@ -52,6 +55,7 @@ class KindTest {
         }
     }
 
+    /** The lookup by wire position. */
     @Nested
     class ByIndex {
         /**

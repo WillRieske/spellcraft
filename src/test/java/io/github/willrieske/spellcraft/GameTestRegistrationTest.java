@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 /** Checks that every GameTest class is registered. Inventing spec §10.3. */
 class GameTestRegistrationTest {
+    /** The folder that holds the GameTest classes. */
     private static final Path GAMETESTS = Path.of("src/main/java/io/github/willrieske/spellcraft/gametest");
 
     /**

@@ -1,6 +1,7 @@
 package io.github.willrieske.spellcraft.inventing.rules;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.data.Offset.offset;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /** Unit tests for {@link InventionNumber}: the step rule and the ceilings. Inventing spec §3.3. */
 class InventionNumberTest {
+    /** The step rule. */
     @Nested
     class Value {
         /**
@@ -32,7 +34,7 @@ class InventionNumberTest {
             "SHOT_SPEED, 2.5, 2, 3.75"
         })
         void addsAQuarterOrTheSmallestStep(InventionNumber number, double start, int steps, double expected) {
-            assertThat(number.value(start, steps)).isCloseTo(expected, org.assertj.core.data.Offset.offset(1e-9));
+            assertThat(number.value(start, steps)).isCloseTo(expected, offset(1e-9));
         }
 
         /**
@@ -65,6 +67,7 @@ class InventionNumberTest {
         }
     }
 
+    /** The ceiling check. */
     @Nested
     class AtCeiling {
         /**
@@ -80,6 +83,7 @@ class InventionNumberTest {
         }
     }
 
+    /** The lookup by wire position. */
     @Nested
     class ByIndex {
         /**
@@ -96,6 +100,7 @@ class InventionNumberTest {
         }
     }
 
+    /** The stored name. */
     @Nested
     class Id {
         /**

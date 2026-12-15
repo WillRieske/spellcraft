@@ -10,20 +10,28 @@ import java.util.Optional;
  * <p>Inventing spec §3.3.
  */
 public enum InventionNumber {
+    /** Hit damage, in half hearts. */
     DAMAGE(1.0, 2048.0),
+    /** Swings per second a melee weapon allows. */
     ATTACK_SPEED(0.1, 1024.0),
+    /** How fast a thrown or ranged shot flies. */
     SHOT_SPEED(0.25, 10.0),
     /** A multiplier on the power part's own mining speeds: it starts at 1. */
     MINING_SPEED(0.25, 100.0),
+    /** Hunger points a food restores. */
     HUNGER(1.0, 20.0),
+    /** Saturation a food restores. */
     SATURATION(0.5, 20.0);
 
     /** The share of the starting value one step adds. */
     private static final double QUARTER = 0.25;
 
+    /** The least one step adds. */
     private final double smallestStep;
+    /** The value at which this number stops rising. */
     private final double ceiling;
 
+    /** Creates a number with its smallest step and its ceiling. */
     InventionNumber(double smallestStep, double ceiling) {
         this.smallestStep = smallestStep;
         this.ceiling = ceiling;
