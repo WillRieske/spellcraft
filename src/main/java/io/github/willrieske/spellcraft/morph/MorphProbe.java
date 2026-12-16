@@ -126,11 +126,12 @@ public final class MorphProbe {
                 ResourceArgument.getSummonableEntityType(context, "kind").value();
         Mob previous = Shells.shellOf(player);
         Mob shell = Shells.spawn(player.level(), new MorphEntry(kind, new CompoundTag()), player);
+        // spawn releases the old shell as soon as the new mob exists, even if the level or the mount then refuses
+        if (previous != null && previous.isRemoved()) {
+            SLIDES.remove(previous.getUUID());
+        }
         if (shell == null) {
             throw NO_SHELL.create();
-        }
-        if (previous != null) {
-            SLIDES.remove(previous.getUUID());
         }
         if (slide) {
             EntityDimensions own = EntityTypes.PLAYER.getDimensions();

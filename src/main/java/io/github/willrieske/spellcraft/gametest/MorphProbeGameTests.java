@@ -21,6 +21,9 @@ import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
 /** The dev-only /morphprobe command (Morph Part 1; Part 3 deletes it with its command). */
 final class MorphProbeGameTests {
@@ -36,6 +39,7 @@ final class MorphProbeGameTests {
         add("a_kind_that_is_not_a_mob_builds_no_shell", MorphProbeGameTests::aKindThatIsNotAMobBuildsNoShell);
         add("a_dragon_shows_no_slide", MorphProbeGameTests::aDragonShowsNoSlide);
         add("off_during_a_slide_forgets_the_slide", MorphProbeGameTests::offDuringASlideForgetsTheSlide);
+        add("a_refused_new_shell_forgets_the_old_slide", MorphProbeGameTests::aRefusedNewShellForgetsTheOldSlide);
         add("off_without_a_shell_says_so", MorphProbeGameTests::offWithoutAShellSaysSo);
         add("a_source_that_is_not_a_player_builds_no_shell", MorphProbeGameTests::aSourceThatIsNotAPlayerBuildsNoShell);
     }
@@ -392,6 +396,40 @@ final class MorphProbeGameTests {
         helper.assertTrue(
                 said.stream().anyMatch(line -> line.contains("player")), "the message names a player: " + said);
         helper.assertTrue(Shells.shellOf(bystander) == null, "nobody is in a shell");
+        helper.succeed();
+    }
+
+    /**
+     * When a sender in a sliding shell runs the command for a kind whose shell the level then refuses, the old shell
+     * is already released, so the probe should no longer track its slide.
+     *
+     * <p>Method under test: {@link MorphProbe#onRegisterCommands}
+     *
+     * <p>Morph spec §16 (step 1).
+     */
+    static void aRefusedNewShellForgetsTheOldSlide(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = sender(helper);
+        run(helper, player, "morphprobe minecraft:ravager slide");
+        Mob old = Shells.shellOf(player);
+        if (old == null) {
+            throw helper.assertionException("setup: the command built a shell");
+        }
+        helper.assertTrue(MorphProbe.isSliding(old), "setup: the slide is tracked");
+        Consumer<EntityJoinLevelEvent> refuse = event -> {
+            if (Shells.isShell(event.getEntity())) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, EntityJoinLevelEvent.class, refuse);
+        GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(refuse));
+
+        // Act
+        run(helper, player, "morphprobe minecraft:wolf");
+
+        // Assert
+        helper.assertTrue(old.isRemoved(), "the old shell was released");
+        helper.assertFalse(MorphProbe.isSliding(old), "the probe forgot the old slide");
         helper.succeed();
     }
 }
