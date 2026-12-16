@@ -285,7 +285,11 @@ final class ShellSteeringGameTests {
      * When a player rides a saddled horse that is not a shell and holds forward, the horse should move as vanilla
      * moves it: the steering Mixin leaves every mob that is not a shell alone. When the rider then holds back, the
      * horse should walk at a quarter of the forward distance, not the full distance a shell walks
-     * ({@code AbstractHorse.getRiddenInput}); this is what goes red if the Mixin drops its {@code isShell} guard.
+     * ({@code AbstractHorse.getRiddenInput}); this is what goes red if the Mixin drops its {@code isShell} guard. When
+     * the rider then looks east, the horse should turn to it ({@code AbstractHorse.tickRidden},
+     * {@code AbstractHorse.java:722-726}), which goes red if the turn Mixin stops calling the original for a mob that
+     * is no shell. The speed Mixin cannot be pinned the same way: a horse's own ridden speed is its movement-speed
+     * attribute, which is what a shell uses.
      *
      * <p>Method under test: the Mixin on {@code LivingEntity.travelRidden}, on a mob that is not a shell
      *
@@ -328,7 +332,12 @@ final class ShellSteeringGameTests {
                             backward < 0.5 * forward[0],
                             "vanilla walks a ridden horse backward at a quarter, got " + backward + " of "
                                     + forward[0]);
+                    rider.setYRot(-90.0F);
                 })
+                .thenExecuteAfter(
+                        4,
+                        () -> helper.assertValueEqual(
+                                horse.getYRot(), -90.0F, "the horse turned to where its rider looks, as in vanilla"))
                 .thenSucceed();
     }
 
