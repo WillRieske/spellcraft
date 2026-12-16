@@ -30,10 +30,11 @@ public record MorphEntry(EntityType<?> kind, CompoundTag look) {
     /**
      * The saved keys that set a mob's look (docs/api-notes.md §29, Look keys): the name and its visibility, variants,
      * colors, sizes, a villager's job and clothes, and the single flags. Not {@code Age}: a baby is remembered as the
-     * {@link #BABY} flag, never as a growing age. The spec's list has no {@code weather_state} (a copper golem loses
-     * its oxidation) and {@code IsScreamingGoat} is a sound-only key; both are left out until Will decides.
+     * {@link #BABY} flag, never as a growing age. Public so the tests can check every key.
+     * The spec's list has no {@code weather_state} (a copper golem loses its oxidation) and {@code IsScreamingGoat} is
+     * a sound-only key; both are left out until Will decides.
      */
-    static final Set<String> LOOK_KEYS = Set.of(
+    public static final Set<String> LOOK_KEYS = Set.of(
             "CustomName",
             "CustomNameVisible",
             "variant",

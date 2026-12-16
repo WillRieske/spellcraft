@@ -7,25 +7,32 @@ import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARE
 import io.github.willrieske.spellcraft.morph.MorphEntry;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.fish.Pufferfish;
+import net.minecraft.world.entity.animal.rabbit.Rabbit;
 import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Vex;
+import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.monster.zombie.ZombieVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 
 /** What a mob's entry keeps of its look, and that a mob built from it is a calm one (Morph spec §2.3, §2.4). */
@@ -49,6 +56,13 @@ final class MorphEntryGameTests {
                 "a_mob_built_from_a_curing_zombie_villager_is_not_curing",
                 MorphEntryGameTests::aMobBuiltFromACuringZombieVillagerIsNotCuring);
         add("a_baby_stays_a_baby", MorphEntryGameTests::aBabyStaysABaby);
+        add("every_look_key_is_kept", MorphEntryGameTests::everyLookKeyIsKept);
+        add(
+                "a_slime_a_rabbit_and_a_pufferfish_keep_their_look",
+                MorphEntryGameTests::aSlimeARabbitAndAPufferfishKeepTheirLook);
+        add(
+                "an_entry_of_a_kind_that_is_not_a_mob_builds_nothing",
+                MorphEntryGameTests::anEntryOfAKindThatIsNotAMobBuildsNothing);
     }
 
     private static void add(String name, Consumer<GameTestHelper> body) {
@@ -296,5 +310,119 @@ final class MorphEntryGameTests {
                     helper.assertValueEqual(((AgeableMob) builtCalf).getAge(), age, "the calf's age did not move");
                 })
                 .thenSucceed();
+    }
+
+    /** One row of {@link #everyLookKeyIsKept}: the kind that saves {@code key}, and what to do to a new one first. */
+    private record LookRow(String key, EntityType<? extends Mob> type, Consumer<Mob> prepare) {}
+
+    private static LookRow row(String key, EntityType<? extends Mob> type) {
+        return new LookRow(key, type, mob -> {});
+    }
+
+    /**
+     * When an entry is made from a mob of each kind that saves one of the look keys, the look should hold that key:
+     * one row for each of {@link MorphEntry#LOOK_KEYS}, so a misspelt key (the allow-list silently drops what it does
+     * not match) fails here. The first check of each row is that the mob's own save holds the key, so a wrong kind or
+     * a missing preparation shows as a setup failure and not as a drop.
+     *
+     * <p>Method under test: {@link MorphEntry#of}
+     *
+     * <p>Morph spec §2.3.
+     */
+    static void everyLookKeyIsKept(GameTestHelper helper) {
+        // Arrange
+        List<LookRow> rows = List.of(
+                new LookRow("CustomName", EntityTypes.ZOMBIE, mob -> mob.setCustomName(Component.literal("Rex"))),
+                new LookRow("CustomNameVisible", EntityTypes.ZOMBIE, mob -> mob.setCustomNameVisible(true)),
+                row("variant", EntityTypes.WOLF),
+                row("Variant", EntityTypes.PARROT),
+                row("sound_variant", EntityTypes.WOLF),
+                row("Type", EntityTypes.FOX),
+                row("RabbitType", EntityTypes.RABBIT),
+                row("MainGene", EntityTypes.PANDA),
+                row("HiddenGene", EntityTypes.PANDA),
+                row("Color", EntityTypes.SHEEP),
+                new LookRow("CollarColor", EntityTypes.WOLF, mob -> ((Wolf) mob).setTame(true, false)),
+                row("Size", EntityTypes.SLIME),
+                row("size", EntityTypes.PHANTOM),
+                row("PuffState", EntityTypes.PUFFERFISH),
+                row("VillagerData", EntityTypes.VILLAGER),
+                row("LeftHanded", EntityTypes.ZOMBIE),
+                row("powered", EntityTypes.CREEPER),
+                row("Sheared", EntityTypes.SHEEP),
+                row("HasLeftHorn", EntityTypes.GOAT),
+                row("HasRightHorn", EntityTypes.GOAT),
+                row("Pumpkin", EntityTypes.SNOW_GOLEM));
+        Set<String> covered = new HashSet<>();
+        for (LookRow row : rows) {
+            covered.add(row.key());
+        }
+        helper.assertTrue(
+                covered.equals(MorphEntry.LOOK_KEYS), "setup: a row for every look key, rows hold " + covered);
+
+        // Act and Assert
+        for (LookRow row : rows) {
+            Mob mob = plain(helper, row.type());
+            row.prepare().accept(mob);
+            helper.assertTrue(
+                    GameTestSupport.saved(mob).contains(row.key()),
+                    "setup: a " + row.type().getDescriptionId() + "'s save holds " + row.key());
+            helper.assertTrue(MorphEntry.of(mob).look().contains(row.key()), "the look keeps " + row.key());
+        }
+        helper.succeed();
+    }
+
+    /**
+     * When entries are made from a size-5 slime, a gold rabbit and a fully puffed pufferfish, the mobs built from them
+     * should report the same size, rabbit type and puff state: the value goes through, not only the key. (A slime
+     * spawns at size 1, 2 or 4, so size 5 cannot come from the spawn.)
+     *
+     * <p>Method under test: {@link MorphEntry#of} and {@link MorphEntry#create}
+     *
+     * <p>Morph spec §2.3.
+     */
+    static void aSlimeARabbitAndAPufferfishKeepTheirLook(GameTestHelper helper) {
+        // Arrange
+        Slime slime = plain(helper, EntityTypes.SLIME);
+        slime.setSize(5, true);
+        Rabbit rabbit = plain(helper, EntityTypes.RABBIT);
+        CompoundTag gold = new CompoundTag();
+        gold.putInt("RabbitType", Rabbit.Variant.GOLD.id()); // vanilla's setter is private; its save key is not
+        rabbit.load(TagValueInput.create(
+                ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), gold));
+        Pufferfish fish = plain(helper, EntityTypes.PUFFERFISH);
+        fish.setPuffState(2);
+
+        // Act
+        Mob builtSlime = MorphEntry.of(slime).create(helper.getLevel());
+        Mob builtRabbit = MorphEntry.of(rabbit).create(helper.getLevel());
+        Mob builtFish = MorphEntry.of(fish).create(helper.getLevel());
+
+        // Assert
+        helper.assertTrue(builtSlime instanceof Slime s && s.getSize() == 5, "the built slime is size 5");
+        helper.assertTrue(
+                builtRabbit instanceof Rabbit r && r.getVariant() == Rabbit.Variant.GOLD, "the built rabbit is gold");
+        helper.assertTrue(builtFish instanceof Pufferfish p && p.getPuffState() == 2, "the built fish is puffed");
+        helper.succeed();
+    }
+
+    /**
+     * When an entry names a kind that is not a mob (an armor stand), {@code create} should answer null, as its
+     * Javadoc says: {@link net.minecraft.world.entity.Mob} is the only kind a shell can be.
+     *
+     * <p>Method under test: {@link MorphEntry#create}
+     *
+     * <p>Morph spec §6.2.
+     */
+    static void anEntryOfAKindThatIsNotAMobBuildsNothing(GameTestHelper helper) {
+        // Arrange
+        MorphEntry entry = new MorphEntry(EntityTypes.ARMOR_STAND, new CompoundTag());
+
+        // Act
+        Mob built = entry.create(helper.getLevel());
+
+        // Assert
+        helper.assertTrue(built == null, "no mob is built for an armor stand");
+        helper.succeed();
     }
 }
