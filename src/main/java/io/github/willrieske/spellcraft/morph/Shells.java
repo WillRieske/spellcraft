@@ -298,7 +298,7 @@ public final class Shells {
             entity.discard();
             event.setCanceled(true);
         } else if (entity instanceof EnderDragon dragon
-                && !dragon.isNoAi()
+                && (!dragon.isNoAi() || !dragon.isNoGravity())
                 && !entity.level().isClientSide()
                 && isShell(dragon)) {
             applyDragonFlags(dragon);

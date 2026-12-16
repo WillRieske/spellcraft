@@ -65,6 +65,9 @@ final class ShellDragonGameTests {
                 "a_cleared_no_ai_flag_is_set_again_on_the_next_tick",
                 ShellDragonGameTests::aClearedNoAiFlagIsSetAgainOnTheNextTick);
         add(
+                "a_cleared_no_gravity_flag_is_set_again_on_the_next_tick",
+                ShellDragonGameTests::aClearedNoGravityFlagIsSetAgainOnTheNextTick);
+        add(
                 "kill_removes_a_dragon_shell_and_frees_its_rider",
                 ShellDragonGameTests::killRemovesADragonShellAndFreesItsRider);
     }
@@ -549,6 +552,8 @@ final class ShellDragonGameTests {
         EnderDragon dragon = dragon(helper);
         ServerPlayer rider = MorphTestSupport.rider(helper, dragon);
 
+        dragon.setNoGravity(false);
+
         // Act
         dragon.setNoAi(false);
 
@@ -557,6 +562,31 @@ final class ShellDragonGameTests {
                 .thenExecuteAfter(3, () -> {
                     helper.assertTrue(dragon.isNoAi(), "the no-AI flag is set again");
                     helper.assertTrue(dragon.isNoGravity(), "and so is the no-gravity flag");
+                    helper.assertTrue(dragon.equals(rider.getVehicle()), "the rider is still in the shell");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When only the no-gravity flag of a ridden dragon shell is cleared, the shell's next tick should set it again:
+     * a dedicated server with flight forbidden kicks a rider whose vehicle has gravity and floats, and the dragon's
+     * no-gravity flag is its exemption (docs/api-notes.md §29, Floating vehicles).
+     *
+     * <p>Method under test: {@link Shells#onShellTick}
+     *
+     * <p>Morph spec §14 (Special kinds); docs/api-notes.md §29, Ender dragon shell.
+     */
+    static void aClearedNoGravityFlagIsSetAgainOnTheNextTick(GameTestHelper helper) {
+        // Arrange
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = MorphTestSupport.rider(helper, dragon);
+        dragon.setNoGravity(false);
+        helper.assertTrue(dragon.isNoAi(), "setup: the no-AI flag is still set");
+
+        // Act and Assert
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    helper.assertTrue(dragon.isNoGravity(), "the no-gravity flag is set again");
                     helper.assertTrue(dragon.equals(rider.getVehicle()), "the rider is still in the shell");
                 })
                 .thenSucceed();
