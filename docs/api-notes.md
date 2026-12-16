@@ -1675,6 +1675,8 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   (`Player.java:699`) returns false for 0 damage. `LivingEntity.kill` (`:331`) is `hurtServer(genericKill(),
   Float.MAX_VALUE)`; `generic_kill` and `out_of_world` are the two types in the `bypasses_invulnerability` tag.
   The totem test is `checkTotemDeathProtection` (`:1465`), on the entity that is hurt.
+  Post-attack effects on the rider's armor (Thorns) never fire, because the attacker's target is the shell
+  (`EnchantmentHelper.doPostAttackEffects`).
 - **Size.** `Attributes.SCALE` is 0.0625 to 16 (`Attributes.java:90`). `LivingEntity.getScale()` (`:581`) passes it
   through `sanitizeScale` (`:586`): `EnderDragon` returns 1 (`boss/enderdragon/EnderDragon.java:909`), `Shulker` caps at
   3 (`monster/Shulker.java:569`), `HappyGhast` caps at 1 (`HappyGhast.java:162`). A changed scale reaches the box on the

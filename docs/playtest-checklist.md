@@ -352,6 +352,33 @@ Step 1a: the table, melee, tool and food.
 - [ ] Blow up an Inventing Table with TNT: it sometimes drops nothing (the loot table's `survives_explosion`), as a
       crafting table does.
 
+## Morph (Part 1: shells, with `/morphprobe`)
+
+Dev client (`./gradlew runClient`), a world with cheats on. `/morphprobe <kind>` puts you inside a shell of that kind, `/morphprobe <kind> slide` starts it at your size and grows it over two seconds, `/morphprobe off` lets you out. This is not the spell yet: Part 1 only proves that riding a mob can carry a morph, and the command goes away in Part 3. Each item asks what you see; write it under Findings. A "no" to one of the first five goes back to the design before Part 2 is planned.
+
+- [ ] `/morphprobe wolf`: the keys move the wolf where you look, it turns with you, space jumps, it steps up a full block, and nothing pulls you back (no rubber-banding).
+- [ ] The camera sits at the mob's eyes in first person, in a wolf, a horse, a slime and a ravager. In third person (F5) you see the mob, and the player's own model is still drawn too (hiding the rider is built later: spec §6.2 and §15); look only at whether the mob and the camera look right, in a small kind (a bee, a silverfish) too. This item cannot send the design back.
+- [ ] `/morphprobe ravager slide`, walking while it grows: the shell grows smoothly for two seconds, the camera rises with it, and you are not pulled back while it grows.
+- [ ] `/morphprobe silverfish slide`: the shell starts as big as you and shrinks to its size.
+- [ ] Hold sneak in a shell: you stay in. Does the camera snap or shake while sneak is held?
+- [ ] Take a hit in a shell: `/damage @e[type=wolf,distance=..3,limit=1] 4` (name the shell's own kind), a fall, or lit TNT. Your hearts go down, the shell flashes red, your armor wears. A zombie, skeleton or creeper beside you does nothing: mobs hunt the shell as the mob it is, never you, and a wolf is not their prey. In a villager shell (`/morphprobe villager`) a zombie does come for you.
+- [ ] In a wolf shell, `/summon hoglin ~3 ~ ~`, then a zoglin, then (from far off) a warden: does one of them ever attack you? These kinds pick their target another way than the rule covers (Part 3 handles a yes).
+- [ ] The inventory key: on a horse, donkey or llama shell it opens the mob's screen; on a wolf shell your own (Part 4 changes the first).
+- [ ] A strider shell on lava and on land, and a horse shell: does the camera bob, or sit off the mob's eyes?
+- [ ] A cod shell in water swims; a pig shell under water keeps you in.
+- [ ] A squid, glow squid or shulker shell turns with you but does not move (expected in this part).
+- [ ] Too fast to steer? Try bat, cod, ghast, phantom, pufferfish, salmon, slime, sulfur cube, tropical fish, vex, wandering trader, Bound Vex.
+- [ ] Only if a second player is at hand: they right-click your shell with an empty hand, with wheat, with a lead and with a snowball. The shell does not react (no feeding, no lead, no mounting), and the snowball is thrown as if they had clicked nothing.
+- [ ] Sleep in a bed while in a shell: what happens? (Nothing stops it; see the spec's findings.)
+- [ ] Leave the world and come back while in a shell: you are in the same shell.
+- [ ] `/kill @e[type=wolf,distance=..3]` while in a wolf shell kills you (the hit passes to you).
+- [ ] `/morphprobe ender_dragon` while standing on the ground, then fly up: does it lift off, or are you held or pulled back because its box starts inside the ground? It flies where you look, up and down too, and hangs still with no key held. Is 14 blocks a second a good speed? Where is the camera, in first person and in F5?
+- [ ] The dragon is drawn turning with you (its drawn turn trails by about a third of a second, as a real dragon's does), with its neck in the sitting pose and its wings still; near an End crystal it shows the healing beam. Good enough until piece 2?
+- [ ] Fly the dragon toward a hill and low over the ground: where are you pulled back? (Expected: wherever its whole box, 16 wide and 8 tall, would enter a block, so well before the wall.) It breaks no blocks and hurts nothing it touches.
+- [ ] In the dragon, `/damage @e[type=ender_dragon,distance=..10,limit=1] 4` does nothing to you, and lit TNT beside it hurts you (only players and explosions hurt a dragon). `/kill @e[type=ender_dragon,distance=..10]` lets you out alive, unlike `/kill` on a wolf shell.
+- [ ] With hitboxes shown (F3 + B), the dragon's eight boxes sit on the drawn dragon while you fly and turn.
+- [ ] Only if a dedicated server is at hand, with `allow-flight=false`: hover in a ghast or phantom shell for five seconds. Are you kicked for flying? In the dragon you should not be.
+
 ## Real profile
 
 - [ ] The tester installs the new jar. From the repo root, in a normal PowerShell window, on
@@ -362,6 +389,8 @@ Step 1a: the table, melee, tool and food.
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Deploy-ToMinecraft.ps1
   ```
+
+- [ ] Morph Part 1: with the new jar in the real profile, in a world with cheats on, `/morphprobe wolf` answers "Unknown or incomplete command". If the command works there, the check that keeps it out of a release is wrong: tell Claude before the jar is used anywhere else.
 
 ## Findings
 
