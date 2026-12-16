@@ -43,8 +43,12 @@ import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import org.slf4j.Logger;
 
 /** Building a shell from a mob's look, setting it up, and saving it with its rider (Morph spec §2.3, §6.2, §14). */
@@ -84,6 +88,16 @@ final class ShellSetupGameTests {
                 "peaceful_shell_spawn",
                 "spawn_builds_nothing_for_a_monster_on_peaceful",
                 ShellSetupGameTests::spawnBuildsNothingForAMonsterOnPeaceful);
+        addAlone(
+                "peaceful_shell_swap",
+                "spawn_keeps_the_current_shell_when_the_new_kind_cannot_be_built",
+                ShellSetupGameTests::spawnKeepsTheCurrentShellWhenTheNewKindCannotBeBuilt);
+        add(
+                "spawn_builds_nothing_when_the_level_refuses_the_mob",
+                ShellSetupGameTests::spawnBuildsNothingWhenTheLevelRefusesTheMob);
+        add(
+                "spawn_discards_the_shell_when_the_mount_is_refused",
+                ShellSetupGameTests::spawnDiscardsTheShellWhenTheMountIsRefused);
         add("clicking_a_shell_does_nothing", ShellSetupGameTests::clickingAShellDoesNothing);
         add("a_shell_does_not_convert", ShellSetupGameTests::aShellDoesNotConvert);
         add("spawn_makes_a_horse_shell_tame_to_its_rider", ShellSetupGameTests::spawnMakesAHorseShellTameToItsRider);
@@ -561,8 +575,8 @@ final class ShellSetupGameTests {
     }
 
     /**
-     * When a player who is hunted by a goal-based mob (a zombie) and by a brain mob (a hoglin) morphs, should leave both
-     * with no target: a canceled change of target keeps the old one, so without this they would walk up and hit a
+     * When a player who is hunted by a goal-based mob (a zombie) and by a brain mob (a hoglin) morphs, should leave
+     * both with no target: a canceled change of target keeps the old one, so without this they would walk up and hit a
      * rider that refuses every hit. A mob that hunts someone else keeps its target, and the shell is not made their
      * target.
      *
@@ -595,6 +609,103 @@ final class ShellSetupGameTests {
                 !hoglin.getBrain().hasMemoryValue(MemoryModuleType.ATTACK_TARGET), "its brain forgot the target too");
         helper.assertTrue(other.equals(bystander.getTarget()), "a mob that hunts someone else keeps its target");
         helper.assertTrue(shell.equals(rider.getVehicle()), "the rider is in the shell");
+        helper.succeed();
+    }
+
+    /**
+     * When a rider in a wolf shell is asked to swap to a kind that cannot be built (a zombie on Peaceful, whose entry
+     * was made before the difficulty changed), should keep the wolf shell and stay in it: a refusal that is known
+     * before anything is changed changes nothing. Spec §17: such a kind "is refused with a message".
+     *
+     * <p>Sets the server difficulty, which is global, so it runs alone in the {@code peaceful_shell_swap} batch; the
+     * difficulty is restored through {@code whenDone}.
+     *
+     * <p>Method under test: {@link Shells#spawn}
+     *
+     * <p>Morph spec §6.2, §17.
+     */
+    static void spawnKeepsTheCurrentShellWhenTheNewKindCannotBeBuilt(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer rider = player(helper);
+        Mob wolf = wolfShell(helper, rider);
+        MorphEntry zombie = MorphEntry.of(plain(helper, EntityTypes.ZOMBIE)); // built before Peaceful: create refuses
+        peaceful(helper);
+
+        // Act
+        Mob refused = Shells.spawn(helper.getLevel(), zombie, rider);
+
+        // Assert
+        helper.assertTrue(refused == null, "no shell is built for a monster on Peaceful");
+        helper.assertTrue(wolf.equals(rider.getVehicle()), "the rider is still in the wolf shell");
+        helper.assertFalse(wolf.isRemoved(), "the wolf shell is still there");
+        helper.succeed();
+    }
+
+    /**
+     * When the level refuses the new shell ({@code EntityJoinLevelEvent} canceled for a marked mob), should answer
+     * null, leave no shell in the level and leave the rider riding nothing.
+     *
+     * <p>Method under test: {@link Shells#spawn}
+     *
+     * <p>Morph spec §6.2.
+     */
+    static void spawnBuildsNothingWhenTheLevelRefusesTheMob(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer rider = player(helper);
+        MorphEntry entry = MorphEntry.of(plain(helper, EntityTypes.WOLF));
+        Consumer<EntityJoinLevelEvent> refuse = event -> {
+            if (Shells.isShell(event.getEntity())) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, EntityJoinLevelEvent.class, refuse);
+        GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(refuse));
+
+        // Act
+        Mob shell = Shells.spawn(helper.getLevel(), entry, rider);
+
+        // Assert
+        helper.assertTrue(shell == null, "no shell is answered");
+        helper.assertTrue(rider.getVehicle() == null, "the rider rides nothing");
+        helper.assertTrue(
+                helper.getLevel()
+                        .getEntitiesOfClass(Wolf.class, rider.getBoundingBox().inflate(8.0), Shells::isShell)
+                        .isEmpty(),
+                "no shell is in the level");
+        helper.succeed();
+    }
+
+    /**
+     * When something refuses the rider's mount ({@code EntityMountEvent} canceled for a shell), should answer null,
+     * discard the shell it had added and leave the rider riding nothing.
+     *
+     * <p>Method under test: {@link Shells#spawn}
+     *
+     * <p>Morph spec §6.2.
+     */
+    static void spawnDiscardsTheShellWhenTheMountIsRefused(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer rider = player(helper);
+        MorphEntry entry = MorphEntry.of(plain(helper, EntityTypes.WOLF));
+        Consumer<EntityMountEvent> refuse = event -> {
+            if (event.isMounting() && Shells.isShell(event.getEntityBeingMounted())) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, EntityMountEvent.class, refuse);
+        GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(refuse));
+
+        // Act
+        Mob shell = Shells.spawn(helper.getLevel(), entry, rider);
+
+        // Assert
+        helper.assertTrue(shell == null, "no shell is answered");
+        helper.assertTrue(rider.getVehicle() == null, "the rider rides nothing");
+        helper.assertTrue(
+                helper.getLevel()
+                        .getEntitiesOfClass(Wolf.class, rider.getBoundingBox().inflate(8.0), Shells::isShell)
+                        .isEmpty(),
+                "the shell was discarded");
         helper.succeed();
     }
 }

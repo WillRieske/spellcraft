@@ -408,9 +408,11 @@ public final class Shells {
     /**
      * Builds a shell from {@code entry} where {@code rider} stands and puts the rider in it: creates the mob, places
      * it, marks it (before it joins the level, so the marker reaches clients with the mob), sets it up, makes the rider
-     * its owner where the kind can be owned, adds it to the level and mounts the rider by force. A rider already in a
-     * shell is released first, even if the new shell then fails. Mobs that were hunting the rider stop. Null, with no
-     * new shell left in the level, if the kind cannot be created here or a step is refused. Morph spec §6.2.
+     * its owner where the kind can be owned, adds it to the level and mounts the rider by force. Mobs that were hunting
+     * the rider stop. If the kind cannot be created here, the answer is null and nothing else changes: a rider already
+     * in a shell keeps it. A rider already in a shell is released once the new mob exists, so it is out of the old
+     * shell even if the new one then fails: null, with no new shell left in the level, if the level or the mount
+     * refuses. Morph spec §6.2, §17.
      *
      * @param level the rider's level
      * @param entry the look to build
@@ -418,11 +420,11 @@ public final class Shells {
      * @return the shell with the rider in it, or null
      */
     public static @Nullable Mob spawn(ServerLevel level, MorphEntry entry, ServerPlayer rider) {
-        release(rider);
         Mob shell = entry.create(level);
         if (shell == null) {
             return null;
         }
+        release(rider);
         shell.snapTo(rider.getX(), rider.getY(), rider.getZ(), rider.getYRot(), 0.0F);
         mark(shell);
         apply(shell);
