@@ -39,6 +39,7 @@ import net.minecraft.world.phys.Vec3;
 final class MorphEntryGameTests {
     private MorphEntryGameTests() {}
 
+    /** Registers every test of this class; {@code SpellcraftGameTests} calls it once. */
     static void registerAll() {
         add("an_entry_keeps_the_look_and_drops_the_rest", MorphEntryGameTests::anEntryKeepsTheLookAndDropsTheRest);
         add(
@@ -65,6 +66,7 @@ final class MorphEntryGameTests {
                 MorphEntryGameTests::anEntryOfAKindThatIsNotAMobBuildsNothing);
     }
 
+    /** Registers {@code body} as the padded test {@code morph_entry_<name>}, in the shared batch. */
     private static void add(String name, Consumer<GameTestHelper> body) {
         FangGameTests.addPadded(SHARED, "morph_entry_" + name, body);
     }
@@ -140,7 +142,7 @@ final class MorphEntryGameTests {
     /**
      * When two mobs are built from one wolf's entry and added beside the wolf, all three should be in the level with
      * three different UUIDs: the entry never carries the collected mob's UUID. (The same with two real shells and two
-     * riders is Task 7b's {@code twoShellsOfOneKindHaveTheirOwnIds}.)
+     * riders is {@code ShellSetupGameTests.twoShellsOfOneKindHaveTheirOwnIds}.)
      *
      * <p>Method under test: {@link MorphEntry#create}
      *

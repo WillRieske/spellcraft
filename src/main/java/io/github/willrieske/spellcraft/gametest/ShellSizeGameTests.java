@@ -26,6 +26,7 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 final class ShellSizeGameTests {
     private ShellSizeGameTests() {}
 
+    /** Registers every test of this class; {@code SpellcraftGameTests} calls it once. */
     static void registerAll() {
         eyes("wolf_built_by_spawn", EntityTypes.WOLF, true);
         eyes("horse", EntityTypes.HORSE, false);
@@ -41,6 +42,7 @@ final class ShellSizeGameTests {
         add("the_slide_ends_at_exactly_full_size", ShellSizeGameTests::theSlideEndsAtExactlyFullSize);
     }
 
+    /** Registers {@code body} as the padded test {@code shell_size_<name>}, in the shared batch. */
     private static void add(String name, Consumer<GameTestHelper> body) {
         FangGameTests.addPadded(SHARED, "shell_size_" + name, body);
     }

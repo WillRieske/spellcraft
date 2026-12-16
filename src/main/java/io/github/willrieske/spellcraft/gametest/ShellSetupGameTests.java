@@ -56,17 +56,17 @@ final class ShellSetupGameTests {
     /**
      * The registered kinds with attributes that build no shell, by id: the ones that are not mobs, so
      * {@code MorphEntry.create} answers null. Predicted from the sources: the kinds with attributes that are not mobs;
-     * set to the measured set by the rule of Task 4 Step 6. Every change goes into docs/api-notes.md §29, "Kinds that
-     * build no shell".
+     * set to the measured set. Every change goes into docs/api-notes.md §29, "Kinds that build no shell".
      */
     private static final Set<String> NOT_BUILT = Set.of(
             "minecraft:armor_stand", "minecraft:mannequin", "spellcraft:mirror_image", "spellcraft:villager_ghost");
 
-    /** Logs the every-kind report, which Step 4 copies into docs/api-notes.md §29. */
+    /** Logs the every-kind report, which is copied into docs/api-notes.md §29, "Kinds that build no shell". */
     private static final Logger LOGGER = LogUtils.getLogger();
 
     private ShellSetupGameTests() {}
 
+    /** Registers every test of this class; {@code SpellcraftGameTests} calls it once. */
     static void registerAll() {
         add(
                 "spawn_builds_a_shell_its_rider_owns_and_steers",
@@ -107,10 +107,12 @@ final class ShellSetupGameTests {
                 ShellSetupGameTests::spawnDropsTheTargetOfAMobHuntingTheRider);
     }
 
+    /** Registers {@code body} as the padded test {@code shell_setup_<name>}, in the shared batch. */
     private static void add(String name, Consumer<GameTestHelper> body) {
         FangGameTests.addPadded(SHARED, "shell_setup_" + name, body);
     }
 
+    /** Registers {@code body} as the padded test {@code shell_setup_<name>}, alone in the batch {@code environment}. */
     private static void addAlone(String environment, String name, Consumer<GameTestHelper> body) {
         FangGameTests.addPadded(environment, "shell_setup_" + name, body);
     }
@@ -351,6 +353,7 @@ final class ShellSetupGameTests {
         helper.succeed();
     }
 
+    /** {@code player}'s saved data, as written to the player file. */
     private static CompoundTag savedPlayer(ServerPlayer player) {
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, player.registryAccess());
         player.saveWithoutId(output);
@@ -418,8 +421,8 @@ final class ShellSetupGameTests {
 
     /**
      * When a shell and a plain zombie would drop items and experience, the shell's should be canceled and the plain
-     * zombie's should stand. The events are posted through the hooks vanilla calls: a kill would, from Task 8 on, be
-     * passed to the rider.
+     * zombie's should stand. The events are posted through the hooks vanilla calls: a real kill would be passed to the
+     * rider (docs/api-notes.md §29, Damage).
      *
      * <p>Method under test: {@link Shells#onDrops} and {@link Shells#onExperience}
      *

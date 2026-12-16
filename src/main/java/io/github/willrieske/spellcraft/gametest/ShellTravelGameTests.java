@@ -35,6 +35,7 @@ import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
 final class ShellTravelGameTests {
     private ShellTravelGameTests() {}
 
+    /** Registers every test of this class; {@code SpellcraftGameTests} calls it once. */
     static void registerAll() {
         add("a_teleport_of_the_rider_releases_first", ShellTravelGameTests::aTeleportOfTheRiderReleasesFirst);
         add("the_tp_command_releases", ShellTravelGameTests::theTpCommandReleases);
@@ -57,6 +58,7 @@ final class ShellTravelGameTests {
                 ShellTravelGameTests::anEndermanShellsOwnTeleportKeepsTheRiderIn);
     }
 
+    /** Registers {@code body} as the padded test {@code shell_travel_<name>}, in the shared batch. */
     private static void add(String name, Consumer<GameTestHelper> body) {
         FangGameTests.addPadded(SHARED, "shell_travel_" + name, body);
     }
@@ -306,7 +308,8 @@ final class ShellTravelGameTests {
 
     /**
      * When the shell itself would travel (a riding player cannot use a portal; its vehicle does), should not travel:
-     * its rider is let out where it stands and the shell is gone, so the player can then go through as itself.
+     * its rider is let out (at the shell's dismount spot, near where it sat) and the shell is gone, so the player can
+     * then go through as itself.
      *
      * <p>What this shows: the handler, once {@code Entity.teleport} runs for a shell. What it does not show: that a
      * portal gets that far. It calls {@code shell.teleport} directly, which skips {@code canUsePortal} and
@@ -330,7 +333,8 @@ final class ShellTravelGameTests {
         // Assert
         helper.assertTrue(moved == null, "the shell did not travel");
         assertReleased(helper, rider, shell);
-        // the release puts the player at the shell's dismount spot, up to a block from where it sat (not at the target)
+        // the release puts the player at the shell's dismount spot, up to a block from where it sat (not at the
+        // target): LivingEntity.stopRiding -> dismountVehicle (LivingEntity.java:3400-3404, 2439)
         helper.assertTrue(rider.position().distanceTo(before) < 1.0, "the player stayed where it was");
         helper.succeed();
     }

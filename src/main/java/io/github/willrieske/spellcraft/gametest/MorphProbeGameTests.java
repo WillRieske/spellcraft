@@ -40,6 +40,7 @@ final class MorphProbeGameTests {
         add("a_source_that_is_not_a_player_builds_no_shell", MorphProbeGameTests::aSourceThatIsNotAPlayerBuildsNoShell);
     }
 
+    /** Registers {@code body} as the padded test {@code morph_probe_<name>}, in the shared batch. */
     private static void add(String name, Consumer<GameTestHelper> body) {
         FangGameTests.addPadded(SHARED, "morph_probe_" + name, body);
     }

@@ -51,9 +51,9 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.jspecify.annotations.Nullable;
 
 /**
- * What makes a mob a player's shell (Morph spec §11, §14): a real mob the player sits hidden inside and steers. Later
- * tasks of this part add the steering, the mount rules, the set-up, the hit that passes to the rider and the rider's
- * size.
+ * What makes a mob a player's shell (Morph spec §11, §14): a real mob the player sits hidden inside and steers. This
+ * class builds and releases a shell, and holds the rules of a shell's life: who steers it, what keeps its rider in,
+ * how a hit on it reaches the rider, and the rider's and a dragon shell's size and flight.
  *
  * <p>Morph spec §6.2.
  */
@@ -220,8 +220,12 @@ public final class Shells {
 
     /**
      * Takes {@code rider} out of its shell and discards the shell (it drops nothing: a discard is not a death). The
-     * player stays where it is. Does nothing for a player who is in no shell. Part 3's change back builds on this.
-     * Morph spec §7.2.
+     * player does not stay where it sat: {@code LivingEntity.stopRiding} calls {@code dismountVehicle}
+     * ({@code LivingEntity.java:3400-3404}), which moves it to the shell's dismount spot
+     * ({@code getDismountLocationForPassenger}, {@code LivingEntity.java:2434-2456}), up to about a block from the
+     * seat. That spot is worked out while the player is still 0.1 wide, before its size is refreshed, so it is not
+     * known to fit a full-size player: Part 3 must place the player itself (spec §7.4's nearest free spot). Does
+     * nothing for a player who is in no shell. Part 3's change back builds on this. Morph spec §7.2.
      *
      * @param rider the player to let out
      */

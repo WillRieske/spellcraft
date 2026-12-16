@@ -25,6 +25,7 @@ import net.minecraft.world.phys.Vec3;
 final class ShellMountGameTests {
     private ShellMountGameTests() {}
 
+    /** Registers every test of this class; {@code SpellcraftGameTests} calls it once. */
     static void registerAll() {
         add(
                 "sneaking_rider_stays_on_and_follows_its_shell",
@@ -47,6 +48,7 @@ final class ShellMountGameTests {
         add("a_removed_rider_leaves_its_shell", ShellMountGameTests::aRemovedRiderLeavesItsShell);
     }
 
+    /** Registers {@code body} as the padded test {@code shell_mount_<name>}, in the shared batch. */
     private static void add(String name, Consumer<GameTestHelper> body) {
         FangGameTests.addPadded(SHARED, "shell_mount_" + name, body);
     }

@@ -72,6 +72,7 @@ final class ShellDragonGameTests {
                 ShellDragonGameTests::killRemovesADragonShellAndFreesItsRider);
     }
 
+    /** Registers {@code body} as the padded test {@code shell_dragon_<name>}, in the shared batch. */
     private static void add(String name, Consumer<GameTestHelper> body) {
         FangGameTests.addPadded(SHARED, "shell_dragon_" + name, body);
     }

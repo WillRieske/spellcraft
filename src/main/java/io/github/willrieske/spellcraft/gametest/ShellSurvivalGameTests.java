@@ -41,7 +41,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.slf4j.Logger;
 
 /**
- * Step 1 checks that need no code of ours: what vanilla's no-AI flag freezes, how big a full library is, a click on a
+ * Checks that need no code of ours: what vanilla's no-AI flag freezes, how big a full library is, a click on a
  * dragon's part, and what a respawn does to an effect (Morph spec §16, step 1).
  */
 final class ShellSurvivalGameTests {
@@ -73,7 +73,7 @@ final class ShellSurvivalGameTests {
     /** The longest name an anvil gives a name tag. */
     private static final int NAME_LENGTH = 50;
 
-    /** Logs the measured sizes, which Step 3 copies into docs/api-notes.md §29. */
+    /** Logs the measured sizes, which is copied into docs/api-notes.md §29. */
     private static final Logger LOGGER = LogUtils.getLogger();
 
     private ShellSurvivalGameTests() {}
@@ -101,6 +101,7 @@ final class ShellSurvivalGameTests {
                 ShellSurvivalGameTests::aCloneHandlerGivesBackAnEffectItRememberedBeforeTheDeath);
     }
 
+    /** Registers {@code body} as the padded test {@code shell_survival_<name>}, in the shared batch. */
     private static void add(String name, Consumer<GameTestHelper> body) {
         FangGameTests.addPadded(SHARED, "shell_survival_" + name, body);
     }

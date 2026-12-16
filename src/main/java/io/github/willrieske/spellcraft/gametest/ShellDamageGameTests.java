@@ -31,6 +31,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 final class ShellDamageGameTests {
     private ShellDamageGameTests() {}
 
+    /** Registers every test of this class; {@code SpellcraftGameTests} calls it once. */
     static void registerAll() {
         add(
                 "a_hit_on_the_shell_hurts_the_rider_not_the_shell",
@@ -61,6 +62,7 @@ final class ShellDamageGameTests {
                 ShellDamageGameTests::aHitOnAnotherRiderInsideAPassedHitIsRefused);
     }
 
+    /** Registers {@code body} as the padded test {@code shell_damage_<name>}, in the shared batch. */
     private static void add(String name, Consumer<GameTestHelper> body) {
         FangGameTests.addPadded(SHARED, "shell_damage_" + name, body);
     }

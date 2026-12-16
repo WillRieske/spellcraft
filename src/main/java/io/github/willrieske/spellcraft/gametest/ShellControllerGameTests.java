@@ -19,6 +19,7 @@ import net.minecraft.world.item.Items;
 final class ShellControllerGameTests {
     private ShellControllerGameTests() {}
 
+    /** Registers every test of this class; {@code SpellcraftGameTests} calls it once. */
     static void registerAll() {
         kind("wolf", EntityTypes.WOLF);
         kind("slime", EntityTypes.SLIME);
