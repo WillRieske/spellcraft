@@ -52,6 +52,42 @@ import org.jspecify.annotations.Nullable;
  */
 @EventBusSubscriber(modid = Spellcraft.MODID)
 public final class Shells {
+    /**
+     * The player whose dismount {@link #release} is making right now, else null: the one dismount from a live shell
+     * that is allowed. Naming the player (not a bare flag) keeps every other player's shell protected during the call.
+     */
+    private static @Nullable ServerPlayer releasing;
+
+    /** How far ahead of a dragon's position its head sits ({@code EnderDragon.aiStep}). */
+    private static final float DRAGON_HEAD = 6.5F;
+
+    /** How far ahead of a dragon's position its neck sits. */
+    private static final float DRAGON_NECK = 5.5F;
+
+    /** How far ahead of a dragon's position its body part sits. */
+    private static final float DRAGON_BODY = 0.5F;
+
+    /** How far behind a dragon's position its tail starts; each tail part sits {@link #DRAGON_TAIL_STEP} further. */
+    private static final float DRAGON_TAIL_ROOT = 1.5F;
+
+    /** The distance from one tail part to the next. */
+    private static final float DRAGON_TAIL_STEP = 2.0F;
+
+    /** How far to each side of a dragon's position a wing sits. */
+    private static final float DRAGON_WING = 4.5F;
+
+    /** True only while a hit on a shell is being given to its rider: the one hit a rider takes. */
+    private static boolean passing;
+
+    /** A rider's width and height: small enough that nothing can click or hit it inside its shell. */
+    private static final float RIDER_SIZE = 0.1F;
+
+    /** A rider's eye height above its feet. */
+    private static final float RIDER_EYE = 0.05F;
+
+    /** The id of the transient scale modifier on a shell; fixed, so setting it again replaces it. */
+    private static final Identifier SCALE_ID = Spellcraft.id("morph_scale");
+
     private Shells() {}
 
     /**
@@ -150,12 +186,6 @@ public final class Shells {
     public static float riddenSpeed(LivingEntity shell) {
         return (float) shell.getAttributeValue(Attributes.MOVEMENT_SPEED);
     }
-
-    /**
-     * The player whose dismount {@link #release} is making right now, else null: the one dismount from a live shell
-     * that is allowed. Naming the player (not a bare flag) keeps every other player's shell protected during the call.
-     */
-    private static @Nullable ServerPlayer releasing;
 
     /**
      * Whether {@code player} is in a shell, so the sneak key must not ask to get off. Called by
@@ -358,24 +388,6 @@ public final class Shells {
         rider.refreshDimensions();
         return shell;
     }
-
-    /** How far ahead of a dragon's position its head sits ({@code EnderDragon.aiStep}). */
-    private static final float DRAGON_HEAD = 6.5F;
-
-    /** How far ahead of a dragon's position its neck sits. */
-    private static final float DRAGON_NECK = 5.5F;
-
-    /** How far ahead of a dragon's position its body part sits. */
-    private static final float DRAGON_BODY = 0.5F;
-
-    /** How far behind a dragon's position its tail starts; each tail part sits {@link #DRAGON_TAIL_STEP} further. */
-    private static final float DRAGON_TAIL_ROOT = 1.5F;
-
-    /** The distance from one tail part to the next. */
-    private static final float DRAGON_TAIL_STEP = 2.0F;
-
-    /** How far to each side of a dragon's position a wing sits. */
-    private static final float DRAGON_WING = 4.5F;
 
     /**
      * Flies a dragon shell by its rider and places its parts, after each of the dragon's ticks, on both sides. No
@@ -614,9 +626,6 @@ public final class Shells {
         }
     }
 
-    /** True only while a hit on a shell is being given to its rider: the one hit a rider takes. */
-    private static boolean passing;
-
     /**
      * Gives a hit on a shell to its rider. This event comes after the kind's own immunities and before blocking and
      * armor (docs/api-notes.md §29, Damage), so its amount is the amount before armor. The rider takes it through its
@@ -683,15 +692,6 @@ public final class Shells {
             event.setCanceled(true);
         }
     }
-
-    /** A rider's width and height: small enough that nothing can click or hit it inside its shell. */
-    private static final float RIDER_SIZE = 0.1F;
-
-    /** A rider's eye height above its feet. */
-    private static final float RIDER_EYE = 0.05F;
-
-    /** The id of the transient scale modifier on a shell; fixed, so setting it again replaces it. */
-    private static final Identifier SCALE_ID = Spellcraft.id("morph_scale");
 
     /**
      * Gives a rider its size: tiny, with its seat chosen so that its eyes are at the shell's eyes
