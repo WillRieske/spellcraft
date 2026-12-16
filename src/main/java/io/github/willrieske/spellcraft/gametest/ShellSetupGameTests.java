@@ -51,7 +51,12 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import org.slf4j.Logger;
 
-/** Building a shell from a mob's look, setting it up, and saving it with its rider (Morph spec §2.3, §6.2, §14). */
+/**
+ * Building a shell from a mob's look, setting it up, and saving it with its rider (Morph spec §2.3, §6.2, §14). The
+ * shells here come from {@code MorphTestSupport.shell} or {@code Shells.spawn} of a mob made with
+ * {@code MorphTestSupport.plain}, which have the no-AI and no-gravity flags that a production shell does not have, so
+ * nothing in these tests sees what a shell's own AI does.
+ */
 final class ShellSetupGameTests {
     /**
      * The registered kinds with attributes that build no shell, by id: the ones that are not mobs, so
@@ -421,8 +426,8 @@ final class ShellSetupGameTests {
 
     /**
      * When a shell and a plain zombie would drop items and experience, the shell's should be canceled and the plain
-     * zombie's should stand. The events are posted through the hooks vanilla calls: a real kill would be passed to the
-     * rider (docs/api-notes.md §29, Damage).
+     * zombie's should stand. The events are posted through the hooks vanilla calls, not by a real death (a real kill
+     * would be passed to the rider, docs/api-notes.md §29, Damage), so this pins the handlers and not the death path.
      *
      * <p>Method under test: {@link Shells#onDrops} and {@link Shells#onExperience}
      *
@@ -487,6 +492,8 @@ final class ShellSetupGameTests {
 
     /**
      * When vanilla asks whether a zombie shell may convert to a drowned, the answer should be no; a plain zombie may.
+     * The question is asked through the hook vanilla calls, not by a zombie that stays under water, so this pins the
+     * handler and not the conversion itself.
      *
      * <p>Method under test: {@link Shells#onConversion}
      *
