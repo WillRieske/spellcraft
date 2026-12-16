@@ -1782,7 +1782,12 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   `MemoryModuleType.ATTACK_TARGET` themselves, so a target event handler does not see them: `Creaking`
   (`monster/creaking/Creaking.java:498`), `Warden` (`monster/warden/Warden.java:515`), `HoglinAi`
   (`monster/hoglin/HoglinAi.java:212`) and `Zoglin` (`monster/Zoglin.java:220`). Their sensors normally pick up the shell
-  first (the rider is hidden and tiny), but that is unverified; Task 12 and Part 3 handle it.
+  first (the rider is hidden and tiny), but that is unverified; the playtest asks ("does one of them ever attack you?"), and Part 3 handles a yes.
+  A mob that already hunts the rider when it morphs is a different case: a canceled change of target keeps the old
+  target, so `Shells.spawn` clears the target (field and brain memory) of every mob within 100 blocks (the Ghast's
+  follow range, `Ghast.java:119`) that has the rider as target, and `Shells.onRiderHurt` does the same for a mob whose
+  hit it refuses. Pinned by `shell_setup_spawn_drops_the_target_of_a_mob_hunting_the_rider` and
+  `shell_damage_a_refused_hit_drops_the_attackers_target`.
 - **Baseline.** `./gradlew runGameTestServer`: `All 908 required tests passed` on 2026-12-15 (`./gradlew runGameTestServer` at HEAD a3f6bb0, after `main` was merged into this branch; same number as §28). Every Part 1 gate is this number plus the tests registered so far.
 - **Kinds that do not steer (Task 4).** A rider cannot move these shells by its keys; the shell turns but stands still,
   and the kinds can still be morphed into. Squid and glow
@@ -1813,13 +1818,14 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   on the side where `canSimulateMovement()` is true (`world/entity/Entity.java:3746`): the rider's client in play, which
   sends the move as for any vehicle (`client/player/LocalPlayer.java:266-284`). It turns the dragon before it records
   the history, so a new shell's first record (which fills the whole history, `DragonFlightHistory.java:21-25`) holds
-  its final yaw and the tail does not swing after a morph. **Drawing:** the renderer takes the
+  its final yaw, so by the source the tail should not swing after a morph (to be seen in the playtest). **Drawing
+  (read from the source, not yet seen; the playtest item checks it):** the renderer takes the
   drawn yaw and tilt from `flightHistory` (`client/renderer/entity/EnderDragonRenderer.java:50-53`), seven ticks back,
   so the handler records it each tick (`DragonFlightHistory.record`, public). A new dragon is in the HOVERING phase
   (`phases/EnderDragonPhaseManager.java:17`), which counts as sitting (`phases/DragonHoverPhase.java:23`): the head is
-  held one block low (`EnderDragon.java:364-367`), the neck is drawn in the sitting pose and knockback is skipped
-  (`:518-522`). With the no-AI flag the wings do not beat (`flapTime` is pinned to 0.5, `:212-213`). `checkCrystals`
-  still runs (`:199`), so a dragon shell near an End crystal shows the healing beam. **Touch:** with the no-AI flag the
+  held one block low (`EnderDragon.java:364-367`), the neck should be drawn in the sitting pose and knockback is skipped
+  (`:518-522`). With the no-AI flag the wings should not beat (`flapTime` is pinned to 0.5, `:212-213`). `checkCrystals`
+  still runs (`:199`), so a dragon shell near an End crystal should show the healing beam. **Touch:** with the no-AI flag the
   dragon knocks nothing back, hurts nothing with its head (`:292-307`) and breaks no blocks (`checkWalls`,
   `:339-342`). **Hits:** by the rule in the bullet above, the rider of a dragon shell is hurt only by a player's hit
   or an explosion (`always_hurts_ender_dragons` is the explosion tag, `data/tags/DamageTypeTagsProvider.java:129`),

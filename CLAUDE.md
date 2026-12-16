@@ -18,7 +18,7 @@ Run from the repo root. In the Bash tool use `./gradlew`; in PowerShell use `.\g
 | `./gradlew test` | Unit tests: JUnit 5 + jqwik + ArchUnit (seconds) |
 | `./gradlew build` | spotlessCheck + Error Prone/`-Xlint:all,-classfile -Werror` + tests + jar |
 | `./gradlew spotlessApply` | Format (palantir-java-format) |
-| `./gradlew runGameTestServer` | GameTests (server rules and common Mixins); non-zero exit on failure. The task fails after 8 minutes (`build.gradle` `timeout`): a timeout most likely means a hung test (a test whose structure chunks never tick never starts and never times out). A full run took 2-4 minutes on 2026-11-12 (824 tests); raise the limit if the suite outgrows it. |
+| `./gradlew runGameTestServer` | GameTests (server rules and common Mixins); non-zero exit on failure. The task fails after 8 minutes (`build.gradle` `timeout`): a timeout most likely means a hung test (a test whose structure chunks never tick never starts and never times out). A full run took 2-4 minutes on 2026-11-12 (824 tests); raise the limit if the suite outgrows it. On a loaded machine a run can pass and still hit the timeout, so read the log's "All N required tests passed" line before assuming a hung test. |
 | `./gradlew runGameTestServer "-PgameTests=spellcraft:bound_vex_gear_*"` | Only the GameTests whose ID matches the selector (wildcards allowed), for the inner loop while writing a test. A selector that matches nothing fails. Never a substitute for the full run: a name cannot tell which tests a change affects, and the gates run every test. |
 | `./gradlew runData` | Headless client-dist boot (loads client classes and config specs); the only automated check of client code, and it proves the `ArmPose` enum wiring (`EvokingArmPoseCheck`); it never fires `RegisterRenderers`, so no renderer, layer, model or particle provider is constructed and no texture is resolved: a green `runData` is no proof of the renderers |
 | `./gradlew runClient` | Dev client, for the tester's playtest only. `/morphprobe <kind> [slide]` and `/morphprobe off` put the player inside a shell (Morph Part 1; registered only when `FMLEnvironment.isProduction()` is false; Part 3 deletes it) |
@@ -56,8 +56,9 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   effect-particle list) and never decides anything. The two custom packets are both
   client→server and the server validates each in full: Evoking's `EvokingRequest` ("this key was
   pressed"; two request kinds: cast, team move) and the Inventing Table's `InventingText` (the two
-  typed fields of the open screen). Nothing is sent clientbound. Add no other packets without a spec
-  that says why vanilla's sync cannot carry the state.
+  typed fields of the open screen). Nothing is sent clientbound by a packet class of ours. Add no other
+  packets, and no NeoForge-synced attachments, without a spec that names them and says why vanilla's sync cannot carry
+  the state (Morph's shell marker is the one such attachment, Morph spec §15).
 - **Client-only code lives under `io.github.willrieske.spellcraft.client`.** ArchUnit rule 1
   enforces this; a violation crashes dedicated servers.
 - **Pure core** (`client.upsidedown`, `spell.rules`, `inventing.rules`): no
@@ -69,8 +70,7 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   `PlayerGhostrailMixin` (Ghostrail's `noPhysics`) is the one Mixin Part 7 adds; the Part 6 packet rule is unchanged: Part 7 adds no packet.
   Morph Part 1 adds three common Mixins: `ShellControllerMixin` (the rider steers its shell), `ShellSteeringMixin` (the
   rider's input inside `travelRidden`) and `RiderSneakMixin` (sneak does not take a rider out). Morph Part 1 adds no packet
-  of its own: the shell marker uses NeoForge's attachment sync, so the rule above (two client-to-server packets, nothing
-  of ours sent clientbound) is unchanged.
+  class: the marker is a NeoForge-synced attachment (a clientbound send we do not write), allowed by Morph spec §15.
 - **Error Prone runs with `-Werror`.** Suppress a check only with `@SuppressWarnings("<Check>")`
   plus a comment saying why (e.g. Mixin handlers → `UnusedMethod`). The `classfile` lint is off because JOML's
   class files are an old version, an annotation cannot suppress it, and `InventionItemModel.bake` must name `Matrix4fc`.

@@ -373,7 +373,7 @@ Dev client (`./gradlew runClient`), a world with cheats on. `/morphprobe <kind>`
 - [ ] Leave the world and come back while in a shell: you are in the same shell.
 - [ ] `/kill @e[type=wolf,distance=..3]` while in a wolf shell kills you (the hit passes to you).
 - [ ] `/morphprobe ender_dragon` while standing on the ground, then fly up: does it lift off, or are you held or pulled back because its box starts inside the ground? It flies where you look, up and down too, and hangs still with no key held. Is 14 blocks a second a good speed? Where is the camera, in first person and in F5?
-- [ ] The dragon is drawn turning with you (its drawn turn trails by about a third of a second, as a real dragon's does), with its neck in the sitting pose and its wings still; near an End crystal it shows the healing beam. Good enough until piece 2?
+- [ ] The dragon is drawn turning with you (its drawn turn trails by about a third of a second, as a real dragon's does), with (by the source) its neck in the sitting pose and its wings still; near an End crystal it should show the healing beam. Good enough until piece 2?
 - [ ] Fly the dragon toward a hill and low over the ground: where are you pulled back? (Expected: wherever its whole box, 16 wide and 8 tall, would enter a block, so well before the wall.) It breaks no blocks and hurts nothing it touches.
 - [ ] In the dragon, `/damage @e[type=ender_dragon,distance=..10,limit=1] 4` does nothing to you, and lit TNT beside it hurts you (only players and explosions hurt a dragon). `/kill @e[type=ender_dragon,distance=..10]` lets you out alive, unlike `/kill` on a wolf shell.
 - [ ] With hitboxes shown (F3 + B), the dragon's eight boxes sit on the drawn dragon while you fly and turn.

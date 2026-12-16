@@ -825,8 +825,9 @@ where a row here disagrees with it, the row is what was built. The facts and the
 - The measured library size (api-notes §29, "Library size (Task 11)"): the heaviest look of the kinds tried is a zombie
   villager's, 188 bytes, and 80 of them are 14,966 bytes. A command-made name can be long, so the real payload can be
   larger.
-- The dragon shell is drawn in the sitting pose with still wings, and near an End crystal it shows the healing beam
-  (Task 10).
+- By the source (`EnderDragon.java:199, 212, 364`) the dragon shell should be drawn in the sitting pose with still
+  wings, and near an End crystal it should show the healing beam (Task 10). Only the tester can see it: the dragon
+  playtest item checks it.
 - `/morphprobe` is meant to be kept out of a release by FML's guess whether the game is a production run; that is not
   yet proven, and the real-profile playtest item checks it.
 - The config-sync playtest item moves to Part 5, the first part with a screen that reads a config value.
@@ -857,6 +858,10 @@ where a row here disagrees with it, the row is what was built. The facts and the
 - Which direct damage a rider takes (row 21): starvation, drowning, poison and wither are refused by the §14 rule as
   written.
 - In which build step the rider is hidden (row 22).
+- Items a live shell still makes: only a death's drops and experience are canceled (§7.2, §14). A chicken shell lays an
+  egg every 5 to 10 minutes (`Chicken.aiStep`, `Chicken.java:135-141`, which runs for a ridden mob), and a dispenser
+  with shears shears a sheep, mooshroom or snow golem shell with no click event. §6.11 says what a kind does by nature
+  still happens, so Part 1 leaves both; to refuse them, cancel the item's join for a shell's drop or reset the egg timer.
 - The two look keys (copper golem `weather_state`, goat `IsScreamingGoat`): add them to §13's list or leave them out.
 - Anything the playtest of `docs/playtest-checklist.md` ("Morph (Part 1: shells, with `/morphprobe`)") turns up. If the
   playtest shows the dragon pulled back somewhere else than row 20 says, correct row 20 here and the checklist item
