@@ -2,6 +2,7 @@ package io.github.willrieske.spellcraft.morph;
 
 import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.spell.rules.MorphRules;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,6 +25,9 @@ import net.minecraft.world.entity.boss.enderdragon.DragonFlightHistory;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.Consumable;
+import net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
@@ -38,6 +42,7 @@ import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingConversionEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.MobDespawnEvent;
@@ -301,7 +306,8 @@ public final class Shells {
     }
 
     /**
-     * Gives a dragon shell the flags that keep its own phases from running and its rider from being kicked for floating.
+     * Gives a dragon shell the flags that keep its own phases from running and its rider from being kicked for
+     * floating.
      *
      * @param dragon the dragon shell
      */
@@ -340,7 +346,13 @@ public final class Shells {
      *
      * <p>The event comes before the later failure points, so a try that is refused afterwards (an out-of-bounds
      * {@code /tp}, a pearl whose travel another mod cancels) leaves a player changed back who did not move. That is
-     * within the spec ("change the player back first"); do not move the release later. Morph spec §6.16.
+     * within the spec ("change the player back first"); do not move the release later.
+     *
+     * <p>Chorus fruit is the exception to "first": vanilla tests the landing spot against the player's box before it
+     * posts this event, so {@link #onItemUseTick} releases the rider a step earlier. Here it only catches what that
+     * misses: a teleporting consumable with no eating time, and any other item that teleports. For those the spot has
+     * been tested with the rider's 0.1 box, and the player can end inside blocks at full size (docs/api-notes.md §29,
+     * Chorus fruit). Morph spec §6.16.
      *
      * @param event the teleport about to happen (every kind of {@code EntityTeleportEvent})
      */
@@ -349,6 +361,35 @@ public final class Shells {
         if (event.getEntity() instanceof ServerPlayer player) {
             release(player);
         }
+    }
+
+    /**
+     * Lets a rider out on the last tick of eating a food that teleports it at random (chorus fruit), before the effect
+     * runs. Vanilla tests the landing spot against the player's current box, and only then posts the teleport event
+     * {@link #onTeleport} listens to ({@code LivingEntity.checkPositionAndTeleport},
+     * {@code LivingEntity.java:3838-3862}): a rider still 0.1 wide would be moved to a spot that only a box that small
+     * fits, then grow there. The consume effects run inside {@code finishUsingItem}, before
+     * {@code LivingEntityUseItemEvent.Finish} is posted, so this tick event is the last one ahead of the spot test. It
+     * fires only on the tick that finishes the item (a duration of 1 or less), so a half-eaten fruit does not end the
+     * morph. A consumable with no eating time never posts it (docs/api-notes.md §29, Chorus fruit);
+     * {@link #onTeleport} stays as the fallback for that and for every other item that teleports. Morph spec §6.16.
+     *
+     * @param event a tick of a living entity's use of an item
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onItemUseTick(LivingEntityUseItemEvent.Tick event) {
+        if (event.getEntity() instanceof ServerPlayer player
+                && event.getDuration() <= 1
+                && teleportsRandomly(event.getItem())) {
+            release(player);
+        }
+    }
+
+    /** Whether eating {@code stack} runs a random teleport ({@code TeleportRandomlyConsumeEffect}). */
+    private static boolean teleportsRandomly(ItemStack stack) {
+        Consumable consumable = stack.get(DataComponents.CONSUMABLE);
+        return consumable != null
+                && consumable.onConsumeEffects().stream().anyMatch(TeleportRandomlyConsumeEffect.class::isInstance);
     }
 
     /**

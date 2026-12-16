@@ -1624,6 +1624,21 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   findings for Will, not rules. A GameTest cannot drive a portal or the End; `shell_travel_*` posts the events by hand
   and runs the real `/tp` command and chorus fruit effect. `/tp` needs `%f`-formatted coordinates in the command text:
   a `double`'s `toString` gives `-6.9E6`, which the command parser rejects.
+- **Chorus fruit.** The consume effects run inside `ItemStack.finishUsingItem`, which `LivingEntity.completeUsingItem`
+  (`LivingEntity.java:3694-3711`) evaluates as an argument of `EventHooks.onItemUseFinish`: `LivingEntityUseItemEvent.Finish`
+  comes after the teleport, too late. `LivingEntity.checkPositionAndTeleport` (`LivingEntity.java:3838-3862`) tests the
+  landing spot (`level.noCollision(makeBoundingBox(...))`) against the player's current box, and posts
+  `EntityTeleportEvent.ItemConsumption` only afterwards, so a release at that event leaves a rider whose spot was tested
+  at 0.1 wide to grow to 0.6 by 1.8 there (inside blocks, in survival suffocation). The last event ahead of the test is
+  `LivingEntityUseItemEvent.Tick`, posted from `LivingEntity.updateUsingItem` (`:3594-3601`) with the remaining ticks
+  (1 on the tick that finishes the item); `Shells.onItemUseTick` releases the rider then, only for a stack whose
+  `Consumable` carries a `TeleportRandomlyConsumeEffect`, so a half-eaten fruit keeps the morph. Not covered: a
+  consumable with no eating time (`consumeSeconds` 0) is consumed at once by `Consumable.startConsuming`
+  (`Consumable.java:62-75`) and posts no use event, and every other item that teleports a player
+  (`EntityTeleportEvent.ItemConsumption` from a modded item); for those `Shells.onTeleport` releases after the spot was
+  tested, as before. Pinned by `shell_travel_a_rider_is_full_size_when_chorus_fruit_tests_the_spot` (a one-block
+  destination cannot be chosen: the destination is random, so the test reads the rider's size and vehicle when the
+  `ItemConsumption` event is posted) and `shell_travel_a_half_eaten_chorus_fruit_keeps_the_rider_in`.
 - **Login and logout as a rider.** `ServerPlayer.saveParentVehicle` (`ServerPlayer.java:454`) writes `RootVehicle`
   (`Attach` and `Entity`) when the root vehicle has exactly one player passenger; such a vehicle is not saved with its
   chunk (`Entity.shouldBeSaved`, `Entity.java:4125`). On login `PrepareSpawnTask` (`server/network/config/PrepareSpawnTask.java:181-189`)

@@ -7,9 +7,11 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.wolf.Wolf;
@@ -17,6 +19,7 @@ import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.portal.TeleportTransition;
@@ -38,6 +41,10 @@ final class ShellTravelGameTests {
                 "the_teleport_command_event_handler_releases",
                 ShellTravelGameTests::theTeleportCommandEventHandlerReleases);
         add("the_chorus_fruit_effect_releases", ShellTravelGameTests::theChorusFruitEffectReleases);
+        add(
+                "a_rider_is_full_size_when_chorus_fruit_tests_the_spot",
+                ShellTravelGameTests::aRiderIsFullSizeWhenChorusFruitTestsTheSpot);
+        add("a_half_eaten_chorus_fruit_keeps_the_rider_in", ShellTravelGameTests::aHalfEatenChorusFruitKeepsTheRiderIn);
         add("the_chorus_fruit_event_handler_releases", ShellTravelGameTests::theChorusFruitEventHandlerReleases);
         add("the_ender_pearl_event_handler_releases", ShellTravelGameTests::theEnderPearlEventHandlerReleases);
         add(
@@ -159,6 +166,98 @@ final class ShellTravelGameTests {
         helper.assertTrue(teleported, "setup: the effect found a spot");
         helper.assertTrue(rider.getVehicle() == null, "the rider is out of the shell");
         helper.assertTrue(shell.isRemoved(), "the shell is gone");
+        helper.succeed();
+    }
+
+    /**
+     * A chorus fruit that teleports a spot half a block away, takes two ticks to eat and is eaten in full by the
+     * rider: the real way a player eats it, with the real effect.
+     */
+    private static ItemStack quickChorusFruit() {
+        ItemStack fruit = new ItemStack(Items.CHORUS_FRUIT);
+        fruit.set(
+                DataComponents.CONSUMABLE,
+                Consumable.builder()
+                        .consumeSeconds(0.1F)
+                        .onConsume(new TeleportRandomlyConsumeEffect(0.5F, false))
+                        .build());
+        return fruit;
+    }
+
+    /**
+     * When a rider eats chorus fruit, should be out of the shell and at its full size before vanilla tests the spot it
+     * lands on: that test ({@code LivingEntity.checkPositionAndTeleport}) uses the player's current box, so a rider
+     * still 0.1 wide would be moved to a spot only a 0.1 box fits and then grow there. The test reads the rider when
+     * the event that comes right after the spot test is posted, ahead of {@link Shells#onTeleport}, which is too late.
+     * The destination is random, so the test checks the order, not a particular spot: the rider must already be out and
+     * full size when the event comes.
+     *
+     *      * <p>Method under test: {@link Shells#onItemUseTick}
+     *
+     * <p>Morph spec §6.16.
+     */
+    static void aRiderIsFullSizeWhenChorusFruitTestsTheSpot(GameTestHelper helper) {
+        // Arrange: the same ground as theChorusFruitEffectReleases, so the first try finds a spot
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        BlockPos ground = BlockPos.containing(MorphTestSupport.HANG).below(2);
+        helper.setBlock(ground, Blocks.STONE);
+        GameTestSupport.whenDone(helper, () -> helper.setBlock(ground, Blocks.AIR));
+        float[] widthAtTheEvent = {-1.0F};
+        boolean[] stillRidingAtTheEvent = {true};
+        Consumer<EntityTeleportEvent.ItemConsumption> probe = event -> {
+            if (rider.equals(event.getEntity())) {
+                widthAtTheEvent[0] = rider.getBbWidth();
+                stillRidingAtTheEvent[0] = rider.getVehicle() != null;
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, EntityTeleportEvent.ItemConsumption.class, probe);
+        GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(probe));
+        rider.setItemInHand(InteractionHand.MAIN_HAND, quickChorusFruit());
+
+        // Act: a mock player is never ticked by the server, so tick it by hand until it has eaten the fruit
+        rider.startUsingItem(InteractionHand.MAIN_HAND);
+        for (int tick = 0; tick < 6 && rider.isUsingItem(); tick++) {
+            rider.doTick();
+        }
+
+        // Assert
+        helper.assertFalse(rider.isUsingItem(), "setup: the rider ate the fruit");
+        helper.assertTrue(widthAtTheEvent[0] >= 0.0F, "setup: the teleport event was posted");
+        helper.assertFalse(stillRidingAtTheEvent[0], "the rider was out of the shell when the event came");
+        helper.assertValueEqual(
+                widthAtTheEvent[0],
+                rider.getDimensions(rider.getPose()).width(),
+                "the rider's width when the event came");
+        helper.assertTrue(rider.getVehicle() == null, "the rider is out of the shell");
+        helper.assertTrue(shell.isRemoved(), "the shell is gone");
+        helper.succeed();
+    }
+
+    /**
+     * When a rider has eaten only part of a chorus fruit, should still be in the shell: the release comes on the tick
+     * that finishes the fruit, not when the rider starts to eat or while it chews.
+     *
+     * <p>Method under test: {@link Shells#onItemUseTick}
+     *
+     * <p>Morph spec §6.16.
+     */
+    static void aHalfEatenChorusFruitKeepsTheRiderIn(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        ItemStack fruit = new ItemStack(Items.CHORUS_FRUIT); // vanilla's: 32 ticks to eat, we stop after one
+        rider.setItemInHand(InteractionHand.MAIN_HAND, fruit);
+
+        // Act
+        rider.startUsingItem(InteractionHand.MAIN_HAND);
+        rider.doTick();
+        rider.doTick();
+
+        // Assert
+        helper.assertTrue(rider.isUsingItem(), "setup: the rider is still eating");
+        helper.assertTrue(shell.equals(rider.getVehicle()), "the rider is still in the shell");
+        rider.stopUsingItem();
         helper.succeed();
     }
 
