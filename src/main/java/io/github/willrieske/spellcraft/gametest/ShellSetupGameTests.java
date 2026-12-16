@@ -30,10 +30,12 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.entity.animal.wolf.Wolf;
+import net.minecraft.world.entity.monster.hoglin.Hoglin;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -86,6 +88,9 @@ final class ShellSetupGameTests {
         add("a_shell_does_not_convert", ShellSetupGameTests::aShellDoesNotConvert);
         add("spawn_makes_a_horse_shell_tame_to_its_rider", ShellSetupGameTests::spawnMakesAHorseShellTameToItsRider);
         add("every_kind_builds_a_shell", ShellSetupGameTests::everyKindBuildsAShell);
+        add(
+                "spawn_drops_the_target_of_a_mob_hunting_the_rider",
+                ShellSetupGameTests::spawnDropsTheTargetOfAMobHuntingTheRider);
     }
 
     private static void add(String name, Consumer<GameTestHelper> body) {
@@ -552,6 +557,44 @@ final class ShellSetupGameTests {
                 kinds.size(),
                 notBuilt);
         helper.assertValueEqual(notBuilt, NOT_BUILT, "the kinds that build no shell");
+        helper.succeed();
+    }
+
+    /**
+     * When a player who is hunted by a goal-based mob (a zombie) and by a brain mob (a hoglin) morphs, should leave both
+     * with no target: a canceled change of target keeps the old one, so without this they would walk up and hit a
+     * rider that refuses every hit. A mob that hunts someone else keeps its target, and the shell is not made their
+     * target.
+     *
+     * <p>Method under test: {@link Shells#spawn}
+     *
+     * <p>Morph spec §6.11, §6.15.
+     */
+    static void spawnDropsTheTargetOfAMobHuntingTheRider(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer rider = player(helper);
+        ServerPlayer other = player(helper);
+        GameTestSupport.whenDone(helper, other::discard);
+        Zombie zombie = plain(helper, EntityTypes.ZOMBIE);
+        zombie.setTarget(rider);
+        Hoglin hoglin = plain(helper, EntityTypes.HOGLIN);
+        hoglin.getBrain().setMemory(MemoryModuleType.ATTACK_TARGET, rider);
+        Zombie bystander = plain(helper, EntityTypes.ZOMBIE);
+        bystander.setTarget(other);
+        helper.assertTrue(rider.equals(zombie.getTarget()), "setup: the zombie hunts the rider");
+        helper.assertTrue(rider.equals(hoglin.getTarget()), "setup: the hoglin hunts the rider");
+        helper.assertTrue(other.equals(bystander.getTarget()), "setup: the other zombie hunts the other player");
+
+        // Act
+        Mob shell = wolfShell(helper, rider);
+
+        // Assert
+        helper.assertTrue(zombie.getTarget() == null, "the zombie no longer hunts the rider, nor the shell");
+        helper.assertTrue(hoglin.getTarget() == null, "the hoglin no longer hunts the rider, nor the shell");
+        helper.assertTrue(
+                !hoglin.getBrain().hasMemoryValue(MemoryModuleType.ATTACK_TARGET), "its brain forgot the target too");
+        helper.assertTrue(other.equals(bystander.getTarget()), "a mob that hunts someone else keeps its target");
+        helper.assertTrue(shell.equals(rider.getVehicle()), "the rider is in the shell");
         helper.succeed();
     }
 }

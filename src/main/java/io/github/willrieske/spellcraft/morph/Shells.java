@@ -18,11 +18,13 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.boss.enderdragon.DragonFlightHistory;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -78,6 +80,12 @@ public final class Shells {
 
     /** True only while a hit on a shell is being given to its rider: the one hit a rider takes. */
     private static boolean passing;
+
+    /**
+     * How far from a player a mob can already be hunting it: the largest follow range of any vanilla mob, the Ghast's
+     * 100 blocks ({@code Ghast.java:119}). The search box of {@link #dropTargetsOn} reaches this far each way.
+     */
+    private static final double TARGET_SEARCH_RANGE = 100.0;
 
     /** A rider's width and height: small enough that nothing can click or hit it inside its shell. */
     private static final float RIDER_SIZE = 0.1F;
@@ -360,8 +368,8 @@ public final class Shells {
      * Builds a shell from {@code entry} where {@code rider} stands and puts the rider in it: creates the mob, places
      * it, marks it (before it joins the level, so the marker reaches clients with the mob), sets it up, makes the rider
      * its owner where the kind can be owned, adds it to the level and mounts the rider by force. A rider already in a
-     * shell is released first, even if the new shell then fails. Null, with no new shell left in the level, if the kind
-     * cannot be created here or a step is refused. Morph spec §6.2.
+     * shell is released first, even if the new shell then fails. Mobs that were hunting the rider stop. Null, with no
+     * new shell left in the level, if the kind cannot be created here or a step is refused. Morph spec §6.2.
      *
      * @param level the rider's level
      * @param entry the look to build
@@ -386,7 +394,41 @@ public final class Shells {
             return null;
         }
         rider.refreshDimensions();
+        dropTargetsOn(rider);
         return shell;
+    }
+
+    /**
+     * Makes every mob that is hunting {@code rider} stop, so none keeps walking up to hit a player that refuses every
+     * hit. A canceled change of target keeps the old target ({@link #onTarget}), so a mob that was already hunting
+     * would keep it. The mobs are not pointed at the shell: vanilla's targeting then decides whether they hunt the
+     * shell's kind (Morph spec §6.11). Morph spec §6.15.
+     *
+     * @param rider the player who is now in a shell
+     */
+    private static void dropTargetsOn(ServerPlayer rider) {
+        AABB reach = rider.getBoundingBox().inflate(TARGET_SEARCH_RANGE);
+        for (Mob mob : rider.level().getEntitiesOfClass(Mob.class, reach, mob -> hunts(mob, rider))) {
+            dropTarget(mob);
+        }
+    }
+
+    /** Whether {@code mob} has {@code player} as its target, in its own field or in its brain's attack target. */
+    private static boolean hunts(Mob mob, Player player) {
+        // Not getTarget(): a brain mob's override fetches a memory its brain may not have registered; so does
+        // getMemory.
+        return player.equals(mob.getTargetUnchecked())
+                || (mob.getBrain().hasMemoryValue(MemoryModuleType.ATTACK_TARGET)
+                        && mob.getBrain()
+                                .getMemory(MemoryModuleType.ATTACK_TARGET)
+                                .filter(player::equals)
+                                .isPresent());
+    }
+
+    /** Clears {@code mob}'s target, in its own field and in its brain's attack target. */
+    private static void dropTarget(Mob mob) {
+        mob.setTarget(null);
+        mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
     }
 
     /**
@@ -675,14 +717,18 @@ public final class Shells {
                 && shellOf(player) != null
                 && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             event.setCanceled(true);
+            if (event.getSource().getEntity() instanceof Mob attacker && hunts(attacker, player)) {
+                dropTarget(attacker);
+            }
         }
     }
 
     /**
      * A rider is never a goal-based mob's target, nor the target of a brain mob that goes through
      * {@code StartAttacking}; the shell around it is targeted as the mob it is. Canceling keeps the mob's old target
-     * (docs/api-notes.md §26). Not covered: {@code Creaking}, {@code Warden}, {@code HoglinAi} and {@code Zoglin} write
-     * the {@code ATTACK_TARGET} brain memory themselves and bypass this event. Morph spec §6.11, §6.15.
+     * (docs/api-notes.md §26), so {@link #spawn} and {@link #onRiderHurt} drop a target the rider already had. Not
+     * covered: {@code Creaking}, {@code Warden}, {@code HoglinAi} and {@code Zoglin} write the {@code ATTACK_TARGET}
+     * brain memory themselves and bypass this event. Morph spec §6.11, §6.15.
      *
      * @param event a mob about to change its target
      */

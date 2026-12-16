@@ -15,6 +15,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.monster.zombie.Husk;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -41,6 +42,7 @@ final class ShellDamageGameTests {
         add("a_totem_in_the_off_hand_saves_the_rider", helper -> aTotemSavesTheRider(helper, InteractionHand.OFF_HAND));
         add("a_mob_targets_the_shell_never_the_rider", ShellDamageGameTests::aMobTargetsTheShellNeverTheRider);
         add("a_second_hit_in_the_window_still_counts", ShellDamageGameTests::aSecondHitInTheWindowStillCounts);
+        add("a_refused_hit_drops_the_attackers_target", ShellDamageGameTests::aRefusedHitDropsTheAttackersTarget);
     }
 
     private static void add(String name, Consumer<GameTestHelper> body) {
@@ -315,6 +317,37 @@ final class ShellDamageGameTests {
         helper.assertTrue(second, "the second hit counts although the rider took it inside its window");
         helper.assertValueEqual(rider.getHealth(), 15.0F, "the rider's health: 20 - 2 - (5 - 2)");
         helper.assertTrue(shell.hurtTime > 0, "the shell flinches after the second hit");
+        helper.succeed();
+    }
+
+    /**
+     * When a zombie that already hunts a player is still hunting it after the player is in a shell (a target set
+     * before the morph, which a canceled change of target never drops), and its hit on the rider is refused, should
+     * drop its target at once: the rider cannot be a target, and the shell is left to vanilla's choice. A zombie that
+     * hunts another player is left alone.
+     *
+     * <p>Method under test: {@link Shells#onRiderHurt}
+     *
+     * <p>Morph spec §6.11, §6.15.
+     */
+    static void aRefusedHitDropsTheAttackersTarget(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.player(helper);
+        GameTestSupport.whenDone(helper, rider::discard);
+        Zombie zombie = MorphTestSupport.plain(helper, EntityTypes.ZOMBIE);
+        zombie.setTarget(rider);
+        MorphTestSupport.mount(helper, rider, shell);
+        helper.assertTrue(rider.equals(zombie.getTarget()), "setup: the zombie still hunts the rider");
+        DamageSource bite = helper.getLevel().damageSources().mobAttack(zombie);
+
+        // Act
+        boolean hurt = rider.hurtServer(helper.getLevel(), bite, 3.0F);
+
+        // Assert
+        helper.assertFalse(hurt, "the hit on the rider is refused");
+        helper.assertValueEqual(rider.getHealth(), 20.0F, "the rider's health");
+        helper.assertTrue(zombie.getTarget() == null, "the zombie dropped its target");
         helper.succeed();
     }
 }
