@@ -162,3 +162,4 @@ ca7ec57 Task 4: All 940 required tests passed x2 (923 + 17); sweep: 91 mob kinds
 c2fc1fe Task 8: All 995 required tests passed x2 (984 + 11); RED with the handlers off: 10 of 11 failed
 b43c001 Task 9: All 1005 required tests passed x2 (995 + 10)
 78e597b Task 10: All 1021 required tests passed x2 (1005 + 16)
+125156c Task 11: All 1031 required tests passed x2 (1021 + 10); library: 80 zombie-villager looks = 14,966 bytes
