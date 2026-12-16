@@ -20,8 +20,8 @@ final class MorphTestSupport {
     private MorphTestSupport() {}
 
     /**
-     * A marked shell of {@code type} at {@link #HANG}: no AI (so nothing it would do on its own can reach another
-     * test), no gravity (so it hangs), discarded when the test ends.
+     * A marked shell of {@code type} at {@link #HANG}: a {@link #plain} mob with no motion, then marked. No AI (so
+     * nothing it would do on its own can reach another test), no gravity (so it hangs), discarded when the test ends.
      *
      * <p>It marks the mob after it joined the level, which a GameTest cannot tell apart (no client); production code
      * marks first.
@@ -32,12 +32,9 @@ final class MorphTestSupport {
      * @return the shell, in the level, with no rider yet
      */
     static <T extends Mob> T shell(GameTestHelper helper, EntityType<T> type) {
-        T mob = helper.spawn(type, HANG);
-        mob.setNoAi(true);
-        mob.setNoGravity(true);
+        T mob = plain(helper, type);
         mob.setDeltaMovement(Vec3.ZERO);
         Shells.mark(mob);
-        GameTestSupport.whenDone(helper, mob::discard);
         return mob;
     }
 

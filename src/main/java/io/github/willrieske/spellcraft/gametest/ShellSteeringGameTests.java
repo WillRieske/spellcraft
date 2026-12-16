@@ -12,6 +12,7 @@ import java.util.TreeSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -297,41 +298,23 @@ final class ShellSteeringGameTests {
      */
     static void aSaddledHorseThatIsNoShellRidesAsInVanilla(GameTestHelper helper) {
         // Arrange
-        Horse horse = helper.spawn(EntityTypes.HORSE, MorphTestSupport.HANG);
-        horse.setNoAi(true);
-        horse.setNoGravity(true);
+        Horse horse = MorphTestSupport.plain(helper, EntityTypes.HORSE);
         horse.setTamed(true);
         horse.setItemSlot(EquipmentSlot.SADDLE, new ItemStack(Items.SADDLE));
-        GameTestSupport.whenDone(helper, horse::discard);
         ServerPlayer rider = MockPlayers.serverSimulated(helper, GameType.SURVIVAL);
         MorphTestSupport.mount(helper, rider, horse);
         helper.assertFalse(Shells.isShell(horse), "setup: the horse is not a shell");
         helper.assertTrue(rider.equals(horse.getControllingPassenger()), "setup: vanilla lets the rider control it");
-        Vec3 start = horse.position();
-        double[] forward = new double[1];
-        float[] key = {1.0F};
-        rider.setYRot(0.0F);
+        double[] distance = new double[2];
 
-        // Act
-        BoundVexTestSupport.everyTick(helper, () -> rider.zza = key[0]);
-
-        // Assert
-        helper.startSequence()
-                .thenExecuteAfter(10, () -> {
-                    forward[0] = horse.getZ() - start.z;
-                    helper.assertTrue(forward[0] > MOVED, "the horse moved south, got " + forward[0]);
-                    // The horse is moved, not its mounted rider: moving a mounted player would release it.
-                    horse.setPos(start);
-                    horse.setDeltaMovement(Vec3.ZERO);
-                    key[0] = -1.0F;
-                })
-                .thenExecuteAfter(10, () -> {
-                    double backward = start.z - horse.getZ();
-                    helper.assertTrue(backward > MOVED, "setup: the horse also moved north, got " + backward);
+        // Act and Assert
+        walkForwardThenBack(helper, horse, rider, distance)
+                .thenExecuteAfter(0, () -> {
+                    helper.assertTrue(distance[1] > MOVED, "setup: the horse also moved north, got " + distance[1]);
                     helper.assertTrue(
-                            backward < 0.5 * forward[0],
-                            "vanilla walks a ridden horse backward at a quarter, got " + backward + " of "
-                                    + forward[0]);
+                            distance[1] < 0.5 * distance[0],
+                            "vanilla walks a ridden horse backward at a quarter, got " + distance[1] + " of "
+                                    + distance[0]);
                     rider.setYRot(-90.0F);
                 })
                 .thenExecuteAfter(
@@ -339,6 +322,36 @@ final class ShellSteeringGameTests {
                         () -> helper.assertValueEqual(
                                 horse.getYRot(), -90.0F, "the horse turned to where its rider looks, as in vanilla"))
                 .thenSucceed();
+    }
+
+    /**
+     * Holds forward for ten ticks with the rider looking south, puts {@code mob} back where it started, then holds
+     * back for ten ticks. The distances walked are written to {@code distance}: forward south at index 0, backward
+     * north at index 1. The returned sequence has run both walks when its next step runs; the caller adds the
+     * assertions on the distances and ends the test. Asserts that the mob walked forward at all.
+     *
+     * @param helper the test's helper
+     * @param mob the ridden mob
+     * @param rider the player in or on it, whose moves the server simulates
+     * @param distance where the two distances are written (two elements)
+     * @return the test's sequence, after both walks
+     */
+    private static GameTestSequence walkForwardThenBack(
+            GameTestHelper helper, Mob mob, ServerPlayer rider, double[] distance) {
+        Vec3 start = mob.position();
+        float[] key = {1.0F};
+        rider.setYRot(0.0F);
+        BoundVexTestSupport.everyTick(helper, () -> rider.zza = key[0]);
+        return helper.startSequence()
+                .thenExecuteAfter(10, () -> {
+                    distance[0] = mob.getZ() - start.z;
+                    helper.assertTrue(distance[0] > MOVED, "setup: the mob walked forward, got " + distance[0]);
+                    // The mob is moved, not its mounted rider: moving a mounted player would release it.
+                    mob.setPos(start);
+                    mob.setDeltaMovement(Vec3.ZERO);
+                    key[0] = -1.0F;
+                })
+                .thenExecuteAfter(10, () -> distance[1] = start.z - mob.getZ());
     }
 
     /**
@@ -443,30 +456,15 @@ final class ShellSteeringGameTests {
         // Arrange
         Horse shell = MorphTestSupport.shell(helper, EntityTypes.HORSE);
         ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
-        Vec3 start = shell.position();
-        double[] forward = new double[1];
-        float[] key = {1.0F};
-        rider.setYRot(0.0F);
+        double[] distance = new double[2];
 
-        // Act
-        BoundVexTestSupport.everyTick(helper, () -> rider.zza = key[0]);
-
-        // Assert
-        helper.startSequence()
-                .thenExecuteAfter(10, () -> {
-                    forward[0] = shell.getZ() - start.z;
-                    helper.assertTrue(forward[0] > MOVED, "setup: the horse walked forward, got " + forward[0]);
-                    // The shell is moved, not its mounted rider: moving a mounted player would release it.
-                    shell.setPos(start);
-                    shell.setDeltaMovement(Vec3.ZERO);
-                    key[0] = -1.0F;
-                })
-                .thenExecuteAfter(10, () -> {
-                    double backward = start.z - shell.getZ();
-                    helper.assertTrue(
-                            backward > 0.5 * forward[0],
-                            "backward covered more than half of forward's " + forward[0] + ", got " + backward);
-                })
+        // Act and Assert
+        walkForwardThenBack(helper, shell, rider, distance)
+                .thenExecuteAfter(
+                        0,
+                        () -> helper.assertTrue(
+                                distance[1] > 0.5 * distance[0],
+                                "backward covered more than half of forward's " + distance[0] + ", got " + distance[1]))
                 .thenSucceed();
     }
 

@@ -309,13 +309,10 @@ final class ShellMountGameTests {
      */
     static void releaseLeavesAPlayerInNoShellAlone(GameTestHelper helper) {
         // Arrange
-        Pig pig = helper.spawn(EntityTypes.PIG, MorphTestSupport.HANG);
-        pig.setNoAi(true);
-        pig.setNoGravity(true);
-        GameTestSupport.whenDone(helper, pig::discard);
-        ServerPlayer onPig = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        Pig pig = MorphTestSupport.plain(helper, EntityTypes.PIG);
+        ServerPlayer onPig = MorphTestSupport.player(helper);
         MorphTestSupport.mount(helper, onPig, pig);
-        ServerPlayer onFoot = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        ServerPlayer onFoot = MorphTestSupport.player(helper);
 
         // Act
         Shells.release(onPig);
@@ -376,7 +373,7 @@ final class ShellMountGameTests {
         }
         // Control: the same water, two base ticks, and a rider on a pig that is no shell is put off it
         Pig plainPig = MorphTestSupport.plain(helper, EntityTypes.PIG);
-        ServerPlayer onPlain = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        ServerPlayer onPlain = MorphTestSupport.player(helper);
         GameTestSupport.whenDone(helper, onPlain::discard);
         MorphTestSupport.mount(helper, onPlain, plainPig);
         onPlain.baseTick();
@@ -405,7 +402,7 @@ final class ShellMountGameTests {
     static void aPlainMountIsUntouched(GameTestHelper helper) {
         // Arrange
         Pig pig = MorphTestSupport.plain(helper, EntityTypes.PIG);
-        ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        ServerPlayer player = MorphTestSupport.player(helper);
         MorphTestSupport.mount(helper, player, pig);
         helper.assertTrue(pig.equals(player.getVehicle()), "setup: the player sits on the plain pig");
 

@@ -14,6 +14,7 @@ import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
@@ -80,8 +81,7 @@ final class ShellTravelGameTests {
                 helper.getLevel(), target, Vec3.ZERO, 0.0F, 0.0F, TeleportTransition.DO_NOTHING));
 
         // Assert
-        helper.assertTrue(rider.getVehicle() == null, "the rider is out of the shell");
-        helper.assertTrue(shell.isRemoved(), "the shell is gone");
+        assertReleased(helper, rider, shell);
         helper.assertTrue(rider.position().distanceTo(target) < 0.01, "the player is at the target");
         helper.succeed();
     }
@@ -110,8 +110,7 @@ final class ShellTravelGameTests {
                         String.format(Locale.ROOT, "tp @s %f %f %f", target.x, target.y, target.z));
 
         // Assert
-        helper.assertTrue(rider.getVehicle() == null, "the rider is out of the shell");
-        helper.assertTrue(shell.isRemoved(), "the shell is gone");
+        assertReleased(helper, rider, shell);
         helper.assertTrue(rider.position().distanceTo(target) < 0.01, "the player is at the target");
         helper.succeed();
     }
@@ -134,8 +133,7 @@ final class ShellTravelGameTests {
         EventHooks.onEntityTeleportCommand(rider, helper.getLevel(), target.x, target.y, target.z);
 
         // Assert
-        helper.assertTrue(rider.getVehicle() == null, "the rider is out of the shell");
-        helper.assertTrue(shell.isRemoved(), "the shell is gone");
+        assertReleased(helper, rider, shell);
         helper.succeed();
     }
 
@@ -164,8 +162,7 @@ final class ShellTravelGameTests {
 
         // Assert
         helper.assertTrue(teleported, "setup: the effect found a spot");
-        helper.assertTrue(rider.getVehicle() == null, "the rider is out of the shell");
-        helper.assertTrue(shell.isRemoved(), "the shell is gone");
+        assertReleased(helper, rider, shell);
         helper.succeed();
     }
 
@@ -229,8 +226,7 @@ final class ShellTravelGameTests {
                 widthAtTheEvent[0],
                 rider.getDimensions(rider.getPose()).width(),
                 "the rider's width when the event came");
-        helper.assertTrue(rider.getVehicle() == null, "the rider is out of the shell");
-        helper.assertTrue(shell.isRemoved(), "the shell is gone");
+        assertReleased(helper, rider, shell);
         helper.succeed();
     }
 
@@ -279,8 +275,7 @@ final class ShellTravelGameTests {
         EventHooks.onItemConsumptionTeleport(rider, new ItemStack(Items.CHORUS_FRUIT), target.x, target.y, target.z);
 
         // Assert
-        helper.assertTrue(rider.getVehicle() == null, "the rider is out of the shell");
-        helper.assertTrue(shell.isRemoved(), "the shell is gone");
+        assertReleased(helper, rider, shell);
         helper.succeed();
     }
 
@@ -305,8 +300,7 @@ final class ShellTravelGameTests {
         EventHooks.onEnderPearlLand(rider, target.x, target.y, target.z, pearl, 5.0F, hit);
 
         // Assert
-        helper.assertTrue(rider.getVehicle() == null, "the rider is out of the shell");
-        helper.assertTrue(shell.isRemoved(), "the shell is gone");
+        assertReleased(helper, rider, shell);
         helper.succeed();
     }
 
@@ -335,8 +329,7 @@ final class ShellTravelGameTests {
 
         // Assert
         helper.assertTrue(moved == null, "the shell did not travel");
-        helper.assertTrue(shell.isRemoved(), "the shell is gone");
-        helper.assertTrue(rider.getVehicle() == null, "the rider is out of the shell");
+        assertReleased(helper, rider, shell);
         // the release puts the player at the shell's dismount spot, up to a block from where it sat (not at the target)
         helper.assertTrue(rider.position().distanceTo(before) < 1.0, "the player stayed where it was");
         helper.succeed();
@@ -398,5 +391,17 @@ final class ShellTravelGameTests {
 
     private static Vec3 target(GameTestHelper helper) {
         return helper.absoluteVec(MorphTestSupport.HANG.add(4.0, 0.0, 0.0));
+    }
+
+    /**
+     * Fails the test unless {@code rider} has been let out of {@code shell} and the shell is gone.
+     *
+     * @param helper the test's helper
+     * @param rider the player who was in the shell
+     * @param shell the shell
+     */
+    private static void assertReleased(GameTestHelper helper, ServerPlayer rider, Mob shell) {
+        helper.assertTrue(rider.getVehicle() == null, "the rider is out of the shell");
+        helper.assertTrue(shell.isRemoved(), "the shell is gone");
     }
 }

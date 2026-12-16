@@ -14,7 +14,6 @@ import net.minecraft.world.entity.animal.equine.Horse;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.GameType;
 
 /** Who steers a shell (Morph spec §6.2, §14 Steering 1). */
 final class ShellControllerGameTests {
@@ -113,11 +112,8 @@ final class ShellControllerGameTests {
      */
     static void aMobThatIsNoShellKeepsVanillaControl(GameTestHelper helper) {
         // Arrange
-        Wolf wolf = helper.spawn(EntityTypes.WOLF, MorphTestSupport.HANG);
-        wolf.setNoAi(true);
-        wolf.setNoGravity(true);
-        GameTestSupport.whenDone(helper, wolf::discard);
-        ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        Wolf wolf = MorphTestSupport.plain(helper, EntityTypes.WOLF);
+        ServerPlayer player = MorphTestSupport.player(helper);
 
         // Act
         MorphTestSupport.mount(helper, player, wolf);
@@ -139,14 +135,11 @@ final class ShellControllerGameTests {
      */
     static void aMobThatIsNoShellKeepsVanillaControlWhenVanillaGivesOne(GameTestHelper helper) {
         // Arrange
-        Horse horse = helper.spawn(EntityTypes.HORSE, MorphTestSupport.HANG);
-        horse.setNoAi(true);
-        horse.setNoGravity(true);
-        GameTestSupport.whenDone(helper, horse::discard);
+        Horse horse = MorphTestSupport.plain(helper, EntityTypes.HORSE);
         horse.setTamed(true); // AbstractHorse.canUseSlot (AbstractHorse.java:226): only a tame horse takes a saddle
         horse.setItemSlot(EquipmentSlot.SADDLE, new ItemStack(Items.SADDLE));
         helper.assertTrue(horse.isSaddled(), "setup: the horse is saddled");
-        ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        ServerPlayer player = MorphTestSupport.player(helper);
 
         // Act
         MorphTestSupport.mount(helper, player, horse);
@@ -183,10 +176,7 @@ final class ShellControllerGameTests {
     static void theMarkerSurvivesASaveAndLoad(GameTestHelper helper) {
         // Arrange
         Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
-        Wolf plain = helper.spawn(EntityTypes.WOLF, MorphTestSupport.HANG);
-        plain.setNoAi(true);
-        plain.setNoGravity(true);
-        GameTestSupport.whenDone(helper, plain::discard);
+        Wolf plain = MorphTestSupport.plain(helper, EntityTypes.WOLF);
 
         // Act
         Entity copy = GameTestSupport.reloaded(helper.getLevel(), shell);
