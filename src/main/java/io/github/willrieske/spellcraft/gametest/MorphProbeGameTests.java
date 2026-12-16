@@ -6,15 +6,21 @@ import com.mojang.brigadier.tree.CommandNode;
 import io.github.willrieske.spellcraft.morph.MorphProbe;
 import io.github.willrieske.spellcraft.morph.Shells;
 import io.github.willrieske.spellcraft.spell.rules.MorphRules;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
+import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.animal.wolf.Wolf;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.decoration.ArmorStand;
 
 /** The dev-only /morphprobe command (Morph Part 1; Part 3 deletes it with its command). */
 final class MorphProbeGameTests {
@@ -28,6 +34,10 @@ final class MorphProbeGameTests {
         add("slide_grows_the_shell_to_full_size", MorphProbeGameTests::slideGrowsTheShellToFullSize);
         add("a_player_without_permission_cannot_run_it", MorphProbeGameTests::aPlayerWithoutPermissionCannotRunIt);
         add("a_kind_that_is_not_a_mob_builds_no_shell", MorphProbeGameTests::aKindThatIsNotAMobBuildsNoShell);
+        add("a_dragon_shows_no_slide", MorphProbeGameTests::aDragonShowsNoSlide);
+        add("off_during_a_slide_forgets_the_slide", MorphProbeGameTests::offDuringASlideForgetsTheSlide);
+        add("off_without_a_shell_says_so", MorphProbeGameTests::offWithoutAShellSaysSo);
+        add("a_source_that_is_not_a_player_builds_no_shell", MorphProbeGameTests::aSourceThatIsNotAPlayerBuildsNoShell);
     }
 
     private static void add(String name, Consumer<GameTestHelper> body) {
@@ -54,18 +64,55 @@ final class MorphProbeGameTests {
     }
 
     /**
-     * Runs {@code command} through the real dispatcher as {@code player}, with a game master's permission.
+     * Runs {@code command} through the real dispatcher as {@code player}, with a game master's permission, and
+     * returns what the command said back (its successes and its failure).
      *
      * @param helper the test's helper
      * @param player who runs it
      * @param command the command line, without the slash
+     * @return the messages the command sent, in order
      */
-    private static void run(GameTestHelper helper, ServerPlayer player, String command) {
+    private static List<String> run(GameTestHelper helper, ServerPlayer player, String command) {
+        return runAs(helper, player.createCommandSourceStack(), command);
+    }
+
+    /**
+     * Runs {@code command} as {@code source}, with a game master's permission, and returns what the command said.
+     *
+     * @param helper the test's helper
+     * @param source who runs it
+     * @param command the command line, without the slash
+     * @return the messages the command sent, in order
+     */
+    private static List<String> runAs(GameTestHelper helper, CommandSourceStack source, String command) {
+        List<String> said = new ArrayList<>();
+        CommandSource recorder = new CommandSource() {
+            @Override
+            public void sendSystemMessage(Component message) {
+                said.add(message.getString());
+            }
+
+            @Override
+            public boolean acceptsSuccess() {
+                return true;
+            }
+
+            @Override
+            public boolean acceptsFailure() {
+                return true;
+            }
+
+            @Override
+            public boolean shouldInformAdmins() {
+                return false;
+            }
+        };
         helper.getLevel()
                 .getServer()
                 .getCommands()
                 .performPrefixedCommand(
-                        player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER), command);
+                        source.withSource(recorder).withPermission(LevelBasedPermissionSet.GAMEMASTER), command);
+        return said;
     }
 
     /**
@@ -213,13 +260,13 @@ final class MorphProbeGameTests {
     }
 
     /**
-     * When a sender in a wolf shell runs the command for a kind that is not a mob (an armor stand), the wolf shell
-     * should be gone and the sender should be in no shell and ride nothing: the old shell is released before the new
-     * one is built, and nothing is left behind when the new one cannot be.
+     * When a sender in a wolf shell runs the command for a kind that is not a mob (an armor stand), the command should
+     * fail with its message, build no armor stand, and leave the sender in the wolf shell: a kind that cannot be built
+     * changes nothing.
      *
      * <p>Method under test: {@link MorphProbe#onRegisterCommands}
      *
-     * <p>Morph spec §16 (step 1).
+     * <p>Morph spec §16 (step 1), §17.
      */
     static void aKindThatIsNotAMobBuildsNoShell(GameTestHelper helper) {
         // Arrange
@@ -231,12 +278,119 @@ final class MorphProbeGameTests {
         }
 
         // Act
-        run(helper, player, "morphprobe minecraft:armor_stand");
+        List<String> said = run(helper, player, "morphprobe minecraft:armor_stand");
 
         // Assert
-        helper.assertTrue(first.isRemoved(), "the wolf shell is gone");
-        helper.assertTrue(Shells.shellOf(player) == null, "the sender is in no shell");
-        helper.assertTrue(player.getVehicle() == null, "and rides nothing");
+        helper.assertTrue(said.contains("That kind cannot be a shell here."), "the command failed, it said " + said);
+        helper.assertTrue(first.equals(Shells.shellOf(player)), "the sender is still in the wolf shell");
+        helper.assertFalse(first.isRemoved(), "the wolf shell is still there");
+        helper.assertTrue(
+                helper.getLevel()
+                        .getEntitiesOfClass(
+                                ArmorStand.class, player.getBoundingBox().inflate(8.0))
+                        .isEmpty(),
+                "no armor stand was built");
+        helper.succeed();
+    }
+
+    /**
+     * When the command is run for the ender dragon with {@code slide}, the command should succeed and the dragon should
+     * stay at scale 1 throughout: a kind that pins its own scale shows no slide.
+     *
+     * <p>Method under test: {@link MorphProbe#onShellTick}
+     *
+     * <p>Morph spec §6.3.
+     */
+    static void aDragonShowsNoSlide(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = sender(helper);
+
+        // Act
+        List<String> said = run(helper, player, "morphprobe minecraft:ender_dragon slide");
+
+        // Assert
+        Mob shell = Shells.shellOf(player);
+        helper.assertTrue(shell instanceof EnderDragon, "the command built a dragon shell, it said " + said);
+        helper.assertFalse(said.contains("That kind cannot be a shell here."), "the command did not fail");
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> helper.assertValueEqual(shell.getScale(), 1.0F, "the scale at the start"))
+                .thenExecuteAfter(
+                        MorphRules.SLIDE_TICKS / 2,
+                        () -> helper.assertValueEqual(shell.getScale(), 1.0F, "the scale halfway"))
+                .thenExecuteAfter(
+                        MorphRules.SLIDE_TICKS / 2 + 6,
+                        () -> helper.assertValueEqual(shell.getScale(), 1.0F, "the scale at the end"))
+                .thenSucceed();
+    }
+
+    /**
+     * When {@code /morphprobe off} is run while a shell slides, the shell should be gone, the sender out, and the
+     * probe should no longer track the slide: the entry of a shell this command releases is forgotten.
+     *
+     * <p>Method under test: {@link MorphProbe#onRegisterCommands}, {@code off}
+     *
+     * <p>Morph spec §7.2.
+     */
+    static void offDuringASlideForgetsTheSlide(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = sender(helper);
+        run(helper, player, "morphprobe minecraft:ravager slide");
+        Mob shell = Shells.shellOf(player);
+        if (shell == null) {
+            throw helper.assertionException("setup: the command built a shell");
+        }
+        helper.assertTrue(MorphProbe.isSliding(shell), "setup: the slide is tracked");
+
+        // Act
+        run(helper, player, "morphprobe off");
+
+        // Assert
+        helper.assertTrue(player.getVehicle() == null, "the sender is out");
+        helper.assertTrue(shell.isRemoved(), "the shell is gone");
+        helper.assertFalse(MorphProbe.isSliding(shell), "the probe forgot the slide");
+        helper.succeed();
+    }
+
+    /**
+     * When {@code /morphprobe off} is run by a sender who is in no shell, should say so and change nothing.
+     *
+     * <p>Method under test: {@link MorphProbe#onRegisterCommands}, {@code off}
+     *
+     * <p>Morph spec §7.2.
+     */
+    static void offWithoutAShellSaysSo(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = sender(helper);
+
+        // Act
+        List<String> said = run(helper, player, "morphprobe off");
+
+        // Assert
+        helper.assertTrue(said.contains("You are in no shell."), "the command said " + said);
+        helper.assertTrue(player.getVehicle() == null, "the sender rides nothing");
+        helper.succeed();
+    }
+
+    /**
+     * When a source that is no player (the server console) runs the command, should fail and build no shell.
+     *
+     * <p>Method under test: {@link MorphProbe#onRegisterCommands}
+     *
+     * <p>Morph spec §16 (step 1).
+     */
+    static void aSourceThatIsNotAPlayerBuildsNoShell(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer bystander = sender(helper);
+        CommandSourceStack console = helper.getLevel().getServer().createCommandSourceStack();
+
+        // Act
+        List<String> said = runAs(helper, console, "morphprobe minecraft:wolf");
+
+        // Assert
+        helper.assertFalse(said.isEmpty(), "the command failed with a message");
+        helper.assertTrue(
+                said.stream().anyMatch(line -> line.contains("player")), "the message names a player: " + said);
+        helper.assertTrue(Shells.shellOf(bystander) == null, "nobody is in a shell");
         helper.succeed();
     }
 }

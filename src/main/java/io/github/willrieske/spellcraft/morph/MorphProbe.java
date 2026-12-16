@@ -16,6 +16,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -24,6 +25,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 /**
@@ -41,16 +43,17 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 @EventBusSubscriber(modid = Spellcraft.MODID)
 public final class MorphProbe {
     /**
-     * Thrown when no shell was built: the kind is not a mob, it is a monster on Peaceful, or the mount was refused.
-     * The sender is then in no shell, the one it was in included.
+     * Thrown when no shell was built: the kind is not a mob, it is a monster on Peaceful, or the level or the mount
+     * refused it. A kind that cannot be built changes nothing (the sender keeps the shell it was in); a level or mount
+     * that refuses leaves the sender in no shell ({@link Shells#spawn}).
      */
     private static final SimpleCommandExceptionType NO_SHELL =
             new SimpleCommandExceptionType(Component.literal("That kind cannot be a shell here."));
 
     /**
      * The shells that are sliding: each shell's UUID with its slide. Only the server thread touches it. The entry of a
-     * shell that is removed in mid-slide by something other than this command stays until the server stops; a shell
-     * saved in mid-slide with its rider goes on sliding after the login.
+     * shell that is removed in mid-slide by something other than this command stays until the server stops
+     * ({@link #onServerStopped} clears the map; on an integrated server the map would otherwise outlive the world).
      */
     private static final Map<UUID, Slide> SLIDES = new HashMap<>();
 
@@ -63,6 +66,27 @@ public final class MorphProbe {
     private record Slide(float start, int tick) {}
 
     private MorphProbe() {}
+
+    /**
+     * Whether {@code shell} is sliding to its full size right now, for the tests.
+     *
+     * @param shell any entity
+     * @return true if the probe tracks a slide for it
+     */
+    public static boolean isSliding(Entity shell) {
+        return SLIDES.containsKey(shell.getUUID());
+    }
+
+    /**
+     * Forgets every slide when the server stops: the map is static, so on an integrated server it would otherwise last
+     * until the game exits, across world changes.
+     *
+     * @param event the server having stopped
+     */
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        SLIDES.clear();
+    }
 
     /**
      * Registers {@code /morphprobe} for game masters, unless FML says the game is a production run.
@@ -87,7 +111,8 @@ public final class MorphProbe {
     }
 
     /**
-     * Puts the sender inside a new shell of the kind the command names; a shell the sender was in is released first.
+     * Puts the sender inside a new shell of the kind the command names; a shell the sender was in is released once
+     * the new one can be built.
      *
      * @param context the command being run
      * @param slide whether the shell starts at the player's size and slides to its own
@@ -99,10 +124,13 @@ public final class MorphProbe {
         ServerPlayer player = source.getPlayerOrException();
         EntityType<?> kind =
                 ResourceArgument.getSummonableEntityType(context, "kind").value();
-        forget(player);
+        Mob previous = Shells.shellOf(player);
         Mob shell = Shells.spawn(player.level(), new MorphEntry(kind, new CompoundTag()), player);
         if (shell == null) {
             throw NO_SHELL.create();
+        }
+        if (previous != null) {
+            SLIDES.remove(previous.getUUID());
         }
         if (slide) {
             EntityDimensions own = EntityTypes.PLAYER.getDimensions();
