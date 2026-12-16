@@ -191,7 +191,7 @@ final class ShellTravelGameTests {
      * The destination is random, so the test checks the order, not a particular spot: the rider must already be out and
      * full size when the event comes.
      *
-     *      * <p>Method under test: {@link Shells#onItemUseTick}
+     * <p>Method under test: {@link Shells#onItemUseTick}
      *
      * <p>Morph spec §6.16.
      */

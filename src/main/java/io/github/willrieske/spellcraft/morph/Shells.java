@@ -381,8 +381,9 @@ public final class Shells {
      * fits, then grow there. The consume effects run inside {@code finishUsingItem}, before
      * {@code LivingEntityUseItemEvent.Finish} is posted, so this tick event is the last one ahead of the spot test. It
      * fires only on the tick that finishes the item (a duration of 1 or less), so a half-eaten fruit does not end the
-     * morph. A consumable with no eating time never posts it (docs/api-notes.md §29, Chorus fruit);
-     * {@link #onTeleport} stays as the fallback for that and for every other item that teleports. Morph spec §6.16.
+     * morph. The release comes one step before the teleport effect runs, so if no landing spot is found or a listener
+     * cancels the teleport, the morph has ended with no teleport. A consumable with no eating time never posts it
+     * (docs/api-notes.md §29, Chorus fruit); {@link #onTeleport} stays as the fallback for that and for every other item that teleports. Morph spec §6.16.
      *
      * @param event a tick of a living entity's use of an item
      */

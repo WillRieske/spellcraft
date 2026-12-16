@@ -1632,7 +1632,8 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   at 0.1 wide to grow to 0.6 by 1.8 there (inside blocks, in survival suffocation). The last event ahead of the test is
   `LivingEntityUseItemEvent.Tick`, posted from `LivingEntity.updateUsingItem` (`:3594-3601`) with the remaining ticks
   (1 on the tick that finishes the item); `Shells.onItemUseTick` releases the rider then, only for a stack whose
-  `Consumable` carries a `TeleportRandomlyConsumeEffect`, so a half-eaten fruit keeps the morph. Not covered: a
+  `Consumable` carries a `TeleportRandomlyConsumeEffect`, so a half-eaten fruit keeps the morph. The release comes one step before the effect runs, so if no landing spot is
+  found or a listener cancels the teleport, the morph has ended with no teleport. Not covered: a
   consumable with no eating time (`consumeSeconds` 0) is consumed at once by `Consumable.startConsuming`
   (`Consumable.java:62-75`) and posts no use event, and every other item that teleports a player
   (`EntityTeleportEvent.ItemConsumption` from a modded item); for those `Shells.onTeleport` releases after the spot was
