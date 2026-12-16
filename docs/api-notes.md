@@ -1828,3 +1828,38 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   hover as shells and are **not** exempt: ghast, phantom and allay (`monster/Ghast.java`, `monster/Phantom.java`,
   `animal/allay/Allay.java`); a vex sets the flag itself (`monster/Vex.java:78`). A GameTest cannot show this (no
   client sends vehicle moves). **Part 1 adds no rule for them; it is reported to Will.**
+- **Freezing with the no-AI flag (Task 11).** A mob with the flag has no effective AI (`world/entity/Mob.java:1339`),
+  so `LivingEntity.aiStep` skips `serverAiStep` (`world/entity/LivingEntity.java:3181`: goals, brains, attacks) and
+  `travel` (`:3233-3237`: `travel` needs `isEffectiveAi()`). No `travel` means no movement and **no gravity**: a mob
+  frozen in mid-air hangs there. GameTests pin this for a husk, a bat and a wither, that none of them turns to a
+  look target while frozen (the turn is `LookControl.tick`, called from `Mob.serverAiStep`), and that each moves again
+  when the flag is cleared. A resting bat is the exception: `Bat.tick` puts it at `floor(y) + 1 - height` whatever the
+  flag says (`ambient/Bat.java:116-121`), which does not move a bat that rests where it hangs; Part 2's freeze must not
+  read that as a thaw. A conversion copies the flag to the new mob (`world/entity/ConversionType.java:122`); a frozen pig
+  struck by lightning becomes a frozen zombified piglin (`animal/pig/Pig.java:202-215`). A conversion copies no
+  attachment, so Part 2's handler must copy the frozen marker: `LivingConversionEvent.Post` is posted once, with the
+  old mob and the new one, from inside the conversion (`Pig.java:207`) and before the new mob joins the level
+  (`Mob.java:1276-1279`). **Not frozen by the flag:**
+  what a kind does in its own `tick`. A creeper's fuse counts in `Creeper.tick` (`monster/Creeper.java:126-148`), so
+  a creeper that hisses when it is frozen keeps swelling and explodes. Part 2's freeze must handle that (reset the
+  swell direction, or refuse to collect a hissing creeper); it is reported to Will.
+- **Library size (Task 11).** The heaviest look of the kinds tried (villager, zombie villager, wolf, cat, panda,
+  horse, sheep; a 50-letter name, shown) is the zombie villager's (`minecraft:zombie_villager`), 188 bytes written
+  with `FriendlyByteBuf.writeNbt`; 80 of them in one list are 14 966 bytes. Both payload limits are in the bullet
+  "Attachment sync" above; the check uses the smaller, 1 048 576 bytes (so 80 full looks are about 1.4 percent of it).
+  This is a lower bound: Part 1 has no payload and
+  no codec, and Part 2's entry adds the kind's id, the name-tag and owner fields and the data version. A name set by a
+  command can be a long styled component, so Part 2 should cap or check an entry's size.
+- **Effects through a respawn (Task 11).** `ServerPlayer.restoreFrom` (`server/level/ServerPlayer.java:1720`) copies
+  the old player's effects only when all data is kept (`:1731-1732`): the End's exit
+  (`PlayerList.respawn(player, true, CHANGED_DIMENSION)`), never a death. Neither vanilla nor NeoForge keeps an effect
+  through a death. **A `PlayerEvent.Clone` handler cannot give one back after the fact:** `PlayerList.respawn` removes
+  the old player first (`server/players/PlayerList.java:405`, `removePlayerImmediately`), and for the removal reasons
+  KILLED and DISCARDED `LivingEntity.remove` runs `triggerOnDeathMobEffects`, which clears `activeEffects`
+  (`world/entity/LivingEntity.java:742-766`). So by the time `restoreFrom` posts `Clone` (`ServerPlayer.java:1767`)
+  the dead player has no effects left to read. A GameTest shows both halves: the old player's effect is gone when `Clone`
+  is posted, and an instance remembered before the death and added to the new player in `Clone` holds (same duration
+  and amplifier).
+  Part 2 must remember what Morphation to give back **before** the death (for example in a handler of the lethal
+  hit or of `LivingDeathEvent`, which runs before the removal), keep it in the player's persistent data or an
+  attachment (attachments copy on a death only with `copyOnDeath`), and re-add the effect in `Clone` or at respawn.
