@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.camel.Camel;
 import net.minecraft.world.entity.animal.pig.Pig;
@@ -43,6 +44,7 @@ final class ShellMountGameTests {
         add("a_shell_with_no_rider_is_discarded", ShellMountGameTests::aShellWithNoRiderIsDiscarded);
         add("water_does_not_put_a_rider_off_a_pig_shell", ShellMountGameTests::waterDoesNotPutARiderOffAPigShell);
         add("a_plain_mount_is_untouched", ShellMountGameTests::aPlainMountIsUntouched);
+        add("a_removed_rider_leaves_its_shell", ShellMountGameTests::aRemovedRiderLeavesItsShell);
     }
 
     private static void add(String name, Consumer<GameTestHelper> body) {
@@ -392,26 +394,54 @@ final class ShellMountGameTests {
     }
 
     /**
-     * When a player rides a pig that is not a shell, getting off should work as in vanilla.
+     * When a player rides a pig that is not a shell, getting off should work as in vanilla, with the sneak key too:
+     * the rider's own ride tick asks {@code Player.wantsToStopRiding}, which the sneak Mixin must leave alone for a
+     * rider that is in no shell.
      *
-     * <p>Method under test: {@link Shells#onMount}, on a mob that is not a shell
+     * <p>Method under test: {@link Shells#onMount} and {@link Shells#keepsRiding}, on a mob that is not a shell
      *
      * <p>Morph spec §14 (Dismount and mount rules).
      */
     static void aPlainMountIsUntouched(GameTestHelper helper) {
         // Arrange
-        Pig pig = helper.spawn(EntityTypes.PIG, MorphTestSupport.HANG);
-        pig.setNoAi(true);
-        pig.setNoGravity(true);
-        GameTestSupport.whenDone(helper, pig::discard);
+        Pig pig = MorphTestSupport.plain(helper, EntityTypes.PIG);
         ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
         MorphTestSupport.mount(helper, player, pig);
+        helper.assertTrue(pig.equals(player.getVehicle()), "setup: the player sits on the plain pig");
 
         // Act
-        player.stopRiding();
+        player.setShiftKeyDown(true);
 
         // Assert
-        helper.assertTrue(player.getVehicle() == null, "the player got off the plain pig");
+        helper.startSequence()
+                .thenExecuteAfter(
+                        2,
+                        () -> helper.assertTrue(
+                                player.getVehicle() == null, "the sneaking player got off the plain pig"))
+                .thenSucceed();
+    }
+
+    /**
+     * When a rider is removed while its shell is alive (what {@code PlayerList.respawn} does to the old player first,
+     * {@code PlayerList.java:404-405}), should leave the shell: the dismount that removal makes must go through, and
+     * the shell must not keep a removed passenger.
+     *
+     * <p>Method under test: {@link Shells#onMount}, through {@code Entity.setRemoved}
+     *
+     * <p>Morph spec §7.5.
+     */
+    static void aRemovedRiderLeavesItsShell(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+
+        // Act
+        rider.setRemoved(Entity.RemovalReason.KILLED);
+
+        // Assert
+        helper.assertTrue(shell.isAlive(), "setup: the shell is still alive");
+        helper.assertTrue(rider.getVehicle() == null, "the removed rider rides nothing");
+        helper.assertTrue(shell.getPassengers().isEmpty(), "the shell has no passenger");
         helper.succeed();
     }
 
