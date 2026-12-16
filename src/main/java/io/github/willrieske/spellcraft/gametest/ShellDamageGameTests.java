@@ -19,8 +19,15 @@ import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
-/** Hits on a shell pass to its rider; the rider itself cannot be hit (Morph spec §6.15, §14 Health and damage). */
+/**
+ * Hits on a shell pass to its rider; the rider itself cannot be hit (Morph spec §6.15, §14 Health and damage). The
+ * shells here come from {@code MorphTestSupport.shell}, which sets the no-AI and no-gravity flags that a production
+ * shell does not have, so nothing in these tests sees what a shell's own AI does with a hit.
+ */
 final class ShellDamageGameTests {
     private ShellDamageGameTests() {}
 
@@ -43,6 +50,15 @@ final class ShellDamageGameTests {
         add("a_mob_targets_the_shell_never_the_rider", ShellDamageGameTests::aMobTargetsTheShellNeverTheRider);
         add("a_second_hit_in_the_window_still_counts", ShellDamageGameTests::aSecondHitInTheWindowStillCounts);
         add("a_refused_hit_drops_the_attackers_target", ShellDamageGameTests::aRefusedHitDropsTheAttackersTarget);
+        add(
+                "a_smaller_second_hit_in_the_window_is_refused",
+                ShellDamageGameTests::aSmallerSecondHitInTheWindowIsRefused);
+        add(
+                "one_explosion_on_shell_and_rider_costs_the_rider_once",
+                ShellDamageGameTests::oneExplosionCostsTheRiderOnce);
+        add(
+                "a_hit_on_another_rider_inside_a_passed_hit_is_refused",
+                ShellDamageGameTests::aHitOnAnotherRiderInsideAPassedHitIsRefused);
     }
 
     private static void add(String name, Consumer<GameTestHelper> body) {
@@ -79,6 +95,8 @@ final class ShellDamageGameTests {
     /**
      * When a shell is hit by another player for eight and its rider wears an iron chestplate, the rider should lose
      * less than eight health and the chestplate should be worn by the hit: the player's own armor protects and wears.
+     * The mock rider's equipment attributes only update in {@code aiStep}, which nothing runs for it, so the iron
+     * chestplate's armor points (6) are set on the attribute directly; the worn chestplate is still the real item.
      *
      * <p>Method under test: {@link Shells#onShellHurt}
      *
@@ -92,8 +110,6 @@ final class ShellDamageGameTests {
         rider.setItemSlot(EquipmentSlot.CHEST, chestplate);
         ServerPlayer attacker = MockPlayers.inLevel(helper, GameType.SURVIVAL);
 
-        // The mock rider's equipment attributes only update in aiStep, which nothing runs for it, so the iron
-        // chestplate's armor points (6) are set on the attribute directly; the worn chestplate is still the real item
         rider.getAttribute(Attributes.ARMOR).setBaseValue(6.0);
 
         // Act
@@ -348,6 +364,93 @@ final class ShellDamageGameTests {
         helper.assertFalse(hurt, "the hit on the rider is refused");
         helper.assertValueEqual(rider.getHealth(), 20.0F, "the rider's health");
         helper.assertTrue(zombie.getTarget() == null, "the zombie dropped its target");
+        helper.succeed();
+    }
+
+    /**
+     * When a shell is hit for five and then, inside the rider's invulnerability window, for two, the second hit should
+     * be refused, the rider should lose only the five, and the shell should not flinch from the second hit: a hit of at
+     * most the last one inside the window is dropped, as it is for a player.
+     *
+     * <p>Method under test: {@link Shells#onShellHurt}
+     *
+     * <p>Morph spec §6.15.
+     */
+    static void aSmallerSecondHitInTheWindowIsRefused(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        DamageSource source = helper.getLevel().damageSources().generic();
+        shell.hurtServer(helper.getLevel(), source, 5.0F);
+        shell.hurtTime = 0; // the first hit's flinch is over, so a flinch below can only be the second hit's
+
+        // Act
+        boolean second = shell.hurtServer(helper.getLevel(), source, 2.0F);
+
+        // Assert
+        helper.assertFalse(second, "the smaller second hit is refused");
+        helper.assertValueEqual(rider.getHealth(), 15.0F, "the rider's health: 20 - 5");
+        helper.assertValueEqual(shell.hurtTime, 0, "the shell does not flinch");
+        helper.succeed();
+    }
+
+    /**
+     * When one explosion hurts both the shell and its rider (the shell with its hit passed to the rider, and the rider
+     * itself, which refuses a hit aimed at it), the rider should lose the damage once. The hit aimed at the rider is
+     * the larger of the two (an explosion hurts each entity by its own distance and exposure), so only the refusal, not
+     * the rider's own cooldown, keeps the difference from counting.
+     *
+     * <p>Method under test: {@link Shells#onShellHurt} and {@link Shells#onRiderHurt}
+     *
+     * <p>Morph spec §6.15.
+     */
+    static void oneExplosionCostsTheRiderOnce(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        DamageSource explosion = helper.getLevel().damageSources().explosion(null, null);
+
+        // Act: what an explosion does to each entity it reaches, shell first and then rider
+        boolean shellHurt = shell.hurtServer(helper.getLevel(), explosion, 4.0F);
+        boolean riderHurt = rider.hurtServer(helper.getLevel(), explosion, 6.0F);
+
+        // Assert
+        helper.assertTrue(shellHurt, "the hit on the shell counts");
+        helper.assertFalse(riderHurt, "the hit aimed at the rider is refused");
+        helper.assertValueEqual(rider.getHealth(), 16.0F, "the rider's health: 20 - 4, once");
+        helper.succeed();
+    }
+
+    /**
+     * When another rider is hit directly while a passed hit is being given to its rider (a listener of the first
+     * rider's damage event hurts it), the other rider's hit should be refused: the exemption of a passed hit names
+     * the one rider it is for.
+     *
+     * <p>Method under test: {@link Shells#onRiderHurt}
+     *
+     * <p>Morph spec §6.15.
+     */
+    static void aHitOnAnotherRiderInsideAPassedHitIsRefused(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        Wolf otherShell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer other = MorphTestSupport.rider(helper, otherShell);
+        DamageSource source = helper.getLevel().damageSources().generic();
+        Consumer<LivingIncomingDamageEvent> hurtTheOther = event -> {
+            if (rider.equals(event.getEntity())) {
+                other.hurtServer(helper.getLevel(), source, 3.0F);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, LivingIncomingDamageEvent.class, hurtTheOther);
+        GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(hurtTheOther));
+
+        // Act
+        shell.hurtServer(helper.getLevel(), source, 4.0F);
+
+        // Assert
+        helper.assertValueEqual(rider.getHealth(), 16.0F, "setup: the first rider took its hit");
+        helper.assertValueEqual(other.getHealth(), 20.0F, "the other rider took no hit");
         helper.succeed();
     }
 }

@@ -62,6 +62,8 @@ public final class Shells {
     /**
      * The player whose dismount {@link #release} is making right now, else null: the one dismount from a live shell
      * that is allowed. Naming the player (not a bare flag) keeps every other player's shell protected during the call.
+     * Server thread only: the static is shared by every level, and is safe because {@link #release} and the mount
+     * event both run on the server thread.
      */
     private static @Nullable ServerPlayer releasing;
 
@@ -83,8 +85,12 @@ public final class Shells {
     /** How far to each side of a dragon's position a wing sits. */
     private static final float DRAGON_WING = 4.5F;
 
-    /** True only while a hit on a shell is being given to its rider: the one hit a rider takes. */
-    private static boolean passing;
+    /**
+     * The rider a hit on its shell is being given to right now, else null: the one hit a rider takes. Naming the rider
+     * (not a bare flag) keeps every other rider protected while it is set, as {@link #releasing} does. Server thread
+     * only, like {@link #releasing}.
+     */
+    private static @Nullable Player passingTo;
 
     /**
      * How far from a player a mob can already be hunting it: the largest follow range of any vanilla mob, the Ghast's
@@ -730,13 +736,13 @@ public final class Shells {
         if (!(shell.level() instanceof ServerLevel level) || !(riderOf(shell) instanceof ServerPlayer rider)) {
             return;
         }
-        boolean wasPassing = passing;
-        passing = true;
+        Player wasPassingTo = passingTo;
+        passingTo = rider;
         boolean taken;
         try {
             taken = rider.hurtServer(level, event.getSource(), event.getAmount());
         } finally {
-            passing = wasPassing;
+            passingTo = wasPassingTo;
         }
         if (taken && !shell.isRemoved()) {
             event.setAmount(0.0F);
@@ -755,8 +761,8 @@ public final class Shells {
      */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onRiderHurt(LivingIncomingDamageEvent event) {
-        if (!passing
-                && event.getEntity() instanceof Player player
+        if (event.getEntity() instanceof Player player
+                && !player.equals(passingTo)
                 && shellOf(player) != null
                 && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             event.setCanceled(true);
