@@ -231,7 +231,7 @@ public final class FangGameTests {
         ServerLevel level = helper.getLevel();
         ChunkPos[] found = new ChunkPos[1];
         forEachPaddedChunk(helper, pos -> {
-            if (found[0] == null && !level.areEntitiesActuallyLoadedAndTicking(pos)) {
+            if (found[0] == null && !GameTestSupport.ticksEntities(level, pos)) {
                 found[0] = pos;
             }
         });

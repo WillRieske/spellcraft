@@ -34,6 +34,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.scores.PlayerTeam;
@@ -169,6 +170,23 @@ public final class GameTestSupport {
                         level,
                         EntitySpawnReason.LOAD)
                 .orElseThrow(() -> new IllegalStateException("could not reload " + entity.getType()));
+    }
+
+    /**
+     * Whether {@code chunk} ticks entities as the server decides it: the entity manager has its entities loaded and
+     * ticking ({@code areEntitiesActuallyLoadedAndTicking}) and the distance manager's simulation level is
+     * entity-ticking ({@code isPositionEntityTicking}, the check {@code ServerLevel.tick} makes before it ticks an
+     * entity, and the one {@code VillagerGhosts.step} and {@code Fangs} make). A setup wait must use this, not the
+     * first check alone: the two can disagree for a tick, and a test that waited on the entity manager alone saw its
+     * forced chunk "ticking" while the code under test still skipped it (docs/api-notes.md §20).
+     *
+     * @param level the level
+     * @param chunk the chunk
+     * @return true when both say the chunk ticks entities
+     */
+    public static boolean ticksEntities(ServerLevel level, ChunkPos chunk) {
+        return level.areEntitiesActuallyLoadedAndTicking(chunk)
+                && level.isPositionEntityTicking(new BlockPos(chunk.getMinBlockX(), 0, chunk.getMinBlockZ()));
     }
 
     /**
