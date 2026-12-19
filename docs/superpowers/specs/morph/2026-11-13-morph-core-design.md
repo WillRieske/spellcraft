@@ -248,9 +248,10 @@ size at once.
 §7.3, without the smoke, and the new one starts no bigger than the old one is at that moment.
 
 **6.5** While it grows, the shell first shifts to nearby open space if Minecraft finds some, as
-any growing mob does. Blocks still in its way break and drop as items, as if mined. Minecraft
-never shifts a slime, magma cube, sulfur cube or vex, nor a mob that grows past 4 blocks wide or
-tall: for those, the blocks in the way break straight away.
+any growing mob does. Blocks still in its way break and drop as items, as if mined. A slime,
+magma cube or sulfur cube shell is shifted too, although Minecraft does not shift those kinds by
+itself. A vex passes through blocks and is not shifted, nor is a mob that grows past 4 blocks
+wide or tall: for those, the blocks in the way break straight away.
 
 **6.6** The change runs backward, and the player returns to the shape they were in with the
 message "Not enough room to morph into Ender Dragon.", when the growing shell meets: a block
@@ -653,7 +654,9 @@ destroy speed), outside the build limits or the world border, or mobs may not br
 (`EventHooks.canEntityGrief` and `CommonHooks.canEntityDestroy`). On such a block the change
 reverses: for a morph from Yourself, the shell shrinks back and the player is restored; for a
 morph from another kind, the old shell is rebuilt from the record. A server stop mid-change
-resumes from the record.
+resumes from the record. After each grow step, a slime, magma cube or sulfur cube shell calls
+`Entity.fudgePositionAfterSizeChange` itself with its box from before the step, because
+`AbstractCubeMob.refreshDimensions` puts the mob back after vanilla's shift (§6.5).
 
 **Config (server).** `morph` section: change time, freeze time, smoke time, rank limits, rare
 list, rank overrides, family tree rows, spawn notes. Lists are strings in the config file
@@ -725,7 +728,7 @@ was not made for; a failure there goes back to Will before anything else is buil
 2. Scroll, effect, library, collecting, freeze, celebration, `/givemorph`, the grid.
 3. Morphing, the change, block breaking, health and damage, death, changing back, smoke,
    travel; the rider hidden (§6.2), sleeping (§6.17), breath (§6.18), effects that follow the kind
-   (§6.19), other players' clicks on a shell (§6.20), the copper golem's freeze (§6.21).
+   (§6.19), other players' clicks on a shell (§6.20), the copper golem's freeze (§6.21), the cube kinds' shift (§6.5).
 4. Gear: held items, armor on every kind, extra slots, the inventory screen.
 5. Info page, ranks, family tree, hints, spawn map.
 
@@ -820,7 +823,7 @@ where a row here disagrees with it, the row is what was built. The facts and the
 | 2 | Mixin 1 also overrides `canBeRiddenUnderFluidType` (§14, Steering 1) | In water, a kind in the `dismounts_underwater` tag (pig, horse, strider and others; a wolf is not one) asks the rider to get off through `stopRiding()` (`CommonHooks.onLivingBreathe`), which the mount rule refuses | Builds no fluid override; Task 5 tests a pig shell under water |
 | 3 | Mixin 3 is dropped if the mount rule covers the sneak path (§14, Steering 3) | It does not: with the dismount refused, `Player.rideTick` still skips `super.rideTick()` while sneak is held, so the rider is neither ticked nor moved with the shell | Keeps Mixin 3 (Task 5) |
 | 4 | A shell with no rider is discarded "when it next joins a level or ticks" (§17) | A login adds the saved shell to the level before the rider mounts it (`ServerPlayer.loadAndSpawnParentVehicle`) | Discards on the shell's tick only, never at join (Task 5) |
-| 5 | Every size change of a mob shifts it to free space (§10) | Only growth, only on the server, and only when the new box is at most 4 wide and 4 tall (`Entity.refreshDimensions`); never for a slime, magma cube or sulfur cube (`AbstractCubeMob.refreshDimensions` puts the mob back) nor for a vex (`noPhysics` during its tick) | Records it; Task 9 tests the shift on a cow and its absence on a slime. Decided: no rule; §6.5 names the kinds |
+| 5 | Every size change of a mob shifts it to free space (§10) | Only growth, only on the server, and only when the new box is at most 4 wide and 4 tall (`Entity.refreshDimensions`); never for a slime, magma cube or sulfur cube (`AbstractCubeMob.refreshDimensions` puts the mob back) nor for a vex (`noPhysics` during its tick) | Records it; Task 9 tests the shift on a cow and its absence on a slime. Decided: step 3 shifts the three cube kinds itself (§6.5, §14 The change) |
 | 6 | Portals and the End exit are caught through `EntityTravelToDimensionEvent`, `/tp`, pearls and chorus fruit through `EntityTeleportEvent` (§14) | `ServerPlayer.teleport` fires `EntityTravelToDimensionEvent` for every teleport, in the same dimension too; a riding player cannot use a portal (`canUsePortal(false)`), the shell does | Listens to both events, for the rider and for the shell (Task 6) |
 | 7 | Step 1 picks the damage event (§14, Health and damage) | `LivingIncomingDamageEvent` runs after the kind's own immunities and before blocking and armor; setting its amount to 0 leaves the flinch | Uses that event (Task 8) |
 | 8 | "A shell removed by `/kill`" (§16) | `/kill` hurts a living mob; the hit passes to the rider like any other, so `/kill` on a shell kills the player | Tests exactly that (Task 8); a shell is only ever removed by a discard (except a dragon shell: row 18) |
@@ -833,7 +836,7 @@ where a row here disagrees with it, the row is what was built. The facts and the
 | 15 | Pearls, chorus fruit and `/tp` are caught through `EntityTeleportEvent` (§14) | The same event fires for an enderman's or a shulker's own teleport, which carries the rider along | Releases on `EntityTeleportEvent` only when the entity is a player; a shell's own travel is caught through `EntityTravelToDimensionEvent` (Task 6) |
 | 16 | A hit on the shell is passed to the rider and the shell takes none (§14, Health and damage) | A hit set to 0 still starts the shell's own 20-tick invulnerability, which then answers "not hurt", with no flinch, for a second hit the rider did take | Sets the shell's invulnerability ticks to 0 on a passed hit, so only the rider's own window counts (Task 8) |
 | 17 | Every shell is steered like a walking mob, with gravity (§6.12); a tick handler positions the dragon's parts from the steered body (§14, Special kinds) | The dragon cannot walk: it has no `travel`, no gravity and no collision. `EnderDragon.aiStep` runs its phases unless the dragon has the no-AI flag, whoever controls it, and the client draws its facing from a flight history that a no-AI dragon never records | `Shells.apply` gives a dragon shell the no-AI and no-gravity flags; a tick handler flies it where its rider looks at 0.7 blocks a tick, records the flight history and places the eight parts with vanilla's formulas (Task 10). The flight is a stand-in until piece 2; Will judges it in the playtest; the tick also sets the flags again whenever something cleared them, because a ridden dragon shell without the no-AI flag crashes the server tick ("Attempted to move entity on a logical side not permitted to simulate movement"), pinned by a sixteenth test (Task 10) |
-| 18 | A hit on the shell passes the kind's own immunities first, then goes to the rider (§14, Health and damage); `/kill` on a shell (§16) | A dragon lets only a player's hit or an explosion through and quarters a hit that is not on its head or neck; `EnderDragon.kill` removes the dragon and hurts nothing | Builds no rule: the rider of a dragon shell is hurt only by players and explosions, and `/kill` on a dragon shell frees its rider alive (the exception to row 8). GameTests pin both (Task 10). Decided: keep the hits (§6.11); `/kill` kills the rider (§7.6), a step 1 fix |
+| 18 | A hit on the shell passes the kind's own immunities first, then goes to the rider (§14, Health and damage); `/kill` on a shell (§16) | A dragon lets only a player's hit or an explosion through and quarters a hit that is not on its head or neck; `EnderDragon.kill` removes the dragon and hurts nothing | Builds no rule: the rider of a dragon shell is hurt only by players and explosions, and `/kill` on a dragon shell freed its rider alive (the exception to row 8) until the step 1 fix. GameTests pin both (Task 10). Decided: keep the hits (§6.11); `/kill` kills the rider (§7.6), a step 1 fix |
 | 19 | Says nothing about servers that forbid flight | A dedicated server with `allow-flight=false` (the default) kicks a player whose vehicle floats for 80 ticks, unless the vehicle has the no-gravity flag or is a happy ghast. Ghast, phantom and allay shells float | The dragon shell is exempt through its no-gravity flag (Task 10). The other three are recorded and not handled. Decided: they get the flag too (§14, Special kinds), a step 1 fix |
 | 20 | Says nothing about a dragon shell and blocks | The dragon has no collision, so its rider's client flies it into blocks, and the server refuses a vehicle move that ends inside a new block: the shell is pulled back wherever its 16 by 8 box would enter a block. With the no-AI flag it breaks no blocks and hurts nothing it touches | Records it and adds a playtest item (Tasks 10, 12). Decided: step 1 leaves the pull-back; piece 2 breaks blocks as vanilla's dragon does (§9) |
 | 21 | Direct damage to the rider is refused except what bypasses invulnerability (§14, Health and damage); "starving hurts as it does for a player" (§6.7, §18) | Starvation is a direct hit on the player (`FoodData.java:64`) and `starve` is not in `bypasses_invulnerability` (`DamageTypeTagsProvider.java:61`); the rider's own drowning (`CommonHooks.java:1454`) and its poison and wither damage are direct hits too | Builds the §14 rule as written (Task 8), so the rider takes none of them. Decided: starvation and effect damage hurt, the rider's own drowning and suffocation do not (§6.15, §14), a step 1 fix |
@@ -921,7 +924,8 @@ Recorded for later steps:
 - Beds (row 14): a shell no wider than one block sleeps with its player; a bed under water works (§6.17, step 3).
 - Breath (§6.18), effects that follow the kind (§6.19), other players' clicks on a shell (§6.20) and the copper golem's
   freeze (§6.21): step 3.
-- The kinds not shifted when they grow (row 5): no rule; §6.5 names them.
+- The kinds not shifted when they grow (row 5): step 3 shifts slime, magma cube and sulfur cube shells itself; the
+  vex and mobs past 4 blocks are not shifted (§6.5, §14 The change).
 - The dragon (rows 17, 18, 20): the stand-in flight stays until piece 2; it is hurt only by players and explosions
   (§6.11); piece 2 breaks the blocks it flies into (§9). Flying kinds share one control in piece 2 (§9).
 - Rider hiding (row 22): step 3 (§16).
