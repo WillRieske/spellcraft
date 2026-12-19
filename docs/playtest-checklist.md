@@ -377,7 +377,7 @@ Dev client (`./gradlew runClient`), a world with cheats on. `/morphprobe <kind>`
 - [ ] Fly the dragon toward a hill and low over the ground: where are you pulled back? (Expected: wherever its whole box, 16 wide and 8 tall, would enter a block, so well before the wall.) It breaks no blocks and hurts nothing it touches.
 - [ ] In the dragon, `/damage @e[type=ender_dragon,distance=..10,limit=1] 4` does nothing to you, and lit TNT beside it hurts you (only players and explosions hurt a dragon). `/kill @e[type=ender_dragon,distance=..10]` kills you, as `/kill` on a wolf shell does.
 - [ ] With hitboxes shown (F3 + B), the dragon's eight boxes sit on the drawn dragon while you fly and turn.
-- [ ] Only if a dedicated server is at hand, with `allow-flight=false`: hover in a ghast or phantom shell for five seconds. Are you kicked for flying? In the dragon you should not be.
+- [ ] Only if a dedicated server is at hand, with `allow-flight=false`: hover in a ghast, phantom or allay shell and in the dragon for five seconds each. You should not be kicked for flying in any of them (each shell has the no-gravity flag).
 
 ## Real profile
 

@@ -1856,9 +1856,14 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   (`server/dedicated/DedicatedServerProperties.java:59`). Only `HappyGhast` is a flying
   vehicle (`animal/happyghast/HappyGhast.java:589`). So on such a server the rider of a hovering shell is kicked after
   four seconds. The dragon shell has the no-gravity flag and is exempt. The kinds whose `travel` is `travelFlying`
-  hover as shells and are **not** exempt: ghast, phantom and allay (`monster/Ghast.java`, `monster/Phantom.java`,
-  `animal/allay/Allay.java`); a vex sets the flag itself (`monster/Vex.java:78`). A GameTest cannot show this (no
-  client sends vehicle moves). **Part 1 adds no rule for them; it is reported to Will.**
+  hover as shells: ghast, phantom and allay (`monster/Ghast.java:96-97`, `monster/Phantom.java:141-142`,
+  `animal/allay/Allay.java:151-152`); a vex sets the flag itself (`monster/Vex.java:78`). `travelFlying`
+  (`world/entity/LivingEntity.java:2538-2556`) only moves relative to the input and applies drag; it never reads
+  `isNoGravity()` (gravity lives in `getGravity`, `Entity.java:1561`, which `travelFlying` does not call), and none of
+  the three classes mentions the flag, so the flag changes no steering. Decided 2026-12-19: `Shells.apply` gives all
+  three the no-gravity flag (Morph spec §14, Special kinds), and `shell_setup_{ghast,phantom,allay}_shell_has_no_gravity`
+  pin it at creation and after a save and load. A GameTest cannot show the kick itself (no client sends vehicle moves);
+  the playtest checks it on a dedicated server.
 - **Freezing with the no-AI flag (Task 11).** A mob with the flag has no effective AI (`world/entity/Mob.java:1339`),
   so `LivingEntity.aiStep` skips `serverAiStep` (`world/entity/LivingEntity.java:3181`: goals, brains, attacks) and
   `travel` (`:3233-3237`: `travel` needs `isEffectiveAi()`). No `travel` means no movement and **no gravity**: a mob

@@ -110,6 +110,9 @@ final class ShellSetupGameTests {
         add(
                 "spawn_drops_the_target_of_a_mob_hunting_the_rider",
                 ShellSetupGameTests::spawnDropsTheTargetOfAMobHuntingTheRider);
+        add("a_ghast_shell_has_no_gravity", helper -> aFloatingShellHasNoGravity(helper, EntityTypes.GHAST));
+        add("a_phantom_shell_has_no_gravity", helper -> aFloatingShellHasNoGravity(helper, EntityTypes.PHANTOM));
+        add("an_allay_shell_has_no_gravity", helper -> aFloatingShellHasNoGravity(helper, EntityTypes.ALLAY));
     }
 
     /** Registers {@code body} as the padded test {@code shell_setup_<name>}, in the shared batch. */
@@ -716,6 +719,39 @@ final class ShellSetupGameTests {
                         .getEntitiesOfClass(Wolf.class, rider.getBoundingBox().inflate(8.0), Shells::isShell)
                         .isEmpty(),
                 "the shell was discarded");
+        helper.succeed();
+    }
+
+    /**
+     * When a ghast, phantom or allay shell is built, and again when its save is loaded, the shell should have the
+     * no-gravity flag. These kinds fly through {@code travelFlying}, which applies no gravity, so the flag changes no
+     * steering; it exists because a dedicated server with {@code allow-flight=false} kicks a player whose vehicle
+     * floats for 80 ticks unless the vehicle has it.
+     *
+     * <p>Method under test: {@link Shells#apply}, through {@link Shells#spawn} and {@link Shells#onJoin}
+     *
+     * <p>Morph spec §14 (Special kinds); docs/api-notes.md §29, Floating vehicles.
+     */
+    static void aFloatingShellHasNoGravity(GameTestHelper helper, EntityType<? extends Mob> type) {
+        // Arrange
+        ServerPlayer rider = player(helper);
+        Mob shell = shellFrom(helper, MorphEntry.of(plain(helper, type)), rider);
+
+        // Act and assert: built
+        helper.assertTrue(shell.isNoGravity(), "a new shell has no gravity");
+
+        // Arrange: a rebuilt shell
+        shell.setNoGravity(false);
+        Mob copy = (Mob) GameTestSupport.reloaded(helper.getLevel(), shell);
+        helper.assertFalse(copy.isNoGravity(), "setup: the save has the flag clear, so a rebuilt mob has gravity");
+        Shells.release(rider);
+
+        // Act
+        helper.assertTrue(helper.getLevel().addFreshEntity(copy), "setup: the copy joins the level");
+        GameTestSupport.whenDone(helper, copy::discard);
+
+        // Assert
+        helper.assertTrue(copy.isNoGravity(), "a rebuilt shell has no gravity again");
         helper.succeed();
     }
 }
