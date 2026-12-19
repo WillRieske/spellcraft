@@ -3,11 +3,15 @@ package io.github.willrieske.spellcraft.morph;
 import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.spell.rules.MorphRules;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityAttachment;
 import net.minecraft.world.entity.EntityAttachments;
@@ -106,6 +110,14 @@ public final class Shells {
 
     /** A rider's eye height above its feet. */
     private static final float RIDER_EYE = 0.05F;
+
+    /**
+     * The damage types that hurt a rider directly when they have no attacker: starvation, and poison and wither effect
+     * damage ({@code data/spellcraft/tags/damage_type/reaches_a_rider.json}). Its drowning and suffocation are not in
+     * it. Morph spec §6.15, §14 (Health and damage).
+     */
+    private static final TagKey<DamageType> REACHES_A_RIDER =
+            TagKey.create(Registries.DAMAGE_TYPE, Spellcraft.id("reaches_a_rider"));
 
     /** The id of the transient scale modifier on a shell; fixed, so setting it again replaces it. */
     private static final Identifier SCALE_ID = Spellcraft.id("morph_scale");
@@ -783,9 +795,10 @@ public final class Shells {
     }
 
     /**
-     * Refuses damage aimed at a rider itself. Only two kinds get through: a hit passed from its shell
-     * ({@link #onShellHurt}) and damage that bypasses invulnerability ({@code /kill}, the void), which kills the
-     * player the normal way. Runs first. Morph spec §6.15, §7.5.
+     * Refuses damage aimed at a rider itself. Only three kinds get through: a hit passed from its shell
+     * ({@link #onShellHurt}), damage that bypasses invulnerability ({@code /kill}, the void), which kills the player
+     * the normal way, and starvation or poison or wither effect damage ({@link #reachesARider}). Runs first. Morph
+     * spec §6.15, §7.5.
      *
      * @param event a hit about to land on any living entity
      */
@@ -794,12 +807,22 @@ public final class Shells {
         if (event.getEntity() instanceof Player player
                 && !player.equals(passingTo)
                 && shellOf(player) != null
-                && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+                && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                && !reachesARider(event.getSource())) {
             event.setCanceled(true);
             if (event.getSource().getEntity() instanceof Mob attacker && hunts(attacker, player)) {
                 dropTarget(attacker);
             }
         }
+    }
+
+    /**
+     * Whether {@code source} is damage that hurts a rider directly: a type in {@code spellcraft:reaches_a_rider} with
+     * no causing and no direct entity. The entity test matters: a hit with an attacker (evoker fangs, a splash potion
+     * of harming) also hits the shell, which passes it on, and would otherwise hit the rider twice.
+     */
+    private static boolean reachesARider(DamageSource source) {
+        return source.is(REACHES_A_RIDER) && source.getEntity() == null && source.getDirectEntity() == null;
     }
 
     /**

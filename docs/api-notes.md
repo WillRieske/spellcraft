@@ -1692,7 +1692,18 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   Float.MAX_VALUE)`; `generic_kill` and `out_of_world` are the two types in the `bypasses_invulnerability` tag.
   The totem test is `checkTotemDeathProtection` (`:1465`), on the entity that is hurt.
   Post-attack effects on the rider's armor (Thorns) never fire, because the attacker's target is the shell
-  (`EnchantmentHelper.doPostAttackEffects`).
+  (`EnchantmentHelper.doPostAttackEffects`). **Direct damage that reaches a rider** (Morph spec §6.15, decided
+  2026-12-19): starvation is `player.hurtServer(level, damageSources().starve(), 1.0F)` (`world/food/FoodData.java:64`);
+  `PoisonMobEffect.applyEffectTick` (`world/effect/PoisonMobEffect.java:13-22`) hurts with the damage type
+  `neoforge:poison` (`NeoForgeMod.POISON_DAMAGE`, `neoforged/neoforge/common/NeoForgeMod.java:510`; vanilla's `magic` is
+  only the fallback when the type is missing) and `WitherMobEffect.applyEffectTick`
+  (`world/effect/WitherMobEffect.java:15`) with `damageSources().wither()`; none of the three has a causing or a direct
+  entity. `Shells.onRiderHurt` lets such damage through when its type is in the tag `spellcraft:reaches_a_rider`
+  (`starve`, `wither`, `neoforge:poison`) and `getEntity()` and `getDirectEntity()` are both null. The entity test keeps
+  evoker fangs and a splash potion of harming (a `magic` or `indirect_magic` hit with entities, which also hits the shell
+  and is passed on) from landing twice. `magic` itself is not in the tag, so a drunk potion of harming
+  (`HealOrHarmMobEffect.java:21`, `magic()` with no entity) is still refused. The rider's own drowning
+  (`CommonHooks.java:1454`) and suffocation (`in_wall`) are not in the tag and stay refused.
 - **Size.** `Attributes.SCALE` is 0.0625 to 16 (`Attributes.java:90`). `LivingEntity.getScale()` (`:581`) passes it
   through `sanitizeScale` (`:586`): `EnderDragon` returns 1 (`boss/enderdragon/EnderDragon.java:909`), `Shulker` caps at
   3 (`monster/Shulker.java:569`), `HappyGhast` caps at 1 (`HappyGhast.java:162`). A changed scale reaches the box on the

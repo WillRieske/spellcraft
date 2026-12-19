@@ -362,6 +362,7 @@ Dev client (`./gradlew runClient`), a world with cheats on. `/morphprobe <kind>`
 - [ ] `/morphprobe silverfish slide`: the shell starts as big as you and shrinks to its size.
 - [ ] Hold sneak in a shell: you stay in. Does the camera snap or shake while sneak is held?
 - [ ] Take a hit in a shell: `/damage @e[type=wolf,distance=..3,limit=1] 4` (name the shell's own kind), a fall, or lit TNT. Your hearts go down, the shell flashes red, your armor wears. A zombie, skeleton or creeper beside you does nothing: mobs hunt the shell as the mob it is, never you, and a wolf is not their prey. In a villager shell (`/morphprobe villager`) a zombie does come for you.
+- [ ] In a wolf shell, starve (`/effect give @s minecraft:hunger 200 255`, then wait: your hearts drop one at a time), then `/effect give @s minecraft:poison 10` and `/effect give @s minecraft:wither 10`: each hurts you as it does a player (poison stops at half a heart). Standing under water in the shell does not drown you.
 - [ ] In a wolf shell, `/summon hoglin ~3 ~ ~`, then a zoglin, then (from far off) a warden: does one of them ever attack you? These kinds pick their target another way than the rule covers (Part 3 handles a yes).
 - [ ] The inventory key: on a horse, donkey or llama shell it opens the mob's screen; on a wolf shell your own (Part 4 changes the first).
 - [ ] A strider shell on lava and on land, and a horse shell: does the camera bob, or sit off the mob's eyes?

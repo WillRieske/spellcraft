@@ -4,10 +4,15 @@ import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARE
 
 import io.github.willrieske.spellcraft.morph.Shells;
 import java.util.function.Consumer;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -43,6 +48,13 @@ final class ShellDamageGameTests {
         add("the_shells_own_immunity_comes_first", ShellDamageGameTests::theShellsOwnImmunityComesFirst);
         add("a_hit_aimed_at_the_rider_is_refused", ShellDamageGameTests::aHitAimedAtTheRiderIsRefused);
         add("kill_on_the_rider_kills_it", ShellDamageGameTests::killOnTheRiderKillsIt);
+        add("a_starving_rider_is_hurt", ShellDamageGameTests::aStarvingRiderIsHurt);
+        add("a_poisoned_rider_is_hurt", ShellDamageGameTests::aPoisonedRiderIsHurt);
+        add("a_withered_rider_is_hurt", ShellDamageGameTests::aWitheredRiderIsHurt);
+        add(
+                "the_riders_own_drowning_and_suffocation_are_refused",
+                ShellDamageGameTests::theRidersOwnDrowningAndSuffocationAreRefused);
+        add("effect_damage_with_an_attacker_is_refused", ShellDamageGameTests::effectDamageWithAnAttackerIsRefused);
         add("kill_on_the_shell_kills_the_rider", ShellDamageGameTests::killOnTheShellKillsTheRider);
         add(
                 "a_totem_in_the_main_hand_saves_the_rider",
@@ -226,6 +238,126 @@ final class ShellDamageGameTests {
 
         // Assert
         helper.assertTrue(rider.isDeadOrDying(), "the rider died");
+        helper.succeed();
+    }
+
+    /**
+     * When the rider starves (a starve hit, as {@code FoodData.tick} deals it), the rider should lose the health: the
+     * type is in the {@code spellcraft:reaches_a_rider} tag and the hit has no attacker.
+     *
+     * <p>Method under test: {@link Shells#onRiderHurt}
+     *
+     * <p>Morph spec §6.15, §14 (Health and damage).
+     */
+    static void aStarvingRiderIsHurt(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+
+        // Act
+        boolean hurt = rider.hurtServer(
+                helper.getLevel(), helper.getLevel().damageSources().starve(), 1.0F);
+
+        // Assert
+        helper.assertTrue(hurt, "the starve hit landed");
+        helper.assertValueEqual(rider.getHealth(), 19.0F, "the rider's health");
+        helper.succeed();
+    }
+
+    /**
+     * When the poison effect ticks on the rider, the rider should lose the health: poison deals its own damage type
+     * with no attacker, and the type is in the {@code spellcraft:reaches_a_rider} tag.
+     *
+     * <p>Method under test: {@link Shells#onRiderHurt}
+     *
+     * <p>Morph spec §6.15, §14 (Health and damage).
+     */
+    static void aPoisonedRiderIsHurt(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+
+        // Act
+        MobEffects.POISON.value().applyEffectTick(helper.getLevel(), rider, 0);
+
+        // Assert
+        helper.assertValueEqual(rider.getHealth(), 19.0F, "the rider's health");
+        helper.succeed();
+    }
+
+    /**
+     * When the wither effect ticks on the rider, the rider should lose the health.
+     *
+     * <p>Method under test: {@link Shells#onRiderHurt}
+     *
+     * <p>Morph spec §6.15, §14 (Health and damage).
+     */
+    static void aWitheredRiderIsHurt(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+
+        // Act
+        MobEffects.WITHER.value().applyEffectTick(helper.getLevel(), rider, 0);
+
+        // Assert
+        helper.assertValueEqual(rider.getHealth(), 19.0F, "the rider's health");
+        helper.succeed();
+    }
+
+    /**
+     * When the rider's own drowning or wall damage hits it, both should be refused: its small box would otherwise
+     * suffocate in any block its shell stands in, and its breath is the player's, not the shell's.
+     *
+     * <p>Method under test: {@link Shells#onRiderHurt}
+     *
+     * <p>Morph spec §6.15, §6.18.
+     */
+    static void theRidersOwnDrowningAndSuffocationAreRefused(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+
+        // Act
+        boolean drowned = rider.hurtServer(
+                helper.getLevel(), helper.getLevel().damageSources().drown(), 2.0F);
+        boolean suffocated = rider.hurtServer(
+                helper.getLevel(), helper.getLevel().damageSources().inWall(), 1.0F);
+
+        // Assert
+        helper.assertFalse(drowned, "drowning is refused");
+        helper.assertFalse(suffocated, "suffocation is refused");
+        helper.assertValueEqual(rider.getHealth(), 20.0F, "the rider's health");
+        helper.succeed();
+    }
+
+    /**
+     * When damage of a tagged type has an attacker (a wither hit with a causing and direct entity, as a harming
+     * effect from a mob would), the rider should refuse it: such a hit also reaches the shell, which passes it on, so
+     * letting it through directly would hit the rider twice.
+     *
+     * <p>Method under test: {@link Shells#onRiderHurt}
+     *
+     * <p>Morph spec §6.15, §14 (Health and damage).
+     */
+    static void effectDamageWithAnAttackerIsRefused(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        Zombie attacker = MorphTestSupport.plain(helper, EntityTypes.ZOMBIE);
+        Holder<DamageType> wither = helper.getLevel()
+                .registryAccess()
+                .lookupOrThrow(Registries.DAMAGE_TYPE)
+                .getOrThrow(DamageTypes.WITHER);
+
+        // Act
+        boolean causedHurt = rider.hurtServer(helper.getLevel(), new DamageSource(wither, null, attacker), 3.0F);
+        boolean directHurt = rider.hurtServer(helper.getLevel(), new DamageSource(wither, attacker, null), 3.0F);
+
+        // Assert
+        helper.assertFalse(causedHurt, "a hit with a causing entity is refused");
+        helper.assertFalse(directHurt, "a hit with a direct entity is refused");
+        helper.assertValueEqual(rider.getHealth(), 20.0F, "the rider's health");
         helper.succeed();
     }
 
