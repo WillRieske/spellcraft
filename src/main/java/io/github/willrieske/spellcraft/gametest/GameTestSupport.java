@@ -34,6 +34,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.scores.PlayerTeam;
@@ -169,6 +170,22 @@ public final class GameTestSupport {
                         level,
                         EntitySpawnReason.LOAD)
                 .orElseThrow(() -> new IllegalStateException("could not reload " + entity.getType()));
+    }
+
+    /**
+     * Whether {@code chunk} ticks entities as the server decides it: both {@code areEntitiesActuallyLoadedAndTicking}
+     * (the entity manager) and {@code isPositionEntityTicking} (which also asks the distance manager, and which
+     * {@code VillagerGhosts.step}, {@code Fangs} and vanilla's entity tick check). The two can disagree for a tick, so a
+     * setup wait uses this, not the first alone (docs/api-notes.md §20). Both answer per chunk, so any block of the
+     * chunk stands for it.
+     *
+     * @param level the level
+     * @param chunk the chunk
+     * @return true when both say the chunk ticks entities
+     */
+    public static boolean ticksEntities(ServerLevel level, ChunkPos chunk) {
+        return level.areEntitiesActuallyLoadedAndTicking(chunk)
+                && level.isPositionEntityTicking(new BlockPos(chunk.getMinBlockX(), 0, chunk.getMinBlockZ()));
     }
 
     /**

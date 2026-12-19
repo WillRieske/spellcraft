@@ -918,7 +918,7 @@ final class VillagerGhostGameTests {
 
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(
-                        helper.getLevel().areEntitiesActuallyLoadedAndTicking(chunk),
+                        GameTestSupport.ticksEntities(helper.getLevel(), chunk),
                         "setup: the record's chunk is entity-ticking"))
                 // Act
                 .thenExecute(() -> VillagerGhosts.step(scene.player()))
@@ -1248,7 +1248,9 @@ final class VillagerGhostGameTests {
     }
 
     /**
-     * Asserts that the chunk of every record has its entities loaded and ticking.
+     * Asserts that the chunk of every record ticks entities as {@code step} judges it ({@link
+     * GameTestSupport#ticksEntities}), so a wait on this cannot pass on a tick when {@code step} would still skip one of
+     * the records.
      *
      * @param helper the test helper
      * @param records the records
@@ -1256,7 +1258,7 @@ final class VillagerGhostGameTests {
     private static void awaitTicking(GameTestHelper helper, VillagerGhosts.Record... records) {
         for (VillagerGhosts.Record record : records) {
             helper.assertTrue(
-                    helper.getLevel().areEntitiesActuallyLoadedAndTicking(ChunkPos.containing(record.pos())),
+                    GameTestSupport.ticksEntities(helper.getLevel(), ChunkPos.containing(record.pos())),
                     "setup: the record's chunk is entity-ticking");
         }
     }

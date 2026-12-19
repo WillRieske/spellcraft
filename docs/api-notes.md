@@ -1414,6 +1414,19 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   all before a `GameTestSupport.whenDone` listener runs. An unforce there can hit the next test's chunk. Force-load a chunk only in a
   test that runs alone in its own environment, and leave the unforce to the runner. (2026-11-12: a full run hung that way; the
   `runGameTestServer` task now has an 8-minute timeout in `build.gradle`.)
+- **"Entity-ticking" has two sources; a setup wait must check both.** `ServerLevel.areEntitiesActuallyLoadedAndTicking(ChunkPos)`
+  (`ServerLevel.java:1941`) asks only the entity manager. `isPositionEntityTicking(BlockPos)` (`:1937`) also asks the distance manager's
+  simulation level (`DistanceManager.inEntityTickingRange`, `DistanceManager.java:135`), and that is what decides whether an entity ticks
+  (`ServerLevel.java:457`) and what `VillagerGhosts.step` and `Fangs` check. The two are updated at different times: a new `FORCED` ticket
+  reaches the simulation level only at the next `runDistanceManagerUpdates` (each chunk-source tick; `getChunk` runs one only when the
+  chunk is absent, `ServerChunkCache.java:241`), and the entity manager's status changes when `ChunkHolder` promotes or demotes the chunk
+  (promotion through a main-thread task, `ChunkHolder.java:264`). A sequence's events all run in the tick their wait passes
+  (`GameTestSequence.tick`), and the body of a test runs in the same `GameTestInfo.tickInternal` that first ticks its sequences, so
+  nothing updates either one between them. On 2026-12-19, on a loaded machine, a record chunk the test had just forced read
+  `areEntitiesActuallyLoadedAndTicking` true and `isPositionEntityTicking` false on the same tick; the wait passed, `step` skipped the record
+  and the ghost went to the other one (`villager_ghost_is_sent_for_a_ready_record_before_a_nearer_spent_one`, about one run in 160 under
+  full CPU load). What made the entity manager run ahead was not pinned down. `GameTestSupport.ticksEntities` checks both; the padded wait
+  and the villager-ghost waits use it.
 - **Saved equipment.** `LivingEntity.addAdditionalSaveData` writes the equipment under the `equipment` key (`EntityEquipment.CODEC`,
   `LivingEntity.java:795`) and `readAdditionalSaveData` reads it (`:856`), so `MirrorImage` saves the copied main-hand and offhand items
   through its `super` call and writes no equipment of its own (it adds only `caster`, `life_ticks`, `copied_type` and `profile`).
