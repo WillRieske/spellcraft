@@ -35,7 +35,8 @@ enderman specials and morph trading (`/askmorphtrade`).
 | **Collect** | Add a kind to your library by right-clicking a mob of that kind with an empty hand. |
 | **Swap** | Replace the remembered mob of a kind you already have with another mob of that kind. |
 | **Library** | One player's collected mobs. Also the screen that shows them (M key). |
-| **Entry** | What the library remembers for one kind: the exact mob's look, name tag and owner. |
+| **Entry** | What the library remembers for one kind: the exact mob's appearance details, name tag and owner. |
+| **Appearance details** | The saved facts that make a mob look and sound like the one collected: wool color, variant, size, a copper golem's tarnish. |
 | **Morph** | Turn into a mob from your library. Also the shape you are in. |
 | **Shell** | The real mob the game spawns when you morph. Its own brain is off; you steer it. |
 | **Rider** | Your player while morphed: invisible, inside the shell. Hits land on the shell and pass to you. |
@@ -92,15 +93,15 @@ villager ghosts and bound vexes). Things that are not alive (boats, minecarts) a
 collected.
 
 **2.3** Collecting adds an entry for that kind. The entry remembers the exact mob: its kind, its
-name tag, its owner's name (or nobody), and its look (coat, wool color, villager job and
-clothes, slime size, baby or adult, and so on). The owner's name is only remembered for the info
+name tag, its owner's name (or nobody), and its appearance details (coat, wool color, villager
+job and clothes, slime size, baby or adult, a copper golem's tarnish, a goat's scream, and so on). The owner's name is only remembered for the info
 page: a shell built from the entry belongs to the player riding it, so a wolf shell is tame to
 that player, whoever owned the wolf collected.
 
 **2.4** The entry does not remember what the mob held, wore or carried (a donkey's chest and its
 contents, a villager's or piglin's pockets, an enderman's block), its health, its effects, where
 it was, or what it was doing (a lit creeper, a charging wither, a zombie villager being cured, a
-villager's trades). A shell starts as a calm, healthy mob of that look. A baby stays a baby.
+villager's trades). A shell starts as a calm, healthy mob with those appearance details. A baby stays a baby.
 
 **2.5** On a collect the mob freezes for 10 seconds: it cannot walk, turn or attack, and it
 stays where it is, in the air too. It can still be hurt. If the world is saved and loaded during
@@ -234,7 +235,7 @@ spectator, has that kind in their library, is not already in that shape, and is 
 middle of a change. Otherwise nothing happens.
 
 **6.2** A shell appears where the player stands: a real mob of that kind, built from the entry
-(its look and name tag). It does nothing on its own; the player steers it. The player becomes
+(its appearance details and name tag). It does nothing on its own; the player steers it. The player becomes
 its rider: invisible, inside it.
 
 **6.3** The change takes 3 seconds. The shell starts no bigger than the shape the player was in
@@ -247,7 +248,9 @@ size at once.
 §7.3, without the smoke, and the new one starts no bigger than the old one is at that moment.
 
 **6.5** While it grows, the shell first shifts to nearby open space if Minecraft finds some, as
-any growing mob does. Blocks still in its way break and drop as items, as if mined.
+any growing mob does. Blocks still in its way break and drop as items, as if mined. Minecraft
+never shifts a slime, magma cube, sulfur cube or vex, nor a mob that grows past 4 blocks wide or
+tall: for those, the blocks in the way break straight away.
 
 **6.6** The change runs backward, and the player returns to the shape they were in with the
 message "Not enough room to morph into Ender Dragon.", when the growing shell meets: a block
@@ -274,7 +277,9 @@ name.
 
 **6.11** The world treats the shell as the mob it is. Mobs that leave that kind alone leave the
 player alone; mobs that hunt that kind hunt the player. What the kind does by nature still
-happens: a zombie shell burns in daylight, a fish shell out of water dries out. The player's own
+happens: a zombie shell burns in daylight, a fish shell out of water dries out, a chicken shell
+lays eggs, a dispenser with shears shears a sheep shell. An ender dragon shell is hurt only by
+players and explosions, as the dragon is. The player's own
 helpers (bound vexes, mirror images) and allies treat the shell as the player. Other players
 can hurt the shell exactly when they could hurt the player: the PvP setting and teams apply.
 
@@ -290,10 +295,38 @@ anything else (boats, minecarts, horses). Nothing takes the rider out except cha
 **6.15** The rider cannot be hurt, targeted, pushed or clicked on directly. Everything that would
 hit the player hits the shell, and the shell passes the hit to the player (§6.7): the player's
 armor protects and wears as usual, and a totem in the player's hand saves them as usual.
+Starvation and the damage of effects (poison, wither) still hurt the player directly; the
+player's own drowning and choking inside blocks do not, because the shell's breath decides
+(§6.18).
 
 **6.16** A player who logs out morphed logs back in morphed, in the same shell with the same
 health. Portals, the End's exit, `/tp`, ender pearls and chorus fruit change the player back
-first (§7.2, smoke included), then move them as vanilla does.
+first (§7.2, smoke included), then move them as vanilla does. A shell that Minecraft never lets
+through a portal (the ender dragon, the wither) stays where it is with the player inside, and no
+shell takes the End's exit before its player has seen the credits: to go through, the player
+changes back first.
+
+**6.17** A morphed player can sleep in a bed when their shell is no wider than one block: a
+wither shell can, an iron golem or ender dragon shell cannot ("You are too big to sleep in a
+bed."). The shell lies in the bed with the player, and both wake together. A bed under water
+works the same.
+
+**6.18** The player's air bubbles show the shell's breath. A shell of a water kind in water stays
+at full breath, asleep or awake; out of water its breath runs out and it dries out as the kind
+does. A shell of a land kind under water runs out of breath and drowns as the kind does.
+
+**6.19** Effects on the player follow the shell's kind: the player does not get an effect the
+kind is immune to (an undead kind ignores poison and regeneration; a wither or wither skeleton
+ignores wither), and healing and harming work the other way round in an undead shell.
+
+**6.20** Other players can do to a shell what they could do to the mob by hand: dye, shear,
+milk, brush, wax or scrape it. They cannot leash, feed, breed, ride, trade with, bucket, name
+or saddle it.
+
+**6.21** A copper golem shell tarnishes over time as the golem does. A fully oxidized shell
+never turns into a statue: it freezes in place, and the player cannot move it until they
+change back or the shell is scraped back one stage (another player's axe, or lightning).
+Honeycomb wax from another player stops the tarnish.
 
 ## 7. Changing back and dying
 
@@ -313,6 +346,9 @@ void), the player dies the normal way: the death message names the player and wh
 items drop or are kept by the world's rules, and the player respawns as themself with Morphation
 and their library. The shell vanishes and drops nothing. Items in the extra slots (§8.6, §8.7)
 count as the player's items: they drop or are kept like the rest.
+
+**7.6** `/kill` on a shell kills its player, as any hit on the shell is passed on. This holds for
+an ender dragon shell too.
 
 ## 8. Items and armor on a shell
 
@@ -360,7 +396,9 @@ inventory, or drops at the player's feet if the inventory is full. Nothing is ev
 
 - Piece 2: mob powers and their own movement (flying, swimming), mob attacks, power clips on the
   info page, the rule that the player's own kind stays friendly whatever the player wears or
-  holds. Starter five first.
+  holds. Starter five first. Flying kinds share one control: double-jump starts flying, jump
+  rises, sneak sinks, each kind at its own speed. An ender dragon shell breaks the blocks it
+  flies into as vanilla's dragon does, under the mob griefing rule (step 1 pulls it back instead).
 - Piece 3: vex and enderman specials (F1 teleport, F2 block carrying; both keys are vanilla's
   hide-HUD and screenshot keys, to be settled in that design), `/askmorphtrade`, more hand fits.
 - No command morphs a player. Morphing is only through the library.
@@ -421,7 +459,7 @@ Everything else in this part is design, not yet checked against the sources. Bui
 |---|---|---|---|
 | `MorphRules` and friends | `spell.rules` (pure core) | Health share (§6.7), rank score and bands (§5.4), hint masking (§5.5), library order and search (§4.3, §4.8), armor fit math from box sizes (§8.3, §8.4), the slide's start scale and its clamp (§6.3) | nothing |
 | `MorphLibrary`, `MorphAttachments` | `morph` | A player's entries; the lenient codec; copy on death | pure core |
-| `MorphEntry` | `morph` | One entry: kind id, look data, name tag, owner text, data version. Builds a calm mob from itself. | vanilla |
+| `MorphEntry` | `morph` | One entry: kind id, appearance details, name tag, owner text, data version. Builds a calm mob from itself. | vanilla |
 | `Collecting` | `morph` | The right-click rule (§2), the freeze and thaw, the particles and sound | library |
 | `GiveMorphCommand` | `morph` | §3 | library |
 | `Morphing` | `morph` | The change and its record, block breaking, reversal, change back, smoke, travel | library, shell |
@@ -444,9 +482,11 @@ snowflake, in a yellow clearly apart from Infinity's gold (`0xD69614`). Lang: *S
 *Morphation*, and every string in Part A.
 
 Keeping the effect through death (§1.5) is new: no spell does it today (`CureImmune` says death
-removes such effects, and `ServerPlayer.restoreFrom` copies no effects on a death). Re-grant it in
-a `PlayerEvent.Clone` handler when `isWasDeath()` and the original player had Morphation, the
-same hook `InfinityDeath.onClone` uses (api-notes §12). The `CureImmune` Javadoc is updated to
+removes such effects, and `ServerPlayer.restoreFrom` copies no effects on a death). Remember in the
+player's `LivingDeathEvent` that they had Morphation (the effect is already gone when
+`PlayerEvent.Clone` is posted: api-notes §29, "Effects through a respawn"), then give it back in a
+`PlayerEvent.Clone` handler when `isWasDeath()`, the event `InfinityDeath.onClone` also uses
+(api-notes §12). The `CureImmune` Javadoc is updated to
 say so.
 
 ## 13. Data
@@ -459,11 +499,12 @@ one bad entry never costs the others. Its copy handler copies the raw data witho
 round trip, so a bad entry cannot break a respawn.
 
 An entry holds the kind id (once, not also as a map key), the name tag, the owner's name as text
-(resolved at collect time), and the **look data**: an allow-list of the mob's saved fields that
-set its look. The allow-list is per kind in `MorphEntry`: name and its visibility, variant
+(resolved at collect time), and the **appearance details**: an allow-list of the mob's saved
+fields that set how it looks and sounds. The allow-list is per kind in `MorphEntry`: name and its visibility, variant
 fields (`variant`, `Variant`, `sound_variant`, `Type`, `RabbitType`, genes), colors (`Color`,
 `CollarColor`), sizes (`Size`, `size`, `PuffState`), baby or adult (as a flag, never the growing
-age), `VillagerData`, `LeftHanded`, `powered`, `Sheared`, horns, `Pumpkin`. Everything else is
+age), `VillagerData`, `LeftHanded`, `powered`, `Sheared`, horns, `Pumpkin`, the copper golem's
+`weather_state`, the goat's `IsScreamingGoat`. Everything else is
 dropped: UUIDs of every kind (the mob's own, owner, `Trusted`, `LoveCause`, anger, last
 attackers, lightning), item stores, equipment, health, effects, timers (`life_ticks`, `Invul`,
 `Fuse` and `ignited`, `DespawnDelay`, `ConversionTime`), trades and gossip, flags (`NoAI`,
@@ -474,7 +515,7 @@ data version it was saved at and is upgraded through Minecraft's data fixers on 
 
 The library goes to its owner only, through `MorphNetwork`'s owner-only payload (§15): on
 login, respawn, dimension change and every change. It carries what the screens need (kind,
-name tag, owner text, look data), never raw saved data.
+name tag, owner text, appearance details), never raw saved data.
 
 **Morph state (player attachment, serialized, not copied on death).** The kind the player is
 in; the extra slot stacks (two more wither helmets, the matching armor), which live only here;
@@ -505,7 +546,7 @@ type with default attributes, except players and the entity tag `spellcraft:cann
 `bound_vex`, which all get default attributes in `ModEntities.onAttributes`). The clicked
 entity must also be a `Mob`; `/givemorph` refuses a kind whose created instance is not one. The
 same set gives the count in §4.7. A collect or swap cancels the event with a success result so
-the normal action is skipped. The entry's look data is read before the freeze touches the mob.
+the normal action is skipped. The entry's appearance details are read before the freeze touches the mob.
 
 **Freeze.** If the mob already has the no-AI flag and no frozen marker, nothing is frozen and
 nothing will be thawed. Otherwise set (or extend) the frozen marker: a second freeze only moves
@@ -515,7 +556,7 @@ the way `CureEvents` does). Thawing is not a world sweep: a per-level set of fro
 filled at freeze and on `EntityJoinLevelEvent` (a mob loaded past its end time thaws at once),
 and checked each level tick. `LivingConversionEvent.Post` copies the marker to the new mob.
 
-**Shell.** Created from the entry with `EntityType.create` and the look data, then
+**Shell.** Created from the entry with `EntityType.create` and the appearance details, then
 `Shells.apply(mob)`: owned by the rider where the kind can be owned; persistence required, no
 natural despawn, no loot and no experience on death, cannot pick up items, cannot be leashed,
 bred, ridden by others or converted, targets cleared. For a modded kind also: no-AI off,
@@ -531,7 +572,10 @@ runs its flight and parts in `aiStep`: its shell gets the no-AI flag, Mixin 1 ig
 for shells, and a tick handler positions its parts from the steered body. If step 1 cannot make
 the dragon steer and be hit right, the dragon is refused for morphing in this piece with a
 message, and that goes to Will. The wither starts with no charge-up (its `Invul` is never
-copied).
+copied). Ghast, phantom and allay shells get the no-gravity flag too: they float, and a server that
+forbids flight kicks a player whose vehicle floats without it. A shell that leaves its level as
+killed (`/kill` removes an ender dragon instead of hurting it) kills its rider (§7.6). A copper
+golem shell never turns into a statue (§6.21).
 
 **Steering.** Three common Mixins, thin, `require = 1`, each calling shared `Shells` code:
 
@@ -574,8 +618,9 @@ proof), then is passed to the rider with the same damage source and the amount b
 through a NeoForge damage event; the shell itself loses no health but still flinches. The
 player's armor, enchantments, totem, death message and death rules run as vanilla. The kind's
 natural armor is a modifier on the player while morphed. Damage aimed at the rider directly
-(not passed from its shell) is refused, except damage that bypasses invulnerability (`/kill`,
-the void), which kills the player normally. Step 1 picks the damage event that gives the amount
+(not passed from its shell) is refused, except starvation, effect damage (poison, wither) and
+damage that bypasses invulnerability (`/kill`, the void), which hurt the player normally; the
+rider's own drowning and suffocation are refused (§6.15, §6.18). Step 1 picks the damage event that gives the amount
 before armor and checks that a zero-damage hit still flinches.
 
 **Gear.** The player's inventory keeps the real items, and the player's armor is the armor that
@@ -679,7 +724,8 @@ was not made for; a failure there goes back to Will before anything else is buil
      server; `EntityInteract` on dragon parts; effect kept through respawn.
 2. Scroll, effect, library, collecting, freeze, celebration, `/givemorph`, the grid.
 3. Morphing, the change, block breaking, health and damage, death, changing back, smoke,
-   travel.
+   travel; the rider hidden (§6.2), sleeping (§6.17), breath (§6.18), effects that follow the kind
+   (§6.19), other players' clicks on a shell (§6.20), the copper golem's freeze (§6.21).
 4. Gear: held items, armor on every kind, extra slots, the inventory screen.
 5. Info page, ranks, family tree, hints, spawn map.
 
@@ -711,7 +757,7 @@ old box.
 **GameTests (server rules).** Cast rules (§1), including `/effect clear` turning a morphed
 player back (§1.7) and Morphation kept through respawn (§1.5). Collect: each condition of §2.1,
 the excluded entities (each of the mod's three, a mannequin, a shell), what an entry keeps and
-drops (look fields kept; no UUID; a chested donkey's chest and items, a villager's inventory and
+drops (appearance details kept; no UUID; a chested donkey's chest and items, a villager's inventory and
 trades, an enderman's block gone), freeze and thaw across a save, a second collect of a frozen
 mob, a frozen pig struck by lightning, an already no-AI mob never thawed, swap, the normal action
 skipped or kept. `/givemorph`: permission, plain entry, already owned, refused kinds. Morph:
@@ -745,7 +791,8 @@ Armor on every other kind is one checklist line per kind, filled in as Will meet
 
 ## 19. Delivery
 
-- `mod_version` 1.2.2 to **1.3.0** when step 3 lands; README and `neoforge.mods.toml` name the
+- `mod_version` follows the commit types (1.3.0 is already the Inventing Table's release, so the
+  next release with a `feat` commit is 1.4.0); README and `neoforge.mods.toml` name the
   new spell.
 - `docs/api-notes.md` (new section from step 1, including the SCALE caps of the dragon, happy
   ghast and shulker, and each hook used), `docs/mutation-testing.md` (new row),
@@ -761,7 +808,7 @@ Armor on every other kind is one checklist line per kind, filled in as Will meet
 ## 20. Step 1 findings
 
 Build step 1 (§16) was built by `docs/superpowers/plans/2026-11-18-morph-part-1.md`. This section records where the
-sources did not fit Part B, what was built instead, and what waits for Will. Part B above is left as it was written:
+sources did not fit Part B, what was built instead, and what Will decided. Part B above is left as it was written:
 where a row here disagrees with it, the row is what was built. The facts and their line numbers are in
 `docs/api-notes.md` §29.
 
@@ -773,7 +820,7 @@ where a row here disagrees with it, the row is what was built. The facts and the
 | 2 | Mixin 1 also overrides `canBeRiddenUnderFluidType` (§14, Steering 1) | In water, a kind in the `dismounts_underwater` tag (pig, horse, strider and others; a wolf is not one) asks the rider to get off through `stopRiding()` (`CommonHooks.onLivingBreathe`), which the mount rule refuses | Builds no fluid override; Task 5 tests a pig shell under water |
 | 3 | Mixin 3 is dropped if the mount rule covers the sneak path (§14, Steering 3) | It does not: with the dismount refused, `Player.rideTick` still skips `super.rideTick()` while sneak is held, so the rider is neither ticked nor moved with the shell | Keeps Mixin 3 (Task 5) |
 | 4 | A shell with no rider is discarded "when it next joins a level or ticks" (§17) | A login adds the saved shell to the level before the rider mounts it (`ServerPlayer.loadAndSpawnParentVehicle`) | Discards on the shell's tick only, never at join (Task 5) |
-| 5 | Every size change of a mob shifts it to free space (§10) | Only growth, only on the server, and only when the new box is at most 4 wide and 4 tall (`Entity.refreshDimensions`); never for a slime, magma cube or sulfur cube (`AbstractCubeMob.refreshDimensions` puts the mob back) nor for a vex (`noPhysics` during its tick) | Records it; Task 9 tests the shift on a cow and its absence on a slime. Spec §6.5 needs a rule for the kinds that are not shifted: Will decides |
+| 5 | Every size change of a mob shifts it to free space (§10) | Only growth, only on the server, and only when the new box is at most 4 wide and 4 tall (`Entity.refreshDimensions`); never for a slime, magma cube or sulfur cube (`AbstractCubeMob.refreshDimensions` puts the mob back) nor for a vex (`noPhysics` during its tick) | Records it; Task 9 tests the shift on a cow and its absence on a slime. Decided: no rule; §6.5 names the kinds |
 | 6 | Portals and the End exit are caught through `EntityTravelToDimensionEvent`, `/tp`, pearls and chorus fruit through `EntityTeleportEvent` (§14) | `ServerPlayer.teleport` fires `EntityTravelToDimensionEvent` for every teleport, in the same dimension too; a riding player cannot use a portal (`canUsePortal(false)`), the shell does | Listens to both events, for the rider and for the shell (Task 6) |
 | 7 | Step 1 picks the damage event (§14, Health and damage) | `LivingIncomingDamageEvent` runs after the kind's own immunities and before blocking and armor; setting its amount to 0 leaves the flinch | Uses that event (Task 8) |
 | 8 | "A shell removed by `/kill`" (§16) | `/kill` hurts a living mob; the hit passes to the rider like any other, so `/kill` on a shell kills the player | Tests exactly that (Task 8); a shell is only ever removed by a discard (except a dragon shell: row 18) |
@@ -781,16 +828,16 @@ where a row here disagrees with it, the row is what was built. The facts and the
 | 10 | A morphed player cannot ride anything else (§6.14); `EntityMountEvent` is canceled only in two cases (§14) | A boat or a minecart can also pick up the mob; a forced mount (`/ride`) can put another player on a shell | A shell may not mount anything either, and nobody may mount a shell that already has a passenger (Task 5), which is how "ridden by others" (§14, Shell) holds for a forced mount |
 | 11 | GameTests check the marker's arrival and the owner-only payload (§16) | A GameTest's mock player has no NeoForge channel, so attachment sync and custom payloads are never sent to it | Answers both by source reading (Task 1) |
 | 12 | Mixin 1 targets `Mob` and each class that overrides `getControllingPassenger` (§14, Steering 1) | The five `Mob` overrides (`AbstractHorse`, `Pig`, `Strider`, `HappyGhast`, `AbstractNautilus`) each return their own rider or fall back to `super`, so `Mob`'s answer is reached for every shell | Targets `Mob` only (Task 3) |
-| 13 | Portals and the End's exit change the player back first, then move them (§6.16) | A riding player never uses a portal; its shell does, and only if the shell may: a dragon or wither shell never can (`canUsePortal` is false), and no shell can take the End's exit while its rider has not seen the credits (`Entity.canTeleport`). In those cases no travel event fires and the rider stays in | Records the limits (Task 6) and adds no rule. Will decides |
-| 14 | Says nothing about beds (§6.14) | `LivingEntity.startSleeping` asks the rider to get off and ignores the refusal, so a rider can be asleep while still in its shell | Pins what vanilla does with a GameTest (Task 5) and adds no rule. Will decides |
+| 13 | Portals and the End's exit change the player back first, then move them (§6.16) | A riding player never uses a portal; its shell does, and only if the shell may: a dragon or wither shell never can (`canUsePortal` is false), and no shell can take the End's exit while its rider has not seen the credits (`Entity.canTeleport`). In those cases no travel event fires and the rider stays in | Records the limits (Task 6) and adds no rule. Decided: no rule; §6.16 says so |
+| 14 | Says nothing about beds (§6.14) | `LivingEntity.startSleeping` asks the rider to get off and ignores the refusal, so a rider can be asleep while still in its shell | Pins what vanilla does with a GameTest (Task 5) and adds no rule. Decided: §6.17, build step 3 |
 | 15 | Pearls, chorus fruit and `/tp` are caught through `EntityTeleportEvent` (§14) | The same event fires for an enderman's or a shulker's own teleport, which carries the rider along | Releases on `EntityTeleportEvent` only when the entity is a player; a shell's own travel is caught through `EntityTravelToDimensionEvent` (Task 6) |
 | 16 | A hit on the shell is passed to the rider and the shell takes none (§14, Health and damage) | A hit set to 0 still starts the shell's own 20-tick invulnerability, which then answers "not hurt", with no flinch, for a second hit the rider did take | Sets the shell's invulnerability ticks to 0 on a passed hit, so only the rider's own window counts (Task 8) |
 | 17 | Every shell is steered like a walking mob, with gravity (§6.12); a tick handler positions the dragon's parts from the steered body (§14, Special kinds) | The dragon cannot walk: it has no `travel`, no gravity and no collision. `EnderDragon.aiStep` runs its phases unless the dragon has the no-AI flag, whoever controls it, and the client draws its facing from a flight history that a no-AI dragon never records | `Shells.apply` gives a dragon shell the no-AI and no-gravity flags; a tick handler flies it where its rider looks at 0.7 blocks a tick, records the flight history and places the eight parts with vanilla's formulas (Task 10). The flight is a stand-in until piece 2; Will judges it in the playtest; the tick also sets the flags again whenever something cleared them, because a ridden dragon shell without the no-AI flag crashes the server tick ("Attempted to move entity on a logical side not permitted to simulate movement"), pinned by a sixteenth test (Task 10) |
-| 18 | A hit on the shell passes the kind's own immunities first, then goes to the rider (§14, Health and damage); `/kill` on a shell (§16) | A dragon lets only a player's hit or an explosion through and quarters a hit that is not on its head or neck; `EnderDragon.kill` removes the dragon and hurts nothing | Builds no rule: the rider of a dragon shell is hurt only by players and explosions, and `/kill` on a dragon shell frees its rider alive (the exception to row 8). GameTests pin both (Task 10). Will decides |
-| 19 | Says nothing about servers that forbid flight | A dedicated server with `allow-flight=false` (the default) kicks a player whose vehicle floats for 80 ticks, unless the vehicle has the no-gravity flag or is a happy ghast. Ghast, phantom and allay shells float | The dragon shell is exempt through its no-gravity flag (Task 10). The other three are recorded and not handled. Will decides |
-| 20 | Says nothing about a dragon shell and blocks | The dragon has no collision, so its rider's client flies it into blocks, and the server refuses a vehicle move that ends inside a new block: the shell is pulled back wherever its 16 by 8 box would enter a block. With the no-AI flag it breaks no blocks and hurts nothing it touches | Records it and adds a playtest item (Tasks 10, 12). Will decides: leave it, collide, or break blocks as vanilla's dragon does |
-| 21 | Direct damage to the rider is refused except what bypasses invulnerability (§14, Health and damage); "starving hurts as it does for a player" (§6.7, §18) | Starvation is a direct hit on the player (`FoodData.java:64`) and `starve` is not in `bypasses_invulnerability` (`DamageTypeTagsProvider.java:61`); the rider's own drowning (`CommonHooks.java:1454`) and its poison and wither damage are direct hits too | Builds the §14 rule as written (Task 8), so the rider takes none of them. Will decides |
-| 22 | The player becomes its rider: invisible, inside it (§6.2); the rider is never drawn (§15) | Nothing in Part 1 hides the player: the hitbox is 0.1 wide but the model is drawn at full size, and Part 1 adds no client code | Hides nothing. The playtest item for F5 says the player is still drawn. Will decides in which build step the rider is hidden: spec §16 names none |
+| 18 | A hit on the shell passes the kind's own immunities first, then goes to the rider (§14, Health and damage); `/kill` on a shell (§16) | A dragon lets only a player's hit or an explosion through and quarters a hit that is not on its head or neck; `EnderDragon.kill` removes the dragon and hurts nothing | Builds no rule: the rider of a dragon shell is hurt only by players and explosions, and `/kill` on a dragon shell frees its rider alive (the exception to row 8). GameTests pin both (Task 10). Decided: keep the hits (§6.11); `/kill` kills the rider (§7.6), a step 1 fix |
+| 19 | Says nothing about servers that forbid flight | A dedicated server with `allow-flight=false` (the default) kicks a player whose vehicle floats for 80 ticks, unless the vehicle has the no-gravity flag or is a happy ghast. Ghast, phantom and allay shells float | The dragon shell is exempt through its no-gravity flag (Task 10). The other three are recorded and not handled. Decided: they get the flag too (§14, Special kinds), a step 1 fix |
+| 20 | Says nothing about a dragon shell and blocks | The dragon has no collision, so its rider's client flies it into blocks, and the server refuses a vehicle move that ends inside a new block: the shell is pulled back wherever its 16 by 8 box would enter a block. With the no-AI flag it breaks no blocks and hurts nothing it touches | Records it and adds a playtest item (Tasks 10, 12). Decided: step 1 leaves the pull-back; piece 2 breaks blocks as vanilla's dragon does (§9) |
+| 21 | Direct damage to the rider is refused except what bypasses invulnerability (§14, Health and damage); "starving hurts as it does for a player" (§6.7, §18) | Starvation is a direct hit on the player (`FoodData.java:64`) and `starve` is not in `bypasses_invulnerability` (`DamageTypeTagsProvider.java:61`); the rider's own drowning (`CommonHooks.java:1454`) and its poison and wither damage are direct hits too | Builds the §14 rule as written (Task 8), so the rider takes none of them. Decided: starvation and effect damage hurt, the rider's own drowning and suffocation do not (§6.15, §14), a step 1 fix |
+| 22 | The player becomes its rider: invisible, inside it (§6.2); the rider is never drawn (§15) | Nothing in Part 1 hides the player: the hitbox is 0.1 wide but the model is drawn at full size, and Part 1 adds no client code | Hides nothing. The playtest item for F5 says the player is still drawn. Decided: build step 3 (§16) |
 
 ### Other findings
 
@@ -803,7 +850,7 @@ where a row here disagrees with it, the row is what was built. The facts and the
   (Task 8). For Part 4.
 - `Creaking`, `Warden`, hoglins and `Zoglin` set their attack target in brain memory, past the target rule (Task 8).
   Unverified whether they ever pick the rider. For Part 3.
-- Two look keys are not on §13's list: the copper golem's `weather_state` (a collected oxidized golem comes out
+- Two appearance details were not on §13's list (added, decided below): the copper golem's `weather_state` (a collected oxidized golem comes out
   unweathered) and the goat's `IsScreamingGoat` (sound only) (Task 7a).
 - `Shells.setScale` is a transient modifier, so Part 3 must set it again at each login; and changing back needs a slide
   from the current scale to the start scale, which `MorphRules.slideScale` (always toward 1) does not give (Task 9).
@@ -822,7 +869,7 @@ where a row here disagrees with it, the row is what was built. The facts and the
   villager ghost).
 - A mock player's equipment modifiers are never applied, so the armor test sets the armor attribute directly (Task 8).
   In the playtest list, the hit item is where real armor is seen to work.
-- The measured library size (api-notes §29, "Library size (Task 11)"): the heaviest look of the kinds tried is a zombie
+- The measured library size (api-notes §29, "Library size (Task 11)"): the heaviest appearance details of the kinds tried is a zombie
   villager's, 188 bytes, and 80 of them are 14,966 bytes. A command-made name can be long, so the real payload can be
   larger.
 - By the source (`EnderDragon.java:199, 212, 364`) the dragon shell should be drawn in the sitting pose with still
@@ -842,27 +889,46 @@ where a row here disagrees with it, the row is what was built. The facts and the
 - On a horse, donkey or llama shell the inventory key opens the mob's screen until Part 4 takes the key first (api-notes
   §29, The inventory key; spec §6.8, §15).
 - Version: spec §19 planned a bump to 1.3.0 for build step 3, but `gradle.properties` on main already says
-  `mod_version=1.3.0` (the Inventing Table's release), so the release after Part 3 needs a new number. Will decides it;
+  `mod_version=1.3.0` (the Inventing Table's release), so the release after Part 3 needs a new number (decided below);
   Part 1 bumps nothing.
 
-### Waiting for Will's decision
+### Other findings after step 1
 
-- Portals and the End's exit (row 13): leave a rider in when its shell may not travel, or release it first.
-- Beds (row 14): leave a rider asleep inside its shell as vanilla does, or add a rule.
-- The kinds that are not shifted to free space when they grow (row 5): slime, magma cube, sulfur cube and vex need a
-  rule in §6.5, or none.
-- The dragon's flight, its hits and `/kill` (rows 17 and 18): keep the stand-in flight and the "players and explosions
-  only" rule, or change them; `/kill` on a dragon shell frees its rider alive.
-- The kick for floating on a server that forbids flight (row 19): ghast, phantom and allay shells, handle or leave.
-- The dragon at walls (row 20): leave it, collide, or break blocks as vanilla's dragon does.
-- Which direct damage a rider takes (row 21): starvation, drowning, poison and wither are refused by the §14 rule as
-  written.
-- In which build step the rider is hidden (row 22).
-- Items a live shell still makes: only a death's drops and experience are canceled (§7.2, §14). A chicken shell lays an
-  egg every 5 to 10 minutes (`Chicken.aiStep`, `Chicken.java:135-141`, which runs for a ridden mob), and a dispenser
-  with shears shears a sheep, mooshroom or snow golem shell with no click event. §6.11 says what a kind does by nature
-  still happens, so Part 1 leaves both; to refuse them, cancel the item's join for a shell's drop or reset the egg timer.
-- The two look keys (copper golem `weather_state`, goat `IsScreamingGoat`): add them to §13's list or leave them out.
-- Anything the playtest of `docs/playtest-checklist.md` ("Morph (Part 1: shells, with `/morphprobe`)") turns up. If the
-  playtest shows the dragon pulled back somewhere else than row 20 says, correct row 20 here and the checklist item
-  together.
+- A fully oxidized copper golem turns into a statue block at random (`CopperGolem.updateWeathering`, `turnToStatue`
+  discards the mob), and its tarnish runs in `tick()`, whether or not the mob's brain runs. A copper golem shell does
+  the same, which drops its rider out. Tarnish takes 504,000 to 552,000 ticks a stage (about 7 hours of play), three
+  stages to oxidized. An axe scrapes off one stage, honeycomb waxes the golem so it stops, lightning undoes one stage.
+- A slime, magma cube or sulfur cube is put back after the shift because `AbstractCubeMob.refreshDimensions` saves its
+  position, calls the base method (which shifts it) and then sets the saved position again.
+- Vanilla's undead kinds are in `ignores_poison_and_regen`; only the wither and the wither skeleton refuse the wither
+  effect (`LivingEntity.canBeAffected` and its overrides). A zombie does take the wither effect.
+
+### Decided (2026-12-19)
+
+Step 1 fixes, built on the step 1 branch before it merges:
+
+- `/kill` on a dragon shell kills its rider (rows 8, 18; §7.6, §14 Special kinds).
+- Ghast, phantom and allay shells get the no-gravity flag (row 19; §14 Special kinds).
+- Starvation and effect damage reach the rider; its own drowning and suffocation do not (row 21; §6.15, §14 Health and
+  damage).
+- The copper golem's `weather_state` and the goat's `IsScreamingGoat` join the appearance details (§13), and code and
+  docs call them appearance details, not look keys.
+- A copper golem shell never turns into a statue (§6.21, §14 Special kinds).
+
+Recorded for later steps:
+
+- Portals and the End's exit (row 13): no rule; the player changes back to go through (§6.16).
+- Beds (row 14): a shell no wider than one block sleeps with its player; a bed under water works (§6.17, step 3).
+- Breath (§6.18), effects that follow the kind (§6.19), other players' clicks on a shell (§6.20) and the copper golem's
+  freeze (§6.21): step 3.
+- The kinds not shifted when they grow (row 5): no rule; §6.5 names them.
+- The dragon (rows 17, 18, 20): the stand-in flight stays until piece 2; it is hurt only by players and explosions
+  (§6.11); piece 2 breaks the blocks it flies into (§9). Flying kinds share one control in piece 2 (§9).
+- Rider hiding (row 22): step 3 (§16).
+- Items a live shell makes (a chicken's egg, a dispenser's shears): they stay, as the kind's nature (§6.11).
+- Morphation through a death: remembered at the death, given back in Clone (§12).
+- Version: follows the commit types; 1.4.0 is next (§19).
+
+Still open: anything the playtest of `docs/playtest-checklist.md` ("Morph (Part 1: shells, with `/morphprobe`)") turns
+up. If the playtest shows the dragon pulled back somewhere else than row 20 says, correct row 20 here and the checklist
+item together.
