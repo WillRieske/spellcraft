@@ -222,6 +222,18 @@ public final class Shells {
     }
 
     /**
+     * Whether {@code mob} must not turn into a statue: a copper golem shell never does, since the statue replaces the
+     * mob with a block and drops its rider out of it ({@code CopperGolem.turnToStatue} discards the mob). Called by
+     * {@code ShellCopperGolemMixin}; its tarnishing is not touched. Morph spec §6.21, §14 (Special kinds).
+     *
+     * @param mob the copper golem that is about to roll for a statue
+     * @return true if it is a shell
+     */
+    public static boolean blocksStatue(Mob mob) {
+        return isShell(mob);
+    }
+
+    /**
      * Whether {@code player} is in a shell, so the sneak key must not ask to get off. Called by
      * {@code RiderSneakMixin}; the Mixin is applied on both sides, but its only callers (the rider's ride tick and
      * {@code ServerPlayer.tick}) run on the server in practice. Morph spec §6.14.

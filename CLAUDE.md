@@ -68,8 +68,9 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   Mixins live in `…spellcraft.mixin` (`spellcraft.mixins.json`), client ones in `…spellcraft.client.mixin`
   (`spellcraft.client.mixins.json`); a Mixin config's package holds only Mixins.
   `PlayerGhostrailMixin` (Ghostrail's `noPhysics`) is the one Mixin Part 7 adds; the Part 6 packet rule is unchanged: Part 7 adds no packet.
-  Morph Part 1 adds three common Mixins: `ShellControllerMixin` (the rider steers its shell), `ShellSteeringMixin` (the
-  rider's input inside `travelRidden`) and `RiderSneakMixin` (sneak does not take a rider out). Morph Part 1 adds no packet
+  Morph Part 1 adds four common Mixins: `ShellControllerMixin` (the rider steers its shell), `ShellSteeringMixin` (the
+  rider's input inside `travelRidden`), `RiderSneakMixin` (sneak does not take a rider out) and `ShellCopperGolemMixin`
+  (a copper golem shell never turns into a statue). Morph Part 1 adds no packet
   class: the marker is a NeoForge-synced attachment (a clientbound send we do not write), allowed by Morph spec §15.
 - **Error Prone runs with `-Werror`.** Suppress a check only with `@SuppressWarnings("<Check>")`
   plus a comment saying why (e.g. Mixin handlers → `UnusedMethod`). The `classfile` lint is off because JOML's

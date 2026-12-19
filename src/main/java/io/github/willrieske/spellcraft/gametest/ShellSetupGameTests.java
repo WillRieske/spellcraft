@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -32,6 +33,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.entity.animal.wolf.Wolf;
@@ -39,6 +41,8 @@ import net.minecraft.world.entity.monster.hoglin.Hoglin;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.WeatheringCopper;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
@@ -68,6 +72,15 @@ final class ShellSetupGameTests {
 
     /** Logs the every-kind report, which is copied into docs/api-notes.md §29, "Kinds that build no shell". */
     private static final Logger LOGGER = LogUtils.getLogger();
+
+    /**
+     * The ticks the copper golem test runs. A fully oxidized golem standing in air turns into a statue on a tick with
+     * chance 0.0058 ({@code CopperGolem.canTurnToStatue}), and its first tick only schedules the weathering. So a golem
+     * with no rule against it survives {@value #STATUE_TICKS} ticks with chance 0.9942^2499, about 4.8e-7: under one
+     * in a million, for the shell staying (a false pass if the rule were missing) and for the control turning (a
+     * false failure).
+     */
+    private static final int STATUE_TICKS = 2500;
 
     private ShellSetupGameTests() {}
 
@@ -113,6 +126,10 @@ final class ShellSetupGameTests {
         add("a_ghast_shell_has_no_gravity", helper -> aFloatingShellHasNoGravity(helper, EntityTypes.GHAST));
         add("a_phantom_shell_has_no_gravity", helper -> aFloatingShellHasNoGravity(helper, EntityTypes.PHANTOM));
         add("an_allay_shell_has_no_gravity", helper -> aFloatingShellHasNoGravity(helper, EntityTypes.ALLAY));
+        add(
+                "a_copper_golem_shell_never_turns_into_a_statue",
+                ShellSetupGameTests::aCopperGolemShellNeverTurnsIntoAStatue);
+        add("a_copper_golem_shell_still_tarnishes", ShellSetupGameTests::aCopperGolemShellStillTarnishes);
     }
 
     /** Registers {@code body} as the padded test {@code shell_setup_<name>}, in the shared batch. */
@@ -753,5 +770,78 @@ final class ShellSetupGameTests {
         // Assert
         helper.assertTrue(copy.isNoGravity(), "a rebuilt shell has no gravity again");
         helper.succeed();
+    }
+
+    /**
+     * When a fully oxidized copper golem shell stands in air for {@value #STATUE_TICKS} of its own ticks, it should
+     * stay a shell with its rider in it, while an oxidized golem beside it (the control, no shell) turns into a statue
+     * in the same time: the vanilla roll that makes the statue ({@code CopperGolem.canTurnToStatue}, 0.58 percent a
+     * tick) would discard the shell and drop its rider out. With no rule, a golem lasts that long with chance about
+     * 4.8e-7, under one in a million, so neither a false pass nor a false failure is likely. The ticks are the mobs'
+     * own {@code tick()} calls, made in a loop inside one test tick, not 2500 level ticks: the roll lives in
+     * {@code tick()} (docs/api-notes.md §29, Copper golem statue), and 2500 level ticks in the shared batch would hold
+     * every other test of the batch up.
+     *
+     * <p>Method under test: {@code ShellCopperGolemMixin} through {@link Shells#blocksStatue}
+     *
+     * <p>Morph spec §6.21, §14 (Special kinds).
+     */
+    static void aCopperGolemShellNeverTurnsIntoAStatue(GameTestHelper helper) {
+        // Arrange
+        CopperGolem shell = MorphTestSupport.shell(helper, EntityTypes.COPPER_GOLEM);
+        shell.setWeatherState(WeatheringCopper.WeatherState.OXIDIZED);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        CopperGolem control = MorphTestSupport.plain(helper, EntityTypes.COPPER_GOLEM);
+        control.setWeatherState(WeatheringCopper.WeatherState.OXIDIZED);
+        control.setPos(control.getX() + 3.0, control.getY(), control.getZ());
+        BlockPos statuePos = control.blockPosition();
+        GameTestSupport.whenDone(
+                helper, () -> helper.getLevel().setBlockAndUpdate(statuePos, Blocks.AIR.defaultBlockState()));
+
+        // Act
+        for (int tick = 0; tick < STATUE_TICKS; tick++) {
+            shell.tick();
+            if (!control.isRemoved()) {
+                control.tick();
+            }
+        }
+
+        // Assert
+        helper.assertTrue(control.isRemoved(), "control: the golem with no shell turned into a statue");
+        helper.assertFalse(shell.isRemoved(), "the shell is still there");
+        helper.assertTrue(shell.equals(rider.getVehicle()), "the rider is still in it");
+        helper.succeed();
+    }
+
+    /**
+     * When a copper golem shell's next tarnish time has come, the shell should move one stage toward oxidized on its
+     * next tick: the rule against statues leaves the weathering alone. (The wait is set to 0 through the save; a real
+     * one is about 500 000 ticks.)
+     *
+     * <p>Method under test: {@code ShellCopperGolemMixin} through {@link Shells#blocksStatue}
+     *
+     * <p>Morph spec §6.21.
+     */
+    static void aCopperGolemShellStillTarnishes(GameTestHelper helper) {
+        // Arrange
+        CopperGolem golem = MorphTestSupport.plain(helper, EntityTypes.COPPER_GOLEM);
+        CompoundTag data = GameTestSupport.saved(golem);
+        data.putLong("next_weather_age", 0L);
+        golem.load(TagValueInput.create(
+                ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), data));
+        Shells.mark(golem);
+        MorphTestSupport.rider(helper, golem);
+        helper.assertValueEqual(
+                golem.getWeatherState(),
+                WeatheringCopper.WeatherState.UNAFFECTED,
+                "setup: the shell starts unaffected");
+
+        // Act
+        helper.runAfterDelay(2, () -> {
+            // Assert
+            helper.assertValueEqual(
+                    golem.getWeatherState(), WeatheringCopper.WeatherState.EXPOSED, "the shell tarnished one stage");
+            helper.succeed();
+        });
     }
 }

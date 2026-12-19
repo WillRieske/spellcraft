@@ -1875,6 +1875,18 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   three the no-gravity flag (Morph spec §14, Special kinds), and `shell_setup_{ghast,phantom,allay}_shell_has_no_gravity`
   pin it at creation and after a save and load. A GameTest cannot show the kick itself (no client sends vehicle moves);
   the playtest checks it on a dedicated server.
+- **Copper golem statue (decided 2026-12-19).** `CopperGolem.tick` (`animal/golem/CopperGolem.java:193-201`) calls
+  `updateWeathering` on the server whether or not the brain runs (`:263-282`). The first call after a load with
+  `next_weather_age` at -1 only schedules the next tarnish (`:265-266`); on later calls a fully oxidized golem asks the
+  private `canTurnToStatue` (`:284-286`: its block is air and `nextFloat() <= 0.0058`, 0.58 percent a tick), and
+  `turnToStatue` (`:288-`) sets a statue block, discards the mob (which drops its rider out) and plays a sound. No event
+  covers it, so `ShellCopperGolemMixin` (`@ModifyReturnValue` on `canTurnToStatue`, `require = 1`) answers false for a
+  shell (`Shells.blocksStatue`). Tarnishing (`:268-275`) is untouched: `shell_setup_a_copper_golem_shell_still_tarnishes`
+  sets `next_weather_age` to 0 in the save and sees one stage in two ticks. `a_copper_golem_shell_never_turns_into_a_statue`
+  calls the golem's own `tick()` 2500 times in a loop inside one test tick (2500 level ticks in the shared batch would
+  hold every other test up, and a full run already takes about seven minutes): a golem with no rule survives that with
+  chance 0.9942^2499, about 4.8e-7. Measured: with the Mixin's answer disabled the shell is gone ("the shell is still there"
+  fails), and the control golem beside it does turn.
 - **Freezing with the no-AI flag (Task 11).** A mob with the flag has no effective AI (`world/entity/Mob.java:1339`),
   so `LivingEntity.aiStep` skips `serverAiStep` (`world/entity/LivingEntity.java:3181`: goals, brains, attacks) and
   `travel` (`:3233-3237`: `travel` needs `isEffectiveAi()`). No `travel` means no movement and **no gravity**: a mob
