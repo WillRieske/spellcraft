@@ -1653,7 +1653,7 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   EntitySpawnReason)` (`world/entity/EntityType.java:343`) returns null for a kind that may not spawn (a monster on
   Peaceful). `AgeableMob` saves `Age`, `ForcedAge`, `AgeLocked` (`world/entity/AgeableMob.java:164-166`);
   `setAgeLocked` is protected, so a locked baby is made through the save keys.
-- **Look keys** (each class's `addAdditionalSaveData`): `variant` (`VariantUtils.writeVariant`,
+- **Appearance details** (the saved keys `MorphEntry.APPEARANCE_DETAILS` copies; each class's `addAdditionalSaveData`): `variant` (`VariantUtils.writeVariant`,
   `world/entity/variant/VariantUtils.java:27`: wolf, cat, pig, cow, chicken, frog, zombie nautilus
   (`animal/nautilus/ZombieNautilus.java:136`)), `sound_variant` (wolf, cat, pig,
   cow, chicken), `Variant` (horse, llama, axolotl, tropical fish, parrot), `Type` (fox, mooshroom), `RabbitType`,
@@ -1661,9 +1661,9 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   `monster/cubemob/AbstractCubeMob.java:102`, stored as size minus 1), `PuffState`, `VillagerData` (villager, zombie
   villager), `LeftHanded` (`Mob.java:398`), `powered` (creeper), `Sheared`, `HasLeftHorn`/`HasRightHorn` (goat),
   `IsScreamingGoat` (goat, `animal/goat/Goat.java:260`), `Pumpkin` (snow golem), `CustomName`, `CustomNameVisible`.
-  **Finding for Will:** `weather_state` (copper golem, `animal/golem/CopperGolem.java:170`) is a look key too (its
-  visible oxidation) but is not on Morph spec §13's list; a collected oxidized copper golem would morph as the
-  unweathered one. No allow-list gets it until Will decides; Part 2 writes the per-kind list. Keys that must never be copied and where they are written:
+  `weather_state` (copper golem, `animal/golem/CopperGolem.java:170`, its visible oxidation, always written) and
+  `IsScreamingGoat` (goat, `animal/goat/Goat.java:260`, always written) were added on 2026-12-19, so both are on the
+  allow-list; the golem's `next_weather_age` is not copied. Part 2 writes the per-kind list. Keys that must never be copied and where they are written:
   `UUID`; `Owner` (`TamableAnimal.java:61`, `AbstractHorse.java:796`) and `owner` (`Vex.java:132`); `ignited` and `Fuse`
   (`Creeper.java:109-111`); `life_ticks` (`Vex.java:129`); `Invul` (`WitherBoss.java:121`); `ConversionTime` and
   `ConversionPlayer` (`ZombieVillager.java:103-104`); `Offers`, `Gossips`; `NoAI`, `PersistenceRequired`,
@@ -1890,10 +1890,10 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   what a kind does in its own `tick`. A creeper's fuse counts in `Creeper.tick` (`monster/Creeper.java:126-148`), so
   a creeper that hisses when it is frozen keeps swelling and explodes. Part 2's freeze must handle that (reset the
   swell direction, or refuse to collect a hissing creeper); it is reported to Will.
-- **Library size (Task 11).** The heaviest look of the kinds tried (villager, zombie villager, wolf, cat, panda,
+- **Library size (Task 11).** The heaviest appearance of the kinds tried (villager, zombie villager, wolf, cat, panda,
   horse, sheep; a 50-letter name, shown) is the zombie villager's (`minecraft:zombie_villager`), 188 bytes written
   with `FriendlyByteBuf.writeNbt`; 80 of them in one list are 14 966 bytes. Both payload limits are in the bullet
-  "Attachment sync" above; the check uses the smaller, 1 048 576 bytes (so 80 full looks are about 1.4 percent of it).
+  "Attachment sync" above; the check uses the smaller, 1 048 576 bytes (so 80 full appearances are about 1.4 percent of it).
   This is a lower bound: Part 1 has no payload and
   no codec, and Part 2's entry adds the kind's id, the name-tag and owner fields and the data version. A name set by a
   command can be a long styled component, so Part 2 should cap or check an entry's size.

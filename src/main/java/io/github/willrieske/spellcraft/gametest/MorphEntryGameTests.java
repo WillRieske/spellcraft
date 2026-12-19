@@ -35,13 +35,15 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 
-/** What a mob's entry keeps of its look, and that a mob built from it is a calm one (Morph spec §2.3, §2.4). */
+/** What a mob's entry keeps of its appearance, and that a mob built from it is a calm one (Morph spec §2.3, §2.4). */
 final class MorphEntryGameTests {
     private MorphEntryGameTests() {}
 
     /** Registers every test of this class; {@code SpellcraftGameTests} calls it once. */
     static void registerAll() {
-        add("an_entry_keeps_the_look_and_drops_the_rest", MorphEntryGameTests::anEntryKeepsTheLookAndDropsTheRest);
+        add(
+                "an_entry_keeps_the_appearance_and_drops_the_rest",
+                MorphEntryGameTests::anEntryKeepsTheAppearanceAndDropsTheRest);
         add(
                 "a_villagers_entry_keeps_its_job_not_its_trades",
                 MorphEntryGameTests::aVillagersEntryKeepsItsJobNotItsTrades);
@@ -57,10 +59,10 @@ final class MorphEntryGameTests {
                 "a_mob_built_from_a_curing_zombie_villager_is_not_curing",
                 MorphEntryGameTests::aMobBuiltFromACuringZombieVillagerIsNotCuring);
         add("a_baby_stays_a_baby", MorphEntryGameTests::aBabyStaysABaby);
-        add("every_look_key_is_kept", MorphEntryGameTests::everyLookKeyIsKept);
+        add("every_appearance_detail_is_kept", MorphEntryGameTests::everyAppearanceDetailIsKept);
         add(
-                "a_slime_a_rabbit_and_a_pufferfish_keep_their_look",
-                MorphEntryGameTests::aSlimeARabbitAndAPufferfishKeepTheirLook);
+                "a_slime_a_rabbit_and_a_pufferfish_keep_their_appearance",
+                MorphEntryGameTests::aSlimeARabbitAndAPufferfishKeepTheirAppearance);
         add(
                 "an_entry_of_a_kind_that_is_not_a_mob_builds_nothing",
                 MorphEntryGameTests::anEntryOfAKindThatIsNotAMobBuildsNothing);
@@ -72,14 +74,14 @@ final class MorphEntryGameTests {
     }
 
     /**
-     * When an entry is made from a named, tamed wolf and from a dyed, sheared sheep, the look should hold the name,
+     * When an entry is made from a named, tamed wolf and from a dyed, sheared sheep, the appearance should hold the name,
      * the collar color, the wool color and the sheared flag, and should hold no UUID, owner, health or position.
      *
      * <p>Method under test: {@link MorphEntry#of}
      *
      * <p>Morph spec §2.3, §2.4.
      */
-    static void anEntryKeepsTheLookAndDropsTheRest(GameTestHelper helper) {
+    static void anEntryKeepsTheAppearanceAndDropsTheRest(GameTestHelper helper) {
         // Arrange
         ServerPlayer owner = player(helper);
         Wolf wolf = plain(helper, EntityTypes.WOLF);
@@ -91,23 +93,24 @@ final class MorphEntryGameTests {
 
         // Act
         MorphEntry wolfEntry = MorphEntry.of(wolf);
-        CompoundTag sheepLook = MorphEntry.of(sheep).look();
+        CompoundTag sheepAppearance = MorphEntry.of(sheep).appearance();
 
         // Assert
         helper.assertValueEqual(wolfEntry.kind(), EntityTypes.WOLF, "the entry's kind");
         for (String kept : List.of("CustomName", "CollarColor", "variant")) {
-            helper.assertTrue(wolfEntry.look().contains(kept), "the wolf's look keeps " + kept);
+            helper.assertTrue(wolfEntry.appearance().contains(kept), "the wolf's appearance keeps " + kept);
         }
         for (String dropped : List.of("UUID", "Owner", "Health", "Pos", "Sitting", "NoAI", "attributes")) {
-            helper.assertFalse(wolfEntry.look().contains(dropped), "the wolf's look drops " + dropped);
+            helper.assertFalse(wolfEntry.appearance().contains(dropped), "the wolf's appearance drops " + dropped);
         }
         helper.assertTrue(
-                sheepLook.contains("Color") && sheepLook.contains("Sheared"), "the sheep's look keeps its wool");
+                sheepAppearance.contains("Color") && sheepAppearance.contains("Sheared"),
+                "the sheep's appearance keeps its wool");
         helper.succeed();
     }
 
     /**
-     * When an entry is made from a villager with a job, the look should hold its job and clothes and should not hold
+     * When an entry is made from a villager with a job, the appearance should hold its job and clothes and should not hold
      * its trades, gossip or pockets.
      *
      * <p>Method under test: {@link MorphEntry#of}
@@ -125,13 +128,13 @@ final class MorphEntryGameTests {
         }
 
         // Act
-        CompoundTag look = MorphEntry.of(villager).look();
+        CompoundTag appearance = MorphEntry.of(villager).appearance();
         Mob built = MorphEntry.of(villager).create(helper.getLevel());
 
         // Assert
-        helper.assertTrue(look.contains("VillagerData"), "the look keeps the job and clothes");
+        helper.assertTrue(appearance.contains("VillagerData"), "the appearance keeps the job and clothes");
         for (String dropped : List.of("Offers", "Gossips", "Inventory", "Xp", "FoodLevel")) {
-            helper.assertFalse(look.contains(dropped), "the look drops " + dropped);
+            helper.assertFalse(appearance.contains(dropped), "the appearance drops " + dropped);
         }
         helper.assertTrue(
                 built instanceof Villager copy && copy.getVillagerData().equals(villager.getVillagerData()),
@@ -314,16 +317,16 @@ final class MorphEntryGameTests {
                 .thenSucceed();
     }
 
-    /** One row of {@link #everyLookKeyIsKept}: the kind that saves {@code key}, and what to do to a new one first. */
-    private record LookRow(String key, EntityType<? extends Mob> type, Consumer<Mob> prepare) {}
+    /** One row of {@link #everyAppearanceDetailIsKept}: the kind that saves {@code key}, and what to do to a new one first. */
+    private record AppearanceRow(String key, EntityType<? extends Mob> type, Consumer<Mob> prepare) {}
 
-    private static LookRow row(String key, EntityType<? extends Mob> type) {
-        return new LookRow(key, type, mob -> {});
+    private static AppearanceRow row(String key, EntityType<? extends Mob> type) {
+        return new AppearanceRow(key, type, mob -> {});
     }
 
     /**
-     * When an entry is made from a mob of each kind that saves one of the look keys, the look should hold that key:
-     * one row for each of {@link MorphEntry#LOOK_KEYS}, so a misspelt key (the allow-list silently drops what it does
+     * When an entry is made from a mob of each kind that saves one of the appearance details, the appearance should hold that key:
+     * one row for each of {@link MorphEntry#APPEARANCE_DETAILS}, so a misspelt key (the allow-list silently drops what it does
      * not match) fails here. The first check of each row is that the mob's own save holds the key, so a wrong kind or
      * a missing preparation shows as a setup failure and not as a drop.
      *
@@ -331,11 +334,11 @@ final class MorphEntryGameTests {
      *
      * <p>Morph spec §2.3.
      */
-    static void everyLookKeyIsKept(GameTestHelper helper) {
+    static void everyAppearanceDetailIsKept(GameTestHelper helper) {
         // Arrange
-        List<LookRow> rows = List.of(
-                new LookRow("CustomName", EntityTypes.ZOMBIE, mob -> mob.setCustomName(Component.literal("Rex"))),
-                new LookRow("CustomNameVisible", EntityTypes.ZOMBIE, mob -> mob.setCustomNameVisible(true)),
+        List<AppearanceRow> rows = List.of(
+                new AppearanceRow("CustomName", EntityTypes.ZOMBIE, mob -> mob.setCustomName(Component.literal("Rex"))),
+                new AppearanceRow("CustomNameVisible", EntityTypes.ZOMBIE, mob -> mob.setCustomNameVisible(true)),
                 row("variant", EntityTypes.WOLF),
                 row("Variant", EntityTypes.PARROT),
                 row("sound_variant", EntityTypes.WOLF),
@@ -344,7 +347,7 @@ final class MorphEntryGameTests {
                 row("MainGene", EntityTypes.PANDA),
                 row("HiddenGene", EntityTypes.PANDA),
                 row("Color", EntityTypes.SHEEP),
-                new LookRow("CollarColor", EntityTypes.WOLF, mob -> ((Wolf) mob).setTame(true, false)),
+                new AppearanceRow("CollarColor", EntityTypes.WOLF, mob -> ((Wolf) mob).setTame(true, false)),
                 row("Size", EntityTypes.SLIME),
                 row("size", EntityTypes.PHANTOM),
                 row("PuffState", EntityTypes.PUFFERFISH),
@@ -354,22 +357,25 @@ final class MorphEntryGameTests {
                 row("Sheared", EntityTypes.SHEEP),
                 row("HasLeftHorn", EntityTypes.GOAT),
                 row("HasRightHorn", EntityTypes.GOAT),
-                row("Pumpkin", EntityTypes.SNOW_GOLEM));
+                row("Pumpkin", EntityTypes.SNOW_GOLEM),
+                row("weather_state", EntityTypes.COPPER_GOLEM),
+                row("IsScreamingGoat", EntityTypes.GOAT));
         Set<String> covered = new HashSet<>();
-        for (LookRow row : rows) {
+        for (AppearanceRow row : rows) {
             covered.add(row.key());
         }
         helper.assertTrue(
-                covered.equals(MorphEntry.LOOK_KEYS), "setup: a row for every look key, rows hold " + covered);
+                covered.equals(MorphEntry.APPEARANCE_DETAILS),
+                "setup: a row for every appearance detail, rows hold " + covered);
 
         // Act and Assert
-        for (LookRow row : rows) {
+        for (AppearanceRow row : rows) {
             Mob mob = plain(helper, row.type());
             row.prepare().accept(mob);
             helper.assertTrue(
                     GameTestSupport.saved(mob).contains(row.key()),
                     "setup: a " + row.type().getDescriptionId() + "'s save holds " + row.key());
-            helper.assertTrue(MorphEntry.of(mob).look().contains(row.key()), "the look keeps " + row.key());
+            helper.assertTrue(MorphEntry.of(mob).appearance().contains(row.key()), "the appearance keeps " + row.key());
         }
         helper.succeed();
     }
@@ -383,7 +389,7 @@ final class MorphEntryGameTests {
      *
      * <p>Morph spec §2.3.
      */
-    static void aSlimeARabbitAndAPufferfishKeepTheirLook(GameTestHelper helper) {
+    static void aSlimeARabbitAndAPufferfishKeepTheirAppearance(GameTestHelper helper) {
         // Arrange
         Slime slime = plain(helper, EntityTypes.SLIME);
         slime.setSize(5, true);

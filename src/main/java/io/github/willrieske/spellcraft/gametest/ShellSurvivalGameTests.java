@@ -226,7 +226,7 @@ final class ShellSurvivalGameTests {
     }
 
     /**
-     * When the look of the heaviest kind (the most look keys, a 50-letter name shown) is written 80 times as one
+     * When the appearance of the heaviest kind (the most appearance details, a 50-letter name shown) is written 80 times as one
      * list, the bytes should be far below the limit of one clientbound custom payload: under a quarter of it, so that
      * Part 2's other entry fields have room. The measured numbers are logged for docs/api-notes.md §29.
      *
@@ -250,9 +250,9 @@ final class ShellSurvivalGameTests {
             Mob mob = MorphTestSupport.plain(helper, type);
             mob.setCustomName(Component.literal("N".repeat(NAME_LENGTH)));
             mob.setCustomNameVisible(true);
-            CompoundTag look = MorphEntry.of(mob).look();
-            if (written(look) > written(heaviest)) {
-                heaviest = look;
+            CompoundTag appearance = MorphEntry.of(mob).appearance();
+            if (written(appearance) > written(heaviest)) {
+                heaviest = appearance;
                 heaviestKind = EntityType.getKey(type).toString();
             }
         }
@@ -267,17 +267,17 @@ final class ShellSurvivalGameTests {
 
         // Assert
         LOGGER.info(
-                "Morph library size: the heaviest look is {} bytes ({}); {} of them are {} bytes of the {} a payload"
+                "Morph library size: the heaviest appearance is {} bytes ({}); {} of them are {} bytes of the {} a payload"
                         + " may have",
                 one,
                 heaviestKind,
                 ENTRIES,
                 all,
                 PAYLOAD_LIMIT);
-        helper.assertTrue(heaviest.contains("CustomName"), "setup: the heaviest look carries its name");
+        helper.assertTrue(heaviest.contains("CustomName"), "setup: the heaviest appearance carries its name");
         helper.assertTrue(
                 all < PAYLOAD_LIMIT / 4,
-                ENTRIES + " full looks are under a quarter of a payload, got " + all + " bytes");
+                ENTRIES + " full appearances are under a quarter of a payload, got " + all + " bytes");
         helper.succeed();
     }
 

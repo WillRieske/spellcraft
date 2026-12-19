@@ -451,7 +451,7 @@ public final class Shells {
      * refuses. Morph spec §6.2, §17.
      *
      * @param level the rider's level
-     * @param entry the look to build
+     * @param entry the appearance to build
      * @param rider the player who will be inside
      * @return the shell with the rider in it, or null
      */

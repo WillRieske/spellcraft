@@ -52,7 +52,7 @@ import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import org.slf4j.Logger;
 
 /**
- * Building a shell from a mob's look, setting it up, and saving it with its rider (Morph spec §2.3, §6.2, §14). The
+ * Building a shell from a mob's appearance, setting it up, and saving it with its rider (Morph spec §2.3, §6.2, §14). The
  * shells here come from {@code MorphTestSupport.shell} or {@code Shells.spawn} of a mob made with
  * {@code MorphTestSupport.plain}, which have the no-AI and no-gravity flags that a production shell does not have, so
  * nothing in these tests sees what a shell's own AI does.
