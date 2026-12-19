@@ -173,12 +173,11 @@ public final class GameTestSupport {
     }
 
     /**
-     * Whether {@code chunk} ticks entities as the server decides it: the entity manager has its entities loaded and
-     * ticking ({@code areEntitiesActuallyLoadedAndTicking}) and the distance manager's simulation level is
-     * entity-ticking ({@code isPositionEntityTicking}, the check {@code ServerLevel.tick} makes before it ticks an
-     * entity, and the one {@code VillagerGhosts.step} and {@code Fangs} make). A setup wait must use this, not the
-     * first check alone: the two can disagree for a tick, and a test that waited on the entity manager alone saw its
-     * forced chunk "ticking" while the code under test still skipped it (docs/api-notes.md §20).
+     * Whether {@code chunk} ticks entities as the server decides it: both {@code areEntitiesActuallyLoadedAndTicking}
+     * (the entity manager) and {@code isPositionEntityTicking} (which also asks the distance manager, and which
+     * {@code VillagerGhosts.step}, {@code Fangs} and vanilla's entity tick check). The two can disagree for a tick, so a
+     * setup wait uses this, not the first alone (docs/api-notes.md §20). Both answer per chunk, so any block of the
+     * chunk stands for it.
      *
      * @param level the level
      * @param chunk the chunk

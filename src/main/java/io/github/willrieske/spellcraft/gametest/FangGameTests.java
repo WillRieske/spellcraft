@@ -147,6 +147,7 @@ public final class FangGameTests {
         addPadded(SHARED, "fangs_ii_chase_record_leaves_with_the_fang", FangGameTests::iiChaseRecordLeaves);
         addPadded(SERVER_STOP, "fangs_server_stop_drops_the_cast", FangGameTests::serverStopDropsTheCast);
         SpellcraftGameTests.add(SHARED, "fangs_request_codec_round_trip", FangGameTests::requestCodecRoundTrip);
+        addPadded(SHARED, "ticks_entities_needs_a_loaded_chunk", FangGameTests::ticksEntitiesNeedsALoadedChunk);
     }
 
     /**
@@ -1368,6 +1369,28 @@ public final class FangGameTests {
             helper.assertFalse(Fangs.hasChaseRecord(placed[0]), "its record left with it");
             helper.succeed();
         });
+    }
+
+    /**
+     * When the padded wait has passed, should the helper it waits on say the structure's chunk ticks entities and a
+     * chunk no test loads does not, so the wait cannot pass on a helper that answers the same for every chunk.
+     *
+     * <p>Method under test: {@link GameTestSupport#ticksEntities}
+     */
+    static void ticksEntitiesNeedsALoadedChunk(GameTestHelper helper) {
+        // Arrange
+        ServerLevel level = helper.getLevel();
+        ChunkPos own = ChunkPos.containing(helper.absolutePos(FEET));
+        ChunkPos unloaded = new ChunkPos(own.x() + 100_000, own.z());
+
+        // Act
+        boolean ownTicks = GameTestSupport.ticksEntities(level, own);
+        boolean unloadedTicks = GameTestSupport.ticksEntities(level, unloaded);
+
+        // Assert
+        helper.assertTrue(ownTicks, "the structure's chunk ticks entities");
+        helper.assertFalse(unloadedTicks, "a chunk no test loads does not");
+        helper.succeed();
     }
 
     /**
