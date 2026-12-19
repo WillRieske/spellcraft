@@ -33,7 +33,7 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
  * the dev client what a GameTest cannot reach (the client moving the shell, the camera, the inventory key).
  * {@code /morphprobe <kind>} builds a shell of that kind at full size, {@code /morphprobe <kind> slide} starts it at
  * the player's size and slides it to full size (a kind that pins its own scale, the ender dragon, shows no slide),
- * {@code /morphprobe off} lets the sender out.
+ * {@code /morphprobe off} (or {@code /morphprobe @s}) lets the sender out.
  *
  * <p>Registered only when FML says the game is not a production run. Part 3 builds real morphing and deletes this
  * class and its tests.
@@ -102,6 +102,8 @@ public final class MorphProbe {
                 .register(Commands.literal("morphprobe")
                         .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("off").executes(context -> off(context.getSource())))
+                        // "@s": the sender changes back into itself; a literal wins over the kind argument
+                        .then(Commands.literal("@s").executes(context -> off(context.getSource())))
                         .then(Commands.argument(
                                         "kind",
                                         ResourceArgument.resource(event.getBuildContext(), Registries.ENTITY_TYPE))

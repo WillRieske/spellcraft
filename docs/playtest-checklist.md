@@ -354,7 +354,7 @@ Step 1a: the table, melee, tool and food.
 
 ## Morph (Part 1: shells, with `/morphprobe`)
 
-Dev client (`./gradlew runClient`), a world with cheats on. `/morphprobe <kind>` puts you inside a shell of that kind, `/morphprobe <kind> slide` starts it at your size and grows it over two seconds, `/morphprobe off` lets you out. This is not the spell yet: Part 1 only proves that riding a mob can carry a morph, and the command goes away in Part 3. Each item asks what you see; write it under Findings. A "no" to one of the first five goes back to the design before Part 2 is planned.
+Dev client (`./gradlew runClient`), a world with cheats on. `/morphprobe <kind>` puts you inside a shell of that kind, `/morphprobe <kind> slide` starts it at your size and grows it over two seconds, `/morphprobe off` or `/morphprobe @s` lets you out. This is not the spell yet: Part 1 only proves that riding a mob can carry a morph, and the command goes away in Part 3. Each item asks what you see; write it under Findings. A "no" to one of the first five goes back to the design before Part 2 is planned.
 
 - [ ] `/morphprobe wolf`: the keys move the wolf where you look, it turns with you, space jumps, it steps up a full block, and nothing pulls you back (no rubber-banding).
 - [ ] The camera sits at the mob's eyes in first person, in a wolf, a horse, a slime and a ravager. In third person (F5) you see the mob, and the player's own model is still drawn too (hiding the rider is built later: spec §6.2 and §15); look only at whether the mob and the camera look right, in a small kind (a bee, a silverfish) too. This item cannot send the design back.

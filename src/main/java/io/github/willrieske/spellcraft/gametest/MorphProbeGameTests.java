@@ -34,6 +34,7 @@ final class MorphProbeGameTests {
         add("the_command_puts_its_sender_in_a_shell", MorphProbeGameTests::theCommandPutsItsSenderInAShell);
         add("a_second_command_releases_the_first_shell", MorphProbeGameTests::aSecondCommandReleasesTheFirstShell);
         add("off_lets_the_sender_out", MorphProbeGameTests::offLetsTheSenderOut);
+        add("at_s_lets_the_sender_out", MorphProbeGameTests::atSLetsTheSenderOut);
         add("slide_grows_the_shell_to_full_size", MorphProbeGameTests::slideGrowsTheShellToFullSize);
         add("a_player_without_permission_cannot_run_it", MorphProbeGameTests::aPlayerWithoutPermissionCannotRunIt);
         add("a_kind_that_is_not_a_mob_builds_no_shell", MorphProbeGameTests::aKindThatIsNotAMobBuildsNoShell);
@@ -190,6 +191,33 @@ final class MorphProbeGameTests {
         // Assert
         helper.assertTrue(player.getVehicle() == null, "the sender is out");
         helper.assertTrue(shell.isRemoved(), "the shell is gone");
+        helper.succeed();
+    }
+
+    /**
+     * When {@code /morphprobe @s} is run by a sender in a shell, the sender should be out and the shell gone, as with
+     * {@code off}: the sender changes back into itself.
+     *
+     * <p>Method under test: {@link MorphProbe#onRegisterCommands}
+     *
+     * <p>Morph spec §7.2.
+     */
+    static void atSLetsTheSenderOut(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = sender(helper);
+        run(helper, player, "morphprobe minecraft:wolf");
+        Mob shell = Shells.shellOf(player);
+        if (shell == null) {
+            throw helper.assertionException("setup: the command built a shell");
+        }
+
+        // Act
+        List<String> said = run(helper, player, "morphprobe @s");
+
+        // Assert
+        helper.assertTrue(player.getVehicle() == null, "the sender is out");
+        helper.assertTrue(shell.isRemoved(), "the shell is gone");
+        helper.assertTrue(said.contains("Out of the shell."), "the command says so, got " + said);
         helper.succeed();
     }
 
