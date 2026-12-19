@@ -1831,8 +1831,15 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   `:339-342`). **Hits:** by the rule in the bullet above, the rider of a dragon shell is hurt only by a player's hit
   or an explosion (`always_hurts_ender_dragons` is the explosion tag, `data/tags/DamageTypeTagsProvider.java:129`),
   never by a mob, a fall, fire or drowning. **`/kill`:** `EnderDragon.kill` (`:525-532`)
-  removes the dragon and hurts nothing, so `/kill` on a dragon shell frees its rider alive; every other shell passes
-  `/kill` to its rider. **Blocks:** the dragon is `noPhysics` (`:103`), so the handler's `move` passes through blocks
+  removes the dragon with `RemovalReason.KILLED` and hurts nothing, so a plain removal would free the rider alive (every
+  other shell passes `/kill` to its rider as a hit). `Entity.setRemoved` (`world/entity/Entity.java:4100-4113`) sets the
+  removal reason, then calls `stopRiding()` on every passenger (`:4110`), and only then `levelCallback.onRemove`, which
+  is what posts `EntityLeaveLevelEvent` (`server/level/ServerLevel.java:2108`): at that event the rider is already off, so
+  that event cannot reach it. The passenger's `stopRiding` posts `EntityMountEvent` (dismount) first, while the shell's
+  `getRemovalReason()` is already `KILLED`; `Shells.onMount` kills the rider there (`player.kill`, which is
+  `hurtServer(genericKill())`, `LivingEntity.java:331`), so no Mixin is needed. The other `KILLED` removal of a dragon
+  (`EnderDragon.java:582`, the end of its death animation) comes after a death that already passed to the rider, who is
+  not alive then. **Blocks:** the dragon is `noPhysics` (`:103`), so the handler's `move` passes through blocks
   on the rider's client, but the server refuses a vehicle move that ends inside a block the vehicle was not in before
   (`server/network/ServerGamePacketListenerImpl.java:508`, `:1323-1335`; `CollisionGetter.getPreMoveCollisions`,
   `world/level/CollisionGetter.java:90-94`, asks for block shapes whatever `noPhysics` says) and sends the old position

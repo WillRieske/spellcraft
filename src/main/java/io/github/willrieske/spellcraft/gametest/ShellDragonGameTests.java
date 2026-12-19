@@ -68,8 +68,8 @@ final class ShellDragonGameTests {
                 "a_cleared_no_gravity_flag_is_set_again_on_the_next_tick",
                 ShellDragonGameTests::aClearedNoGravityFlagIsSetAgainOnTheNextTick);
         add(
-                "kill_removes_a_dragon_shell_and_frees_its_rider",
-                ShellDragonGameTests::killRemovesADragonShellAndFreesItsRider);
+                "kill_removes_a_dragon_shell_and_kills_its_rider",
+                ShellDragonGameTests::killRemovesADragonShellAndKillsItsRider);
     }
 
     /** Registers {@code body} as the padded test {@code shell_dragon_<name>}, in the shared batch. */
@@ -516,15 +516,15 @@ final class ShellDragonGameTests {
     }
 
     /**
-     * When {@code /kill} hits a dragon shell, the dragon should be removed and its rider should be alive and out of
-     * it: a dragon's kill is a removal with no hit to pass on, unlike every other shell's (see
-     * {@code ShellDamageGameTests.killOnTheShellKillsTheRider}). This pins what vanilla does; it is a finding for Will.
+     * When {@code /kill} hits a dragon shell, the dragon should be removed and its rider should die: a dragon's kill
+     * is a removal with no hit to pass on, unlike every other shell's (see
+     * {@code ShellDamageGameTests.killOnTheShellKillsTheRider}), so the shell's removal as killed kills the rider.
      *
-     * <p>Method under test: {@link Shells#onMount}, which lets a removed shell's rider go
+     * <p>Method under test: {@link Shells#onMount}, which kills the rider that a killed shell lets go
      *
-     * <p>Morph spec §16 (step 1: "a shell removed by /kill").
+     * <p>Morph spec §7.6.
      */
-    static void killRemovesADragonShellAndFreesItsRider(GameTestHelper helper) {
+    static void killRemovesADragonShellAndKillsItsRider(GameTestHelper helper) {
         // Arrange
         EnderDragon dragon = dragon(helper);
         ServerPlayer rider = MorphTestSupport.rider(helper, dragon);
@@ -534,7 +534,7 @@ final class ShellDragonGameTests {
 
         // Assert
         helper.assertTrue(dragon.isRemoved(), "the dragon is gone");
-        helper.assertTrue(rider.isAlive(), "its rider lives");
+        helper.assertTrue(rider.isDeadOrDying(), "its rider died");
         helper.assertTrue(rider.getVehicle() == null, "and is out of the shell");
         helper.succeed();
     }

@@ -248,7 +248,8 @@ public final class Shells {
      * The mount rules, on the server (the client follows the server's passenger packets; canceling there would only
      * desync it). Refused: a rider leaving its live shell, unless {@link #release} is doing it or vanilla must be let
      * through (the rider died, became a spectator or disconnected); a rider mounting anything else; anybody mounting a
-     * shell that already has a passenger; a shell mounting anything. A removed shell always lets go. Morph spec
+     * shell that already has a passenger; a shell mounting anything. A removed shell always lets go, and a shell removed as
+     * killed (an ender dragon under {@code /kill}) kills the rider it lets go (§7.6). Morph spec
      * §6.14, §14 (Dismount and mount rules).
      *
      * <p>Sleep is not a rule here, and Part 1 does not work around it: {@code LivingEntity.startSleeping} calls
@@ -266,8 +267,17 @@ public final class Shells {
         Entity mounting = event.getEntityMounting();
         Entity vehicle = event.getEntityBeingMounted();
         if (event.isDismounting()) {
-            if (mounting instanceof ServerPlayer player && isShell(vehicle) && mustStay(player, vehicle)) {
-                event.setCanceled(true);
+            if (mounting instanceof ServerPlayer player && isShell(vehicle)) {
+                if (mustStay(player, vehicle)) {
+                    event.setCanceled(true);
+                } else if (vehicle.getRemovalReason() == Entity.RemovalReason.KILLED && player.isAlive()) {
+                    // A shell removed as killed (/kill on an ender dragon, which removes it without a hit) kills its
+                    // rider, as a hit on any other shell does (Morph spec §7.6). Entity.setRemoved sets the removal
+                    // reason, then stops every passenger riding, and only then tells the level
+                    // (docs/api-notes.md §29, A killed shell), so this dismount is the last point that still knows
+                    // the rider.
+                    player.kill(player.level());
+                }
             }
         } else if (isShell(mounting)
                 || (isShell(vehicle) && vehicle.isVehicle())
