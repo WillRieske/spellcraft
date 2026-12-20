@@ -1,7 +1,7 @@
 # Spellcraft: Morph, piece 1 "Morph core" (design)
 
 **Date:** 2026-11-13
-**Status:** Part 1 built (`2026-11-18-morph-part-1.md`); Part 2 plan written (`2026-12-20-morph-part-2.md`)
+**Status:** Part 1 plan `2026-11-18-morph-part-1.md` (built); Part 2 plan `2026-12-20-morph-part-2.md` (built); phase 3 plan not yet written
 **Review:** Part A is waiting for Will's review
 **Target:** Minecraft Java 26.3, NeoForge 26.3.0.23-beta, Java 25, ModDevGradle
 **Builds on:** [`2026-09-29-infinity-design.md`](../2026-09-29-infinity-design.md) (the shared spell
@@ -713,7 +713,7 @@ just-acquired value.
 Each step ends playable. Step 1 is first because the approach leans on riding doing things it
 was not made for; a failure there goes back to Will before anything else is built.
 
-1. **Checks.** Small GameTests and source reading, recorded in `docs/api-notes.md`:
+1. **Checks** (built: Part 1 plan). Small GameTests and source reading, recorded in `docs/api-notes.md`:
    - steering a wolf, slime, fish, wither, ender dragon, pig and unsaddled horse through the
      Mixins; every registered living kind builds a shell that steers (lists the ones that do
      not); the sneak path with and without Mixin 3;
@@ -732,7 +732,7 @@ was not made for; a failure there goes back to Will before anything else is buil
      marker's arrival before or after the passenger packet;
    - the inventory key on a horse shell; a synced server config read in a screen on a dedicated
      server; `EntityInteract` on dragon parts; effect kept through respawn.
-2. Scroll, effect, library, collecting, freeze, celebration, `/givemorph`, the grid.
+2. (Built: Part 2 plan; §21.) Scroll, effect, library, collecting, freeze, celebration, `/givemorph`, the grid.
 3. Morphing, the change, block breaking, health and damage, death, changing back, smoke,
    travel; the rider hidden (§6.2), the own shell hidden in first person (§6.9), sleeping (§6.17), breath (§6.18), effects that follow the kind
    (§6.19), other players' clicks on a shell (§6.20), the copper golem's freeze (§6.21), the cube kinds' shift (§6.5).
@@ -951,3 +951,55 @@ Recorded for later steps:
 Still open: anything the playtest of `docs/playtest-checklist.md` ("Morph (Part 1: shells, with `/morphprobe`)") turns
 up. If the playtest shows the dragon pulled back somewhere else than row 20 says, correct row 20 here and the checklist
 item together.
+
+## 21. Step 2 notes
+
+Build step 2 (§16) was built by `docs/superpowers/plans/2026-12-20-morph-part-2.md`. This section records what that plan
+decided, what it left for later parts, and where what was built differs from Part B. Part B above is left as it was
+written: where a row here disagrees with it, the row is what was built. The facts and their line numbers are in
+`docs/api-notes.md` §30.
+
+### Decided in the plan
+
+1. **Yourself is always shown**, first in the grid, whatever the search says (§4.3 says "always"; §4.8 lets the search
+   match it, and an always-present square is the simpler reading).
+2. **A hissing creeper stops hissing when frozen**: its swell direction is set to -1, so the fuse runs back down. A
+   creeper lit with flint and steel (`ignited`) still explodes: vanilla keeps it lit for good (api-notes §30, "The
+   creeper during a freeze").
+3. **An entry too big to send** (its appearance over 8 KiB, which only a huge command-made name can reach) is sent to
+   the client without its name tag, and the server logs a warning; the saved entry keeps the name (api-notes §30, "The
+   8 KiB name rule").
+4. **The grid's squares are the creative inventory's**: 18 pixels, on a gray panel drawn with fills in the creative
+   inventory's colors, with vanilla's scroller sprites.
+
+### Left for later parts
+
+- **Part 3 (morphing):** §4.10 (left-click and the "Are You Sure?" box; Part 2's left-click does nothing), the outline
+  of §4.6 on a kind (Part 2 always outlines Yourself, because nobody can be morphed yet), §1.7's turning back, §2.11.
+- **Part 5 (info page):** §4.11 (right-click), §5, the rank item of §4.4.
+
+### As built, where it differs from Part B or the plan
+
+- **Rainbow.isFresh** accepts a collect from `FRESH_TICKS` before to `FRESH_TICKS` after the client's level time, not
+  only from before. The client's level time is re-synced from the server about every 20 ticks, so it can lag the
+  server's, and a fresh collect can look slightly in the future (Task 12 review ruling). A value that arrives with a
+  login or a dimension change is far older and is still ignored (§13, Just acquired).
+- **AcquiredOverlay** (the rainbow words' layer) forgets its state on leaving a world, skips a negative age and clears
+  itself once faded, so no old words appear after joining another world (Task 12 review).
+- **The scroll's icon glyph** has its origin at (6, 4), not (5, 5): no closer origin keeps the glyph on the paper. Milk is
+  drunk in tests with `milk.getItem().finishUsingItem(milk, level, player)`, the 26.3 form (Task 4).
+- **26.3 names:** the class is `Enderman` (not `EnderMan`); `MorphKinds` tests the tag through
+  `BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(kind).is(...)` (26.3 has no `EntityType.is(TagKey)`, and
+  `builtInRegistryHolder()` is deprecated); the library screen is read and opened through `minecraft.gui.screen()` and
+  `minecraft.gui.setScreen(...)` (26.3 has no `Minecraft.screen` or `Minecraft.setScreen`); a test payload buffer uses
+  the three-argument `RegistryFriendlyByteBuf` constructor with `ConnectionType.NEOFORGE` (Tasks 5, 6, 7, 11).
+- **Error Prone** refuses `==` on entities and entity types, so the code and tests compare with `equals` (the just-acquired
+  sync predicate is `holder.equals(player)`, the player kind is compared with `equals`) and find the piglin with
+  `getEntitiesOfClass(ZombifiedPiglin.class, box)` (Tasks 6, 8, 9).
+- **Test details the reviews added:** a chested donkey is loaded from a tag (its inventory is sized only on load); the
+  3700 entry carries a JSON-string name that only the data fixer turns into a component, so its test proves the upgrade
+  runs; unread entries come back unchanged, a non-compound element included, and a death keeps the whole saved library
+  (Tasks 5, 6).
+- **Docs:** `CLAUDE.md`'s packet rule now names the one clientbound payload, `MorphLibraryPayload`, beside the two
+  client-to-server packets; §15's "library payload" row is built as written. The shell marker and just-acquired values go
+  through NeoForge's attachment sync, as §15 allows.

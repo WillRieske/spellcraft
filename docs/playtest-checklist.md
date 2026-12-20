@@ -394,6 +394,33 @@ Dev client (`./gradlew runClient`), a world with cheats on. `/morphprobe <kind>`
 
 - [ ] Morph Part 1: with the new jar in the real profile, in a world with cheats on, `/morphprobe wolf` answers "Unknown or incomplete command". If the command works there, the check that keeps it out of a release is wrong: tell Claude before the jar is used anywhere else.
 
+## Morph (Part 2: scroll, library, collecting, the grid)
+
+Dev client (`./gradlew runClient`), a world with cheats on; for the dedicated-server item, a dedicated server and two players. Get the scroll from the Tools & Utilities tab (or `/give @s spellcraft:morph_scroll`) and read it. Part 2 only collects and shows mobs: nothing morphs you yet, and clicking a square does nothing. Each item asks what you see; write it under Findings.
+
+- [ ] The Scroll of Morph's icon (a yellow snowflake on the parchment) in the Tools & Utilities tab; Morphation's icon in the effect list, with no end time.
+- [ ] The Scroll of Morph's snowflake looks centered on the parchment (the glyph's origin is (6, 4)); judge whether it looks off-center.
+- [ ] Milk and a totem leave Morphation on; dying and respawning gives it back.
+- [ ] Collect a cow (right-click it with an empty hand): it freezes for 10 seconds (does not walk, turn or attack, can still be hurt); rainbow stars rise above your head and confetti bursts as they start; a happy sound; "You acquired a mob!" in big striped letters (red at the top to violet at the bottom of each letter) with "Cow" under it, for about 3 seconds, then a fade. The first collect of a new world included.
+- [ ] A second player standing near sees the stars and confetti, and not the words.
+- [ ] Collect a bat in the air (it hangs there) and a boss (a wither): both freeze and thaw.
+- [ ] Collect a named, tamed wolf: the words say "Wolf (Rex)"; it does not sit.
+- [ ] Client click prediction: right-clicking a wolf you are collecting does not make it sit on your screen even for a moment.
+- [ ] A wolf you have: a plain click makes it sit; a sneak click on another named wolf says "Your Wolf is now Rex." with no stars, words or freeze.
+- [ ] A hissing creeper collected mid-hiss stops hissing and does not explode.
+- [ ] The words' drop shadow is not cut off between the colored stripes (if it is, the fallback is drawing without a shadow).
+- [ ] The words show for a collect right after joining a world and after a long session (the client clock can lag); and after leaving a world where you collected and joining another, no old words appear.
+- [ ] M opens the Morph Library; the game does not pause; M and Escape close it; without Morphation, and as a spectator, M does nothing. The key is under Spellcraft's keys in Controls and can be rebound.
+- [ ] The grid: Yourself first with your skin and a yellow outline; then every kind A to Z; owned kinds on blue with the exact mob you collected (the wolf's collar color, the sheep's wool, a baby stays a baby); the rest as black shapes on dark gray; huge mobs (the ender dragon, the ghast) shrunk to fit whole; a mob that cannot be drawn shows its spawn egg.
+- [ ] "Collected N of M." at the bottom; it counts up after a collect while the screen is open.
+- [ ] The scroll bar and the mouse wheel move through the rows.
+- [ ] The search box (top right) keeps only owned kinds whose name holds the text; Yourself stays.
+- [ ] Pointing at an owned square shows "Wolf (Rex), 4 hearts"; at a dark one, "???"; at Yourself, "Yourself".
+- [ ] Left- and right-clicking squares does nothing yet (Parts 3 and 5).
+- [ ] The library reaches the client: after logging in, after a respawn, after changing dimension, the grid shows what you own; after logging out and into another world, the old world's library is gone.
+- [ ] `/givemorph @s minecraft:wolf` as an operator adds a plain wolf and says "Added Wolf to your morph library."; again says you already have it; `/givemorph @s minecraft:armor_stand` is refused; a player who is not an operator cannot run it.
+- [ ] On a dedicated server, two players: each sees only their own library.
+
 ## Findings
 
 - 2026-12-19, Morph Part 1: in first person the inside of the shell blocks the view (Minecraft draws mob models from

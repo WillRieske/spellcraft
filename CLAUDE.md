@@ -73,6 +73,8 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   rider's input inside `travelRidden`), `RiderSneakMixin` (sneak does not take a rider out) and `ShellCopperGolemMixin`
   (a copper golem shell never turns into a statue). Morph Part 1 adds no packet
   class: the marker is a NeoForge-synced attachment (a clientbound send we do not write), allowed by Morph spec §15.
+  Morph Part 2 adds one clientbound, owner-only payload, `MorphLibraryPayload` (a player's library, sent to that player
+  only), also allowed by Morph spec §15.
 - **Error Prone runs with `-Werror`.** Suppress a check only with `@SuppressWarnings("<Check>")`
   plus a comment saying why (e.g. Mixin handlers → `UnusedMethod`). The `classfile` lint is off because JOML's
   class files are an old version, an annotation cannot suppress it, and `InventionItemModel.bake` must name `Matrix4fc`.
@@ -106,6 +108,6 @@ paradigms only. For exact signatures, the decompiled sources in `build/mc-src` a
 - [GameTests](https://docs.neoforged.net/docs/misc/gametest) - test environments, functions, instances.
 - [Access transformers](https://docs.neoforged.net/docs/advanced/accesstransformers) - widening access.
 - [Resources and data generation](https://docs.neoforged.net/docs/resources/) - assets, data, datagen.
-- [Networking](https://docs.neoforged.net/docs/networking/) - two client-to-server packets only (`EvokingRequest`, `InventingText`).
+- [Networking](https://docs.neoforged.net/docs/networking/) - two client-to-server packets (`EvokingRequest`, `InventingText`) and one clientbound, owner-only payload (`MorphLibraryPayload`).
 - [Mixin wiki](https://github.com/SpongePowered/Mixin/wiki) - Mixin fundamentals.
 - [MixinExtras wiki](https://github.com/LlamaLad7/MixinExtras/wiki) - `WrapOperation` etc.

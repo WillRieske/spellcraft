@@ -1,6 +1,6 @@
 # Spellcraft
 
-A NeoForge mod for Minecraft that adds spells cast from scrolls, and an Inventing Table for inventing your own items. The spells are six:
+A NeoForge mod for Minecraft that adds spells cast from scrolls, and an Inventing Table for inventing your own items. The spells are seven:
 
 - <img src="src/main/resources/assets/spellcraft/textures/item/upside_down_scroll.png" alt="" width="24" height="24"> **Strength of Upside-Down**: for three minutes (configurable) your view rolls upside down while
   physics stays the same.
@@ -84,10 +84,16 @@ A NeoForge mod for Minecraft that adds spells cast from scrolls, and an Inventin
   void still hurt), leaving a trail of white smoke. When it ends inside blocks you are moved to the nearest free spot within eight blocks
   (the spot you started at, if there is none), with no fall damage. Creative players cannot use the scroll; sneak and use the scroll to end it.
 
+- <img src="src/main/resources/assets/spellcraft/textures/item/morph_scroll.png" alt="" width="24" height="24"> **Scroll of Morph** (in progress: morphing itself is not built yet): gives you Morphation, an effect with no end that milk and totems
+  leave alone and that comes back after a death. With it, right-click a mob with an empty hand to add its kind to your library:
+  the mob freezes for 10 seconds (configurable), stars and confetti fly, and rainbow words say "You acquired a mob!". Sneak and
+  click a mob of a kind you have to replace your saved one. Press **M** to open the Morph Library, a grid of every kind: the ones
+  you have are shown on blue, the rest as black shapes. Operators can add a kind with `/givemorph <player> <kind>`.
+
 Each scroll is single-use. Scribe one by putting paper and lapis in an enchanting table: you get
 a random scroll, and more lapis raises the odds of an extreme-tier spell. Creative players can
 take any scroll from the Tools & Utilities tab, or use `/give @s spellcraft:<spell>_scroll`
-(`upside_down`, `infinity`, `trailing`, `evoking`, `mirror` or `ghostrail`).
+(`upside_down`, `infinity`, `trailing`, `evoking`, `mirror`, `ghostrail` or `morph`).
 
 Minecraft 26.3, NeoForge 26.3.0.23-beta, Java 25. Windows is the development platform.
 

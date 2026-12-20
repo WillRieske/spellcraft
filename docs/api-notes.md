@@ -1922,3 +1922,55 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   Part 2 must remember what Morphation to give back **before** the death (for example in a handler of the lethal
   hit or of `LivingDeathEvent`, which runs before the removal), keep it in the player's persistent data or an
   attachment (attachments copy on a death only with `copyOnDeath`), and re-add the effect in `Clone` or at respawn.
+
+## 30. Morph, Part 2: the scroll, the library, collecting and the grid
+
+Verified against `build/mc-src` and `build/nf-src` while building Part 2; paths are under `net/minecraft/` and
+`net/neoforged/neoforge/`. §29 holds Part 1's facts; the freeze and library-size facts it already gives are not repeated.
+
+- **Attachment serializer.** `AttachmentType.Builder.serialize(IAttachmentSerializer<T>)` (`attachment/AttachmentType.java:182`)
+  takes a serializer that reads from a `ValueInput` and writes to a `ValueOutput`; `copyOnDeath()` (`:237`) copies the
+  value to the new player through the copy handler, and `copyHandler(...)` (`:251`) replaces the default one (built from
+  the serializer, `:76`). The library writes its own serializer and its own copy handler, so a copy keeps the unread
+  entries unchanged. It reads the saved list as `Codec.PASSTHROUGH.listOf()` (`MorphLibrary.java:33`): a list of raw
+  `Dynamic` values, so one bad element (or a non-compound one) cannot fail the whole list; each element is decoded alone
+  and an element that fails is kept as it was saved.
+- **Data fixing an entry.** `MorphEntry.load` (`MorphEntry.java:330`) runs
+  `DataFixers.getDataFixer().update(References.ENTITY, new Dynamic<>(NbtOps.INSTANCE, tag), savedVersion, currentVersion)`
+  on a tag that carries `id`, so an appearance saved in an older game version is upgraded when read. The version comes
+  from `NbtUtils.getDataVersion` (`nbt/NbtUtils.java:380`) and is written with `NbtUtils.addCurrentDataVersion`
+  (`:357`, the `ValueOutput` form `:371`).
+- **The owner's name.** `OwnableEntity.getOwnerReference()` (`world/entity/OwnableEntity.java:9`) and `getOwner()`
+  (`:13`, `EntityReference.getLivingEntity` on the entity's level; null when the owner is offline or in another
+  level). The offline name comes from `server.services().nameToIdCache().get(UUID)`; the entry stores the name it found
+  and never looks it up again.
+- **Clientbound payloads.** A payload is registered in common code with `registrar.playToClient(type, codec)`
+  (`MorphNetwork.java:30`) and its handler on the client with `RegisterClientPayloadHandlersEvent`
+  (`client/network/event/RegisterClientPayloadHandlersEvent.java:21`). `NetworkRegistry.checkPacket`
+  (`network/registration/NetworkRegistry.java:425-437`, the client form `:447`) throws for a connection that lacks the channel, so
+  the server asks `connection.hasChannel(TYPE)` first (`common/extensions/ICommonPacketListener.java:58-72`;
+  `MorphNetwork.java:41`) and sends nothing to a client without it.
+- **Clicking a mob.** `PlayerInteractEvent.EntityInteract` (`event/entity/player/PlayerInteractEvent.java:61`, cancellable)
+  fires on both sides (`CommonHooks.java:849`; the logical side is `getSide()`). The client sends the
+  `ServerboundInteractPacket` **before** it calls `player.interactOn` itself
+  (`client/multiplayer/MultiPlayerGameMode.java:488-493`), so the client must cancel its own copy of the event to stop
+  client prediction (a wolf you collect must not sit on your screen for a tick), and the server decides alone.
+- **The grid's drawing.** `InventoryScreen.renderEntityInInventoryFollowsAngle`
+  (`client/gui/screens/inventory/InventoryScreen.java:118-141`) draws a living entity in a box; underneath it is
+  `GuiGraphicsExtractor.entity` (`client/gui/GuiGraphicsExtractor.java:976`), which lights the mob fully. A black
+  silhouette needs a renderer of our own: a picture-in-picture renderer (`client/gui/render/pip/PictureInPictureRenderer.java`)
+  draws into its own texture, whose `textureView` field is private; the access transformer
+  (`META-INF/accesstransformer.cfg:8`) opens it. It is registered with `RegisterPictureInPictureRenderersEvent`
+  (`client/event/RegisterPictureInPictureRenderersEvent.java:23`). The rainbow words are a layer added with
+  `RegisterGuiLayersEvent.registerAbove` (`client/event/RegisterGuiLayersEvent.java:71`). Vanilla binds no key to M, so
+  the key mapping can default to it.
+- **The creeper during a freeze.** `Creeper.tick` (`world/entity/monster/Creeper.java:128-141`) runs the fuse from
+  `swell` and `getSwellDir()`: a hissing creeper (swell direction 1) keeps counting up under the no-AI flag. Setting the
+  swell direction to -1 runs it back down. A creeper lit with flint and steel (`ignited`, `:111`, `:120`) stays lit and
+  still explodes. This is decision 2 of the Part 2 plan.
+- **The 8 KiB name rule.** `MorphLibraryPayload.MAX_APPEARANCE_BYTES` (`MorphLibraryPayload.java:32`) is 8192. An entry
+  whose appearance is larger is sent without its name tag, and one still larger is sent with an empty appearance; the
+  server logs a warning, and the saved entry keeps everything. Decision 3 of the Part 2 plan; §29's
+  "Library size" has the payload limits behind it.
+- **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1119** (2026-12-20,
+  Part 2 built).
