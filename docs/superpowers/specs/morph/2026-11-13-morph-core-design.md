@@ -1,7 +1,8 @@
 # Spellcraft: Morph, piece 1 "Morph core" (design)
 
 **Date:** 2026-11-13
-**Status:** Part 1 plan `2026-11-18-morph-part-1.md` (built); Part 2 plan `2026-12-20-morph-part-2.md` (built); phase 3 plan not yet written
+**Status:** plan written (`2026-12-20-morph-part-2.md`); phase 3 plan not yet written
+<!-- child-plans: 2026-11-18-morph-part-1.md, 2026-12-20-morph-part-2.md -->
 **Review:** Part A is waiting for Will's review
 **Target:** Minecraft Java 26.3, NeoForge 26.3.0.23-beta, Java 25, ModDevGradle
 **Builds on:** [`2026-09-29-infinity-design.md`](../2026-09-29-infinity-design.md) (the shared spell
@@ -972,12 +973,17 @@ written: where a row here disagrees with it, the row is what was built. The fact
    creeper lit with flint and steel (`ignited`) still explodes: vanilla keeps it lit for good (api-notes §30, "The
    creeper during a freeze").
 3. **An entry too big to send** (its appearance over 8 KiB, which only a huge command-made name can reach) is sent to
-   the client without its name tag, and the server logs a warning; the saved entry keeps the name (api-notes §30, "The
-   8 KiB name rule").
+   the client without its name tag, one still larger is sent with an empty appearance, and the server logs a warning;
+   the saved entry keeps the name (api-notes §30, "The 8 KiB name rule").
 4. **The grid's squares are the creative inventory's**: 18 pixels, on a gray panel drawn with fills in the creative
    inventory's colors, with vanilla's scroller sprites.
 
 ### Changed by the review of 2026-12-20
+
+- **The death flag is written from the current state.** `MorphationDeath.onDeath` now sets `MORPHATION_AT_DEATH` to
+  whether the dying player has Morphation (it used to only set it), so a flag left by a death another mod canceled
+  cannot give Morphation back after a later death without it (§1.5, §1.7). The respawn cast takes its duration from
+  `Spells.MORPH`.
 
 - **The payload's total size is bounded.** `MorphLibraryPayload.of` adds up each entry's encoded bytes; once they reach
   512 KiB, every later entry is sent with an empty appearance and owner, and an owner name is cut to 64 characters. The
@@ -1013,24 +1019,24 @@ written: where a row here disagrees with it, the row is what was built. The fact
 
 - **Rainbow.isFresh** accepts a collect from `FRESH_TICKS` before to `FRESH_TICKS` after the client's level time, not
   only from before. The client's level time is re-synced from the server about every 20 ticks, so it can lag the
-  server's, and a fresh collect can look slightly in the future (Task 12 review ruling). A value that arrives with a
+  server's, and a fresh collect can look slightly in the future (Task 12 review ruling; no §30 fact, a design ruling). A value that arrives with a
   login or a dimension change is far older and is still ignored (§13, Just acquired).
 - **AcquiredOverlay** (the rainbow words' layer) forgets its state on leaving a world, skips a negative age and clears
-  itself once faded, so no old words appear after joining another world (Task 12 review).
+  itself once faded, so no old words appear after joining another world (Task 12 review; no §30 fact).
 - **The scroll's icon glyph** has its origin at (6, 4), not (5, 5): no closer origin keeps the glyph on the paper. Milk is
-  drunk in tests with `milk.getItem().finishUsingItem(milk, level, player)`, the 26.3 form (Task 4).
+  drunk in tests with `milk.getItem().finishUsingItem(milk, level, player)`, the 26.3 form (Task 4; no §30 fact, found by a compile error).
 - **26.3 names:** the class is `Enderman` (not `EnderMan`); `MorphKinds` tests the tag through
   `BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(kind).is(...)` (26.3 has no `EntityType.is(TagKey)`, and
   `builtInRegistryHolder()` is deprecated); the library screen is read and opened through `minecraft.gui.screen()` and
   `minecraft.gui.setScreen(...)` (26.3 has no `Minecraft.screen` or `Minecraft.setScreen`); a test payload buffer uses
-  the three-argument `RegistryFriendlyByteBuf` constructor with `ConnectionType.NEOFORGE` (Tasks 5, 6, 7, 11).
+  the three-argument `RegistryFriendlyByteBuf` constructor with `ConnectionType.NEOFORGE` (Tasks 5, 6, 7, 11; none of these has a §30 fact, all were found by compile errors).
 - **Error Prone** refuses `==` on entities and entity types, so the code and tests compare with `equals` (the just-acquired
   sync predicate is `holder.equals(player)`, the player kind is compared with `equals`) and find the piglin with
-  `getEntitiesOfClass(ZombifiedPiglin.class, box)` (Tasks 6, 8, 9).
+  `getEntitiesOfClass(ZombifiedPiglin.class, box)` (Tasks 6, 8, 9; no §30 fact, a compiler check).
 - **Test details the reviews added:** a chested donkey is loaded from a tag (its inventory is sized only on load); the
   3700 entry carries a JSON-string name that only the data fixer turns into a component, so its test proves the upgrade
-  runs; unread entries come back unchanged, a non-compound element included, and a death keeps the whole saved library
-  (Tasks 5, 6).
+  runs (§30, "Data fixing an entry"); unread entries come back unchanged, a non-compound element included, and a death
+  keeps the whole saved library (Tasks 5, 6).
 - **Docs:** `CLAUDE.md`'s packet rule now names the one clientbound payload, `MorphLibraryPayload`, beside the two
   client-to-server packets; §15's "library payload" row is built as written. The shell marker and just-acquired values go
-  through NeoForge's attachment sync, as §15 allows.
+  through NeoForge's attachment sync, as §15 allows (§30, "Attachment serializer" and "Clientbound payloads").

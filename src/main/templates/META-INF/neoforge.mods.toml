@@ -43,7 +43,7 @@ enumExtensions="META-INF/enumextensions.json"
 
 # The description text for the mod (multi line!) (#mandatory)
 description='''
-Spells for Minecraft. Spells so far: Strength of Upside-Down, Strength of Infinity, Strength of Trailing, Strength of Evoking (whose Bound Vexes fight as a team and cast), Strength of Mirror, Strength of Ghostrail and the Scroll of Morph (collect mobs into a library; morphing comes later). An Inventing Table lets players invent their own melee weapons, tools and foods from two parts.
+Spells for Minecraft. Spells so far: Strength of Upside-Down, Strength of Infinity, Strength of Trailing, Strength of Evoking (whose Bound Vexes fight as a team and cast), Strength of Mirror, Strength of Ghostrail and the Scroll of Morph (collect mobs into a library). An Inventing Table lets players invent their own melee weapons, tools and foods from two parts.
 '''
 
 # The [[mixins]] block allows you to declare your mixin config to FML so that it gets loaded.

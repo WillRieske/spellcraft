@@ -83,7 +83,6 @@ A NeoForge mod for Minecraft that adds spells cast from scrolls, and an Inventin
 - <img src="src/main/resources/assets/spellcraft/textures/item/ghostrail_scroll.png" alt="" width="24" height="24"> **Strength of Ghostrail**: for four minutes (not configurable) you fly through blocks, unhurt (only `/kill` and the
   void still hurt), leaving a trail of white smoke. When it ends inside blocks you are moved to the nearest free spot within eight blocks
   (the spot you started at, if there is none), with no fall damage. Creative players cannot use the scroll; sneak and use the scroll to end it.
-
 - <img src="src/main/resources/assets/spellcraft/textures/item/morph_scroll.png" alt="" width="24" height="24"> **Scroll of Morph** (in progress: morphing itself is not built yet): gives you Morphation, an effect with no end that milk and totems
   leave alone and that comes back after a death. With it, right-click a mob with an empty hand to add its kind to your library:
   the mob freezes for 10 seconds (configurable), stars and confetti fly, and rainbow words say "You acquired a mob!". Sneak and

@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
@@ -185,11 +186,23 @@ class SpellAssetsTest {
     void morphKeysAreInTheLangFile() throws IOException {
         // Arrange
         String lang = Files.readString(ASSETS.resolve("lang/en_us.json"));
-        Pattern key = Pattern.compile("\"((?:message|commands|gui|key)\\.spellcraft\\.[a-z0-9_.]+)\"");
+        Set<String> keys = keysUnder("/morph/", TRANSLATION_KEY);
+
+        // Act & Assert
+        assertThat(keys).contains("key.spellcraft.morph_library", "gui.spellcraft.morph.named");
+        assertInLang(lang, keys);
+    }
+
+    /** Every translation-key prefix this mod's lang file uses, then {@code .spellcraft.} and the rest of the key. */
+    private static final Pattern TRANSLATION_KEY = Pattern.compile(
+            "\"((?:message|commands|gui|key|container|tooltip|block|item|effect|entity)\\.spellcraft\\.[a-z0-9_.]+)\"");
+
+    /** Every string literal matching {@code key} in the main sources whose path contains {@code packageDir}. */
+    private static Set<String> keysUnder(String packageDir, Pattern key) throws IOException {
         Set<String> keys = new TreeSet<>();
         try (Stream<Path> files = Files.walk(Path.of("src/main/java/io/github/willrieske/spellcraft"))) {
             for (Path file : files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> path.toString().replace('\\', '/').contains("/morph/"))
+                    .filter(path -> path.toString().replace('\\', '/').contains(packageDir))
                     .toList()) {
                 Matcher matcher = key.matcher(Files.readString(file));
                 while (matcher.find()) {
@@ -197,10 +210,12 @@ class SpellAssetsTest {
                 }
             }
         }
+        return keys;
+    }
 
-        // Act & Assert
-        assertThat(keys).contains("key.spellcraft.morph_library", "gui.spellcraft.morph.named");
-        for (String name : keys) {
+    /** Asserts each name is a key of {@code lang} (a quoted name then a colon; a name that is only a value would not do). */
+    private static void assertInLang(String lang, Set<String> names) {
+        for (String name : names) {
             assertThat(Pattern.compile(Pattern.quote("\"" + name + "\"") + "\\s*:")
                             .matcher(lang)
                             .find())
@@ -220,21 +235,7 @@ class SpellAssetsTest {
     void inventingKeysAreInTheLangFile() throws IOException {
         // Arrange
         String lang = Files.readString(ASSETS.resolve("lang/en_us.json"));
-        Path sources = Path.of("src/main/java/io/github/willrieske/spellcraft");
-        Pattern key = Pattern.compile(
-                "\"((?:message|container|tooltip|commands|gui|block|item)\\.spellcraft\\.[a-z0-9_.]+)\"");
-        Set<String> keys = new TreeSet<>();
-        try (Stream<Path> files = Files.walk(sources)) {
-            List<Path> inventing = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> path.toString().replace('\\', '/').contains("/inventing/"))
-                    .toList();
-            for (Path file : inventing) {
-                Matcher matcher = key.matcher(Files.readString(file));
-                while (matcher.find()) {
-                    keys.add(matcher.group(1));
-                }
-            }
-        }
+        Set<String> keys = keysUnder("/inventing/", TRANSLATION_KEY);
         for (Reason reason : Reason.values()) {
             keys.add(reason.key());
         }
@@ -253,16 +254,7 @@ class SpellAssetsTest {
 
         // Act & Assert
         assertThat(keys).isNotEmpty();
-        for (String name : keys) {
-            if (!name.endsWith(".")) {
-                // the key form, a quoted name then a colon: a name that is only a value would not do
-                assertThat(Pattern.compile(Pattern.quote("\"" + name + "\"") + "\\s*:")
-                                .matcher(lang)
-                                .find())
-                        .as("lang key " + name)
-                        .isTrue();
-            }
-        }
+        assertInLang(lang, keys.stream().filter(name -> !name.endsWith(".")).collect(Collectors.toSet()));
     }
 
     /**

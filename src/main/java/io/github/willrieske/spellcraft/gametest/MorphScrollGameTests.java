@@ -8,14 +8,17 @@ import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARE
 
 import io.github.willrieske.spellcraft.effect.Cures;
 import io.github.willrieske.spellcraft.effect.ModEffects;
+import io.github.willrieske.spellcraft.morph.MorphAttachments;
 import io.github.willrieske.spellcraft.spell.ModItems;
 import java.util.function.Consumer;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.DeathProtection;
 import net.minecraft.world.level.GameType;
 
 /** The Scroll of Morph and Morphation (Morph spec §1, §12). */
@@ -28,9 +31,11 @@ final class MorphScrollGameTests {
         add("a_recast_is_refused_and_the_scroll_kept", MorphScrollGameTests::aRecastIsRefusedAndTheScrollKept);
         add("sneak_and_use_keeps_morphation", MorphScrollGameTests::sneakAndUseKeepsMorphation);
         add("milk_keeps_morphation", MorphScrollGameTests::milkKeepsMorphation);
+        add("a_totem_keeps_morphation", MorphScrollGameTests::aTotemKeepsMorphation);
         add("morphation_is_beneficial", MorphScrollGameTests::morphationIsBeneficial);
         add("morphation_comes_back_after_a_death", MorphScrollGameTests::morphationComesBackAfterADeath);
         add("a_death_without_morphation_gives_none", MorphScrollGameTests::aDeathWithoutMorphationGivesNone);
+        add("a_death_after_losing_morphation_gives_none", MorphScrollGameTests::aDeathAfterLosingMorphationGivesNone);
     }
 
     /** Registers {@code body} as the padded test {@code morph_scroll_<name>}, in the shared batch. */
@@ -138,6 +143,7 @@ final class MorphScrollGameTests {
         ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
         hold(player, new ItemStack(ModItems.MORPH_SCROLL.get(), 1));
         useHeld(helper, player);
+        player.addEffect(new MobEffectInstance(ModEffects.UPSIDE_DOWN, 200));
         ItemStack milk = new ItemStack(Items.MILK_BUCKET);
 
         // Act
@@ -146,6 +152,30 @@ final class MorphScrollGameTests {
         // Assert
         helper.assertTrue(Cures.hasCureImmune(player), "Morphation is cure-immune");
         helper.assertTrue(player.hasEffect(ModEffects.MORPHATION), "milk leaves Morphation on");
+        helper.assertFalse(player.hasEffect(ModEffects.UPSIDE_DOWN), "milk still cures everything else");
+        helper.succeed();
+    }
+
+    /**
+     * When a player with Morphation is saved by a totem of undying, should Morphation stay.
+     *
+     * <p>Method under test: {@code Cures} through {@code DeathProtection.TOTEM_OF_UNDYING}
+     *
+     * <p>Morph spec §1.4.
+     */
+    static void aTotemKeepsMorphation(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        hold(player, new ItemStack(ModItems.MORPH_SCROLL.get(), 1));
+        useHeld(helper, player);
+        player.addEffect(new MobEffectInstance(ModEffects.UPSIDE_DOWN, 200));
+
+        // Act
+        DeathProtection.TOTEM_OF_UNDYING.applyEffects(new ItemStack(Items.TOTEM_OF_UNDYING), player);
+
+        // Assert
+        helper.assertTrue(player.hasEffect(ModEffects.MORPHATION), "a totem leaves Morphation on");
+        helper.assertFalse(player.hasEffect(ModEffects.UPSIDE_DOWN), "a totem still cures everything else");
         helper.succeed();
     }
 
@@ -183,6 +213,9 @@ final class MorphScrollGameTests {
         helper.assertTrue(
                 requireEffect(helper, respawned, ModEffects.MORPHATION).isInfiniteDuration(),
                 "the respawned player has Morphation for good");
+        helper.assertFalse(
+                respawned.getData(MorphAttachments.MORPHATION_AT_DEATH),
+                "the death flag is not copied to the new player");
         helper.succeed();
     }
 
@@ -203,6 +236,31 @@ final class MorphScrollGameTests {
 
         // Assert
         helper.assertFalse(respawned.hasEffect(ModEffects.MORPHATION), "no Morphation from nowhere");
+        helper.succeed();
+    }
+
+    /**
+     * When a player dies with Morphation, loses it, and dies again, should the second respawn not have it.
+     *
+     * <p>Method under test: {@code MorphationDeath.onDeath} writing the current state
+     *
+     * <p>Morph spec §1.5, §1.7.
+     */
+    static void aDeathAfterLosingMorphationGivesNone(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        MockPlayers.moveIntoTest(helper, player);
+        hold(player, new ItemStack(ModItems.MORPH_SCROLL.get(), 1));
+        useHeld(helper, player);
+        ServerPlayer first = MorphTestSupport.killAndRespawn(helper, player);
+        helper.assertTrue(first.hasEffect(ModEffects.MORPHATION), "the first respawn has Morphation");
+        first.removeEffect(ModEffects.MORPHATION);
+
+        // Act
+        ServerPlayer second = MorphTestSupport.killAndRespawn(helper, first);
+
+        // Assert
+        helper.assertFalse(second.hasEffect(ModEffects.MORPHATION), "a flag from the first death must not linger");
         helper.succeed();
     }
 }

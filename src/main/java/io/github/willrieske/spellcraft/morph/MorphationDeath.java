@@ -2,7 +2,6 @@ package io.github.willrieske.spellcraft.morph;
 
 import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.effect.ModEffects;
-import io.github.willrieske.spellcraft.spell.Spell;
 import io.github.willrieske.spellcraft.spell.Spells;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.EventPriority;
@@ -21,15 +20,15 @@ public final class MorphationDeath {
     private MorphationDeath() {}
 
     /**
-     * Remembers that a dying player has Morphation. Lowest priority and not for canceled events, so a death another
-     * mod cancels leaves nothing behind (the effect then never left).
+     * Writes whether a dying player has Morphation right now (set or cleared, never only set). Lowest priority and not
+     * for canceled events; a death another mod cancels after this handler leaves a flag that the next death overwrites.
      *
      * @param event any living entity's death
      */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDeath(LivingDeathEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && player.hasEffect(ModEffects.MORPHATION)) {
-            player.setData(MorphAttachments.MORPHATION_AT_DEATH, Boolean.TRUE);
+        if (event.getEntity() instanceof ServerPlayer player) {
+            player.setData(MorphAttachments.MORPHATION_AT_DEATH, player.hasEffect(ModEffects.MORPHATION));
         }
     }
 
@@ -44,7 +43,10 @@ public final class MorphationDeath {
                 && event.getOriginal()
                         .getExistingData(MorphAttachments.MORPHATION_AT_DEATH)
                         .orElse(false)) {
-            Spells.cast(event.getEntity(), Spells.MORPH, Spell.INFINITE.getAsInt());
+            Spells.cast(
+                    event.getEntity(),
+                    Spells.MORPH,
+                    Spells.MORPH.durationTicks().getAsInt());
         }
     }
 }

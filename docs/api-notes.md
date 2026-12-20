@@ -1947,7 +1947,7 @@ Verified against `build/mc-src` and `build/nf-src` while building Part 2; paths 
 - **Clientbound payloads.** A payload is registered in common code with `registrar.playToClient(type, codec)`
   (`MorphNetwork.java:30`) and its handler on the client with `RegisterClientPayloadHandlersEvent`
   (`client/network/event/RegisterClientPayloadHandlersEvent.java:21`). `NetworkRegistry.checkPacket`
-  (`network/registration/NetworkRegistry.java:425-437`, the client form `:447`) throws for a connection that lacks the channel, so
+  (`network/registration/NetworkRegistry.java:425-437` is the clientbound check: it takes the server-side listener and throws "may not be sent to the client"; `:447` is its serverbound twin) throws for a connection that lacks the channel, so
   the server asks `connection.hasChannel(TYPE)` first (`common/extensions/ICommonPacketListener.java:58-72`;
   `MorphNetwork.java:41`) and sends nothing to a client without it.
 - **Clicking a mob.** `PlayerInteractEvent.EntityInteract` (`event/entity/player/PlayerInteractEvent.java:61`, cancellable)

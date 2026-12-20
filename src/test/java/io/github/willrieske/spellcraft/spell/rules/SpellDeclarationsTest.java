@@ -42,6 +42,7 @@ class SpellDeclarationsTest {
      */
     @Test
     void morphRefusesARecastIsNotDispellableAndCastsInCreative() {
+        // Act & Assert
         assertThat(SpellDeclarations.MORPH.name()).isEqualTo("morph");
         assertThat(SpellDeclarations.MORPH.recast()).isEqualTo(SpellRules.Recast.REFUSE);
         assertThat(SpellDeclarations.MORPH.dispellable()).isFalse();
