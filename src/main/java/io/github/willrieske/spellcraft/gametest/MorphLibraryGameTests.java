@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.EntityType;
@@ -116,7 +118,7 @@ final class MorphLibraryGameTests {
 
     /**
      * When a saved library holds an entry of an unknown kind and a broken one beside a good one, should the good one
-     * load, the two others be kept unread, and a second save write them back unchanged.
+     * load, the others (and a non-compound element) be kept unread, and a second save write them back unchanged.
      *
      * <p>Method under test: {@link MorphLibrary#SERIALIZER}
      *
@@ -130,8 +132,11 @@ final class MorphLibraryGameTests {
         CompoundTag saved = saved(helper, library);
         CompoundTag broken = new CompoundTag();
         broken.putInt("id", 5);
-        saved.getListOrEmpty("entries").add(unknownKind(helper));
+        CompoundTag unknown = unknownKind(helper);
+        StringTag notACompound = StringTag.valueOf("not an entry");
+        saved.getListOrEmpty("entries").add(unknown);
         saved.getListOrEmpty("entries").add(broken);
+        saved.getListOrEmpty("entries").add(notACompound);
 
         // Act
         MorphLibrary loaded = loaded(helper, player, saved);
@@ -140,8 +145,12 @@ final class MorphLibraryGameTests {
         // Assert
         helper.assertTrue(loaded.has(EntityTypes.WOLF), "the good entry loads");
         helper.assertValueEqual(loaded.entries().size(), 1, "only the good entry is shown");
-        helper.assertValueEqual(loaded.unreadCount(), 2, "two entries kept unread");
-        helper.assertValueEqual(again.unreadCount(), 2, "both written back and still unread");
+        helper.assertValueEqual(loaded.unreadCount(), 3, "three entries kept unread");
+        helper.assertValueEqual(again.unreadCount(), 3, "all written back and still unread");
+        ListTag written = saved(helper, again).getListOrEmpty("entries");
+        helper.assertTrue(written.contains(unknown), "the unknown-kind entry is written back unchanged");
+        helper.assertTrue(written.contains(broken), "the broken entry is written back unchanged");
+        helper.assertTrue(written.contains(notACompound), "the non-compound element is written back unchanged");
         helper.succeed();
     }
 
@@ -170,6 +179,7 @@ final class MorphLibraryGameTests {
         MorphLibrary kept = respawned.getData(MorphAttachments.LIBRARY);
         helper.assertTrue(kept.has(EntityTypes.WOLF), "the wolf is kept");
         helper.assertValueEqual(kept.unreadCount(), 1, "the unread entry is kept");
+        helper.assertValueEqual(saved(helper, kept), saved, "the whole library is kept unchanged");
         helper.succeed();
     }
 
