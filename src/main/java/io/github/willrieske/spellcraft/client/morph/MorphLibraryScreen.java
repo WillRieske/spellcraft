@@ -66,6 +66,7 @@ public final class MorphLibraryScreen extends Screen {
     private boolean dragging;
     private @Nullable EditBox search;
 
+    /** Opens the library with an empty search box and the grid at the top. */
     public MorphLibraryScreen() {
         super(Component.translatable("gui.spellcraft.morph.library"));
     }
@@ -77,6 +78,9 @@ public final class MorphLibraryScreen extends Screen {
         EditBox box =
                 new EditBox(font, left + 82, top + 5, 88, 10, Component.translatable("gui.spellcraft.morph.search"));
         box.setMaxLength(50);
+        // Vanilla rebuilds the widgets on a resize or a GUI-scale change; carry the typed text over (set before the
+        // responder, so it does not filter twice).
+        box.setValue(search == null ? "" : search.getValue());
         box.setHint(Component.translatable("gui.spellcraft.morph.search"));
         box.setResponder(text -> refilter());
         search = addRenderableWidget(box);
@@ -99,7 +103,6 @@ public final class MorphLibraryScreen extends Screen {
 
     private void refilter() {
         squares = MorphGrid.squares(kinds, search == null ? "" : search.getValue());
-        scroll = Math.min(scroll, 1.0F);
         if (rows() <= MorphGrid.VISIBLE_ROWS) {
             scroll = 0.0F;
         }
@@ -112,13 +115,8 @@ public final class MorphLibraryScreen extends Screen {
 
     /** The square under a screen position, or -1; square 0 is Yourself. */
     private int squareAt(double x, double y) {
-        int column = (int) Math.floor((x - left - GRID_X) / SQUARE);
-        int row = (int) Math.floor((y - top - GRID_Y) / SQUARE);
-        if (column < 0 || column >= MorphGrid.COLUMNS || row < 0 || row >= MorphGrid.VISIBLE_ROWS) {
-            return -1;
-        }
-        int index = (MorphGrid.firstRow(scroll, rows()) + row) * MorphGrid.COLUMNS + column;
-        return index <= squares.size() ? index : -1;
+        return MorphGrid.squareAt(
+                x - left - GRID_X, y - top - GRID_Y, SQUARE, MorphGrid.firstRow(scroll, rows()), squares.size());
     }
 
     /** The square the player's current shape is in. Yourself until Part 3 lets a player morph (Morph spec §4.6). */
@@ -145,8 +143,8 @@ public final class MorphLibraryScreen extends Screen {
         int first = MorphGrid.firstRow(scroll, rows());
         for (int row = 0; row < MorphGrid.VISIBLE_ROWS; row++) {
             for (int column = 0; column < MorphGrid.COLUMNS; column++) {
-                int index = (first + row) * MorphGrid.COLUMNS + column;
-                if (index > squares.size()) {
+                int index = MorphGrid.squareIndex(column, row, first, squares.size());
+                if (index < 0) {
                     continue;
                 }
                 int x = left + GRID_X + column * SQUARE;
@@ -167,8 +165,8 @@ public final class MorphLibraryScreen extends Screen {
         int first = MorphGrid.firstRow(scroll, rows());
         for (int row = 0; row < MorphGrid.VISIBLE_ROWS; row++) {
             for (int column = 0; column < MorphGrid.COLUMNS; column++) {
-                int index = (first + row) * MorphGrid.COLUMNS + column;
-                if (index <= squares.size()) {
+                int index = MorphGrid.squareIndex(column, row, first, squares.size());
+                if (index >= 0) {
                     drawSquare(graphics, index, left + GRID_X + column * SQUARE, top + GRID_Y + row * SQUARE);
                 }
             }
@@ -195,23 +193,25 @@ public final class MorphLibraryScreen extends Screen {
         }
     }
 
-    /** Draws one square's picture: the player, an owned mob, a black shape, or a spawn egg. */
+    /** Draws one square's picture: the player, an owned mob, a black shape, or an owned kind's spawn egg. */
     private void drawSquare(GuiGraphicsExtractor graphics, int index, int x, int y) {
         if (minecraft == null || minecraft.level == null || minecraft.player == null) {
             return;
         }
         if (index == 0) {
-            MobPictures.draw(graphics, minecraft.player, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, false);
+            pictures.draw(graphics, minecraft.player, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, false);
             return;
         }
         MorphGrid.Kind square = squares.get(index - 1);
         EntityType<?> kind = kindsById.get(square.id());
         LivingEntity mob = pictures.mob(minecraft.level, kind, square.owned());
-        if (mob == null) {
+        boolean drawn = mob != null
+                && pictures.draw(graphics, mob, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, !square.owned());
+        // A kind that cannot be built or drawn shows its spawn egg when owned (Morph spec §4.4); an unowned one stays
+        // the plain dark square, so the egg's colors do not show what the player has not collected (§4.5).
+        if (!drawn && square.owned()) {
             SpawnEggItem.byId(kind).ifPresent(egg -> graphics.item(new ItemStack(egg), x + 1, y + 1));
-            return;
         }
-        MobPictures.draw(graphics, mob, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, !square.owned());
     }
 
     /** The label of a square: "Yourself"; "Wolf (Rex), 4 hearts" for an owned kind; "???" for the rest. Morph spec §4.9. */
@@ -240,7 +240,7 @@ public final class MorphLibraryScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (insideTrack(event.x(), event.y()) && rows() > MorphGrid.VISIBLE_ROWS) {
+        if (event.button() == 0 && insideTrack(event.x(), event.y()) && rows() > MorphGrid.VISIBLE_ROWS) {
             dragging = true;
             dragTo(event.y());
             return true;

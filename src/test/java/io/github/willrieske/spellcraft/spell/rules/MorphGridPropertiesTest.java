@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import net.jqwik.api.ForAll;
@@ -16,6 +17,12 @@ import net.jqwik.api.constraints.StringLength;
 
 /** Invariants of the grid's order, search and scroll. Morph spec §4.3, §4.8. */
 class MorphGridPropertiesTest {
+    /** The test's own statement of the grid's order. */
+    private static final Comparator<MorphGrid.Kind> ORACLE = Comparator.comparing(
+                    (MorphGrid.Kind kind) -> kind.name().toLowerCase(Locale.ROOT))
+            .thenComparing(MorphGrid.Kind::name)
+            .thenComparing(MorphGrid.Kind::id);
+
     /**
      * For any kinds given in any order, should the squares come out the same, and a blank query should keep every
      * kind once.
@@ -42,7 +49,8 @@ class MorphGridPropertiesTest {
     }
 
     /**
-     * For any kinds and any non-blank query, should every square left be owned and hold the query.
+     * For any kinds and any non-blank query, should the squares be exactly the owned kinds whose name holds the query, in
+     * the stated order (none missing, none extra).
      *
      * <p>Method under test: {@link MorphGrid#squares}
      */
@@ -59,11 +67,61 @@ class MorphGridPropertiesTest {
         // Act
         List<MorphGrid.Kind> found = MorphGrid.squares(kinds, query);
 
+        List<MorphGrid.Kind> expected = new ArrayList<>(kinds.stream()
+                .filter(kind ->
+                        kind.owned() && kind.name().toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT)))
+                .toList());
+        expected.sort(ORACLE);
+
         // Assert
-        assertThat(found)
-                .allSatisfy(kind -> assertThat(kind.owned()).isTrue())
-                .allSatisfy(kind ->
-                        assertThat(kind.name().toLowerCase(Locale.ROOT)).contains(query.toLowerCase(Locale.ROOT)));
+        assertThat(found).containsExactlyElementsOf(expected);
+    }
+
+    /**
+     * For any kinds, should the squares be sorted by name ignoring case, then name, then id, with none dropped for a
+     * blank query.
+     *
+     * <p>Method under test: {@link MorphGrid#squares}
+     */
+    @Property
+    void squaresAreSortedByTheStatedOrder(
+            @ForAll @Size(max = 30) List<@AlphaChars @StringLength(min = 1, max = 6) String> names) {
+        // Arrange
+        List<MorphGrid.Kind> kinds = new ArrayList<>();
+        for (int i = 0; i < names.size(); i++) {
+            kinds.add(new MorphGrid.Kind("mod:k" + i, names.get(i), i % 2 == 0));
+        }
+
+        // Act
+        List<MorphGrid.Kind> found = MorphGrid.squares(kinds, "");
+
+        // Assert
+        assertThat(found).hasSize(kinds.size());
+        for (int i = 1; i < found.size(); i++) {
+            assertThat(ORACLE.compare(found.get(i - 1), found.get(i))).isLessThanOrEqualTo(0);
+        }
+    }
+
+    /**
+     * For any cell, first row and count, should the index found be -1 or a square that exists (0 to count) at that
+     * cell's place in the grid.
+     *
+     * <p>Method under test: {@link MorphGrid#squareIndex}
+     */
+    @Property
+    void squareIndexIsNoneOrARealSquareAtThatCell(
+            @ForAll @IntRange(min = -2, max = 12) int column,
+            @ForAll @IntRange(min = -2, max = 8) int row,
+            @ForAll @IntRange(min = 0, max = 40) int firstRow,
+            @ForAll @IntRange(min = 0, max = 400) int count) {
+        // Act
+        int index = MorphGrid.squareIndex(column, row, firstRow, count);
+
+        // Assert
+        if (index >= 0) {
+            assertThat(index).isLessThanOrEqualTo(count);
+            assertThat(index).isEqualTo((firstRow + row) * MorphGrid.COLUMNS + column);
+        }
     }
 
     /**

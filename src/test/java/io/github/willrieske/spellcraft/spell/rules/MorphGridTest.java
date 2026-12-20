@@ -192,4 +192,121 @@ class MorphGridTest {
             assertThat(MorphGrid.hearts(300.0)).isEqualTo("150");
         }
     }
+
+    /** Tests for {@link MorphGrid#squareIndex}. */
+    @Nested
+    class SquareIndex {
+        /**
+         * When the cell is the top-left one of the first page, should it be Yourself (0).
+         *
+         * <p>Method under test: {@link MorphGrid#squareIndex}
+         */
+        @Test
+        void theTopLeftCellIsYourself() {
+            // Arrange & Act
+            int index = MorphGrid.squareIndex(0, 0, 0, 20);
+
+            // Assert
+            assertThat(index).isZero();
+        }
+
+        /**
+         * When the grid is scrolled down two rows, should a cell's index count the hidden rows.
+         *
+         * <p>Method under test: {@link MorphGrid#squareIndex}
+         */
+        @Test
+        void scrolledRowsCountTowardTheIndex() {
+            // Arrange & Act
+            int index = MorphGrid.squareIndex(3, 1, 2, 100);
+
+            // Assert
+            assertThat(index).isEqualTo(3 * MorphGrid.COLUMNS + 3);
+        }
+
+        /**
+         * When the cell holds the last square (index equal to the count), should it be found, and the next cell not.
+         *
+         * <p>Method under test: {@link MorphGrid#squareIndex}
+         */
+        @Test
+        void theLastSquareIsFoundAndTheNextCellIsNot() {
+            // Arrange: Yourself plus 11 squares fills row 0 and ends row 1 at column 2
+            int count = 11;
+
+            // Act & Assert
+            assertThat(MorphGrid.squareIndex(2, 1, 0, count)).isEqualTo(11);
+            assertThat(MorphGrid.squareIndex(3, 1, 0, count)).isEqualTo(-1);
+        }
+
+        /**
+         * When the cell is the last column or row shown, should it be inside; one past either, outside.
+         *
+         * <p>Method under test: {@link MorphGrid#squareIndex}
+         */
+        @Test
+        void cellsOutsideTheNineByFiveWindowAreNotSquares() {
+            // Arrange
+            int count = 500;
+
+            // Act & Assert
+            assertThat(MorphGrid.squareIndex(MorphGrid.COLUMNS - 1, MorphGrid.VISIBLE_ROWS - 1, 0, count))
+                    .isEqualTo(MorphGrid.VISIBLE_ROWS * MorphGrid.COLUMNS - 1);
+            assertThat(MorphGrid.squareIndex(MorphGrid.COLUMNS, 0, 0, count)).isEqualTo(-1);
+            assertThat(MorphGrid.squareIndex(0, MorphGrid.VISIBLE_ROWS, 0, count))
+                    .isEqualTo(-1);
+            assertThat(MorphGrid.squareIndex(-1, 0, 0, count)).isEqualTo(-1);
+            assertThat(MorphGrid.squareIndex(0, -1, 0, count)).isEqualTo(-1);
+        }
+    }
+
+    /** Tests for {@link MorphGrid#squareAt}. */
+    @Nested
+    class SquareAt {
+        /**
+         * When a point is inside a square (anywhere from its first to its last pixel), should that square be found.
+         *
+         * <p>Method under test: {@link MorphGrid#squareAt}
+         */
+        @Test
+        void aPointInsideASquareFindsIt() {
+            // Arrange & Act
+            int first = MorphGrid.squareAt(18.0, 0.0, 18, 0, 100);
+            int last = MorphGrid.squareAt(35.9, 17.9, 18, 0, 100);
+
+            // Assert
+            assertThat(first).isEqualTo(1);
+            assertThat(last).isEqualTo(1);
+        }
+
+        /**
+         * When a point is left of or above the grid by less than a square, should no square be found (not Yourself).
+         *
+         * <p>Method under test: {@link MorphGrid#squareAt}
+         */
+        @Test
+        void aPointJustLeftOfOrAboveTheGridFindsNothing() {
+            // Arrange & Act
+            int left = MorphGrid.squareAt(-0.5, 5.0, 18, 0, 100);
+            int above = MorphGrid.squareAt(5.0, -0.5, 18, 0, 100);
+
+            // Assert
+            assertThat(left).isEqualTo(-1);
+            assertThat(above).isEqualTo(-1);
+        }
+
+        /**
+         * When a point is on the row after the last visible one, should no square be found.
+         *
+         * <p>Method under test: {@link MorphGrid#squareAt}
+         */
+        @Test
+        void aPointBelowTheFifthRowFindsNothing() {
+            // Arrange & Act
+            int index = MorphGrid.squareAt(5.0, 5 * 18.0, 18, 0, 100);
+
+            // Assert
+            assertThat(index).isEqualTo(-1);
+        }
+    }
 }

@@ -417,6 +417,8 @@ Dev client (`./gradlew runClient`), a world with cheats on; for the dedicated-se
 - [ ] The search box (top right) keeps only owned kinds whose name holds the text; Yourself stays.
 - [ ] Pointing at an owned square shows "Wolf (Rex), 4 hearts"; at a dark one, "???"; at Yourself, "Yourself".
 - [ ] Left- and right-clicking squares does nothing yet (Parts 3 and 5).
+- [ ] (Review 2026-12-20) Type text in the search box, then resize the window or change the GUI scale (Options, Video Settings): the typed text and the filtered grid stay. Right- or middle-click on the scroll track does nothing; left-click and drag still scrolls.
+- [ ] (Review 2026-12-20) A kind that cannot be pictured (disabled feature, a modded kind with a broken renderer, if you have one): owned, it shows its spawn egg; not owned, a plain dark square (no colored egg). The game log has one "Morph Library: cannot build/draw" warning for it, not one per frame.
 - [ ] The library reaches the client: after logging in, after a respawn, after changing dimension, the grid shows what you own; after logging out and into another world, the old world's library is gone.
 - [ ] `/givemorph @s minecraft:wolf` as an operator adds a plain wolf and says "Added Wolf to your morph library."; again says you already have it; `/givemorph @s minecraft:armor_stand` is refused; a player who is not an operator cannot run it.
 - [ ] On a dedicated server, two players: each sees only their own library.

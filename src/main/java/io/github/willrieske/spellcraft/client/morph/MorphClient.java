@@ -23,7 +23,7 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
-/** Morph's client events: the library payload's handler (later tasks add the key, the click and the drawing). */
+/** Morph's client events: the library payload, the click guard, the key, the rainbow layer and the silhouette renderer. */
 @EventBusSubscriber(modid = Spellcraft.MODID, value = Dist.CLIENT)
 public final class MorphClient {
     private MorphClient() {}
@@ -91,7 +91,7 @@ public final class MorphClient {
      * Opens the library on M when no screen is open, the player has Morphation and is not a spectator; otherwise a
      * press does nothing. Morph spec §1.8, §4.1.
      *
-     * @param event the client's start of tick
+     * @param event the client's end of tick
      */
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {

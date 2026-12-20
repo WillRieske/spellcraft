@@ -994,6 +994,14 @@ written: where a row here disagrees with it, the row is what was built. The fact
   owned-kind test and attaches one only when it collects or swaps, so a player who never collects gets no empty library
   saved (§2.1, §14 Collecting). `Celebrations` keys its shows by the player's UUID (a respawned player is a new object
   with the old one's id).
+- **The grid's drawing fails soft (§4.4, §4.5, §17).** A mob whose renderer throws is remembered until the next library
+  copy and shown as its spawn egg (it used to crash the frame); each build or draw failure is logged once per kind and
+  library version. The spawn egg shows only on an owned square: an unowned kind that cannot be pictured stays the plain
+  dark square, so the egg's colors do not show what is not collected. The black shape respects the current scissor.
+  Only a left-click on the scroll track drags it, and typed search text survives a window resize.
+- **The words' and the grid's logic lives in the pure core.** `Rainbow` holds the "no collect" value (`NO_COLLECT`), the
+  rule for when a look at the synced value starts new words (`starts`) and the words' phase (`phase`); `MorphGrid` holds
+  the point-to-square arithmetic (`squareIndex`, `squareAt`). The client classes only call them.
 
 ### Left for later parts
 

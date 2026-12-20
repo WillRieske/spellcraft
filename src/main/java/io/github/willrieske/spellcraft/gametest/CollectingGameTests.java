@@ -14,6 +14,7 @@ import io.github.willrieske.spellcraft.morph.MorphLibrary;
 import io.github.willrieske.spellcraft.morph.Shells;
 import io.github.willrieske.spellcraft.spell.Spell;
 import io.github.willrieske.spellcraft.spell.Spells;
+import io.github.willrieske.spellcraft.spell.rules.Rainbow;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -364,7 +365,8 @@ final class CollectingGameTests {
                 Optional.of("Rex"),
                 "the entry is Rex now");
         helper.assertFalse(Freezes.isFrozen(rex), "no freeze");
-        helper.assertValueEqual(player.getData(MorphAttachments.JUST_ACQUIRED).gameTime(), Long.MIN_VALUE, "no words");
+        helper.assertValueEqual(
+                player.getData(MorphAttachments.JUST_ACQUIRED).gameTime(), Rainbow.NO_COLLECT, "no words");
         helper.assertFalse(Celebrations.isRunning(player), "no stars");
         List<Component> chat = GameTestSupport.drainChat(player);
         helper.assertValueEqual(chat.size(), 1, "one chat line");

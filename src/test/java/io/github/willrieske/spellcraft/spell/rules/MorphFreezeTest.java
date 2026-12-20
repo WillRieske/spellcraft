@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 /** Morph spec §2.5, §14 (Freeze). */
 class MorphFreezeTest {
+    /** Tests for {@link MorphFreeze#freeze}. */
     @Nested
     class Freeze {
         /**
@@ -77,15 +78,54 @@ class MorphFreezeTest {
         }
 
         /**
-         * When a freeze is asked for zero or fewer ticks, should it be refused with an exception naming the ticks.
+         * When a freeze is asked for zero ticks, should it be refused with an exception naming the ticks.
          *
          * <p>Method under test: {@link MorphFreeze#freeze}
          */
         @Test
-        void refusesTicksBelowOne() {
-            assertThatThrownBy(() -> MorphFreeze.freeze(false, Optional.empty(), 0L, 0))
+        void refusesZeroTicks() {
+            // Arrange
+            Optional<MorphFreeze.State> none = Optional.empty();
+
+            // Act & Assert
+            assertThatThrownBy(() -> MorphFreeze.freeze(false, none, 0L, 0))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("ticks");
+        }
+
+        /**
+         * When a freeze is asked for a negative number of ticks, should it be refused with an exception naming the
+         * ticks.
+         *
+         * <p>Method under test: {@link MorphFreeze#freeze}
+         */
+        @Test
+        void refusesNegativeTicks() {
+            // Arrange
+            Optional<MorphFreeze.State> none = Optional.empty();
+
+            // Act & Assert
+            assertThatThrownBy(() -> MorphFreeze.freeze(false, none, 0L, -5))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("ticks");
+        }
+
+        /**
+         * When a mob whose marker says Morph did not set the flag (a Bound Vex cure holds it) is frozen again with the
+         * flag still on, should the marker keep saying Morph did not set it.
+         *
+         * <p>Method under test: {@link MorphFreeze#freeze}
+         */
+        @Test
+        void aMarkedMobWhoseFlagIsStillOnKeepsMorphNotHavingSetIt() {
+            // Arrange
+            Optional<MorphFreeze.State> marked = Optional.of(new MorphFreeze.State(300L, false));
+
+            // Act
+            Optional<MorphFreeze.State> again = MorphFreeze.freeze(true, marked, 250L, 200);
+
+            // Assert
+            assertThat(again).contains(new MorphFreeze.State(450L, false));
         }
 
         /**
@@ -106,43 +146,115 @@ class MorphFreezeTest {
         }
     }
 
+    /** Tests for {@link MorphFreeze#isDue}. */
     @Nested
     class IsDue {
         /**
-         * When the time reaches the end time, should the freeze be due, and not one tick before.
+         * When the time is one tick before the end time, should the freeze not be due.
          *
          * <p>Method under test: {@link MorphFreeze#isDue}
          */
         @Test
-        void isDueFromTheEndTimeOn() {
+        void isNotDueOneTickBeforeTheEnd() {
             // Arrange
             MorphFreeze.State state = new MorphFreeze.State(300L, true);
 
-            // Act & Assert
-            assertThat(MorphFreeze.isDue(state, 299L)).isFalse();
-            assertThat(MorphFreeze.isDue(state, 300L)).isTrue();
-            assertThat(MorphFreeze.isDue(state, 301L)).isTrue();
+            // Act
+            boolean due = MorphFreeze.isDue(state, 299L);
+
+            // Assert
+            assertThat(due).isFalse();
+        }
+
+        /**
+         * When the time is exactly the end time, should the freeze be due.
+         *
+         * <p>Method under test: {@link MorphFreeze#isDue}
+         */
+        @Test
+        void isDueAtTheEndTime() {
+            // Arrange
+            MorphFreeze.State state = new MorphFreeze.State(300L, true);
+
+            // Act
+            boolean due = MorphFreeze.isDue(state, 300L);
+
+            // Assert
+            assertThat(due).isTrue();
+        }
+
+        /**
+         * When the time is past the end time, should the freeze still be due.
+         *
+         * <p>Method under test: {@link MorphFreeze#isDue}
+         */
+        @Test
+        void isDueAfterTheEndTime() {
+            // Arrange
+            MorphFreeze.State state = new MorphFreeze.State(300L, true);
+
+            // Act
+            boolean due = MorphFreeze.isDue(state, 301L);
+
+            // Assert
+            assertThat(due).isTrue();
         }
     }
 
+    /** Tests for {@link MorphFreeze#clearsNoAi}. */
     @Nested
     class ClearsNoAi {
         /**
-         * When a freeze ends, should the flag be cleared only if Morph set it and nothing else holds it.
+         * When a freeze ends on a flag Morph set that nothing else holds, should the flag be cleared.
          *
          * <p>Method under test: {@link MorphFreeze#clearsNoAi}
          */
         @Test
-        void clearsOnlyWhatMorphSetAndNobodyElseHolds() {
+        void clearsAFlagMorphSetAndNobodyHolds() {
             // Arrange
             MorphFreeze.State morphSet = new MorphFreeze.State(1L, true);
+
+            // Act
+            boolean clears = MorphFreeze.clearsNoAi(morphSet, false);
+
+            // Assert
+            assertThat(clears).isTrue();
+        }
+
+        /**
+         * When a freeze ends on a flag Morph set that another system also holds, should the flag stay.
+         *
+         * <p>Method under test: {@link MorphFreeze#clearsNoAi}
+         */
+        @Test
+        void keepsAFlagAnotherSystemHolds() {
+            // Arrange
+            MorphFreeze.State morphSet = new MorphFreeze.State(1L, true);
+
+            // Act
+            boolean clears = MorphFreeze.clearsNoAi(morphSet, true);
+
+            // Assert
+            assertThat(clears).isFalse();
+        }
+
+        /**
+         * When a freeze ends on a flag Morph did not set, should the flag stay whether or not another system holds it.
+         *
+         * <p>Method under test: {@link MorphFreeze#clearsNoAi}
+         */
+        @Test
+        void keepsAFlagMorphDidNotSet() {
+            // Arrange
             MorphFreeze.State notMorphs = new MorphFreeze.State(1L, false);
 
-            // Act & Assert
-            assertThat(MorphFreeze.clearsNoAi(morphSet, false)).isTrue();
-            assertThat(MorphFreeze.clearsNoAi(morphSet, true)).isFalse();
-            assertThat(MorphFreeze.clearsNoAi(notMorphs, false)).isFalse();
-            assertThat(MorphFreeze.clearsNoAi(notMorphs, true)).isFalse();
+            // Act
+            boolean clearsFree = MorphFreeze.clearsNoAi(notMorphs, false);
+            boolean clearsHeld = MorphFreeze.clearsNoAi(notMorphs, true);
+
+            // Assert
+            assertThat(clearsFree).isFalse();
+            assertThat(clearsHeld).isFalse();
         }
     }
 }

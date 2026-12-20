@@ -87,6 +87,38 @@ public final class MorphGrid {
     }
 
     /**
+     * The index of the square at a grid cell, counting Yourself as 0 and the {@code count} squares after it as 1 to
+     * {@code count}.
+     *
+     * @param column the cell's column, 0 at the left
+     * @param row the cell's row on screen, 0 at the top of the rows shown
+     * @param firstRow the first row shown (see {@link #firstRow})
+     * @param count the number of squares after Yourself
+     * @return the index, or -1 when the cell is outside the grid or past the last square
+     */
+    public static int squareIndex(int column, int row, int firstRow, int count) {
+        if (column < 0 || column >= COLUMNS || row < 0 || row >= VISIBLE_ROWS) {
+            return -1;
+        }
+        int index = (firstRow + row) * COLUMNS + column;
+        return index <= count ? index : -1;
+    }
+
+    /**
+     * The index of the square under a point, as {@link #squareIndex} gives it. Morph spec §4.2.
+     *
+     * @param dx the point's distance right of the grid's left edge, in pixels
+     * @param dy the point's distance below the grid's top edge, in pixels
+     * @param cell the pixels from one square to the next
+     * @param firstRow the first row shown
+     * @param count the number of squares after Yourself
+     * @return the index, or -1 when the point is in no square
+     */
+    public static int squareAt(double dx, double dy, int cell, int firstRow, int count) {
+        return squareIndex((int) Math.floor(dx / cell), (int) Math.floor(dy / cell), firstRow, count);
+    }
+
+    /**
      * The scroll position after a wheel move: one notch is one hidden row, down for a negative {@code wheel}, held
      * from 0 to 1; 0 when every row is shown.
      *

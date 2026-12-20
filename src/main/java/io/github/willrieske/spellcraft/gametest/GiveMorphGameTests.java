@@ -9,6 +9,7 @@ import io.github.willrieske.spellcraft.morph.MorphAttachments;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
 import io.github.willrieske.spellcraft.spell.Spell;
 import io.github.willrieske.spellcraft.spell.Spells;
+import io.github.willrieske.spellcraft.spell.rules.Rainbow;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.commands.CommandSourceStack;
@@ -67,7 +68,8 @@ final class GiveMorphGameTests {
         helper.assertTrue(entry.appearance().isEmpty(), "the default look");
         helper.assertValueEqual(entry.owner(), "", "no owner");
         helper.assertFalse(Celebrations.isRunning(player), "no stars");
-        helper.assertValueEqual(player.getData(MorphAttachments.JUST_ACQUIRED).gameTime(), Long.MIN_VALUE, "no words");
+        helper.assertValueEqual(
+                player.getData(MorphAttachments.JUST_ACQUIRED).gameTime(), Rainbow.NO_COLLECT, "no words");
         List<Component> chat = GameTestSupport.drainChat(player);
         helper.assertTrue(
                 chat.stream()

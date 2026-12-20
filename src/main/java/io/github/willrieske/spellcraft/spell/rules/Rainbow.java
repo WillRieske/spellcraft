@@ -21,6 +21,21 @@ public final class Rainbow {
     /** The oldest a collect may be, in ticks of the client's level time, for the words to show (Morph spec §13). */
     public static final int FRESH_TICKS = 5;
 
+    /** The level time of "no collect": a player who has not collected, or words that are not showing. */
+    public static final long NO_COLLECT = Long.MIN_VALUE;
+
+    /** Where the words are in their life (Morph spec §2.7). */
+    public enum Phase {
+        /** No words have started (or they were forgotten). */
+        IDLE,
+        /** The level time is before the words' start, so nothing shows yet. */
+        WAITING,
+        /** The words show, at full strength or fading. */
+        SHOWING,
+        /** The fade is over: the words are gone and are to be forgotten. */
+        FINISHED
+    }
+
     private Rainbow() {}
 
     /**
@@ -73,10 +88,42 @@ public final class Rainbow {
      * @return true to show the words
      */
     public static boolean isFresh(long now, long acquiredAt) {
-        if (acquiredAt == Long.MIN_VALUE) {
+        if (acquiredAt == NO_COLLECT) {
             return false;
         }
         long age = now - acquiredAt;
         return age >= -FRESH_TICKS && age <= FRESH_TICKS;
+    }
+
+    /**
+     * Whether a look at the player's just-acquired value starts new words: the value changed since the last look and
+     * is {@linkplain #isFresh fresh}. A stale changed value (a login, a dimension change, a world change) starts
+     * nothing. Morph spec §2.7, §13 (Just acquired).
+     *
+     * @param changed whether the value differs from the one seen last
+     * @param now the client's level time
+     * @param acquiredAt the value's collect time
+     * @return true to start the words now (replacing any showing)
+     */
+    public static boolean starts(boolean changed, long now, long acquiredAt) {
+        return changed && isFresh(now, acquiredAt);
+    }
+
+    /**
+     * What the words do at {@code now}, given when they started. Morph spec §2.7.
+     *
+     * @param now the client's level time
+     * @param shownSince when the words started, or {@link #NO_COLLECT} for none
+     * @return the phase
+     */
+    public static Phase phase(long now, long shownSince) {
+        if (shownSince == NO_COLLECT) {
+            return Phase.IDLE;
+        }
+        long ticksShown = now - shownSince;
+        if (ticksShown < 0) {
+            return Phase.WAITING;
+        }
+        return alpha(ticksShown) <= 0.0F ? Phase.FINISHED : Phase.SHOWING;
     }
 }

@@ -32,7 +32,7 @@ final class AcquiredOverlay {
 
     private static JustAcquired lastSeen = JustAcquired.NONE;
     private static JustAcquired shown = JustAcquired.NONE;
-    private static long shownSince = Long.MIN_VALUE;
+    private static long shownSince = Rainbow.NO_COLLECT;
 
     private AcquiredOverlay() {}
 
@@ -45,12 +45,10 @@ final class AcquiredOverlay {
             return;
         }
         JustAcquired value = player.getData(MorphAttachments.JUST_ACQUIRED);
-        if (value.equals(lastSeen)) {
-            return;
-        }
+        boolean changed = !value.equals(lastSeen);
         lastSeen = value;
         long now = minecraft.level.getGameTime();
-        if (Rainbow.isFresh(now, value.gameTime())) {
+        if (Rainbow.starts(changed, now, value.gameTime())) {
             shown = value;
             shownSince = now;
         }
@@ -60,24 +58,25 @@ final class AcquiredOverlay {
     private static void forget() {
         lastSeen = JustAcquired.NONE;
         shown = JustAcquired.NONE;
-        shownSince = Long.MIN_VALUE;
+        shownSince = Rainbow.NO_COLLECT;
     }
 
     /** Draws the words while they show. A level time before the collect's start shows nothing. */
     static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (shownSince == Long.MIN_VALUE || minecraft.level == null) {
+        if (minecraft.level == null) {
             return;
         }
-        long ticksShown = minecraft.level.getGameTime() - shownSince;
-        if (ticksShown < 0) {
-            return;
-        }
-        float alpha = Rainbow.alpha(ticksShown);
-        if (alpha <= 0.0F) {
+        long now = minecraft.level.getGameTime();
+        Rainbow.Phase phase = Rainbow.phase(now, shownSince);
+        if (phase == Rainbow.Phase.FINISHED) {
             forget();
             return;
         }
+        if (phase != Rainbow.Phase.SHOWING) {
+            return;
+        }
+        float alpha = Rainbow.alpha(now - shownSince);
         if (alpha < MIN_ALPHA) {
             return;
         }

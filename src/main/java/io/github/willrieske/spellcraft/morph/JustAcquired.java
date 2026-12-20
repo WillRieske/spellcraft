@@ -1,5 +1,6 @@
 package io.github.willrieske.spellcraft.morph;
 
+import io.github.willrieske.spellcraft.spell.rules.Rainbow;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
@@ -12,11 +13,11 @@ import net.minecraft.network.codec.StreamCodec;
  * login or a dimension change shows nothing. It holds nothing private. Morph spec §2.7, §13 (Just acquired).
  *
  * @param label the mob's name, with its name tag in brackets if it has one
- * @param gameTime the level time of the collect, or {@link Long#MIN_VALUE} for none
+ * @param gameTime the level time of the collect, or {@link Rainbow#NO_COLLECT} for none
  */
 public record JustAcquired(Component label, long gameTime) {
     /** No collect yet. */
-    public static final JustAcquired NONE = new JustAcquired(Component.empty(), Long.MIN_VALUE);
+    public static final JustAcquired NONE = new JustAcquired(Component.empty(), Rainbow.NO_COLLECT);
 
     /** The label as a component (styled names included) and the time. */
     public static final StreamCodec<RegistryFriendlyByteBuf, JustAcquired> STREAM_CODEC = StreamCodec.composite(
