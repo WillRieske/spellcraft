@@ -59,8 +59,15 @@ public final class Spells {
             SpellDeclarations.GHOSTRAIL,
             () -> GhostrailDuration.PLAYER_TICKS);
 
+    /** Morph: Morphation for good, to collect mobs into a library. Morph spec §1.3, §12. */
+    public static final Spell MORPH = new Spell(
+            Spellcraft.id(SpellDeclarations.MORPH.name()),
+            ModEffects.MORPHATION,
+            SpellDeclarations.MORPH,
+            Spell.INFINITE);
+
     /** Every spell, in declaration order (creative tab, scribing). */
-    public static final List<Spell> ALL = List.of(UPSIDE_DOWN, INFINITY, TRAILING, EVOKING, MIRROR, GHOSTRAIL);
+    public static final List<Spell> ALL = List.of(UPSIDE_DOWN, INFINITY, TRAILING, EVOKING, MIRROR, GHOSTRAIL, MORPH);
 
     private Spells() {}
 

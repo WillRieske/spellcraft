@@ -151,3 +151,16 @@ e2ba706 inventing-1a Task 10c: build green, 13 take/menu GameTests, All 893 requ
 83eaaaf inventing-1a Task 12: build green, 9 command GameTests, All 906 required tests passed x2
 795f65b inventing-1a Task 13: build green, runData OK, All 906 required tests passed (no new GameTests; screen and look unverified until the playtest)
 cb336f7 inventing-1a Task 14: build green, runData OK, pitest 710/721 (98%), All 906 required tests passed x2
+0ff76ed Task 1: docs only; baseline All 908 required tests passed
+4b58bcc Task 2: MorphRules unit tests, 44 invocations passing
+62b66f4 Task 3: All 923 required tests passed x2 (908 + 15)
+ca7ec57 Task 4: All 940 required tests passed x2 (923 + 17); sweep: 91 mob kinds steered, not steered = ender_dragon, glow_squid, shulker, squid; full run about 2 min 12 s
+10f8cf1 Task 5: All 954 required tests passed x2 (940 + 14)
+239aefc Task 6: All 963 required tests passed x2 (954 + 9)
+3894b0b Task 7a: All 971 required tests passed x2 (963 + 8)
+6fc1be9 Task 7b: All 984 required tests passed x2 (971 + 13); every_kind_builds_a_shell: 91 of 95 kinds build a shell, not built = armor_stand, mannequin, mirror_image, villager_ghost
+c2fc1fe Task 8: All 995 required tests passed x2 (984 + 11); RED with the handlers off: 10 of 11 failed
+b43c001 Task 9: All 1005 required tests passed x2 (995 + 10)
+78e597b Task 10: All 1021 required tests passed x2 (1005 + 16)
+125156c Task 11: All 1031 required tests passed x2 (1021 + 10); library: 80 zombie-villager looks = 14,966 bytes
+7fc6a93 Task 12: probe + docs; All 1057 required tests passed twice (3m 8s, 3m 26s); build green; pitest 751/761

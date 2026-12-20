@@ -1,0 +1,130 @@
+package io.github.willrieske.spellcraft.client.morph;
+
+import com.mojang.logging.LogUtils;
+import io.github.willrieske.spellcraft.morph.MorphEntry;
+import io.github.willrieske.spellcraft.spell.rules.MorphGrid;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.state.gui.pip.GuiEntityRenderState;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+
+/**
+ * The grid's mob pictures: each kind's mob built once from the local player's entry (or the kind's default look, for
+ * a black shape), never added to the level, and drawn with vanilla's GUI entity drawing. Rebuilt when a new library
+ * copy arrives. Morph spec §4.4, §4.5, §15.
+ */
+final class MobPictures {
+    /** The angle the mobs are turned to, so they show a little of their side. */
+    private static final float TURN = -0.4F;
+
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    private final Map<EntityType<?>, Optional<LivingEntity>> owned = new HashMap<>();
+    private final Map<EntityType<?>, Optional<LivingEntity>> plain = new HashMap<>();
+    private final Set<EntityType<?>> undrawable = new HashSet<>();
+    private int version = -1;
+
+    /**
+     * The mob to draw for {@code kind}: the entry's exact mob when {@code ownedLook}, else the kind's default look.
+     * Null when it cannot be built here (the square then shows the spawn egg, Morph spec §4.4).
+     *
+     * @param level the client level
+     * @param kind the kind
+     * @param ownedLook whether to build it from the player's entry
+     * @return the mob, or null
+     */
+    @Nullable
+    LivingEntity mob(Level level, EntityType<?> kind, boolean ownedLook) {
+        if (version != ClientMorphLibrary.version()) {
+            owned.clear();
+            plain.clear();
+            undrawable.clear();
+            version = ClientMorphLibrary.version();
+        }
+        Map<EntityType<?>, Optional<LivingEntity>> cache = ownedLook ? owned : plain;
+        return cache.computeIfAbsent(kind, key -> Optional.ofNullable(build(level, key, ownedLook)))
+                .orElse(null);
+    }
+
+    private static @Nullable LivingEntity build(Level level, EntityType<?> kind, boolean ownedLook) {
+        MorphEntry entry = ownedLook
+                ? ClientMorphLibrary.get(kind).orElse(new MorphEntry(kind, new CompoundTag()))
+                : new MorphEntry(kind, new CompoundTag());
+        try {
+            return entry.create(level);
+        } catch (RuntimeException e) {
+            // A mob that cannot be built on this client shows its spawn egg. The cache holds this null, so this is
+            // logged once per kind and library version (both caches are cleared when the version changes).
+            LOGGER.warn("Morph Library: cannot build a picture of {}; showing its spawn egg", kind, e);
+            return null;
+        }
+    }
+
+    /**
+     * Draws {@code mob} whole inside the box, shrunk to fit, lit or in solid black. A mob whose renderer throws
+     * is remembered (until a new library copy arrives) and not drawn again, so the caller can show its spawn egg.
+     *
+     * @param graphics the GUI
+     * @param mob the mob
+     * @param x0 the box's left
+     * @param y0 the box's top
+     * @param x1 the box's right
+     * @param y1 the box's bottom
+     * @param dark true for a black shape
+     * @return false when the mob could not be drawn (nothing was drawn)
+     */
+    boolean draw(GuiGraphicsExtractor graphics, LivingEntity mob, int x0, int y0, int x1, int y1, boolean dark) {
+        if (undrawable.contains(mob.getType())) {
+            return false;
+        }
+        EntityRenderState state;
+        try {
+            state = Minecraft.getInstance()
+                    .getEntityRenderDispatcher()
+                    .getRenderer(mob)
+                    .createRenderState(mob, 1.0F);
+        } catch (RuntimeException e) {
+            undrawable.add(mob.getType());
+            LOGGER.warn("Morph Library: cannot draw {}; showing its spawn egg", mob.getType(), e);
+            return false;
+        }
+        state.shadowPieces.clear();
+        state.outlineColor = 0;
+        state.lightCoords = LightCoordsUtil.FULL_BRIGHT;
+        if (state instanceof LivingEntityRenderState living) {
+            living.bodyRot = 180.0F + TURN * 20.0F;
+            living.yRot = TURN * 20.0F;
+            living.xRot = 0.0F;
+            living.boundingBoxWidth = living.boundingBoxWidth / living.scale;
+            living.boundingBoxHeight = living.boundingBoxHeight / living.scale;
+            living.scale = 1.0F;
+        }
+        float width = state.boundingBoxWidth > 0.0F ? state.boundingBoxWidth : 1.0F;
+        float height = state.boundingBoxHeight > 0.0F ? state.boundingBoxHeight : 1.0F;
+        float scale = MorphGrid.fitScale(width, height, x1 - x0);
+        Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
+        Vector3f translation = new Vector3f(0.0F, height / 2.0F, 0.0F);
+        if (dark) {
+            graphics.submitPictureInPictureRenderState(new SilhouetteRenderState(new GuiEntityRenderState(
+                    state, translation, rotation, null, x0, y0, x1, y1, scale, graphics.peekScissorStack())));
+        } else {
+            graphics.entity(state, scale, translation, rotation, null, x0, y0, x1, y1);
+        }
+        return true;
+    }
+}

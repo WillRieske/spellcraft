@@ -1,0 +1,298 @@
+package io.github.willrieske.spellcraft.client.morph;
+
+import io.github.willrieske.spellcraft.morph.Collecting;
+import io.github.willrieske.spellcraft.morph.MorphKinds;
+import io.github.willrieske.spellcraft.spell.rules.MorphGrid;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SpawnEggItem;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The Morph Library: a gray panel in the creative inventory's style, a 9 by 5 grid that scrolls, Yourself first and
+ * then every collectable kind A to Z, owned kinds on blue with their exact mob, the rest as black shapes on a darker
+ * gray, a yellow outline on the shape the player is in, a count, a search box and a label on owned squares. A plain
+ * screen: it moves no items and decides nothing. Part 3 makes a left-click on an owned square ask to morph; Part 5 adds
+ * the info page and the rank items. Morph spec §4.
+ */
+public final class MorphLibraryScreen extends Screen {
+    private static final int WIDTH = 195;
+    private static final int HEIGHT = 128;
+    private static final int GRID_X = 9;
+    private static final int GRID_Y = 18;
+    private static final int SQUARE = 18;
+    private static final int TRACK_X = 175;
+    private static final int TRACK_WIDTH = 12;
+    private static final int TRACK_HEIGHT = SQUARE * MorphGrid.VISIBLE_ROWS;
+    private static final int THUMB_HEIGHT = 15;
+    private static final int COUNT_Y = GRID_Y + TRACK_HEIGHT + 4;
+
+    private static final int PANEL = 0xFFC6C6C6;
+    private static final int LIGHT_EDGE = 0xFFFFFFFF;
+    private static final int DARK_EDGE = 0xFF555555;
+    private static final int TRACK = 0xFF8B8B8B;
+    private static final int OWNED = 0xFF4A7FD6;
+    private static final int UNOWNED = 0xFF4A4A4A;
+    private static final int OUTLINE = 0xFFFFD800;
+    private static final int LABEL = 0xFF404040;
+
+    private static final Identifier SCROLLER = Identifier.withDefaultNamespace("container/creative_inventory/scroller");
+    private static final Identifier SCROLLER_DISABLED =
+            Identifier.withDefaultNamespace("container/creative_inventory/scroller_disabled");
+
+    private final MobPictures pictures = new MobPictures();
+    private final Map<String, EntityType<?>> kindsById = new HashMap<>();
+    private List<MorphGrid.Kind> kinds = List.of();
+    private List<MorphGrid.Kind> squares = List.of();
+    private int libraryVersion = -1;
+    private int left;
+    private int top;
+    private float scroll;
+    private boolean dragging;
+    private @Nullable EditBox search;
+
+    /** Opens the library with an empty search box and the grid at the top. */
+    public MorphLibraryScreen() {
+        super(Component.translatable("gui.spellcraft.morph.library"));
+    }
+
+    @Override
+    protected void init() {
+        left = (width - WIDTH) / 2;
+        top = (height - HEIGHT) / 2;
+        EditBox box =
+                new EditBox(font, left + 82, top + 5, 88, 10, Component.translatable("gui.spellcraft.morph.search"));
+        box.setMaxLength(50);
+        // Vanilla rebuilds the widgets on a resize or a GUI-scale change; carry the typed text over (set before the
+        // responder, so it does not filter twice).
+        box.setValue(search == null ? "" : search.getValue());
+        box.setHint(Component.translatable("gui.spellcraft.morph.search"));
+        box.setResponder(text -> refilter());
+        search = addRenderableWidget(box);
+        rebuild();
+    }
+
+    /** Every collectable kind as the grid sees it, owned or not; rebuilt when a new library copy arrives. */
+    private void rebuild() {
+        libraryVersion = ClientMorphLibrary.version();
+        kindsById.clear();
+        List<MorphGrid.Kind> all = new ArrayList<>();
+        for (EntityType<?> kind : MorphKinds.all()) {
+            String id = BuiltInRegistries.ENTITY_TYPE.getKey(kind).toString();
+            kindsById.put(id, kind);
+            all.add(new MorphGrid.Kind(id, kind.getDescription().getString(), ClientMorphLibrary.has(kind)));
+        }
+        kinds = List.copyOf(all);
+        refilter();
+    }
+
+    private void refilter() {
+        squares = MorphGrid.squares(kinds, search == null ? "" : search.getValue());
+        if (rows() <= MorphGrid.VISIBLE_ROWS) {
+            scroll = 0.0F;
+        }
+    }
+
+    /** Rows of the grid, Yourself included. */
+    private int rows() {
+        return MorphGrid.rows(squares.size() + 1);
+    }
+
+    /** The square under a screen position, or -1; square 0 is Yourself. */
+    private int squareAt(double x, double y) {
+        return MorphGrid.squareAt(
+                x - left - GRID_X, y - top - GRID_Y, SQUARE, MorphGrid.firstRow(scroll, rows()), squares.size());
+    }
+
+    /** The square the player's current shape is in. Yourself until Part 3 lets a player morph (Morph spec §4.6). */
+    private int currentShape() {
+        return 0;
+    }
+
+    @Override
+    public void tick() {
+        if (libraryVersion != ClientMorphLibrary.version()) {
+            rebuild();
+        }
+    }
+
+    @Override
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+        super.extractBackground(graphics, mouseX, mouseY, a);
+        graphics.fill(left, top, left + WIDTH, top + HEIGHT, PANEL);
+        graphics.fill(left, top, left + WIDTH - 1, top + 1, LIGHT_EDGE);
+        graphics.fill(left, top, left + 1, top + HEIGHT - 1, LIGHT_EDGE);
+        graphics.fill(left + 1, top + HEIGHT - 1, left + WIDTH, top + HEIGHT, DARK_EDGE);
+        graphics.fill(left + WIDTH - 1, top + 1, left + WIDTH, top + HEIGHT, DARK_EDGE);
+        graphics.fill(left + TRACK_X, top + GRID_Y, left + TRACK_X + TRACK_WIDTH, top + GRID_Y + TRACK_HEIGHT, TRACK);
+        int first = MorphGrid.firstRow(scroll, rows());
+        for (int row = 0; row < MorphGrid.VISIBLE_ROWS; row++) {
+            for (int column = 0; column < MorphGrid.COLUMNS; column++) {
+                int index = MorphGrid.squareIndex(column, row, first, squares.size());
+                if (index < 0) {
+                    continue;
+                }
+                int x = left + GRID_X + column * SQUARE;
+                int y = top + GRID_Y + row * SQUARE;
+                boolean owned = index == 0 || squares.get(index - 1).owned();
+                graphics.fill(x, y, x + SQUARE - 1, y + SQUARE - 1, owned ? OWNED : UNOWNED);
+                if (index == currentShape()) {
+                    graphics.outline(x - 1, y - 1, SQUARE + 1, SQUARE + 1, OUTLINE);
+                }
+            }
+        }
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+        super.extractRenderState(graphics, mouseX, mouseY, a);
+        graphics.text(font, title, left + 8, top + 6, LABEL, false);
+        int first = MorphGrid.firstRow(scroll, rows());
+        for (int row = 0; row < MorphGrid.VISIBLE_ROWS; row++) {
+            for (int column = 0; column < MorphGrid.COLUMNS; column++) {
+                int index = MorphGrid.squareIndex(column, row, first, squares.size());
+                if (index >= 0) {
+                    drawSquare(graphics, index, left + GRID_X + column * SQUARE, top + GRID_Y + row * SQUARE);
+                }
+            }
+        }
+        boolean canScroll = rows() > MorphGrid.VISIBLE_ROWS;
+        graphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED,
+                canScroll ? SCROLLER : SCROLLER_DISABLED,
+                left + TRACK_X,
+                top + GRID_Y + (int) ((TRACK_HEIGHT - THUMB_HEIGHT) * scroll),
+                TRACK_WIDTH,
+                THUMB_HEIGHT);
+        long owned = kinds.stream().filter(MorphGrid.Kind::owned).count();
+        graphics.text(
+                font,
+                Component.translatable("gui.spellcraft.morph.collected", owned, kinds.size()),
+                left + 8,
+                top + COUNT_Y,
+                LABEL,
+                false);
+        int hovered = squareAt(mouseX, mouseY);
+        if (hovered >= 0) {
+            graphics.setTooltipForNextFrame(font, label(hovered), mouseX, mouseY);
+        }
+    }
+
+    /** Draws one square's picture: the player, an owned mob, a black shape, or an owned kind's spawn egg. */
+    private void drawSquare(GuiGraphicsExtractor graphics, int index, int x, int y) {
+        if (minecraft == null || minecraft.level == null || minecraft.player == null) {
+            return;
+        }
+        if (index == 0) {
+            pictures.draw(graphics, minecraft.player, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, false);
+            return;
+        }
+        MorphGrid.Kind square = squares.get(index - 1);
+        EntityType<?> kind = kindsById.get(square.id());
+        LivingEntity mob = pictures.mob(minecraft.level, kind, square.owned());
+        boolean drawn = mob != null
+                && pictures.draw(graphics, mob, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, !square.owned());
+        // A kind that cannot be built or drawn shows its spawn egg when owned (Morph spec §4.4); an unowned one stays
+        // the plain dark square, so the egg's colors do not show what the player has not collected (§4.5).
+        if (!drawn && square.owned()) {
+            SpawnEggItem.byId(kind).ifPresent(egg -> graphics.item(new ItemStack(egg), x + 1, y + 1));
+        }
+    }
+
+    /** The label of a square: "Yourself"; "Wolf (Rex), 4 hearts" for an owned kind; "???" for the rest. Morph spec §4.9. */
+    private Component label(int index) {
+        if (index == 0) {
+            return Component.translatable("gui.spellcraft.morph.yourself");
+        }
+        MorphGrid.Kind square = squares.get(index - 1);
+        if (!square.owned() || minecraft == null || minecraft.level == null) {
+            return Component.translatable("gui.spellcraft.morph.unknown");
+        }
+        EntityType<?> kind = kindsById.get(square.id());
+        Component name = kind.getDescription();
+        Optional<Component> tag =
+                ClientMorphLibrary.get(kind).flatMap(entry -> entry.nameTag(minecraft.level.registryAccess()));
+        Component named = tag.<Component>map(t -> Component.translatable(Collecting.NAMED_KEY, name, t))
+                .orElse(name);
+        LivingEntity mob = pictures.mob(minecraft.level, kind, true);
+        if (mob == null) {
+            return named;
+        }
+        String hearts = MorphGrid.hearts(mob.getMaxHealth());
+        return Component.translatable(
+                hearts.equals("1") ? "gui.spellcraft.morph.label_one" : "gui.spellcraft.morph.label", named, hearts);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == 0 && insideTrack(event.x(), event.y()) && rows() > MorphGrid.VISIBLE_ROWS) {
+            dragging = true;
+            dragTo(event.y());
+            return true;
+        }
+        // Part 3: a left-click on an owned square (or Yourself) opens the "Are You Sure?" box (Morph spec §4.10).
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        dragging = false;
+        return super.mouseReleased(event);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (dragging) {
+            dragTo(event.y());
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+        scroll = MorphGrid.scrollBy(scroll, scrollY, rows());
+        return true;
+    }
+
+    private boolean insideTrack(double x, double y) {
+        return x >= left + TRACK_X
+                && x < left + TRACK_X + TRACK_WIDTH
+                && y >= top + GRID_Y
+                && y < top + GRID_Y + TRACK_HEIGHT;
+    }
+
+    private void dragTo(double y) {
+        float position = (float) ((y - top - GRID_Y - THUMB_HEIGHT / 2.0) / (TRACK_HEIGHT - THUMB_HEIGHT));
+        scroll = Math.max(0.0F, Math.min(1.0F, position));
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if ((search == null || !search.isFocused()) && MorphClient.MORPH_LIBRARY.matches(event)) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

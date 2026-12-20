@@ -119,6 +119,22 @@ public final class SpellcraftGameTests {
         InventingTakeGameTests.registerAll();
         InventingPacketGameTests.registerAll();
         InventingCommandGameTests.registerAll();
+        ShellControllerGameTests.registerAll();
+        ShellSteeringGameTests.registerAll();
+        ShellMountGameTests.registerAll();
+        ShellTravelGameTests.registerAll();
+        MorphEntryGameTests.registerAll();
+        ShellSetupGameTests.registerAll();
+        ShellDamageGameTests.registerAll();
+        ShellSizeGameTests.registerAll();
+        ShellDragonGameTests.registerAll();
+        ShellSurvivalGameTests.registerAll();
+        MorphProbeGameTests.registerAll();
+        MorphScrollGameTests.registerAll();
+        MorphLibraryGameTests.registerAll();
+        MorphFreezeGameTests.registerAll();
+        CollectingGameTests.registerAll();
+        GiveMorphGameTests.registerAll();
     }
 
     private SpellcraftGameTests() {}

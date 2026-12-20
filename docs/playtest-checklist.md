@@ -352,6 +352,35 @@ Step 1a: the table, melee, tool and food.
 - [ ] Blow up an Inventing Table with TNT: it sometimes drops nothing (the loot table's `survives_explosion`), as a
       crafting table does.
 
+## Morph (Part 1: shells, with `/morphprobe`)
+
+Dev client (`./gradlew runClient`), a world with cheats on. `/morphprobe <kind>` puts you inside a shell of that kind, `/morphprobe <kind> slide` starts it at your size and grows it over two seconds, `/morphprobe off` or `/morphprobe @s` lets you out. This is not the spell yet: Part 1 only proves that riding a mob can carry a morph, and the command goes away in Part 3. Each item asks what you see; write it under Findings. A "no" to one of the first five goes back to the design before Part 2 is planned.
+
+- [ ] `/morphprobe wolf`: the keys move the wolf where you look, it turns with you, space jumps, it steps up a full block, and nothing pulls you back (no rubber-banding).
+- [ ] The camera sits at the mob's eyes in first person, in a wolf, a horse, a slime and a ravager. In third person (F5) you see the mob, and the player's own model is still drawn too (hiding the rider is built later: spec §6.2 and §15); look only at whether the mob and the camera look right, in a small kind (a bee, a silverfish) too. This item cannot send the design back.
+- [ ] `/morphprobe ravager slide`, walking while it grows: the shell grows smoothly for two seconds, the camera rises with it, and you are not pulled back while it grows.
+- [ ] `/morphprobe silverfish slide`: the shell starts as big as you and shrinks to its size.
+- [ ] Hold sneak in a shell: you stay in. Does the camera snap or shake while sneak is held?
+- [ ] Take a hit in a shell: `/damage @e[type=wolf,distance=..3,limit=1] 4` (name the shell's own kind), a fall, or lit TNT. Your hearts go down, the shell flashes red, your armor wears. A zombie, skeleton or creeper beside you does nothing: mobs hunt the shell as the mob it is, never you, and a wolf is not their prey. In a villager shell (`/morphprobe villager`) a zombie does come for you.
+- [ ] In a wolf shell, starve (`/effect give @s minecraft:hunger 200 255`, then wait: your hearts drop one at a time), then `/effect give @s minecraft:poison 10` and `/effect give @s minecraft:wither 10`: each hurts you as it does a player (poison stops at half a heart). Standing under water in the shell does not drown you.
+- [ ] Only if you have a few minutes: in an oxidized copper golem shell (`/morphprobe copper_golem`, then `/data merge entity @e[type=copper_golem,limit=1,sort=nearest] {weather_state:"oxidized"}`), stand in the open for two minutes: you stay in the shell (a normal oxidized golem beside you turns into a statue within about nine seconds on average).
+- [ ] In a wolf shell, `/summon hoglin ~3 ~ ~`, then a zoglin, then (from far off) a warden: does one of them ever attack you? These kinds pick their target another way than the rule covers (Part 3 handles a yes).
+- [ ] The inventory key: on a horse, donkey or llama shell it opens the mob's screen; on a wolf shell your own (Part 4 changes the first).
+- [ ] A strider shell on lava and on land, and a horse shell: does the camera bob, or sit off the mob's eyes?
+- [ ] A cod shell in water swims; a pig shell under water keeps you in.
+- [ ] A squid, glow squid or shulker shell turns with you but does not move (expected in this part).
+- [ ] Too fast to steer? Try bat, cod, ghast, phantom, pufferfish, salmon, slime, sulfur cube, tropical fish, vex, wandering trader, Bound Vex.
+- [ ] Only if a second player is at hand: they right-click your shell with an empty hand, with wheat, with a lead and with a snowball. The shell does not react (no feeding, no lead, no mounting), and the snowball is thrown as if they had clicked nothing.
+- [ ] Sleep in a bed while in a shell: what happens? (Nothing stops it; see the spec's findings.)
+- [ ] Leave the world and come back while in a shell: you are in the same shell.
+- [ ] `/kill @e[type=wolf,distance=..3]` while in a wolf shell kills you (the hit passes to you).
+- [ ] `/morphprobe ender_dragon` while standing on the ground, then fly up: does it lift off, or are you held or pulled back because its box starts inside the ground? It flies where you look, up and down too, and hangs still with no key held. Is 14 blocks a second a good speed? Where is the camera, in first person and in F5?
+- [ ] The dragon is drawn turning with you (its drawn turn trails by about a third of a second, as a real dragon's does), with (by the source) its neck in the sitting pose and its wings still; near an End crystal it should show the healing beam. Good enough until piece 2?
+- [ ] Fly the dragon toward a hill and low over the ground: where are you pulled back? (Expected: wherever its whole box, 16 wide and 8 tall, would enter a block, so well before the wall.) It breaks no blocks and hurts nothing it touches.
+- [ ] In the dragon, `/damage @e[type=ender_dragon,distance=..10,limit=1] 4` does nothing to you, and lit TNT beside it hurts you (only players and explosions hurt a dragon). `/kill @e[type=ender_dragon,distance=..10]` kills you, as `/kill` on a wolf shell does.
+- [ ] With hitboxes shown (F3 + B), the dragon's eight boxes sit on the drawn dragon while you fly and turn.
+- [ ] Only if a dedicated server is at hand, with `allow-flight=false`: hover in a ghast, phantom or allay shell and in the dragon for five seconds each. You should not be kicked for flying in any of them (each shell has the no-gravity flag).
+
 ## Real profile
 
 - [ ] The tester installs the new jar. From the repo root, in a normal PowerShell window, on
@@ -363,6 +392,43 @@ Step 1a: the table, melee, tool and food.
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Deploy-ToMinecraft.ps1
   ```
 
+- [ ] Morph Part 1: with the new jar in the real profile, in a world with cheats on, `/morphprobe wolf` answers "Unknown or incomplete command". If the command works there, the check that keeps it out of a release is wrong: tell Claude before the jar is used anywhere else.
+
+## Morph (Part 2: scroll, library, collecting, the grid)
+
+Dev client (`./gradlew runClient`), a world with cheats on; for the dedicated-server item, a dedicated server and two players. Get the scroll from the Tools & Utilities tab (or `/give @s spellcraft:morph_scroll`) and read it. Part 2 only collects and shows mobs: nothing morphs you yet, and clicking a square does nothing. Each item asks what you see; write it under Findings.
+
+- [ ] The Scroll of Morph's icon (a yellow snowflake on the parchment) in the Tools & Utilities tab; Morphation's icon in the effect list, with no end time.
+- [ ] The Scroll of Morph's snowflake looks centered on the parchment (the glyph's origin is (6, 4)); judge whether it looks off-center.
+- [ ] Milk and a totem leave Morphation on; dying and respawning gives it back.
+- [ ] Collect a cow (right-click it with an empty hand): it freezes for 10 seconds (does not walk, turn or attack, can still be hurt); rainbow stars rise above your head and confetti bursts as they start; a happy sound; "You acquired a mob!" in big striped letters (red at the top to violet at the bottom of each letter) with "Cow" under it, for about 3 seconds, then a fade. The first collect of a new world included.
+- [ ] A second player standing near sees the stars and confetti, and not the words.
+- [ ] Collect a bat in the air (it hangs there) and a boss (a wither): both freeze and thaw.
+- [ ] Collect a named, tamed wolf: the words say "Wolf (Rex)"; it does not sit.
+- [ ] Client click prediction: right-clicking a wolf you are collecting does not make it sit on your screen even for a moment.
+- [ ] A wolf you have: a plain click makes it sit; a sneak click on another named wolf says "Your Wolf is now Rex." with no stars, words or freeze.
+- [ ] A hissing creeper collected mid-hiss stops hissing and does not explode.
+- [ ] The words' drop shadow is not cut off between the colored stripes (if it is, the fallback is drawing without a shadow).
+- [ ] The words show for a collect right after joining a world and after a long session (the client clock can lag); and after leaving a world where you collected and joining another, no old words appear.
+- [ ] M opens the Morph Library; the game does not pause; M and Escape close it; without Morphation, and as a spectator, M does nothing. The key is under Spellcraft's keys in Controls and can be rebound.
+- [ ] The grid: Yourself first with your skin and a yellow outline; then every kind A to Z; owned kinds on blue with the exact mob you collected (the wolf's collar color, the sheep's wool, a baby stays a baby); the rest as black shapes on dark gray; huge mobs (the ender dragon, the ghast) shrunk to fit whole; a mob that cannot be drawn shows its spawn egg.
+- [ ] "Collected N of M." at the bottom; it counts up after a collect while the screen is open.
+- [ ] The scroll bar and the mouse wheel move through the rows.
+- [ ] The search box (top right) keeps only owned kinds whose name holds the text; Yourself stays.
+- [ ] Pointing at an owned square shows "Wolf (Rex), 4 hearts"; at a dark one, "???"; at Yourself, "Yourself".
+- [ ] Left- and right-clicking squares does nothing yet (Parts 3 and 5).
+- [ ] (Review 2026-12-20) Type text in the search box, then resize the window or change the GUI scale (Options, Video Settings): the typed text and the filtered grid stay. Right- or middle-click on the scroll track does nothing; left-click and drag still scrolls.
+- [ ] (Review 2026-12-20) A kind that cannot be pictured (disabled feature, a modded kind with a broken renderer, if you have one): owned, it shows its spawn egg; not owned, a plain dark square (no colored egg). The game log has one "Morph Library: cannot build/draw" warning for it, not one per frame.
+- [ ] The library reaches the client: after logging in, after a respawn, after changing dimension, the grid shows what you own; after logging out and into another world, the old world's library is gone.
+- [ ] `/givemorph @s minecraft:wolf` as an operator adds a plain wolf and says "Added Wolf to your morph library."; again says you already have it; `/givemorph @s minecraft:armor_stand` is refused; a player who is not an operator cannot run it.
+- [ ] On a dedicated server, two players: each sees only their own library.
+
 ## Findings
+
+- 2026-12-19, Morph Part 1: in first person the inside of the shell blocks the view (Minecraft draws mob models from
+  both sides). Decided: step 3 hides your own shell in first person (Morph spec §6.9).
+- 2026-12-19, Morph Part 1: in a small shell (a cat) your full-size body shows. Expected until step 3 hides the rider
+  (Morph spec §6.2, §20 row 22); the shell is already the cat's own size.
+- 2026-12-19, Morph Part 1: asked for `/morphprobe @s` as another way to change back. Added.
 
 (record here)

@@ -247,7 +247,7 @@ public final class ScribingGameTests {
 
     /**
      * Mutates global server config, so it runs alone in the {@code scribing_full} batch. At 100% the draw comes from
-     * the top tier, which holds Infinity and Ghostrail. A single random draw cannot prove both are reachable, so
+     * the top tier, which holds Infinity, Ghostrail and Morph. A single random draw cannot prove each is reachable, so
      * {@code ScrollDraw.draw} is run first over {@code Scribing.candidates()} with dice that pick each index of the
      * top pool in turn.
      *
@@ -264,7 +264,13 @@ public final class ScribingGameTests {
         }
         helper.assertTrue(topPool.contains(ModItems.INFINITY_SCROLL.get()), "the top pool holds Infinity");
         helper.assertTrue(topPool.contains(ModItems.GHOSTRAIL_SCROLL.get()), "the top pool holds Ghostrail");
-        helper.assertValueEqual(poolSize, 2, "the top pool holds two spells");
-        drawsOnly(helper, List.of(100, 100, 100), ModItems.INFINITY_SCROLL.get(), ModItems.GHOSTRAIL_SCROLL.get());
+        helper.assertTrue(topPool.contains(ModItems.MORPH_SCROLL.get()), "the top pool holds Morph");
+        helper.assertValueEqual(poolSize, 3, "the top pool holds three spells");
+        drawsOnly(
+                helper,
+                List.of(100, 100, 100),
+                ModItems.INFINITY_SCROLL.get(),
+                ModItems.GHOSTRAIL_SCROLL.get(),
+                ModItems.MORPH_SCROLL.get());
     }
 }

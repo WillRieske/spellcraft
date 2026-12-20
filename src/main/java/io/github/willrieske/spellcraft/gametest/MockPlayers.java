@@ -7,6 +7,8 @@ import java.util.UUID;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
@@ -23,11 +25,55 @@ public final class MockPlayers {
 
     /** A connected player (effects and abilities send packets) in the test level, in {@code mode}. */
     public static ServerPlayer inLevel(GameTestHelper helper, GameType mode) {
+        return place(helper, mode, ServerPlayer::new);
+    }
+
+    /**
+     * A mock player like {@link #inLevel}, except that the server simulates what it controls: its
+     * {@code isClientAuthoritative()} is false, so a mob it rides and controls is moved by the server's own
+     * {@code travelRidden}, as a real player's client would move it. A real player is always client authoritative
+     * (docs/api-notes.md §29), and a GameTest has no client, so this is the only way to run the steering code in a
+     * test. Use it only for that: with it the ridden mob's server AI is on again unless the mob has the no-AI flag.
+     *
+     * @param helper the test's helper
+     * @param mode the game mode
+     * @return the player
+     */
+    public static ServerPlayer serverSimulated(GameTestHelper helper, GameType mode) {
+        return place(
+                helper,
+                mode,
+                (server, level, profile, information) -> new ServerPlayer(server, level, profile, information) {
+                    @Override
+                    public boolean isClientAuthoritative() {
+                        return false;
+                    }
+                });
+    }
+
+    /** Builds a {@code ServerPlayer}; both mock kinds share {@link #place}. */
+    @FunctionalInterface
+    private interface PlayerFactory {
+        /**
+         * Builds the player; {@link #place} then connects and places it.
+         *
+         * @param server the server
+         * @param level the level the player is placed in
+         * @param profile the player's profile
+         * @param information the client settings the connection cookie carries
+         * @return the new, unconnected player
+         */
+        ServerPlayer create(
+                MinecraftServer server, ServerLevel level, GameProfile profile, ClientInformation information);
+    }
+
+    /** Builds, connects and places a mock player in the test level, in {@code mode}; the body {@code inLevel} had. */
+    private static ServerPlayer place(GameTestHelper helper, GameType mode, PlayerFactory factory) {
         ServerLevel level = helper.getLevel();
         CommonListenerCookie cookie =
                 CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "spellcraft-mock"), false);
         ServerPlayer player =
-                new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
+                factory.create(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         // The channel installs the connection as its handler; packets sent to the mock queue in its outbound buffer
         // (read by GameTestSupport.drainActionBar).

@@ -18,7 +18,8 @@ class SpellDeclarationsTest {
                         SpellDeclarations.TRAILING,
                         SpellDeclarations.EVOKING,
                         SpellDeclarations.MIRROR,
-                        SpellDeclarations.GHOSTRAIL);
+                        SpellDeclarations.GHOSTRAIL,
+                        SpellDeclarations.MORPH);
         assertThat(SpellDeclarations.UPSIDE_DOWN.tier()).isEqualTo(SpellTier.STARTER);
         assertThat(SpellDeclarations.INFINITY.tier()).isEqualTo(SpellTier.EXTREME);
         assertThat(SpellDeclarations.TRAILING.tier()).isEqualTo(SpellTier.GOOD);
@@ -30,6 +31,22 @@ class SpellDeclarationsTest {
         assertThat(SpellDeclarations.MIRROR.tier()).isEqualTo(SpellTier.AMAZING);
         assertThat(SpellDeclarations.GHOSTRAIL.tier()).isEqualTo(SpellTier.EXTREME);
         assertThat(SpellDeclarations.GHOSTRAIL.tier().isTop()).isTrue();
+        assertThat(SpellDeclarations.MORPH.tier()).isEqualTo(SpellTier.EXTREME);
+    }
+
+    /**
+     * When the Morph declaration is read, it should refuse a recast, not be dispellable and not be redundant in
+     * creative.
+     *
+     * <p>Method under test: {@link SpellDeclarations#MORPH}
+     */
+    @Test
+    void morphRefusesARecastIsNotDispellableAndCastsInCreative() {
+        // Act & Assert
+        assertThat(SpellDeclarations.MORPH.name()).isEqualTo("morph");
+        assertThat(SpellDeclarations.MORPH.recast()).isEqualTo(SpellRules.Recast.REFUSE);
+        assertThat(SpellDeclarations.MORPH.dispellable()).isFalse();
+        assertThat(SpellDeclarations.MORPH.redundantInCreative()).isFalse();
     }
 
     @Test

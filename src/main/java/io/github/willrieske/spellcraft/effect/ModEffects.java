@@ -70,5 +70,9 @@ public final class ModEffects {
     public static final DeferredHolder<MobEffect, MobEffect> CASTING_SCROLL =
             MOB_EFFECTS.register("casting_scroll", () -> new CastingEffect(ModParticles.CASTING_SCROLL));
 
+    /** Morphation, the Scroll of Morph's effect. Morph spec §1.3, §12. */
+    public static final DeferredHolder<MobEffect, MobEffect> MORPHATION =
+            MOB_EFFECTS.register("morph", MorphationEffect::new);
+
     private ModEffects() {}
 }

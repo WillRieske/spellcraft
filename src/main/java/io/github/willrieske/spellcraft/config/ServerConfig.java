@@ -29,6 +29,9 @@ public final class ServerConfig {
     /** The most pages one paying player may have in the book (Inventing spec §8.2, §9). */
     public static final ModConfigSpec.IntValue MAX_INVENTIONS_PER_PLAYER;
 
+    /** How long a collected mob stands frozen, in seconds (Morph spec §2.5). */
+    public static final ModConfigSpec.IntValue MORPH_FREEZE_SECONDS;
+
     public static final ModConfigSpec SPEC;
 
     static {
@@ -68,6 +71,10 @@ public final class ServerConfig {
                                 + " exempt.")
                 .defineInRange("maxInventionsPerPlayer", 50, 1, 2000);
         builder.pop();
+        builder.push("morph");
+        MORPH_FREEZE_SECONDS = builder.comment("How long a collected mob stands frozen, in seconds.")
+                .defineInRange("freezeSeconds", 10, 1, 3600);
+        builder.pop();
         SPEC = builder.build();
     }
 
@@ -81,6 +88,11 @@ public final class ServerConfig {
     /** The most pages one paying player may have in the book. */
     public static int maxInventionsPerPlayer() {
         return MAX_INVENTIONS_PER_PLAYER.getAsInt();
+    }
+
+    /** How long a collected mob stands frozen, in ticks. Morph spec §2.5. */
+    public static int morphFreezeTicks() {
+        return MORPH_FREEZE_SECONDS.getAsInt() * TICKS_PER_SECOND;
     }
 
     public static int upsideDownDurationTicks() {

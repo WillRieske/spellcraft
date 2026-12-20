@@ -1,0 +1,148 @@
+package io.github.willrieske.spellcraft.gametest;
+
+import io.github.willrieske.spellcraft.morph.Shells;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
+
+/** Shells and riders for the Morph GameTests. */
+final class MorphTestSupport {
+    /**
+     * Where a test shell hangs, relative to the test's structure: above the barrier box the framework puts around the
+     * 3x3x3 structure, so a shell that moves is not stopped by it. Tests that use it register through
+     * {@code FangGameTests.addPadded}, which clears the air around it.
+     */
+    static final Vec3 HANG = new Vec3(1.5, 8.0, 1.5);
+
+    private MorphTestSupport() {}
+
+    /**
+     * A marked shell of {@code type} at {@link #HANG}: a {@link #plain} mob with no motion, then marked. No AI (so
+     * nothing it would do on its own can reach another test), no gravity (so it hangs), discarded when the test ends.
+     *
+     * <p>It marks the mob after it joined the level, which a GameTest cannot tell apart (no client); production code
+     * marks first.
+     *
+     * @param helper the test's helper
+     * @param type the kind of mob
+     * @param <T> the mob's class
+     * @return the shell, in the level, with no rider yet
+     */
+    static <T extends Mob> T shell(GameTestHelper helper, EntityType<T> type) {
+        T mob = plain(helper, type);
+        mob.setDeltaMovement(Vec3.ZERO);
+        Shells.mark(mob);
+        return mob;
+    }
+
+    /**
+     * An unmarked mob of {@code type} at {@link #HANG}, like {@link #shell} but no shell: no AI, no gravity,
+     * discarded when the test ends.
+     *
+     * @param helper the test's helper
+     * @param type the kind of mob
+     * @param <T> the mob's class
+     * @return the mob, in the level
+     */
+    static <T extends Mob> T plain(GameTestHelper helper, EntityType<T> type) {
+        T mob = helper.spawn(type, HANG);
+        mob.setNoAi(true);
+        mob.setNoGravity(true);
+        GameTestSupport.whenDone(helper, mob::discard);
+        return mob;
+    }
+
+    /**
+     * Like {@link #plain}, but with its AI on, as a mob in the world is: for the freeze and collect tests, where the
+     * no-AI flag means "frozen for good by someone else" (Morph spec §2.5). No gravity, so it stays near {@link #HANG}
+     * while its AI runs; discarded when the test ends.
+     *
+     * @param helper the test's helper
+     * @param type the kind of mob
+     * @param <T> the mob's class
+     * @return the mob, in the level
+     */
+    static <T extends Mob> T awake(GameTestHelper helper, EntityType<T> type) {
+        T mob = plain(helper, type);
+        mob.setNoAi(false);
+        return mob;
+    }
+
+    /**
+     * A survival mock player standing at {@link #HANG}.
+     *
+     * @param helper the test's helper
+     * @return the player
+     */
+    static ServerPlayer player(GameTestHelper helper) {
+        ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        MockPlayers.moveTo(helper, player, HANG);
+        return player;
+    }
+
+    /**
+     * A survival mock player riding {@code shell}. Like a real player it is client authoritative, so the server leaves
+     * the shell's brain off and never moves the shell. The rider is discarded when the test ends, after its shell (the
+     * shell's own cleanup was registered first and listeners run in registration order), so the shell's removal ejects
+     * the rider before the rider goes.
+     *
+     * @param helper the test's helper
+     * @param shell the shell to ride
+     * @return the rider
+     */
+    static ServerPlayer rider(GameTestHelper helper, Mob shell) {
+        ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        GameTestSupport.whenDone(helper, player::discard);
+        mount(helper, player, shell);
+        return player;
+    }
+
+    /**
+     * A survival mock player riding {@code shell} whose moves the server simulates
+     * ({@link MockPlayers#serverSimulated}), for tests of the steering code. Like {@link #rider}, the player is
+     * discarded when the test ends, after its shell.
+     *
+     * @param helper the test's helper
+     * @param shell the shell to ride
+     * @return the rider
+     */
+    static ServerPlayer simRider(GameTestHelper helper, Mob shell) {
+        ServerPlayer player = MockPlayers.serverSimulated(helper, GameType.SURVIVAL);
+        GameTestSupport.whenDone(helper, player::discard);
+        mount(helper, player, shell);
+        return player;
+    }
+
+    /**
+     * Puts {@code player} on {@code shell} the way a morph does (forced, no advancement trigger) and fails the test if
+     * the mount is refused.
+     *
+     * @param helper the test's helper
+     * @param player the rider
+     * @param shell the shell
+     */
+    static void mount(GameTestHelper helper, ServerPlayer player, Mob shell) {
+        MockPlayers.moveTo(helper, player, HANG);
+        helper.assertTrue(player.startRiding(shell, true, false), "setup: the player mounts the shell");
+    }
+
+    /**
+     * Kills {@code player} (a real death: {@code LivingDeathEvent} is posted) and respawns it as the server does after
+     * the death screen; the new player is discarded when the test ends.
+     *
+     * @param helper the test's helper
+     * @param player the player to kill
+     * @return the respawned player
+     */
+    static ServerPlayer killAndRespawn(GameTestHelper helper, ServerPlayer player) {
+        player.kill(helper.getLevel());
+        ServerPlayer respawned =
+                helper.getLevel().getServer().getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
+        GameTestSupport.whenDone(helper, respawned::discard);
+        return respawned;
+    }
+}

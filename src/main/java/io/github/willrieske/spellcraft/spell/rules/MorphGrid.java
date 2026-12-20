@@ -1,0 +1,167 @@
+package io.github.willrieske.spellcraft.spell.rules;
+
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+
+/**
+ * The numbers of the Morph Library grid: which squares come after Yourself and in what order, the search, the rows
+ * and the scroll, how a mob picture fits its square, and how its hearts read. Pure: no Minecraft types. Morph spec
+ * §4.2, §4.3, §4.4, §4.8, §4.9.
+ */
+public final class MorphGrid {
+    /** Squares across (Morph spec §4.2). */
+    public static final int COLUMNS = 9;
+
+    /** Rows shown at once (Morph spec §4.2). */
+    public static final int VISIBLE_ROWS = 5;
+
+    /** By name ignoring case, then by name, then by id: a total order, so the grid never shuffles. */
+    private static final Comparator<Kind> ORDER = Comparator.comparing(
+                    (Kind kind) -> kind.name().toLowerCase(Locale.ROOT))
+            .thenComparing(Kind::name)
+            .thenComparing(Kind::id);
+
+    private MorphGrid() {}
+
+    /**
+     * One collectable kind as the grid sees it.
+     *
+     * @param id the kind's registry id, such as {@code minecraft:wolf}
+     * @param name the kind's name as the player reads it
+     * @param owned whether the player's library has it
+     */
+    public record Kind(String id, String name, boolean owned) {
+        public Kind {
+            Objects.requireNonNull(id, "id");
+            Objects.requireNonNull(name, "name");
+        }
+    }
+
+    /**
+     * The squares after Yourself: every kind A to Z by name when the query is blank; otherwise only the owned kinds
+     * whose name holds the query, ignoring case and the query's outer spaces. The caller shows Yourself first, always.
+     * Morph spec §4.3, §4.8.
+     *
+     * @param kinds every collectable kind
+     * @param query the search box's text
+     * @return the squares, in order
+     */
+    public static List<Kind> squares(Collection<Kind> kinds, String query) {
+        String wanted = query.strip().toLowerCase(Locale.ROOT);
+        return kinds.stream()
+                .filter(kind -> wanted.isEmpty()
+                        || (kind.owned() && kind.name().toLowerCase(Locale.ROOT).contains(wanted)))
+                .sorted(ORDER)
+                .toList();
+    }
+
+    /**
+     * The rows that {@code squares} squares fill, at least one.
+     *
+     * @param squares the number of squares, Yourself included
+     * @return the rows
+     * @throws IllegalArgumentException if {@code squares} is negative
+     */
+    public static int rows(int squares) {
+        if (squares < 0) {
+            throw new IllegalArgumentException("squares must not be negative, got " + squares);
+        }
+        return Math.max(1, (squares + COLUMNS - 1) / COLUMNS);
+    }
+
+    /**
+     * The first row shown for a scroll position: 0 at the top, the last full page at 1, rounded to the nearest row.
+     * A position outside 0 to 1 is held inside it.
+     *
+     * @param scroll the scroll bar's position, 0 to 1
+     * @param rows the rows in all
+     * @return the first row shown
+     */
+    public static int firstRow(float scroll, int rows) {
+        int hidden = Math.max(0, rows - VISIBLE_ROWS);
+        float held = Math.max(0.0F, Math.min(1.0F, scroll));
+        return Math.round(held * hidden);
+    }
+
+    /**
+     * The index of the square at a grid cell, counting Yourself as 0 and the {@code count} squares after it as 1 to
+     * {@code count}.
+     *
+     * @param column the cell's column, 0 at the left
+     * @param row the cell's row on screen, 0 at the top of the rows shown
+     * @param firstRow the first row shown (see {@link #firstRow})
+     * @param count the number of squares after Yourself
+     * @return the index, or -1 when the cell is outside the grid or past the last square
+     */
+    public static int squareIndex(int column, int row, int firstRow, int count) {
+        if (column < 0 || column >= COLUMNS || row < 0 || row >= VISIBLE_ROWS) {
+            return -1;
+        }
+        int index = (firstRow + row) * COLUMNS + column;
+        return index <= count ? index : -1;
+    }
+
+    /**
+     * The index of the square under a point, as {@link #squareIndex} gives it. Morph spec §4.2.
+     *
+     * @param dx the point's distance right of the grid's left edge, in pixels
+     * @param dy the point's distance below the grid's top edge, in pixels
+     * @param cell the pixels from one square to the next
+     * @param firstRow the first row shown
+     * @param count the number of squares after Yourself
+     * @return the index, or -1 when the point is in no square
+     */
+    public static int squareAt(double dx, double dy, int cell, int firstRow, int count) {
+        return squareIndex((int) Math.floor(dx / cell), (int) Math.floor(dy / cell), firstRow, count);
+    }
+
+    /**
+     * The scroll position after a wheel move: one notch is one hidden row, down for a negative {@code wheel}, held
+     * from 0 to 1; 0 when every row is shown.
+     *
+     * @param scroll the position now
+     * @param wheel the wheel's move (negative is down)
+     * @param rows the rows in all
+     * @return the new position
+     */
+    public static float scrollBy(float scroll, double wheel, int rows) {
+        int hidden = rows - VISIBLE_ROWS;
+        if (hidden <= 0) {
+            return 0.0F;
+        }
+        float moved = scroll - (float) (wheel / hidden);
+        return Math.max(0.0F, Math.min(1.0F, moved));
+    }
+
+    /**
+     * The drawing scale, in pixels a block, that fits a mob's whole box into a square {@code box} pixels wide: the
+     * larger of its width and height decides. Morph spec §4.4.
+     *
+     * @param width the mob's box width in blocks
+     * @param height the mob's box height in blocks
+     * @param box the square's inner size in pixels
+     * @return pixels a block
+     * @throws IllegalArgumentException if a side is zero, negative, NaN or infinite
+     */
+    public static float fitScale(float width, float height, int box) {
+        if (!(width > 0.0F) || !(height > 0.0F) || !Float.isFinite(width) || !Float.isFinite(height)) {
+            throw new IllegalArgumentException("sides must be positive, got " + width + "x" + height);
+        }
+        return box / Math.max(width, height);
+    }
+
+    /**
+     * Full health as hearts: half the health, rounded down to a half heart, with no ".0". Morph spec §4.9.
+     *
+     * @param maxHealth the kind's full health points
+     * @return such as "4", "4.5" or "0.5"
+     */
+    public static String hearts(double maxHealth) {
+        long halves = (long) Math.floor(maxHealth);
+        long whole = halves / 2;
+        return halves % 2 == 0 ? Long.toString(whole) : whole + ".5";
+    }
+}
