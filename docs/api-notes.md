@@ -1972,5 +1972,17 @@ Verified against `build/mc-src` and `build/nf-src` while building Part 2; paths 
   whose appearance is larger is sent without its name tag, and one still larger is sent with an empty appearance; the
   server logs a warning, and the saved entry keeps everything. Decision 3 of the Part 2 plan; §29's
   "Library size" has the payload limits behind it.
+- **The library payload's size (review of 2026-12-20).** A clientbound custom payload may hold 1 048 576 bytes, and
+  `ByteBufCodecs.list(MAX_ENTRIES)` bounds only the count, so 4096 entries of up to 8 KiB each could be 32 MiB. The
+  owner string is not bounded by the codec below 32 767 characters either. `MorphLibraryPayload.of` therefore cuts an owner
+  name to 64 characters and keeps a running total of each entry's encoded size (`Entry.encodedSize`, measured by
+  encoding to a scratch buffer, not `sizeInBytes()`, an in-memory estimate): past 512 KiB (`BUDGET_BYTES`) every later
+  entry is sent with an empty appearance and owner. The most the payload can then hold is the budget plus about 30 bytes
+  for each of the 4096 entries after it. `MorphLibraryGameTests.aLargeLibraryStaysUnderThePacketLimit` encodes an entry of
+  every collectable kind at about 11 KiB and checks the buffer is under 1 MiB.
+- **A mock player can have the channel (review of 2026-12-20).** `ChannelAttributes.getOrCreateAdHocChannels(connection)`
+  (`network/registration/ChannelAttributes.java:71`) is a mutable set that `NetworkRegistry.hasChannel` consults last
+  (`NetworkRegistry.java:495-510`), so adding the payload's id to it lets `MorphNetwork.sendLibrary` send to a GameTest
+  mock player; the packet waits in the mock's outbound queue.
 - **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1119** (2026-12-20,
   Part 2 built).

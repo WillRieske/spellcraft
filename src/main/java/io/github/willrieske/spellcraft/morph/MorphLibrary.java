@@ -1,5 +1,6 @@
 package io.github.willrieske.spellcraft.morph;
 
+import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.Dynamic;
 import java.util.ArrayList;
@@ -10,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.EntityType;
@@ -18,30 +20,59 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.attachment.IAttachmentCopyHandler;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
 import net.neoforged.neoforge.attachment.IAttachmentSerializer;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 
 /**
  * One player's collected mobs: at most one entry per kind, in the order collected, plus the saved entries it cannot
  * read now (a removed mod's kind, bad data), kept raw: not shown, not counted, written back unchanged, so a mod's kinds
- * return with the mod and one bad entry never costs the others. Only the server thread touches it. Morph spec §1.9, §13,
- * §17.
+ * return with the mod and one bad entry never costs the others. A saved {@code entries} value that is not a list at all
+ * is kept raw too. Only the server thread touches it. Morph spec §1.9, §13, §17.
  */
 public final class MorphLibrary {
     /** The saved list's key. */
     private static final String ENTRIES = "entries";
 
+    /**
+     * Where a saved {@code entries} value that is not a list waits when the library also has entries to save: the
+     * list needs the {@link #ENTRIES} key then.
+     */
+    private static final String UNREADABLE = "entries_unreadable";
+
     /** Any saved value, as it is: so one odd element cannot fail the whole list's decode. */
     private static final Codec<List<Dynamic<?>>> RAW_LIST = Codec.PASSTHROUGH.listOf();
 
+    private static final Logger LOGGER = LogUtils.getLogger();
+
     /**
      * Reads entry by entry; writes the readable entries, then the unread ones as they were read. Never throws for bad
-     * data: a list that cannot be read at all is an empty library. Morph spec §13.
+     * data: a value that is not a list is an empty library that writes the value back as it was. Logs one warning per
+     * read with how many entries it kept raw as corrupt or duplicate (not for an unknown kind, which is normal while a
+     * mod is missing). Morph spec §13, §17.
      */
     public static final IAttachmentSerializer<MorphLibrary> SERIALIZER = new IAttachmentSerializer<>() {
         @Override
         public MorphLibrary read(IAttachmentHolder holder, ValueInput input) {
             MorphLibrary library = new MorphLibrary();
-            for (Dynamic<?> saved : input.read(ENTRIES, RAW_LIST).orElse(List.of())) {
-                library.readOne(saved.convert(NbtOps.INSTANCE).getValue());
+            input.read(UNREADABLE, Codec.PASSTHROUGH)
+                    .ifPresent(raw -> library.unreadableList =
+                            raw.convert(NbtOps.INSTANCE).getValue());
+            Optional<Dynamic<?>> saved = input.read(ENTRIES, Codec.PASSTHROUGH);
+            if (saved.isPresent()) {
+                Tag value = saved.get().convert(NbtOps.INSTANCE).getValue();
+                if (value instanceof ListTag list) {
+                    for (Tag element : list) {
+                        library.readOne(element);
+                    }
+                } else {
+                    library.unreadableList = value;
+                    LOGGER.warn("Keeping a morph library's entries raw: the saved value is not a list");
+                }
+            }
+            if (library.suspect > 0) {
+                LOGGER.warn(
+                        "Kept {} morph library entries raw: they are corrupt or a repeat of a kind already read",
+                        library.suspect);
             }
             return library;
         }
@@ -55,7 +86,15 @@ public final class MorphLibrary {
             for (Tag raw : library.unread) {
                 saved.add(new Dynamic<>(NbtOps.INSTANCE, raw.copy()));
             }
+            Tag unreadable = library.unreadableList;
+            if (unreadable != null && saved.isEmpty()) {
+                output.store(ENTRIES, Codec.PASSTHROUGH, new Dynamic<>(NbtOps.INSTANCE, unreadable.copy()));
+                return true;
+            }
             output.store(ENTRIES, RAW_LIST, saved);
+            if (unreadable != null) {
+                output.store(UNREADABLE, Codec.PASSTHROUGH, new Dynamic<>(NbtOps.INSTANCE, unreadable.copy()));
+            }
             return true;
         }
     };
@@ -65,6 +104,12 @@ public final class MorphLibrary {
 
     private final Map<EntityType<?>, MorphEntry> entries = new LinkedHashMap<>();
     private final List<Tag> unread = new ArrayList<>();
+
+    /** A saved {@code entries} value that was not a list, or null. Written back as it was. */
+    private @Nullable Tag unreadableList;
+
+    /** How many entries the last read kept raw as corrupt or duplicate (not as an unknown kind). */
+    private int suspect;
 
     /**
      * Whether the library has an entry of {@code kind}.
@@ -114,6 +159,15 @@ public final class MorphLibrary {
     }
 
     /**
+     * Whether the saved {@code entries} value was not a list, and is kept raw.
+     *
+     * @return true if it is
+     */
+    public boolean hasUnreadableList() {
+        return unreadableList != null;
+    }
+
+    /**
      * A deep copy, raw entries included as they are.
      *
      * @return the copy
@@ -126,6 +180,9 @@ public final class MorphLibrary {
         for (Tag raw : unread) {
             copy.unread.add(raw.copy());
         }
+        if (unreadableList != null) {
+            copy.unreadableList = unreadableList.copy();
+        }
         return copy;
     }
 
@@ -133,6 +190,11 @@ public final class MorphLibrary {
     private void readOne(Tag saved) {
         MorphEntry entry = saved instanceof CompoundTag tag ? MorphEntry.load(tag) : null;
         if (entry == null || entries.containsKey(entry.kind())) {
+            boolean unknownKind =
+                    entry == null && saved instanceof CompoundTag tag && MorphEntry.hasUnregisteredKind(tag);
+            if (!unknownKind) {
+                suspect++;
+            }
             unread.add(saved.copy());
             return;
         }

@@ -12,6 +12,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.SharedConstants;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -21,8 +22,10 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
@@ -91,6 +94,20 @@ final class MorphEntryGameTests {
         add(
                 "a_chested_donkey_and_an_enderman_leave_their_loads_behind",
                 MorphEntryGameTests::aChestedDonkeyAndAnEndermanLeaveTheirLoadsBehind);
+        add(
+                "an_entry_remembers_the_name_of_an_owner_who_is_not_in_the_level",
+                MorphEntryGameTests::anEntryRemembersTheNameOfAnOwnerWhoIsNotInTheLevel);
+        add(
+                "a_saved_entry_with_a_part_of_the_wrong_type_does_not_load",
+                MorphEntryGameTests::aSavedEntryWithAPartOfTheWrongTypeDoesNotLoad);
+        add(
+                "a_modded_kind_saves_loads_and_builds_the_same",
+                MorphEntryGameTests::aModdedKindSavesLoadsAndBuildsTheSame);
+        add("a_modded_kinds_own_id_key_survives_a_load", MorphEntryGameTests::aModdedKindsOwnIdKeySurvivesALoad);
+        add("a_load_filters_what_an_entry_should_not_hold", MorphEntryGameTests::aLoadFiltersWhatAnEntryShouldNotHold);
+        add(
+                "the_deny_list_holds_the_state_keys_of_the_base_classes",
+                MorphEntryGameTests::theDenyListHoldsTheStateKeysOfTheBaseClasses);
     }
 
     /** Registers {@code body} as the padded test {@code morph_entry_<name>}, in the shared batch. */
@@ -552,8 +569,8 @@ final class MorphEntryGameTests {
     }
 
     /**
-     * When an entry was saved at an older data version (3700, Minecraft 1.20.4), should it load through the data
-     * fixer: the same kind with its collar color, and its name, saved then as a JSON string, read as the text
+     * When an entry was saved at an older data version (3465, Minecraft 1.20.1, or 3700, 1.20.4), should it load through
+     * the data fixer: the same kind with its collar color, and its name, saved then as a JSON string, read as the text
      * component it is now (the upgrade rewrites it, so the name tag reads "Rex" only if the fixer ran).
      *
      * <p>Method under test: {@link MorphEntry#load}
@@ -561,27 +578,29 @@ final class MorphEntryGameTests {
      * <p>Morph spec §13.
      */
     static void anEntrySavedAtAnOlderVersionLoads(GameTestHelper helper) {
-        // Arrange
-        CompoundTag appearance = new CompoundTag();
-        appearance.putByte("CollarColor", (byte) 14);
-        appearance.putString("CustomName", "{\"text\":\"Rex\"}");
-        CompoundTag saved = new CompoundTag();
-        saved.putString("id", "minecraft:wolf");
-        saved.put("appearance", appearance);
-        NbtUtils.addDataVersion(saved, 3700);
+        for (int version : List.of(3465, 3700)) {
+            // Arrange
+            CompoundTag appearance = new CompoundTag();
+            appearance.putByte("CollarColor", (byte) 14);
+            appearance.putString("CustomName", "{\"text\":\"Rex\"}");
+            CompoundTag saved = new CompoundTag();
+            saved.putString("id", "minecraft:wolf");
+            saved.put("appearance", appearance);
+            NbtUtils.addDataVersion(saved, version);
 
-        // Act
-        MorphEntry loaded = MorphEntry.load(saved);
+            // Act
+            MorphEntry loaded = MorphEntry.load(saved);
 
-        // Assert
-        helper.assertTrue(loaded != null, "the old entry loads");
-        helper.assertValueEqual(loaded.kind(), EntityTypes.WOLF, "the kind");
-        helper.assertTrue(loaded.appearance().contains("CollarColor"), "the collar color is kept");
-        helper.assertFalse(loaded.appearance().contains("id"), "the kind id is not left in the appearance");
-        helper.assertValueEqual(
-                loaded.nameTag(helper.getLevel().registryAccess()).map(Component::getString),
-                Optional.of("Rex"),
-                "the upgraded name tag");
+            // Assert
+            helper.assertTrue(loaded != null, "the entry of version " + version + " loads");
+            helper.assertValueEqual(loaded.kind(), EntityTypes.WOLF, "the kind, from version " + version);
+            helper.assertTrue(loaded.appearance().contains("CollarColor"), "the collar color is kept, " + version);
+            helper.assertFalse(loaded.appearance().contains("id"), "the kind id is not left in the appearance");
+            helper.assertValueEqual(
+                    loaded.nameTag(helper.getLevel().registryAccess()).map(Component::getString),
+                    Optional.of("Rex"),
+                    "the upgraded name tag, from version " + version);
+        }
         helper.succeed();
     }
 
@@ -707,6 +726,180 @@ final class MorphEntryGameTests {
             helper.assertFalse(donkeyAppearance.contains(dropped), "the donkey's appearance drops " + dropped);
         }
         helper.assertFalse(endermanAppearance.contains("carriedBlockState"), "the enderman's block is dropped");
+        helper.succeed();
+    }
+
+    /**
+     * When a wolf whose owner is not in the level is collected, and the server's name cache knows the owner, should the
+     * entry hold the cached name; when the cache does not know the owner, no name.
+     *
+     * <p>Method under test: {@link MorphEntry#of}
+     *
+     * <p>Morph spec §2.3.
+     */
+    static void anEntryRemembersTheNameOfAnOwnerWhoIsNotInTheLevel(GameTestHelper helper) {
+        // Arrange
+        UUID known = UUID.randomUUID();
+        helper.getLevel().getServer().services().nameToIdCache().add(new NameAndId(known, "spellcraft-offline-owner"));
+        Wolf ofKnown = plain(helper, EntityTypes.WOLF);
+        ofKnown.setOwnerReference(EntityReference.of(known));
+        Wolf ofStranger = plain(helper, EntityTypes.WOLF);
+        ofStranger.setOwnerReference(EntityReference.of(UUID.randomUUID()));
+        helper.assertTrue(ofKnown.getOwner() == null, "setup: the owner is not in the level");
+
+        // Act
+        MorphEntry cached = MorphEntry.of(ofKnown);
+        MorphEntry unknown = MorphEntry.of(ofStranger);
+
+        // Assert
+        helper.assertValueEqual(cached.owner(), "spellcraft-offline-owner", "the cached name");
+        helper.assertValueEqual(unknown.owner(), "", "no name for an owner nobody knows");
+        helper.succeed();
+    }
+
+    /**
+     * When a saved entry has its {@code appearance} as a string, its {@code owner} as a number, or its {@code id} as a
+     * number, should it not load (so the library keeps it raw and writes it back), and one with no {@code appearance}
+     * or {@code owner} should load as one with none.
+     *
+     * <p>Method under test: {@link MorphEntry#load}
+     *
+     * <p>Morph spec §13, §17.
+     */
+    static void aSavedEntryWithAPartOfTheWrongTypeDoesNotLoad(GameTestHelper helper) {
+        // Arrange
+        CompoundTag good = new MorphEntry(EntityTypes.WOLF, new CompoundTag(), "Sam").save();
+        CompoundTag badAppearance = good.copy();
+        badAppearance.putString("appearance", "not a compound");
+        CompoundTag badOwner = good.copy();
+        badOwner.putInt("owner", 7);
+        CompoundTag badId = good.copy();
+        badId.putInt("id", 7);
+        CompoundTag bare = new CompoundTag();
+        bare.putString("id", "minecraft:wolf");
+        NbtUtils.addCurrentDataVersion(bare);
+
+        // Act
+        MorphEntry loadedBare = MorphEntry.load(bare);
+
+        // Assert
+        helper.assertTrue(MorphEntry.load(good) != null, "setup: the unchanged entry loads");
+        helper.assertTrue(MorphEntry.load(badAppearance) == null, "an appearance that is a string");
+        helper.assertTrue(MorphEntry.load(badOwner) == null, "an owner that is a number");
+        helper.assertTrue(MorphEntry.load(badId) == null, "an id that is a number");
+        helper.assertTrue(
+                loadedBare != null
+                        && loadedBare.appearance().isEmpty()
+                        && loadedBare.owner().isEmpty(),
+                "an entry with neither part loads as one with none");
+        helper.succeed();
+    }
+
+    /**
+     * When an entry of this mod's own kind is saved and loaded, then a mob is built from it, should the loaded entry
+     * equal the first, and the mob keep the kind's own key (a staying vex stays).
+     *
+     * <p>Method under test: {@link MorphEntry#save}, {@link MorphEntry#load}, {@link MorphEntry#create}
+     *
+     * <p>Morph spec §13.
+     */
+    static void aModdedKindSavesLoadsAndBuildsTheSame(GameTestHelper helper) {
+        // Arrange
+        CompoundTag appearance = new CompoundTag();
+        appearance.putBoolean("staying", true);
+        MorphEntry entry = new MorphEntry(ModEntities.BOUND_VEX.get(), appearance, "Sam");
+
+        // Act
+        MorphEntry loaded = MorphEntry.load(entry.save());
+        Mob built = loaded == null ? null : loaded.create(helper.getLevel());
+
+        // Assert
+        helper.assertTrue(loaded != null, "the entry loads");
+        helper.assertValueEqual(loaded, entry, "the loaded entry");
+        helper.assertTrue(built instanceof BoundVex vex && vex.isStaying(), "the built vex is a staying vex");
+        helper.succeed();
+    }
+
+    /**
+     * When another mod's kind has an appearance key named {@code id}, should it come back from a save and load, at the
+     * current data version and at an older one (the data fixer reads the kind from {@code id}).
+     *
+     * <p>Method under test: {@link MorphEntry#load}
+     *
+     * <p>Morph spec §13.
+     */
+    static void aModdedKindsOwnIdKeySurvivesALoad(GameTestHelper helper) {
+        // Arrange
+        CompoundTag appearance = new CompoundTag();
+        appearance.putString("id", "the kind's own value");
+        CompoundTag current = new MorphEntry(ModEntities.BOUND_VEX.get(), appearance).save();
+        CompoundTag older = current.copy();
+        NbtUtils.addDataVersion(older, 3700);
+
+        // Act
+        MorphEntry fromCurrent = MorphEntry.load(current);
+        MorphEntry fromOlder = MorphEntry.load(older);
+
+        // Assert
+        helper.assertTrue(fromCurrent != null, "the current entry loads");
+        helper.assertValueEqual(fromCurrent.appearance(), appearance, "the key survives at the current version");
+        helper.assertTrue(fromOlder != null, "the older entry loads");
+        helper.assertValueEqual(fromOlder.appearance(), appearance, "the key survives through the fixer");
+        helper.succeed();
+    }
+
+    /**
+     * When an entry whose appearance holds keys it should not (a cow's health, a modded kind's sitting flag) is saved
+     * and loaded, should the loaded appearance hold none of them but keep the kind's allowed and own keys and the baby
+     * flag.
+     *
+     * <p>Method under test: {@link MorphEntry#load}
+     *
+     * <p>Morph spec §13.
+     */
+    static void aLoadFiltersWhatAnEntryShouldNotHold(GameTestHelper helper) {
+        // Arrange
+        CompoundTag cow = new CompoundTag();
+        cow.putFloat("Health", 3.0F);
+        cow.putString("CustomName", "Moo");
+        cow.putBoolean("Baby", true);
+        CompoundTag vex = new CompoundTag();
+        vex.putBoolean("Sitting", true);
+        vex.putBoolean("staying", true);
+
+        // Act
+        MorphEntry loadedCow = MorphEntry.load(new MorphEntry(EntityTypes.COW, cow).save());
+        MorphEntry loadedVex = MorphEntry.load(new MorphEntry(ModEntities.BOUND_VEX.get(), vex).save());
+
+        // Assert
+        helper.assertTrue(loadedCow != null && loadedVex != null, "both load");
+        helper.assertFalse(loadedCow.appearance().contains("Health"), "the cow's health is dropped");
+        helper.assertTrue(
+                loadedCow.appearance().contains("CustomName")
+                        && loadedCow.appearance().contains("Baby"),
+                "the cow keeps its name and the baby flag");
+        helper.assertFalse(loadedVex.appearance().contains("Sitting"), "the vex's sitting flag is dropped");
+        helper.assertTrue(loadedVex.appearance().contains("staying"), "the vex's own key is kept");
+        helper.succeed();
+    }
+
+    /**
+     * When the deny-list is asked for the state keys of {@code TamableAnimal}, {@code Zombie} and
+     * {@code AbstractHorse}, should it hold each, so a modded kind built on one does not keep what its mob was doing.
+     *
+     * <p>Method under test: {@link MorphEntry#NOT_APPEARANCE}
+     *
+     * <p>Morph spec §2.4, §13.
+     */
+    static void theDenyListHoldsTheStateKeysOfTheBaseClasses(GameTestHelper helper) {
+        // Arrange
+        List<String> keys =
+                List.of("Sitting", "CanBreakDoors", "InWaterTime", "DrownedConversionTime", "Tame", "Bred", "Temper");
+
+        // Act & Assert
+        for (String key : keys) {
+            helper.assertTrue(MorphEntry.NOT_APPEARANCE.contains(key), "the deny-list holds " + key);
+        }
         helper.succeed();
     }
 }

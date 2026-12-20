@@ -498,7 +498,9 @@ say so.
 sync).** A list of entries, each kept by its kind id. The codec is written by hand: it decodes
 entry by entry, and an entry it cannot read (unknown kind, bad data) is kept as raw data, not
 shown or counted, and written back unchanged, so a removed mod's kinds return with the mod and
-one bad entry never costs the others. Its copy handler copies the raw data without a decode
+one bad entry never costs the others. A saved `entries` value that is not a list is kept raw the same way. Each
+load logs one warning with how many entries it kept raw as corrupt or repeated (an unknown kind is normal while a mod
+is missing, so it is not counted). Its copy handler copies the raw data without a decode
 round trip, so a bad entry cannot break a respawn.
 
 An entry holds the kind id (once, not also as a map key), the name tag, the owner's name as text
@@ -513,12 +515,15 @@ attackers, lightning), item stores, equipment, health, effects, timers (`life_ti
 `Fuse` and `ignited`, `DespawnDelay`, `ConversionTime`), trades and gossip, flags (`NoAI`,
 `Invulnerable`, `NoGravity`, `Silent`, `PersistenceRequired`, `CanPickUpLoot`), tags and
 attachments. A modded kind with no allow-list keeps all its data except a deny-list of these same
-vanilla keys, and its shell is normalized after creation (§14, Shell). Each entry stores the
-data version it was saved at and is upgraded through Minecraft's data fixers on load.
+vanilla keys (and the state keys of `TamableAnimal`, `Zombie` and `AbstractHorse`: `Sitting`, `CanBreakDoors`, the
+drowning timers, `Tame`, `Bred`, `Temper`), and its shell is normalized after creation (§14, Shell). Each entry stores the
+data version it was saved at and is upgraded through Minecraft's data fixers on load, then filtered by the same rules as
+when it was made.
 
 The library goes to its owner only, through `MorphNetwork`'s owner-only payload (§15): on
 login, respawn, dimension change and every change. It carries what the screens need (kind,
-name tag, owner text, appearance details), never raw saved data.
+name tag, owner text, appearance details), never raw saved data. It is also kept far under the 1 MiB a clientbound
+payload may hold (§21, "Changed by the review of 2026-12-20").
 
 **Morph state (player attachment, serialized, not copied on death).** The kind the player is
 in; the extra slot stacks (two more wither helmets, the matching armor), which live only here;
@@ -971,6 +976,20 @@ written: where a row here disagrees with it, the row is what was built. The fact
    8 KiB name rule").
 4. **The grid's squares are the creative inventory's**: 18 pixels, on a gray panel drawn with fills in the creative
    inventory's colors, with vanilla's scroller sprites.
+
+### Changed by the review of 2026-12-20
+
+- **The payload's total size is bounded.** `MorphLibraryPayload.of` adds up each entry's encoded bytes; once they reach
+  512 KiB, every later entry is sent with an empty appearance and owner, and an owner name is cut to 64 characters. The
+  per-entry 8 KiB rule alone allowed up to 4096 entries of 8 KiB, an oversize packet that would disconnect the owner on
+  every login (api-notes §30, "The library payload's size"). Each degraded send is logged once per run, not on every send.
+- **Corrupt library data stays raw and is logged (§13, §17).** An entry whose `appearance` or `owner` has the wrong type
+  stays raw (it used to load as an empty entry and be overwritten); an `entries` value that is not a list is written
+  back unchanged; a load logs one warning with the count of corrupt or repeated entries.
+- **A load filters again after the data fixer**, by the allow-list or deny-list of §13, and keeps a modded kind's own
+  `id` key. The deny-list gained `Sitting`, `CanBreakDoors`, `InWaterTime`, `DrownedConversionTime`, `Tame`, `Bred` and
+  `Temper` (each checked against the save methods in `build/mc-src`). Other mods' own UUID and item keys are still not
+  known; the deny-list design stays.
 
 ### Left for later parts
 

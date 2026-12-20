@@ -91,7 +91,7 @@ public final class GameTestSupport {
     }
 
     /** Flushes and empties the mock player's outbound packet buffer, returning every packet it held. */
-    private static List<Object> drainOutbound(ServerPlayer player) {
+    static List<Object> drainOutbound(ServerPlayer player) {
         EmbeddedChannel channel =
                 (EmbeddedChannel) player.connection.getConnection().channel();
         // Packets sent during a server tick are written but not flushed until the tick ends (MinecraftServer suspends

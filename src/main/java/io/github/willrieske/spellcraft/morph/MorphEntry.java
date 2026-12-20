@@ -83,7 +83,10 @@ public record MorphEntry(EntityType<?> kind, CompoundTag appearance, String owne
      * {@code Mob}, {@code AgeableMob}, {@code Animal} and {@code NeutralMob} write that is not appearance (position,
      * motion, health, effects, attributes, brain, equipment, flags, timers, UUIDs and references to other entities,
      * attachments), and the vanilla keys of Morph spec §13 that such a kind may copy (owners, stores, trades,
-     * conversion and fuse timers). Read from the save methods of those classes in {@code build/mc-src}. Morph spec §13.
+     * conversion and fuse timers), and the state keys of {@code TamableAnimal} ({@code Sitting}), {@code Zombie}
+     * ({@code CanBreakDoors}, its water timers) and {@code AbstractHorse} ({@code Tame}, {@code Bred}, {@code Temper}).
+     * Read from the save methods of those classes in {@code build/mc-src}. Another mod's own keys are not known here;
+     * that is the cost of a deny-list. Morph spec §13.
      */
     public static final Set<String> NOT_APPEARANCE = Set.of(
             // Entity
@@ -159,7 +162,15 @@ public record MorphEntry(EntityType<?> kind, CompoundTag appearance, String owne
             "ConversionTime",
             "ConversionPlayer",
             "Offers",
-            "Gossips");
+            "Gossips",
+            // TamableAnimal, Zombie, AbstractHorse: what the mob was doing and how far a timer had run
+            "Sitting",
+            "CanBreakDoors",
+            "InWaterTime",
+            "DrownedConversionTime",
+            "Tame",
+            "Bred",
+            "Temper");
 
     /** The appearance's own key for "this mob is a baby". Not a vanilla save key. */
     static final String BABY = "Baby";
@@ -216,9 +227,8 @@ public record MorphEntry(EntityType<?> kind, CompoundTag appearance, String owne
         CompoundTag appearance = new CompoundTag();
         boolean vanilla = isVanilla(mob.getType());
         for (String key : saved.keySet()) {
-            boolean kept = vanilla ? APPEARANCE_DETAILS.contains(key) : !NOT_APPEARANCE.contains(key);
             Tag value = saved.get(key);
-            if (kept && value != null) {
+            if (isAppearanceKey(vanilla, key) && value != null) {
                 appearance.put(key, value.copy());
             }
         }
@@ -226,6 +236,11 @@ public record MorphEntry(EntityType<?> kind, CompoundTag appearance, String owne
             appearance.putBoolean(BABY, true);
         }
         return new MorphEntry(mob.getType(), appearance, ownerName(mob));
+    }
+
+    /** Whether a mob of a vanilla ({@code vanilla}) or another mod's kind keeps its saved {@code key} in its appearance. */
+    private static boolean isAppearanceKey(boolean vanilla, String key) {
+        return vanilla ? APPEARANCE_DETAILS.contains(key) : !NOT_APPEARANCE.contains(key);
     }
 
     /**
@@ -314,18 +329,30 @@ public record MorphEntry(EntityType<?> kind, CompoundTag appearance, String owne
 
     /**
      * The entry saved as {@code saved}, upgraded through Minecraft's entity data fixer when it was saved at an older
-     * data version. Null when it cannot be read now: no kind, a kind that is not registered (a removed mod), or data
-     * the fixer cannot handle. Never throws: the library keeps such an entry raw (Morph spec §13, §17).
+     * data version, and filtered again by the same rules as {@link #of} (so a key the fixer adds, or one the deny-list
+     * has learned since, is not kept). Null when it cannot be read now: no kind, a kind that is not registered (a
+     * removed mod), a key of the wrong type, or data the fixer cannot handle. Never throws: the library keeps such an
+     * entry raw (Morph spec §13, §17). An entry with no {@code appearance} key is an entry with an empty appearance.
      *
      * @param saved the saved entry
      * @return the entry, or null
      */
     public static @Nullable MorphEntry load(CompoundTag saved) {
         try {
+            Optional<String> kindId = saved.getString(KIND);
+            Optional<CompoundTag> savedAppearance = saved.getCompound(APPEARANCE);
+            Optional<String> savedOwner = saved.getString(OWNER);
+            if (kindId.isEmpty()
+                    || (saved.contains(APPEARANCE) && savedAppearance.isEmpty())
+                    || (saved.contains(OWNER) && savedOwner.isEmpty())) {
+                return null;
+            }
             int current = SharedConstants.getCurrentVersion().dataVersion().version();
             int version = NbtUtils.getDataVersion(saved, current);
-            CompoundTag entity = saved.getCompoundOrEmpty(APPEARANCE).copy();
-            entity.putString(KIND, saved.getStringOr(KIND, ""));
+            CompoundTag entity = savedAppearance.orElseGet(CompoundTag::new).copy();
+            // The fixer reads the kind from "id", so set a modded kind's own "id" appearance key aside meanwhile.
+            Tag ownId = entity.remove(KIND);
+            entity.putString(KIND, kindId.get());
             if (version < current) {
                 Tag fixed = DataFixers.getDataFixer()
                         .update(References.ENTITY, new Dynamic<>(NbtOps.INSTANCE, (Tag) entity), version, current)
@@ -340,11 +367,34 @@ public record MorphEntry(EntityType<?> kind, CompoundTag appearance, String owne
                 return null;
             }
             EntityType<?> kind = BuiltInRegistries.ENTITY_TYPE.getValue(id);
-            entity.remove(KIND);
-            return new MorphEntry(kind, entity, saved.getStringOr(OWNER, ""));
+            boolean vanilla = isVanilla(kind);
+            CompoundTag appearance = new CompoundTag();
+            for (String key : entity.keySet()) {
+                Tag value = entity.get(key);
+                boolean kept = key.equals(BABY) || (!key.equals(KIND) && isAppearanceKey(vanilla, key));
+                if (kept && value != null) {
+                    appearance.put(key, value);
+                }
+            }
+            if (ownId != null && isAppearanceKey(vanilla, KIND)) {
+                appearance.put(KIND, ownId);
+            }
+            return new MorphEntry(kind, appearance, savedOwner.orElse(""));
         } catch (RuntimeException e) {
             LOGGER.warn("Keeping a morph entry raw: it cannot be read ({})", e.toString());
             return null;
         }
+    }
+
+    /**
+     * Whether {@code saved} names a kind that is not registered now (a removed mod's): such an entry is kept raw
+     * quietly, because it is normal while a mod is missing.
+     *
+     * @param saved the saved entry
+     * @return true when its {@code id} is a well-formed id that no registered kind has
+     */
+    public static boolean hasUnregisteredKind(CompoundTag saved) {
+        Identifier id = Identifier.tryParse(saved.getStringOr(KIND, ""));
+        return id != null && !BuiltInRegistries.ENTITY_TYPE.containsKey(id);
     }
 }
