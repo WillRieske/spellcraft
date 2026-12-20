@@ -168,6 +168,7 @@ class MorphGridTest {
         void refusesSidesThatAreNotPositive() {
             // Act & Assert
             assertThatThrownBy(() -> MorphGrid.fitScale(0.0F, 1.0F, 16)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> MorphGrid.fitScale(1.0F, 0.0F, 16)).isInstanceOf(IllegalArgumentException.class);
             assertThatThrownBy(() -> MorphGrid.fitScale(1.0F, Float.NaN, 16))
                     .isInstanceOf(IllegalArgumentException.class);
         }

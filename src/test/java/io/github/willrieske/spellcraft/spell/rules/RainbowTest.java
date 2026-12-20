@@ -49,6 +49,22 @@ class RainbowTest {
         }
 
         /**
+         * When a line has no height, should every band start at row 0 (a zero height is allowed).
+         *
+         * <p>Method under test: {@link Rainbow#bandTop}
+         */
+        @Test
+        void aLineOfZeroHeightHasEveryBandAtRowZero() {
+            // Arrange
+            int height = 0;
+
+            // Act & Assert
+            for (int band = 0; band <= 7; band++) {
+                assertThat(Rainbow.bandTop(band, height)).isZero();
+            }
+        }
+
+        /**
          * When a band outside 0 to 7 or a negative height is asked for, should it be refused.
          *
          * <p>Method under test: {@link Rainbow#bandTop}

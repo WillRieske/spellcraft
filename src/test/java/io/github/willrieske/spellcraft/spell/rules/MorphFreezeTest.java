@@ -87,6 +87,23 @@ class MorphFreezeTest {
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("ticks");
         }
+
+        /**
+         * When a freeze is asked for exactly one tick, should it be accepted and end one tick from now.
+         *
+         * <p>Method under test: {@link MorphFreeze#freeze}
+         */
+        @Test
+        void acceptsExactlyOneTick() {
+            // Arrange
+            Optional<MorphFreeze.State> none = Optional.empty();
+
+            // Act
+            Optional<MorphFreeze.State> frozen = MorphFreeze.freeze(false, none, 100L, 1);
+
+            // Assert
+            assertThat(frozen).contains(new MorphFreeze.State(101L, true));
+        }
     }
 
     @Nested
