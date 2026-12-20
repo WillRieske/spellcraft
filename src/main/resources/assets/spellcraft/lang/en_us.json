@@ -79,6 +79,7 @@
   "gui.spellcraft.morph.label": "%s, %s hearts",
   "gui.spellcraft.morph.label_one": "%s, 1 heart",
   "gui.spellcraft.morph.search": "Search",
+  "gui.spellcraft.morph.acquired": "You acquired a mob!",
   "message.spellcraft.morph.swapped": "Your %s is now %s.",
   "message.spellcraft.morph.swapped_unnamed": "Your %s is now this one.",
   "effect.spellcraft.casting_fangs": "Casting Fangs",
