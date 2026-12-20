@@ -86,18 +86,22 @@ class RainbowTest {
     @Nested
     class IsFresh {
         /**
-         * When a collect's time is compared with the client's level time, should it be fresh from 0 to 5 ticks old
-         * only.
+         * When a collect's time is compared with the client's level time, should it be fresh from 5 ticks before to 5
+         * ticks after that level time, and not fresh beyond either side or for no collect.
          *
          * <p>Method under test: {@link Rainbow#isFresh}
          */
         @Test
-        void freshForFiveTicks() {
-            // Arrange & Act & Assert
+        void freshFromFiveTicksBeforeToFiveAfter() {
+            // Arrange: the collect is stamped at 100 on the server; the client's level time is the first argument
+
+            // Act & Assert
             assertThat(Rainbow.isFresh(100, 100)).isTrue();
             assertThat(Rainbow.isFresh(105, 100)).isTrue();
             assertThat(Rainbow.isFresh(106, 100)).isFalse();
-            assertThat(Rainbow.isFresh(99, 100)).isFalse();
+            assertThat(Rainbow.isFresh(99, 100)).isTrue();
+            assertThat(Rainbow.isFresh(95, 100)).isTrue();
+            assertThat(Rainbow.isFresh(94, 100)).isFalse();
             assertThat(Rainbow.isFresh(100, Long.MIN_VALUE)).isFalse();
         }
     }

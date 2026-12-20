@@ -62,9 +62,11 @@ public final class Rainbow {
     }
 
     /**
-     * Whether a collect made at {@code acquiredAt} is new enough to show at {@code now}: from 0 to
-     * {@link #FRESH_TICKS} ticks old. A value that arrives with a login or a dimension change is older and is
-     * ignored. Morph spec §13 (Just acquired).
+     * Whether a collect made at {@code acquiredAt} is new enough to show at {@code now}: from {@link #FRESH_TICKS}
+     * ticks before to {@link #FRESH_TICKS} ticks after the client's level time. The early side is there because the
+     * client's level time is only re-synced from the server about every 20 ticks, so the client's clock can lag the
+     * server's by a few ticks and a fresh collect can look slightly in the future. A value that arrives with a login
+     * or a dimension change is far older and is ignored. Morph spec §13 (Just acquired).
      *
      * @param now the client's level time
      * @param acquiredAt the collect's level time
@@ -75,6 +77,6 @@ public final class Rainbow {
             return false;
         }
         long age = now - acquiredAt;
-        return age >= 0 && age <= FRESH_TICKS;
+        return age >= -FRESH_TICKS && age <= FRESH_TICKS;
     }
 }

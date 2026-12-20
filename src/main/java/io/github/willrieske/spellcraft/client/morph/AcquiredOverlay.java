@@ -36,11 +36,12 @@ final class AcquiredOverlay {
 
     private AcquiredOverlay() {}
 
-    /** Each client tick: starts the words when a new, fresh value arrives. */
+    /** Each client tick: starts the words when a new, fresh value arrives; forgets everything outside a world. */
     static void tick() {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         if (player == null || minecraft.level == null) {
+            forget();
             return;
         }
         JustAcquired value = player.getData(MorphAttachments.JUST_ACQUIRED);
@@ -55,13 +56,28 @@ final class AcquiredOverlay {
         }
     }
 
-    /** Draws the words while they show. */
+    /** Clears the words and the last value seen, so a new world starts with nothing shown. */
+    private static void forget() {
+        lastSeen = JustAcquired.NONE;
+        shown = JustAcquired.NONE;
+        shownSince = Long.MIN_VALUE;
+    }
+
+    /** Draws the words while they show. A level time before the collect's start shows nothing. */
     static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft minecraft = Minecraft.getInstance();
         if (shownSince == Long.MIN_VALUE || minecraft.level == null) {
             return;
         }
-        float alpha = Rainbow.alpha(minecraft.level.getGameTime() - shownSince);
+        long ticksShown = minecraft.level.getGameTime() - shownSince;
+        if (ticksShown < 0) {
+            return;
+        }
+        float alpha = Rainbow.alpha(ticksShown);
+        if (alpha <= 0.0F) {
+            forget();
+            return;
+        }
         if (alpha < MIN_ALPHA) {
             return;
         }
