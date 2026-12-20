@@ -38,5 +38,19 @@ public final class MorphAttachments {
                             .serialize(Codec.BOOL.fieldOf("morphation_at_death"))
                             .build());
 
+    /**
+     * A player's library. Saved, copied on death as raw data (no decode), never synced through the attachment sync:
+     * that would send it to every player who sees its owner (docs/api-notes.md §29, Attachment sync). It goes to its
+     * owner through {@code MorphNetwork}'s payload. Morph spec §1.9, §13.
+     */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<MorphLibrary>> LIBRARY =
+            ATTACHMENT_TYPES.register(
+                    "library",
+                    () -> AttachmentType.builder(() -> new MorphLibrary())
+                            .serialize(MorphLibrary.SERIALIZER)
+                            .copyOnDeath()
+                            .copyHandler(MorphLibrary.COPY)
+                            .build());
+
     private MorphAttachments() {}
 }
