@@ -72,5 +72,17 @@ public final class MorphAttachments {
                             .serialize(FROZEN_CODEC.fieldOf("frozen"))
                             .build());
 
+    /**
+     * A player's last collect, for the rainbow words. Not saved. Synced: its updates go to the player only; the first
+     * sight of the player sends it to a tracker too, which does no harm (it holds nothing private, and a client reads
+     * only its own player's value). Morph spec §13 (Just acquired).
+     */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<JustAcquired>> JUST_ACQUIRED =
+            ATTACHMENT_TYPES.register(
+                    "just_acquired",
+                    () -> AttachmentType.builder(() -> JustAcquired.NONE)
+                            .sync((holder, player) -> holder.equals(player), JustAcquired.STREAM_CODEC)
+                            .build());
+
     private MorphAttachments() {}
 }
