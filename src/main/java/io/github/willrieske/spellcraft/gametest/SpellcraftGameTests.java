@@ -134,6 +134,7 @@ public final class SpellcraftGameTests {
         MorphLibraryGameTests.registerAll();
         MorphFreezeGameTests.registerAll();
         CollectingGameTests.registerAll();
+        GiveMorphGameTests.registerAll();
     }
 
     private SpellcraftGameTests() {}

@@ -119,5 +119,9 @@
   "key.spellcraft.fangs_y": "Evoking: Fangs",
   "key.spellcraft.vexes": "Evoking: Summon Vexes",
   "key.spellcraft.team_move_cycle": "Evoking: Next Team Move",
-  "key.spellcraft.team_move_go": "Evoking: Team Move!"
+  "key.spellcraft.team_move_go": "Evoking: Team Move!",
+  "commands.spellcraft.givemorph.added": "Added %s to your morph library.",
+  "commands.spellcraft.givemorph.success": "Added %s to %s's morph library.",
+  "commands.spellcraft.givemorph.already": "%s already has %s.",
+  "commands.spellcraft.givemorph.refused": "%s cannot be collected."
 }
