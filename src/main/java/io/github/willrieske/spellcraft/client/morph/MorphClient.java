@@ -1,15 +1,24 @@
 package io.github.willrieske.spellcraft.client.morph;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.willrieske.spellcraft.Spellcraft;
+import io.github.willrieske.spellcraft.client.evoking.EvokingKeys;
+import io.github.willrieske.spellcraft.effect.ModEffects;
 import io.github.willrieske.spellcraft.morph.Collecting;
 import io.github.willrieske.spellcraft.morph.MorphLibraryPayload;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /** Morph's client events: the library payload's handler (later tasks add the key, the click and the drawing). */
@@ -53,5 +62,56 @@ public final class MorphClient {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
         }
+    }
+
+    /**
+     * Opens the Morph Library. Default M (no vanilla binding uses it: {@code Options} binds no {@code KEY_M}); listed
+     * under Spellcraft's spell keys and rebindable in Controls. Morph spec §4.1.
+     */
+    public static final KeyMapping MORPH_LIBRARY = new KeyMapping(
+            "key.spellcraft.morph_library",
+            KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_M,
+            EvokingKeys.CATEGORY);
+
+    /**
+     * Registers the library key (its category is registered by {@code EvokingKeys}).
+     *
+     * @param event the key registration
+     */
+    @SubscribeEvent
+    public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
+        event.register(MORPH_LIBRARY);
+    }
+
+    /**
+     * Opens the library on M when no screen is open, the player has Morphation and is not a spectator; otherwise a
+     * press does nothing. Morph spec §1.8, §4.1.
+     *
+     * @param event the client's start of tick
+     */
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        while (MORPH_LIBRARY.consumeClick()) {
+            LocalPlayer player = minecraft.player;
+            if (minecraft.gui.screen() == null
+                    && player != null
+                    && !player.isSpectator()
+                    && player.hasEffect(ModEffects.MORPHATION)) {
+                minecraft.gui.setScreen(new MorphLibraryScreen());
+            }
+        }
+    }
+
+    /**
+     * Registers the black-shape renderer for the grid's unowned kinds. Morph spec §4.5.
+     *
+     * @param event the picture-in-picture renderer registration
+     */
+    @SubscribeEvent
+    public static void onRegisterPictureRenderers(RegisterPictureInPictureRenderersEvent event) {
+        event.register(SilhouetteRenderState.class, SilhouetteRenderer::new);
     }
 }

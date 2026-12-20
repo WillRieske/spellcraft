@@ -176,6 +176,40 @@ class SpellAssetsTest {
     }
 
     /**
+     * When Morph's code names a translation key, should the lang file have it: every string literal under the morph
+     * packages that looks like one of this mod's keys.
+     *
+     * <p>Method under test: the lang file against the keys used in {@code morph} and {@code client.morph}
+     */
+    @Test
+    void morphKeysAreInTheLangFile() throws IOException {
+        // Arrange
+        String lang = Files.readString(ASSETS.resolve("lang/en_us.json"));
+        Pattern key = Pattern.compile("\"((?:message|commands|gui|key)\\.spellcraft\\.[a-z0-9_.]+)\"");
+        Set<String> keys = new TreeSet<>();
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java/io/github/willrieske/spellcraft"))) {
+            for (Path file : files.filter(path -> path.toString().endsWith(".java"))
+                    .filter(path -> path.toString().replace('\\', '/').contains("/morph/"))
+                    .toList()) {
+                Matcher matcher = key.matcher(Files.readString(file));
+                while (matcher.find()) {
+                    keys.add(matcher.group(1));
+                }
+            }
+        }
+
+        // Act & Assert
+        assertThat(keys).contains("key.spellcraft.morph_library", "gui.spellcraft.morph.named");
+        for (String name : keys) {
+            assertThat(Pattern.compile(Pattern.quote("\"" + name + "\"") + "\\s*:")
+                            .matcher(lang)
+                            .find())
+                    .as("lang key " + name)
+                    .isTrue();
+        }
+    }
+
+    /**
      * When the Inventing Table's code names a translation key, should the lang file have it: every string literal
      * under the inventing packages that looks like one of this mod's keys, and the keys built from each reason, kind
      * and number.
