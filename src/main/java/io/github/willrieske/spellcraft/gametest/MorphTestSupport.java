@@ -57,6 +57,22 @@ final class MorphTestSupport {
     }
 
     /**
+     * Like {@link #plain}, but with its AI on, as a mob in the world is: for the freeze and collect tests, where the
+     * no-AI flag means "frozen for good by someone else" (Morph spec §2.5). No gravity, so it stays near {@link #HANG}
+     * while its AI runs; discarded when the test ends.
+     *
+     * @param helper the test's helper
+     * @param type the kind of mob
+     * @param <T> the mob's class
+     * @return the mob, in the level
+     */
+    static <T extends Mob> T awake(GameTestHelper helper, EntityType<T> type) {
+        T mob = plain(helper, type);
+        mob.setNoAi(false);
+        return mob;
+    }
+
+    /**
      * A survival mock player standing at {@link #HANG}.
      *
      * @param helper the test's helper

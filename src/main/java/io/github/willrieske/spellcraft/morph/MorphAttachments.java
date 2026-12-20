@@ -1,7 +1,9 @@
 package io.github.willrieske.spellcraft.morph;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.willrieske.spellcraft.Spellcraft;
+import io.github.willrieske.spellcraft.spell.rules.MorphFreeze;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -50,6 +52,24 @@ public final class MorphAttachments {
                             .serialize(MorphLibrary.SERIALIZER)
                             .copyOnDeath()
                             .copyHandler(MorphLibrary.COPY)
+                            .build());
+
+    /** How a frozen marker is saved. */
+    private static final Codec<MorphFreeze.State> FROZEN_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                    Codec.LONG.fieldOf("ends_at").forGetter(MorphFreeze.State::endsAt),
+                    Codec.BOOL.fieldOf("set_no_ai").forGetter(MorphFreeze.State::setNoAi))
+            .apply(instance, MorphFreeze.State::new));
+
+    /**
+     * On a collected mob while it is frozen: when the freeze ends and whether Morph set the no-AI flag. Saved, so a
+     * freeze outlives a save and load; copied to the new mob of a conversion by {@code Freezes}. Morph spec §13
+     * (Frozen marker).
+     */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<MorphFreeze.State>> FROZEN =
+            ATTACHMENT_TYPES.register(
+                    "frozen",
+                    () -> AttachmentType.builder(() -> new MorphFreeze.State(0L, false))
+                            .serialize(FROZEN_CODEC.fieldOf("frozen"))
                             .build());
 
     private MorphAttachments() {}
