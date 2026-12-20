@@ -102,7 +102,7 @@ public final class MorphProbe {
                 .register(Commands.literal("morphprobe")
                         .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("off").executes(context -> off(context.getSource())))
-                        // "@s": the sender changes back into itself; a literal wins over the kind argument
+                        // "@s": the sender changes back into itself, as with "off"
                         .then(Commands.literal("@s").executes(context -> off(context.getSource())))
                         .then(Commands.argument(
                                         "kind",

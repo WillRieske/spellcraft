@@ -42,6 +42,7 @@ final class MorphProbeGameTests {
         add("off_during_a_slide_forgets_the_slide", MorphProbeGameTests::offDuringASlideForgetsTheSlide);
         add("a_refused_new_shell_forgets_the_old_slide", MorphProbeGameTests::aRefusedNewShellForgetsTheOldSlide);
         add("off_without_a_shell_says_so", MorphProbeGameTests::offWithoutAShellSaysSo);
+        add("at_s_without_a_shell_says_so", MorphProbeGameTests::atSWithoutAShellSaysSo);
         add("a_source_that_is_not_a_player_builds_no_shell", MorphProbeGameTests::aSourceThatIsNotAPlayerBuildsNoShell);
     }
 
@@ -177,21 +178,7 @@ final class MorphProbeGameTests {
      * <p>Morph spec §7.2.
      */
     static void offLetsTheSenderOut(GameTestHelper helper) {
-        // Arrange
-        ServerPlayer player = sender(helper);
-        run(helper, player, "morphprobe minecraft:wolf");
-        Mob shell = Shells.shellOf(player);
-        if (shell == null) {
-            throw helper.assertionException("setup: the command built a shell");
-        }
-
-        // Act
-        run(helper, player, "morphprobe off");
-
-        // Assert
-        helper.assertTrue(player.getVehicle() == null, "the sender is out");
-        helper.assertTrue(shell.isRemoved(), "the shell is gone");
-        helper.succeed();
+        changeBackLetsTheSenderOut(helper, "morphprobe off");
     }
 
     /**
@@ -203,6 +190,17 @@ final class MorphProbeGameTests {
      * <p>Morph spec §7.2.
      */
     static void atSLetsTheSenderOut(GameTestHelper helper) {
+        changeBackLetsTheSenderOut(helper, "morphprobe @s");
+    }
+
+    /**
+     * The body of the tests that a change-back command lets a sender in a wolf shell out: the sender rides nothing,
+     * the shell is gone, and the command says "Out of the shell.".
+     *
+     * @param helper the running test
+     * @param command the change-back command, without its slash
+     */
+    private static void changeBackLetsTheSenderOut(GameTestHelper helper, String command) {
         // Arrange
         ServerPlayer player = sender(helper);
         run(helper, player, "morphprobe minecraft:wolf");
@@ -212,7 +210,7 @@ final class MorphProbeGameTests {
         }
 
         // Act
-        List<String> said = run(helper, player, "morphprobe @s");
+        List<String> said = run(helper, player, command);
 
         // Assert
         helper.assertTrue(player.getVehicle() == null, "the sender is out");
@@ -392,11 +390,34 @@ final class MorphProbeGameTests {
      * <p>Morph spec §7.2.
      */
     static void offWithoutAShellSaysSo(GameTestHelper helper) {
+        changeBackWithoutAShellSaysSo(helper, "morphprobe off");
+    }
+
+    /**
+     * When {@code /morphprobe @s} is run by a sender who is in no shell, should say so and change nothing, as with
+     * {@code off}.
+     *
+     * <p>Method under test: {@link MorphProbe#onRegisterCommands}, {@code off}
+     *
+     * <p>Morph spec §7.2.
+     */
+    static void atSWithoutAShellSaysSo(GameTestHelper helper) {
+        changeBackWithoutAShellSaysSo(helper, "morphprobe @s");
+    }
+
+    /**
+     * The body of the tests that a change-back command run by a sender in no shell says "You are in no shell." and
+     * leaves the sender riding nothing.
+     *
+     * @param helper the running test
+     * @param command the change-back command, without its slash
+     */
+    private static void changeBackWithoutAShellSaysSo(GameTestHelper helper, String command) {
         // Arrange
         ServerPlayer player = sender(helper);
 
         // Act
-        List<String> said = run(helper, player, "morphprobe off");
+        List<String> said = run(helper, player, command);
 
         // Assert
         helper.assertTrue(said.contains("You are in no shell."), "the command said " + said);
