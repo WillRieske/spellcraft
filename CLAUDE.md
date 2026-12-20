@@ -53,12 +53,13 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
 - **Visual verification belongs to the tester.** Never claim a visual/feel behaviour works. Add or
   point to an item in `docs/playtest-checklist.md` and hand it over.
 - **Server owns state; the client renders it.** The client reads vanilla-synced state (effects, the
-  effect-particle list) and never decides anything. The two custom packets are both
-  client→server and the server validates each in full: Evoking's `EvokingRequest` ("this key was
-  pressed"; two request kinds: cast, team move) and the Inventing Table's `InventingText` (the two
-  typed fields of the open screen). Nothing is sent clientbound by a packet class of ours. Add no other
-  packets, and no NeoForge-synced attachments, without a spec that names them and says why vanilla's sync cannot carry
-  the state (Morph's shell marker is the one such attachment, Morph spec §15).
+  effect-particle list) and never decides anything. Three custom packets: two client→server, which the server
+  validates in full (Evoking's `EvokingRequest`, "this key was pressed", two request kinds: cast, team move; the
+  Inventing Table's `InventingText`, the two typed fields of the open screen), and one server→client, Morph's
+  `MorphLibraryPayload` (a player's mob library, sent to that player only: Morph spec §15 says why vanilla's sync and
+  NeoForge's attachment sync cannot carry it). Add no other packets, and no NeoForge-synced attachments, without a
+  spec that names them and says why vanilla's sync cannot carry the state (Morph's shell marker is the one such
+  attachment, Morph spec §15).
 - **Client-only code lives under `io.github.willrieske.spellcraft.client`.** ArchUnit rule 1
   enforces this; a violation crashes dedicated servers.
 - **Pure core** (`client.upsidedown`, `spell.rules`, `inventing.rules`): no
