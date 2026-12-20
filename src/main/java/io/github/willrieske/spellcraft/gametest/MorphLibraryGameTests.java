@@ -65,6 +65,9 @@ final class MorphLibraryGameTests {
         add(
                 "an_entries_value_that_is_not_a_list_is_kept_raw",
                 MorphLibraryGameTests::anEntriesValueThatIsNotAListIsKeptRaw);
+        add(
+                "both_unreadable_values_survive_a_save_and_load",
+                MorphLibraryGameTests::bothUnreadableValuesSurviveASaveAndLoad);
         add("a_death_copy_does_not_decode_the_entries", MorphLibraryGameTests::aDeathCopyDoesNotDecodeTheEntries);
         add(
                 "the_library_is_sent_on_login_respawn_and_dimension_change",
@@ -513,6 +516,39 @@ final class MorphLibraryGameTests {
         helper.assertTrue(reloaded.hasUnreadableList(), "the string is still kept");
         helper.assertValueEqual(
                 saved(helper, reloaded).getStringOr("entries_unreadable", ""), "not a list", "beside the list");
+        helper.succeed();
+    }
+
+    /**
+     * When a hand-edited library holds both a non-list {@code entries} and an {@code entries_unreadable} value, should
+     * both survive a save, a load and another save, with and without an entry in the list.
+     *
+     * <p>Method under test: {@link MorphLibrary#SERIALIZER}
+     *
+     * <p>Morph spec §13, §17.
+     */
+    static void bothUnreadableValuesSurviveASaveAndLoad(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        CompoundTag saved = new CompoundTag();
+        saved.putString("entries", "first");
+        saved.putString("entries_unreadable", "second");
+
+        // Act
+        MorphLibrary loaded = loaded(helper, player, saved);
+        MorphLibrary reloaded = roundTrip(helper, player, loaded);
+        CompoundTag empty = saved(helper, reloaded);
+        reloaded.put(MorphEntry.of(plain(helper, EntityTypes.COW)));
+        CompoundTag withEntry = saved(helper, roundTrip(helper, player, reloaded));
+
+        // Assert
+        helper.assertValueEqual(empty.getStringOr("entries", ""), "first", "the list value stays under entries");
+        helper.assertValueEqual(
+                empty.getStringOr("entries_unreadable_extra", ""), "second", "the other value is kept beside it");
+        helper.assertValueEqual(
+                withEntry.getStringOr("entries_unreadable", ""), "first", "the list value waits beside the list");
+        helper.assertValueEqual(
+                withEntry.getStringOr("entries_unreadable_extra", ""), "second", "the other value is still kept");
         helper.succeed();
     }
 

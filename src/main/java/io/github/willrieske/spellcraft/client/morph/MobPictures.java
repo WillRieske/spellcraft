@@ -52,6 +52,7 @@ final class MobPictures {
     LivingEntity mob(Level level, EntityType<?> kind, boolean ownedLook) {
         if (version != ClientMorphLibrary.version()) {
             owned.clear();
+            plain.clear();
             undrawable.clear();
             version = ClientMorphLibrary.version();
         }
@@ -68,7 +69,7 @@ final class MobPictures {
             return entry.create(level);
         } catch (RuntimeException e) {
             // A mob that cannot be built on this client shows its spawn egg. The cache holds this null, so this is
-            // logged once per kind and library version.
+            // logged once per kind and library version (both caches are cleared when the version changes).
             LOGGER.warn("Morph Library: cannot build a picture of {}; showing its spawn egg", kind, e);
             return null;
         }

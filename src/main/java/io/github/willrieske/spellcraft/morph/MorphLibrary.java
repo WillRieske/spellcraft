@@ -27,7 +27,8 @@ import org.slf4j.Logger;
  * One player's collected mobs: at most one entry per kind, in the order collected, plus the saved entries it cannot
  * read now (a removed mod's kind, bad data), kept raw: not shown, not counted, written back unchanged, so a mod's kinds
  * return with the mod and one bad entry never costs the others. A saved {@code entries} value that is not a list at all
- * is kept raw too. Only the server thread touches it. Morph spec §1.9, §13, §17.
+ * is kept raw too (and, if the file also has an {@code entries_unreadable} value, which only a hand edit can do, that one
+ * is kept beside it under {@code entries_unreadable_extra}, so neither is lost). Only the server thread touches it. Morph spec §1.9, §13, §17.
  */
 public final class MorphLibrary {
     /** The saved list's key. */
@@ -38,6 +39,12 @@ public final class MorphLibrary {
      * list needs the {@link #ENTRIES} key then.
      */
     private static final String UNREADABLE = "entries_unreadable";
+
+    /**
+     * Where a second kept value waits: only a hand-edited file holds both a non-list {@code entries} and an
+     * {@link #UNREADABLE} value, and the two must each come back, so the earlier one is written here.
+     */
+    private static final String UNREADABLE_EXTRA = "entries_unreadable_extra";
 
     /** Any saved value, as it is: so one odd element cannot fail the whole list's decode. */
     private static final Codec<List<Dynamic<?>>> RAW_LIST = Codec.PASSTHROUGH.listOf();
@@ -57,6 +64,9 @@ public final class MorphLibrary {
             input.read(UNREADABLE, Codec.PASSTHROUGH)
                     .ifPresent(raw -> library.unreadableList =
                             raw.convert(NbtOps.INSTANCE).getValue());
+            input.read(UNREADABLE_EXTRA, Codec.PASSTHROUGH)
+                    .ifPresent(raw -> library.unreadableExtra =
+                            raw.convert(NbtOps.INSTANCE).getValue());
             Optional<Dynamic<?>> saved = input.read(ENTRIES, Codec.PASSTHROUGH);
             if (saved.isPresent()) {
                 Tag value = saved.get().convert(NbtOps.INSTANCE).getValue();
@@ -65,6 +75,9 @@ public final class MorphLibrary {
                         library.readOne(element);
                     }
                 } else {
+                    if (library.unreadableList != null) {
+                        library.unreadableExtra = library.unreadableList;
+                    }
                     library.unreadableList = value;
                     LOGGER.warn("Keeping a morph library's entries raw: the saved value is not a list");
                 }
@@ -87,13 +100,17 @@ public final class MorphLibrary {
                 saved.add(new Dynamic<>(NbtOps.INSTANCE, raw.copy()));
             }
             Tag unreadable = library.unreadableList;
+            Tag extra = library.unreadableExtra;
             if (unreadable != null && saved.isEmpty()) {
                 output.store(ENTRIES, Codec.PASSTHROUGH, new Dynamic<>(NbtOps.INSTANCE, unreadable.copy()));
-                return true;
+            } else {
+                output.store(ENTRIES, RAW_LIST, saved);
+                if (unreadable != null) {
+                    output.store(UNREADABLE, Codec.PASSTHROUGH, new Dynamic<>(NbtOps.INSTANCE, unreadable.copy()));
+                }
             }
-            output.store(ENTRIES, RAW_LIST, saved);
-            if (unreadable != null) {
-                output.store(UNREADABLE, Codec.PASSTHROUGH, new Dynamic<>(NbtOps.INSTANCE, unreadable.copy()));
+            if (extra != null) {
+                output.store(UNREADABLE_EXTRA, Codec.PASSTHROUGH, new Dynamic<>(NbtOps.INSTANCE, extra.copy()));
             }
             return true;
         }
@@ -107,6 +124,9 @@ public final class MorphLibrary {
 
     /** A saved {@code entries} value that was not a list, or null. Written back as it was. */
     private @Nullable Tag unreadableList;
+
+    /** A second kept value (a hand-edited file's {@code entries_unreadable} beside a non-list {@code entries}), or null. */
+    private @Nullable Tag unreadableExtra;
 
     /** How many entries the last read kept raw as corrupt or duplicate (not as an unknown kind). */
     private int suspect;
@@ -182,6 +202,9 @@ public final class MorphLibrary {
         }
         if (unreadableList != null) {
             copy.unreadableList = unreadableList.copy();
+        }
+        if (unreadableExtra != null) {
+            copy.unreadableExtra = unreadableExtra.copy();
         }
         return copy;
     }
