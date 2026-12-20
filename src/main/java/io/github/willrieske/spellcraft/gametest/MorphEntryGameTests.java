@@ -553,7 +553,8 @@ final class MorphEntryGameTests {
 
     /**
      * When an entry was saved at an older data version (3700, Minecraft 1.20.4), should it load through the data
-     * fixer as the same kind with its collar color.
+     * fixer: the same kind with its collar color, and its name, saved then as a JSON string, read as the text
+     * component it is now (the upgrade rewrites it, so the name tag reads "Rex" only if the fixer ran).
      *
      * <p>Method under test: {@link MorphEntry#load}
      *
@@ -563,6 +564,7 @@ final class MorphEntryGameTests {
         // Arrange
         CompoundTag appearance = new CompoundTag();
         appearance.putByte("CollarColor", (byte) 14);
+        appearance.putString("CustomName", "{\"text\":\"Rex\"}");
         CompoundTag saved = new CompoundTag();
         saved.putString("id", "minecraft:wolf");
         saved.put("appearance", appearance);
@@ -576,6 +578,10 @@ final class MorphEntryGameTests {
         helper.assertValueEqual(loaded.kind(), EntityTypes.WOLF, "the kind");
         helper.assertTrue(loaded.appearance().contains("CollarColor"), "the collar color is kept");
         helper.assertFalse(loaded.appearance().contains("id"), "the kind id is not left in the appearance");
+        helper.assertValueEqual(
+                loaded.nameTag(helper.getLevel().registryAccess()).map(Component::getString),
+                Optional.of("Rex"),
+                "the upgraded name tag");
         helper.succeed();
     }
 
