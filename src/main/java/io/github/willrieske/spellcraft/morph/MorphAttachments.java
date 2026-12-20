@@ -26,5 +26,17 @@ public final class MorphAttachments {
                     .sync(ByteBufCodecs.BOOL)
                     .build());
 
+    /**
+     * Set on a player who dies with Morphation, so the respawned player gets it back. Saved, so a player who logs out
+     * on the death screen still gets it on respawn; never copied on death (the Clone handler reads it from the dead
+     * player). Morph spec §1.5, §12.
+     */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> MORPHATION_AT_DEATH =
+            ATTACHMENT_TYPES.register(
+                    "morphation_at_death",
+                    () -> AttachmentType.builder(() -> Boolean.FALSE)
+                            .serialize(Codec.BOOL.fieldOf("morphation_at_death"))
+                            .build());
+
     private MorphAttachments() {}
 }

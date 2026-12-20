@@ -3,6 +3,7 @@ package io.github.willrieske.spellcraft.gametest;
 import io.github.willrieske.spellcraft.morph.Shells;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.GameType;
@@ -111,5 +112,21 @@ final class MorphTestSupport {
     static void mount(GameTestHelper helper, ServerPlayer player, Mob shell) {
         MockPlayers.moveTo(helper, player, HANG);
         helper.assertTrue(player.startRiding(shell, true, false), "setup: the player mounts the shell");
+    }
+
+    /**
+     * Kills {@code player} (a real death: {@code LivingDeathEvent} is posted) and respawns it as the server does after
+     * the death screen; the new player is discarded when the test ends.
+     *
+     * @param helper the test's helper
+     * @param player the player to kill
+     * @return the respawned player
+     */
+    static ServerPlayer killAndRespawn(GameTestHelper helper, ServerPlayer player) {
+        player.kill(helper.getLevel());
+        ServerPlayer respawned =
+                helper.getLevel().getServer().getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
+        GameTestSupport.whenDone(helper, respawned::discard);
+        return respawned;
     }
 }

@@ -32,6 +32,7 @@ public final class ModItems {
     public static final DeferredItem<SpellScrollItem> EVOKING_SCROLL = registerScroll(Spells.EVOKING);
     public static final DeferredItem<SpellScrollItem> MIRROR_SCROLL = registerScroll(Spells.MIRROR);
     public static final DeferredItem<SpellScrollItem> GHOSTRAIL_SCROLL = registerScroll(Spells.GHOSTRAIL);
+    public static final DeferredItem<SpellScrollItem> MORPH_SCROLL = registerScroll(Spells.MORPH);
 
     private ModItems() {}
 

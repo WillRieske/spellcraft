@@ -41,8 +41,16 @@ public final class SpellDeclarations {
     public static final SpellRules GHOSTRAIL =
             new SpellRules("ghostrail", SpellTier.EXTREME, SpellRules.Recast.REFUSE, true, true);
 
+    /**
+     * Scroll of Morph: extreme tier, refuses a recast, not dispellable (sneak and use keeps it), cast in creative too.
+     * Morph spec §1.2, §1.6, §1.8, §12.
+     */
+    public static final SpellRules MORPH =
+            new SpellRules("morph", SpellTier.EXTREME, SpellRules.Recast.REFUSE, false, false);
+
     /** Every declaration, in declaration order. */
-    public static final List<SpellRules> ALL = List.of(UPSIDE_DOWN, INFINITY, TRAILING, EVOKING, MIRROR, GHOSTRAIL);
+    public static final List<SpellRules> ALL =
+            List.of(UPSIDE_DOWN, INFINITY, TRAILING, EVOKING, MIRROR, GHOSTRAIL, MORPH);
 
     private SpellDeclarations() {}
 }

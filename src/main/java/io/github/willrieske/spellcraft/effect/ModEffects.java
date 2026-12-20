@@ -63,6 +63,10 @@ public final class ModEffects {
     public static final DeferredHolder<MobEffect, MobEffect> GHOSTRAIL =
             MOB_EFFECTS.register("ghostrail", GhostrailEffect::new);
 
+    /** Morphation, the Scroll of Morph's effect. Morph spec §1.3, §12. */
+    public static final DeferredHolder<MobEffect, MobEffect> MORPHATION =
+            MOB_EFFECTS.register("morph", MorphationEffect::new);
+
     /**
      * On a non-player caster for the 20 ticks a scroll cast keeps the hands lit; carries
      * {@code ModParticles.CASTING_SCROLL}. Functional spec §12.5.
