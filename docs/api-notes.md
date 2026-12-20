@@ -1984,5 +1984,5 @@ Verified against `build/mc-src` and `build/nf-src` while building Part 2; paths 
   (`network/registration/ChannelAttributes.java:71`) is a mutable set that `NetworkRegistry.hasChannel` consults last
   (`NetworkRegistry.java:495-510`), so adding the payload's id to it lets `MorphNetwork.sendLibrary` send to a GameTest
   mock player; the packet waits in the mock's outbound queue.
-- **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1143** (2026-12-20,
+- **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1144** (2026-12-20,
   Part 2 built).
