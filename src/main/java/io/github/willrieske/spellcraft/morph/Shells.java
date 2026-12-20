@@ -651,7 +651,8 @@ public final class Shells {
      * target, no goals. A ridden shell's goals and brain do not run anyway (docs/api-notes.md §29, Who simulates);
      * clearing the goals covers the moment before the rider is on. An ender dragon shell also gets the no-AI and
      * no-gravity flags, and a ghast, phantom or allay shell the no-gravity flag (Morph spec §14, Special kinds). Morph spec §14
-     * (Shell).
+     * (Shell). A shell of another mod's kind is also reset to a calm, healthy mob: no-AI off, full health, no fire,
+     * full air, not frozen, not invulnerable, no absorption (its entry keeps all but the deny-list).
      *
      * @param shell the mob
      */
@@ -672,6 +673,17 @@ public final class Shells {
             // server that forbids flight from kicking the rider for floating (docs/api-notes.md §29, Floating
             // vehicles).
             shell.setNoGravity(true);
+        }
+        if (!MorphEntry.isVanilla(shell.getType())) {
+            // Another mod's kind keeps all its saved data but the deny-list (MorphEntry.NOT_APPEARANCE), so reset the
+            // state a mob might carry that makes a shell unfair or stuck. Morph spec §14 (Shell).
+            shell.setNoAi(false);
+            shell.setHealth(shell.getMaxHealth());
+            shell.setRemainingFireTicks(0);
+            shell.setAirSupply(shell.getMaxAirSupply());
+            shell.setTicksFrozen(0);
+            shell.setPermanentlyInvulnerable(false);
+            shell.setAbsorptionAmount(0.0F);
         }
     }
 

@@ -4,13 +4,20 @@ import static io.github.willrieske.spellcraft.gametest.MorphTestSupport.plain;
 import static io.github.willrieske.spellcraft.gametest.MorphTestSupport.player;
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
+import io.github.willrieske.spellcraft.evoking.BoundVex;
+import io.github.willrieske.spellcraft.evoking.ModEntities;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
+import io.github.willrieske.spellcraft.morph.Shells;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import net.minecraft.SharedConstants;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,18 +27,21 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.equine.Donkey;
 import net.minecraft.world.entity.animal.fish.Pufferfish;
 import net.minecraft.world.entity.animal.rabbit.Rabbit;
 import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.monster.zombie.ZombieVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 
@@ -66,6 +76,21 @@ final class MorphEntryGameTests {
         add(
                 "an_entry_of_a_kind_that_is_not_a_mob_builds_nothing",
                 MorphEntryGameTests::anEntryOfAKindThatIsNotAMobBuildsNothing);
+        add("an_entry_remembers_the_owners_name", MorphEntryGameTests::anEntryRemembersTheOwnersName);
+        add("an_entry_of_an_unowned_mob_has_no_owner", MorphEntryGameTests::anEntryOfAnUnownedMobHasNoOwner);
+        add("a_saved_entry_loads_the_same", MorphEntryGameTests::aSavedEntryLoadsTheSame);
+        add("an_entry_of_an_unknown_kind_does_not_load", MorphEntryGameTests::anEntryOfAnUnknownKindDoesNotLoad);
+        add("an_entry_saved_at_an_older_version_loads", MorphEntryGameTests::anEntrySavedAtAnOlderVersionLoads);
+        add(
+                "a_modded_kind_keeps_its_data_but_not_the_denied_keys",
+                MorphEntryGameTests::aModdedKindKeepsItsDataButNotTheDeniedKeys);
+        add(
+                "a_modded_shell_is_set_up_as_a_calm_healthy_mob",
+                MorphEntryGameTests::aModdedShellIsSetUpAsACalmHealthyMob);
+        add("an_entry_reads_its_name_tag", MorphEntryGameTests::anEntryReadsItsNameTag);
+        add(
+                "a_chested_donkey_and_an_enderman_leave_their_loads_behind",
+                MorphEntryGameTests::aChestedDonkeyAndAnEndermanLeaveTheirLoadsBehind);
     }
 
     /** Registers {@code body} as the padded test {@code morph_entry_<name>}, in the shared batch. */
@@ -431,6 +456,251 @@ final class MorphEntryGameTests {
 
         // Assert
         helper.assertTrue(built == null, "no mob is built for an armor stand");
+        helper.succeed();
+    }
+
+    /**
+     * When a tamed wolf whose owner is in the level is collected, should the entry hold the owner's name.
+     *
+     * <p>Method under test: {@link MorphEntry#of}
+     *
+     * <p>Morph spec §2.3.
+     */
+    static void anEntryRemembersTheOwnersName(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer owner = player(helper);
+        Wolf wolf = plain(helper, EntityTypes.WOLF);
+        wolf.tame(owner);
+
+        // Act
+        MorphEntry entry = MorphEntry.of(wolf);
+
+        // Assert
+        helper.assertValueEqual(entry.owner(), owner.getName().getString(), "the owner's name");
+        helper.succeed();
+    }
+
+    /**
+     * When a cow is collected, should the entry have no owner.
+     *
+     * <p>Method under test: {@link MorphEntry#of}
+     *
+     * <p>Morph spec §2.3.
+     */
+    static void anEntryOfAnUnownedMobHasNoOwner(GameTestHelper helper) {
+        // Arrange
+        Cow cow = plain(helper, EntityTypes.COW);
+
+        // Act
+        MorphEntry entry = MorphEntry.of(cow);
+
+        // Assert
+        helper.assertValueEqual(entry.owner(), "", "no owner");
+        helper.succeed();
+    }
+
+    /**
+     * When an entry of a named, owned wolf is saved and loaded, should the loaded entry have the same kind,
+     * appearance and owner, and the save the current data version.
+     *
+     * <p>Method under test: {@link MorphEntry#save}, {@link MorphEntry#load}
+     *
+     * <p>Morph spec §13.
+     */
+    static void aSavedEntryLoadsTheSame(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer owner = player(helper);
+        Wolf wolf = plain(helper, EntityTypes.WOLF);
+        wolf.setCustomName(Component.literal("Rex"));
+        wolf.tame(owner);
+        MorphEntry entry = MorphEntry.of(wolf);
+
+        // Act
+        CompoundTag saved = entry.save();
+        MorphEntry loaded = MorphEntry.load(saved);
+
+        // Assert
+        helper.assertTrue(loaded != null, "the entry loads");
+        helper.assertValueEqual(loaded.kind(), EntityTypes.WOLF, "the kind");
+        helper.assertValueEqual(loaded.appearance(), entry.appearance(), "the appearance");
+        helper.assertValueEqual(loaded.owner(), entry.owner(), "the owner");
+        helper.assertValueEqual(
+                NbtUtils.getDataVersion(saved),
+                SharedConstants.getCurrentVersion().dataVersion().version(),
+                "the saved data version");
+        helper.succeed();
+    }
+
+    /**
+     * When an entry names a kind that is not registered, should it not load.
+     *
+     * <p>Method under test: {@link MorphEntry#load}
+     *
+     * <p>Morph spec §13, §17.
+     */
+    static void anEntryOfAnUnknownKindDoesNotLoad(GameTestHelper helper) {
+        // Arrange
+        CompoundTag saved = MorphEntry.of(plain(helper, EntityTypes.COW)).save();
+        saved.putString("id", "removedmod:glorp");
+
+        // Act
+        MorphEntry loaded = MorphEntry.load(saved);
+
+        // Assert
+        helper.assertTrue(loaded == null, "an unknown kind does not load");
+        helper.succeed();
+    }
+
+    /**
+     * When an entry was saved at an older data version (3700, Minecraft 1.20.4), should it load through the data
+     * fixer as the same kind with its collar color.
+     *
+     * <p>Method under test: {@link MorphEntry#load}
+     *
+     * <p>Morph spec §13.
+     */
+    static void anEntrySavedAtAnOlderVersionLoads(GameTestHelper helper) {
+        // Arrange
+        CompoundTag appearance = new CompoundTag();
+        appearance.putByte("CollarColor", (byte) 14);
+        CompoundTag saved = new CompoundTag();
+        saved.putString("id", "minecraft:wolf");
+        saved.put("appearance", appearance);
+        NbtUtils.addDataVersion(saved, 3700);
+
+        // Act
+        MorphEntry loaded = MorphEntry.load(saved);
+
+        // Assert
+        helper.assertTrue(loaded != null, "the old entry loads");
+        helper.assertValueEqual(loaded.kind(), EntityTypes.WOLF, "the kind");
+        helper.assertTrue(loaded.appearance().contains("CollarColor"), "the collar color is kept");
+        helper.assertFalse(loaded.appearance().contains("id"), "the kind id is not left in the appearance");
+        helper.succeed();
+    }
+
+    /**
+     * When a mob of this mod's own kind (not a vanilla kind) is remembered, should the appearance keep its own saved
+     * keys and drop every key of the deny-list.
+     *
+     * <p>Method under test: {@link MorphEntry#of}
+     *
+     * <p>Morph spec §13.
+     */
+    static void aModdedKindKeepsItsDataButNotTheDeniedKeys(GameTestHelper helper) {
+        // Arrange
+        BoundVex vex = plain(helper, ModEntities.BOUND_VEX.get());
+        vex.setNoAi(true);
+        vex.setPermanentlyInvulnerable(true);
+
+        // Act
+        CompoundTag appearance = MorphEntry.of(vex).appearance();
+
+        // Assert
+        helper.assertTrue(appearance.contains("staying"), "the kind's own key is kept");
+        for (String denied : List.of("UUID", "Pos", "NoAI", "Invulnerable", "Health", "attributes", "Brain")) {
+            helper.assertFalse(appearance.contains(denied), "the appearance drops " + denied);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * When a mob of another mod's kind is set up as a shell with no AI, hurt, burning, out of air, frozen,
+     * invulnerable and with absorption, should it come out with AI, full health, no fire, full air, no freeze, not
+     * invulnerable and no absorption.
+     *
+     * <p>Method under test: {@link Shells#apply}
+     *
+     * <p>Morph spec §14 (Shell).
+     */
+    static void aModdedShellIsSetUpAsACalmHealthyMob(GameTestHelper helper) {
+        // Arrange
+        BoundVex vex = plain(helper, ModEntities.BOUND_VEX.get());
+        vex.setNoAi(true);
+        vex.setHealth(1.0F);
+        vex.setRemainingFireTicks(100);
+        vex.setAirSupply(0);
+        vex.setTicksFrozen(100);
+        vex.setPermanentlyInvulnerable(true);
+        vex.setAbsorptionAmount(4.0F);
+
+        // Act
+        Shells.apply(vex);
+
+        // Assert
+        helper.assertFalse(vex.isNoAi(), "no-AI is off");
+        helper.assertValueEqual(vex.getHealth(), vex.getMaxHealth(), "health is full");
+        helper.assertValueEqual(vex.getRemainingFireTicks(), 0, "no fire");
+        helper.assertValueEqual(vex.getAirSupply(), vex.getMaxAirSupply(), "full air");
+        helper.assertValueEqual(vex.getTicksFrozen(), 0, "not frozen");
+        helper.assertFalse(vex.isPermanentlyInvulnerable(), "not invulnerable");
+        helper.assertValueEqual(vex.getAbsorptionAmount(), 0.0F, "no absorption");
+        helper.succeed();
+    }
+
+    /**
+     * When an entry is made from a mob named Rex, should its name tag read "Rex"; from an unnamed mob, empty.
+     *
+     * <p>Method under test: {@link MorphEntry#nameTag}
+     *
+     * <p>Morph spec §2.3, §13.
+     */
+    static void anEntryReadsItsNameTag(GameTestHelper helper) {
+        // Arrange
+        Cow named = plain(helper, EntityTypes.COW);
+        named.setCustomName(Component.literal("Rex"));
+        Cow unnamed = plain(helper, EntityTypes.COW);
+
+        // Act
+        Optional<Component> tag = MorphEntry.of(named).nameTag(helper.getLevel().registryAccess());
+        Optional<Component> none =
+                MorphEntry.of(unnamed).nameTag(helper.getLevel().registryAccess());
+
+        // Assert
+        helper.assertValueEqual(tag.map(Component::getString), Optional.of("Rex"), "the name tag");
+        helper.assertTrue(none.isEmpty(), "no name tag");
+        helper.succeed();
+    }
+
+    /**
+     * When a donkey with a chest full of items and an enderman holding a block are remembered, should neither
+     * appearance hold the chest, its items or the block.
+     *
+     * <p>Method under test: {@link MorphEntry#of}
+     *
+     * <p>Morph spec §2.4, §18.
+     */
+    static void aChestedDonkeyAndAnEndermanLeaveTheirLoadsBehind(GameTestHelper helper) {
+        // Arrange
+        Donkey donkey = plain(helper, EntityTypes.DONKEY);
+        // The chest's inventory is sized when the donkey loads its data, so load a chested donkey with a stack in it.
+        CompoundTag stack = new CompoundTag();
+        stack.putInt("Slot", 1);
+        stack.putString("id", "minecraft:diamond");
+        stack.putInt("count", 3);
+        ListTag items = new ListTag();
+        items.add(stack);
+        CompoundTag chested = new CompoundTag();
+        chested.putBoolean("ChestedHorse", true);
+        chested.put("Items", items);
+        donkey.load(TagValueInput.create(
+                ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), chested));
+        CompoundTag source = GameTestSupport.saved(donkey);
+        for (String present : List.of("ChestedHorse", "Items")) {
+            helper.assertTrue(source.contains(present), "setup: the donkey's save holds " + present);
+        }
+        Enderman enderman = plain(helper, EntityTypes.ENDERMAN);
+        enderman.setCarriedBlock(Blocks.GRASS_BLOCK.defaultBlockState());
+
+        // Act
+        CompoundTag donkeyAppearance = MorphEntry.of(donkey).appearance();
+        CompoundTag endermanAppearance = MorphEntry.of(enderman).appearance();
+
+        // Assert
+        for (String dropped : List.of("ChestedHorse", "Items")) {
+            helper.assertFalse(donkeyAppearance.contains(dropped), "the donkey's appearance drops " + dropped);
+        }
+        helper.assertFalse(endermanAppearance.contains("carriedBlockState"), "the enderman's block is dropped");
         helper.succeed();
     }
 }
