@@ -271,7 +271,9 @@ mine, build, eat and fight with held items. In piece 1 a morphed player's hits a
 hits. The inventory key opens the player's own inventory, never the shell's (a horse or donkey
 shell has no saddlebag screen).
 
-**6.9** The camera sits at the shell's eyes. The third-person view shows the shell.
+**6.9** The camera sits at the shell's eyes. The third-person view shows the shell. In first person
+the player does not see their own shell, as no player sees their own body there; other players
+and the third-person view still show it.
 
 **6.10** Other players see the shell and its name tag (if the entry has one), not the player's
 name.
@@ -656,7 +658,9 @@ reverses: for a morph from Yourself, the shell shrinks back and the player is re
 morph from another kind, the old shell is rebuilt from the record. A server stop mid-change
 resumes from the record. After each grow step, a slime, magma cube or sulfur cube shell calls
 `Entity.fudgePositionAfterSizeChange` itself with its box from before the step, because
-`AbstractCubeMob.refreshDimensions` puts the mob back after vanilla's shift (§6.5).
+`AbstractCubeMob.refreshDimensions` puts the mob back after vanilla's shift (§6.5). It does so only
+under vanilla's own conditions (`Entity.refreshDimensions`): on the server, when the box grew and
+the new box is at most 4 wide and 4 tall, since `fudgePositionAfterSizeChange` checks none of them.
 
 **Config (server).** `morph` section: change time, freeze time, smoke time, rank limits, rare
 list, rank overrides, family tree rows, spawn notes. Lists are strings in the config file
@@ -693,7 +697,10 @@ draws armor on shells only: vanilla's equipment renderer with humanoid armor mod
 model's `head` and `body` parts when present and scaled by `MorphRules` from those parts' boxes;
 whole-model bounds when the parts are missing; the `KindFit` table for hand fits. Shell state
 reaches the render state through `RegisterRenderStateModifiersEvent`. A second layer draws the
-held items at the hand spots. The rider is never drawn. Vanilla's mount health bar is hidden for
+held items at the hand spots. The rider is never drawn, and in first person a shell is not drawn
+for its own rider (§6.9): mob models are drawn from both sides (`RenderPipelines.ENTITY_CUTOUT`
+turns culling off), so from the eyes the inside of the head would fill the view. Vanilla's mount
+health bar is hidden for
 shells, so the player's own hearts and food bar show. Particles use vanilla types (dust,
 firework, enchant) sent from the server as `ScrollFx` does; no new particle type.
 
@@ -727,7 +734,7 @@ was not made for; a failure there goes back to Will before anything else is buil
      server; `EntityInteract` on dragon parts; effect kept through respawn.
 2. Scroll, effect, library, collecting, freeze, celebration, `/givemorph`, the grid.
 3. Morphing, the change, block breaking, health and damage, death, changing back, smoke,
-   travel; the rider hidden (§6.2), sleeping (§6.17), breath (§6.18), effects that follow the kind
+   travel; the rider hidden (§6.2), the own shell hidden in first person (§6.9), sleeping (§6.17), breath (§6.18), effects that follow the kind
    (§6.19), other players' clicks on a shell (§6.20), the copper golem's freeze (§6.21), the cube kinds' shift (§6.5).
 4. Gear: held items, armor on every kind, extra slots, the inventory screen.
 5. Info page, ranks, family tree, hints, spawn map.
@@ -917,6 +924,7 @@ Step 1 fixes, built on the step 1 branch before it merges:
 - The copper golem's `weather_state` and the goat's `IsScreamingGoat` join the appearance details (§13), and code and
   docs call them appearance details, not look keys.
 - A copper golem shell never turns into a statue (§6.21, §14 Special kinds).
+- From the playtest: `/morphprobe @s` changes the player back, as `/morphprobe off` does.
 
 Recorded for later steps:
 
@@ -925,10 +933,17 @@ Recorded for later steps:
 - Breath (§6.18), effects that follow the kind (§6.19), other players' clicks on a shell (§6.20) and the copper golem's
   freeze (§6.21): step 3.
 - The kinds not shifted when they grow (row 5): step 3 shifts slime, magma cube and sulfur cube shells itself; the
-  vex and mobs past 4 blocks are not shifted (§6.5, §14 The change).
+  vex and mobs past 4 blocks are not shifted (§6.5, §14 The change). Step 3 replaces the GameTest
+  `a_growing_slime_is_not_shifted` with one that the slime shell is shifted.
 - The dragon (rows 17, 18, 20): the stand-in flight stays until piece 2; it is hurt only by players and explosions
   (§6.11); piece 2 breaks the blocks it flies into (§9). Flying kinds share one control in piece 2 (§9).
-- Rider hiding (row 22): step 3 (§16).
+- Rider hiding (row 22): step 3 (§16). The playtest saw the player's full-size body around a small shell (a cat);
+  the shell is already the kind's own size and the rider's box is tiny, so hiding the rider is the whole fix.
+- From the playtest: in first person the inside of the shell's head blocks the view. Step 3 hides the player's own
+  shell in first person (§6.9, §15 Drawing).
+- From the playtest: mobs should treat a shell as the mob it is (an enderman shell is left alone by mobs that leave
+  endermen alone). That is §6.11 as written, and step 1 does it for goal-based targeting; the known gaps are the four
+  brain mobs (Other findings, for Part 3).
 - Items a live shell makes (a chicken's egg, a dispenser's shears): they stay, as the kind's nature (§6.11).
 - Morphation through a death: remembered at the death, given back in Clone (§12).
 - Version: follows the commit types; 1.4.0 is next (§19).

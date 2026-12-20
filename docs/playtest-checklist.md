@@ -396,4 +396,10 @@ Dev client (`./gradlew runClient`), a world with cheats on. `/morphprobe <kind>`
 
 ## Findings
 
+- 2026-12-19, Morph Part 1: in first person the inside of the shell blocks the view (Minecraft draws mob models from
+  both sides). Decided: step 3 hides your own shell in first person (Morph spec §6.9).
+- 2026-12-19, Morph Part 1: in a small shell (a cat) your full-size body shows. Expected until step 3 hides the rider
+  (Morph spec §6.2, §20 row 22); the shell is already the cat's own size.
+- 2026-12-19, Morph Part 1: asked for `/morphprobe @s` as another way to change back. Added.
+
 (record here)
