@@ -5,6 +5,7 @@ import io.github.willrieske.spellcraft.spell.rules.Rainbow;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -33,8 +34,15 @@ public final class Celebrations {
     private static final int CONFETTI_EACH = 8;
     private static final int SPARKS = 20;
 
-    /** Each celebrating player, with the ticks its stars have risen. */
-    private static final Map<ServerPlayer, Integer> RUNNING = new HashMap<>();
+    /**
+     * Each celebrating player's id, with the player and the ticks its stars have risen. Keyed by id and not by the
+     * player: a respawned player is a new object with the old one's id, and {@code put} on a map keyed by the player
+     * would keep the old, removed key.
+     */
+    private static final Map<UUID, Show> RUNNING = new HashMap<>();
+
+    /** One running show. */
+    private record Show(ServerPlayer player, int tick) {}
 
     private Celebrations() {}
 
@@ -68,7 +76,7 @@ public final class Celebrations {
                     0.0);
         }
         level.sendParticles(ParticleTypes.FIREWORK, player.getX(), y, player.getZ(), SPARKS, 0.3, 0.3, 0.3, 0.15);
-        RUNNING.put(player, 0);
+        RUNNING.put(player.getUUID(), new Show(player, 0));
     }
 
     /**
@@ -78,7 +86,7 @@ public final class Celebrations {
      * @return true during the show
      */
     public static boolean isRunning(ServerPlayer player) {
-        return RUNNING.containsKey(player);
+        return RUNNING.containsKey(player.getUUID());
     }
 
     /**
@@ -88,11 +96,14 @@ public final class Celebrations {
      */
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        for (Map.Entry<ServerPlayer, Integer> show : new ArrayList<>(RUNNING.entrySet())) {
-            ServerPlayer player = show.getKey();
-            int tick = show.getValue();
+        if (RUNNING.isEmpty()) {
+            return;
+        }
+        for (Show show : new ArrayList<>(RUNNING.values())) {
+            ServerPlayer player = show.player();
+            int tick = show.tick();
             if (player.isRemoved() || tick >= STAR_TICKS) {
-                RUNNING.remove(player);
+                RUNNING.remove(player.getUUID());
                 continue;
             }
             ServerLevel level = player.level();
@@ -110,7 +121,7 @@ public final class Celebrations {
                         0.0,
                         0.0);
             }
-            RUNNING.put(player, tick + 1);
+            RUNNING.put(player.getUUID(), new Show(player, tick + 1));
         }
     }
 

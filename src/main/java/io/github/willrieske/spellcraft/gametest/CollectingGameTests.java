@@ -3,6 +3,7 @@ package io.github.willrieske.spellcraft.gametest;
 import static io.github.willrieske.spellcraft.gametest.MorphTestSupport.awake;
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
+import io.github.willrieske.spellcraft.config.ServerConfig;
 import io.github.willrieske.spellcraft.evoking.ModEntities;
 import io.github.willrieske.spellcraft.morph.Celebrations;
 import io.github.willrieske.spellcraft.morph.Collecting;
@@ -54,6 +55,15 @@ final class CollectingGameTests {
                 "a_second_collect_of_a_frozen_mob_starts_its_freeze_again",
                 CollectingGameTests::aSecondCollectOfAFrozenMobStartsItsFreezeAgain);
         add("the_celebration_runs_for_a_second", CollectingGameTests::theCelebrationRunsForASecond);
+        add(
+                "a_collected_named_mob_is_labeled_with_its_name",
+                CollectingGameTests::aCollectedNamedMobIsLabeledWithItsName);
+        add("a_swap_with_an_unnamed_mob_says_this_one", CollectingGameTests::aSwapWithAnUnnamedMobSaysThisOne);
+        add("a_removed_player_leaves_the_celebration", CollectingGameTests::aRemovedPlayerLeavesTheCelebration);
+        add("a_respawned_player_gets_a_fresh_celebration", CollectingGameTests::aRespawnedPlayerGetsAFreshCelebration);
+        add(
+                "a_click_without_morphation_attaches_no_library",
+                CollectingGameTests::aClickWithoutMorphationAttachesNoLibrary);
     }
 
     /** Registers {@code body} as the padded test {@code morph_collect_<name>}, in the shared batch. */
@@ -61,7 +71,7 @@ final class CollectingGameTests {
         FangGameTests.addPadded(SHARED, "morph_collect_" + name, body);
     }
 
-    /** A survival player in the test with Morphation and an empty main hand. */
+    /** A player of {@code mode} in the test with Morphation and an empty main hand. */
     private static ServerPlayer collector(GameTestHelper helper, GameType mode) {
         ServerPlayer player = MockPlayers.inLevel(helper, mode);
         MockPlayers.moveIntoTest(helper, player);
@@ -79,7 +89,8 @@ final class CollectingGameTests {
 
     /**
      * When a player with Morphation and an empty hand clicks a cow, should the click succeed, the library hold a cow,
-     * the cow be frozen and the just-acquired value name the cow at this tick.
+     * the cow be frozen for the configured time (10 seconds by default) and the just-acquired value name the cow at
+     * this tick.
      *
      * <p>Method under test: {@code Collecting.onClick}
      *
@@ -97,6 +108,11 @@ final class CollectingGameTests {
         helper.assertValueEqual(result, InteractionResult.SUCCESS, "the click succeeds");
         helper.assertTrue(library(player).has(EntityTypes.COW), "the library has a cow");
         helper.assertTrue(Freezes.isFrozen(cow), "the cow is frozen");
+        helper.assertValueEqual(
+                cow.getData(MorphAttachments.FROZEN).endsAt(),
+                helper.getLevel().getGameTime() + ServerConfig.morphFreezeTicks(),
+                "the freeze is the configured length");
+        helper.assertValueEqual(ServerConfig.MORPH_FREEZE_SECONDS.getDefault(), 10, "the default is 10 seconds");
         helper.assertValueEqual(
                 player.getData(MorphAttachments.JUST_ACQUIRED).gameTime(),
                 helper.getLevel().getGameTime(),
@@ -212,8 +228,8 @@ final class CollectingGameTests {
     }
 
     /**
-     * When a click reaches a mirror image, a villager ghost, a bound vex, an armor stand or a shell, should the answer
-     * be no for each.
+     * When a click reaches a mirror image, a villager ghost, a bound vex, an armor stand, a mannequin, a boat, another
+     * player, a shell or a mob at 0 health, should the answer be no for each.
      *
      * <p>Method under test: {@link Collecting#decide}
      *
@@ -224,11 +240,17 @@ final class CollectingGameTests {
         ServerPlayer player = collector(helper, GameType.SURVIVAL);
         Mob shell = awake(helper, EntityTypes.COW);
         Shells.mark(shell);
+        Mob dying = awake(helper, EntityTypes.COW);
+        dying.setHealth(0.0F);
         List<Entity> excluded = List.of(
                 ModEntities.MIRROR_IMAGE.get().create(helper.getLevel(), EntitySpawnReason.MOB_SUMMONED),
                 ModEntities.VILLAGER_GHOST.get().create(helper.getLevel(), EntitySpawnReason.MOB_SUMMONED),
                 ModEntities.BOUND_VEX.get().create(helper.getLevel(), EntitySpawnReason.MOB_SUMMONED),
                 EntityTypes.ARMOR_STAND.create(helper.getLevel(), EntitySpawnReason.MOB_SUMMONED),
+                EntityTypes.MANNEQUIN.create(helper.getLevel(), EntitySpawnReason.MOB_SUMMONED),
+                EntityTypes.OAK_BOAT.create(helper.getLevel(), EntitySpawnReason.MOB_SUMMONED),
+                MockPlayers.inLevel(helper, GameType.SURVIVAL),
+                dying,
                 shell);
 
         // Act & Assert
@@ -352,6 +374,128 @@ final class CollectingGameTests {
                 "the swap line");
         // The text itself ("Your Wolf is now Rex.") lives in the mod's lang file, which a server does not load; the
         // key and its arguments are what the server sends.
+        helper.succeed();
+    }
+
+    /**
+     * When a player collects a wolf named Rex, should the words under the hearts be the "Wolf (Rex)" form.
+     *
+     * <p>Method under test: {@code Collecting.onClick}, {@link Collecting#label}
+     *
+     * <p>Morph spec §2.7.
+     */
+    static void aCollectedNamedMobIsLabeledWithItsName(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = collector(helper, GameType.SURVIVAL);
+        Wolf rex = awake(helper, EntityTypes.WOLF);
+        rex.setCustomName(Component.literal("Rex"));
+
+        // Act
+        click(player, rex);
+
+        // Assert
+        helper.assertTrue(
+                player.getData(MorphAttachments.JUST_ACQUIRED).label().getContents() instanceof TranslatableContents c
+                        && c.getKey().equals(Collecting.NAMED_KEY),
+                "the label is the named form");
+        helper.succeed();
+    }
+
+    /**
+     * When a sneaking player who has a wolf clicks a wolf with no name tag, should the one chat line be the "this one"
+     * form.
+     *
+     * <p>Method under test: {@code Collecting.onClick}
+     *
+     * <p>Morph spec §2.10.
+     */
+    static void aSwapWithAnUnnamedMobSaysThisOne(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = collector(helper, GameType.SURVIVAL);
+        library(player).put(new MorphEntry(EntityTypes.WOLF, new CompoundTag()));
+        Wolf wolf = awake(helper, EntityTypes.WOLF);
+        player.setShiftKeyDown(true);
+        GameTestSupport.drainChat(player);
+
+        // Act
+        click(player, wolf);
+
+        // Assert
+        List<Component> chat = GameTestSupport.drainChat(player);
+        helper.assertValueEqual(chat.size(), 1, "one chat line");
+        helper.assertTrue(
+                chat.getFirst().getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals(Collecting.SWAPPED_UNNAMED_KEY),
+                "the unnamed swap line");
+        helper.succeed();
+    }
+
+    /**
+     * When the collector is removed (as on a disconnect) while the stars rise, should the show be gone after one tick.
+     *
+     * <p>Method under test: {@code Celebrations.onServerTick}
+     *
+     * <p>Morph spec §2.6.
+     */
+    static void aRemovedPlayerLeavesTheCelebration(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = collector(helper, GameType.SURVIVAL);
+        Mob cow = awake(helper, EntityTypes.COW);
+        click(player, cow);
+        helper.assertTrue(Celebrations.isRunning(player), "setup: the stars are rising");
+
+        // Act
+        player.discard();
+
+        // Assert
+        helper.runAfterDelay(2, () -> {
+            helper.assertFalse(Celebrations.isRunning(player), "the show ended with the player");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * When a player's show is running, they die and respawn (the new player has the old one's id) and a show starts
+     * for the new player, should the show run for the new player past the next tick.
+     *
+     * <p>Method under test: {@link Celebrations#start}, {@code Celebrations.onServerTick}
+     *
+     * <p>Morph spec §2.6.
+     */
+    static void aRespawnedPlayerGetsAFreshCelebration(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = collector(helper, GameType.SURVIVAL);
+        Celebrations.start(player);
+        ServerPlayer respawned = MorphTestSupport.killAndRespawn(helper, player);
+
+        // Act
+        Celebrations.start(respawned);
+
+        // Assert
+        helper.runAfterDelay(3, () -> {
+            helper.assertTrue(Celebrations.isRunning(respawned), "the new player's stars still rise");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * When a player clicks a cow without Morphation, should no library be attached to them.
+     *
+     * <p>Method under test: {@code Collecting.onClick}
+     *
+     * <p>Morph spec §2.1.
+     */
+    static void aClickWithoutMorphationAttachesNoLibrary(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        MockPlayers.moveIntoTest(helper, player);
+        Mob cow = awake(helper, EntityTypes.COW);
+
+        // Act
+        click(player, cow);
+
+        // Assert
+        helper.assertFalse(player.hasData(MorphAttachments.LIBRARY), "no library was attached");
         helper.succeed();
     }
 

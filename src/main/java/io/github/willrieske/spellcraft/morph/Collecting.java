@@ -56,7 +56,7 @@ public final class Collecting {
     }
 
     /**
-     * What a click does: a collect or swap needs Morphation, no spectator, the main hand, an empty main hand, and a
+     * What a click does: a collect or swap needs Morphation, a non-spectator, the main hand, an empty main hand, and a
      * living collectable mob that is nobody's shell. A kind not owned is collected (sneaking or not); an owned kind is
      * swapped when sneaking and otherwise left to vanilla. Morph spec §1.8, §2.1, §2.2, §2.9, §2.10.
      *
@@ -92,9 +92,14 @@ public final class Collecting {
      * @return the label
      */
     public static Component label(Mob mob) {
-        Component kind = mob.getType().getDescription();
+        Component kind = kindName(mob);
         Component name = mob.getCustomName();
         return name == null ? kind : Component.translatable(NAMED_KEY, kind, name);
+    }
+
+    /** The mob's kind name, the first part of {@link #label} and of the swap line. */
+    private static Component kindName(Mob mob) {
+        return mob.getType().getDescription();
     }
 
     /**
@@ -108,12 +113,20 @@ public final class Collecting {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
-        MorphLibrary library = player.getData(MorphAttachments.LIBRARY);
-        Action action = decide(player, event.getHand(), event.getTarget(), library::has);
+        // getExistingData, not getData: a click on any entity must not attach and save a library for a player who
+        // never collects.
+        Action action = decide(
+                player,
+                event.getHand(),
+                event.getTarget(),
+                kind -> player.getExistingData(MorphAttachments.LIBRARY)
+                        .map(l -> l.has(kind))
+                        .orElse(false));
         if (action == Action.NONE) {
             return;
         }
         Mob mob = (Mob) resolve(event.getTarget());
+        MorphLibrary library = player.getData(MorphAttachments.LIBRARY);
         if (action == Action.COLLECT) {
             collect(player, mob, library);
         } else {
@@ -140,7 +153,7 @@ public final class Collecting {
     /** Replaces the kind's entry quietly, with one chat line. Morph spec §2.10. */
     private static void swap(ServerPlayer player, Mob mob, MorphLibrary library) {
         library.put(MorphEntry.of(mob));
-        Component kind = mob.getType().getDescription();
+        Component kind = kindName(mob);
         Component name = mob.getCustomName();
         player.sendSystemMessage(
                 name == null

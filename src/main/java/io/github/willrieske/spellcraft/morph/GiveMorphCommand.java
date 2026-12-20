@@ -72,9 +72,14 @@ public final class GiveMorphCommand {
      */
     public static int give(CommandSourceStack source, ServerPlayer target, EntityType<?> kind) {
         Component name = kind.getDescription();
-        Entity instance =
-                MorphKinds.isCollectable(kind) ? kind.create(source.getLevel(), EntitySpawnReason.COMMAND) : null;
-        if (!MorphKinds.isCollectable(kind) || (instance != null && !(instance instanceof Mob))) {
+        if (!MorphKinds.isCollectable(kind)) {
+            source.sendFailure(Component.translatable(REFUSED_KEY, name));
+            return 0;
+        }
+        // A kind whose create returns null is allowed on purpose (a kind that cannot be built in this level still
+        // gets its plain entry); only a built instance that is not a Mob is refused.
+        Entity instance = kind.create(source.getLevel(), EntitySpawnReason.COMMAND);
+        if (instance != null && !(instance instanceof Mob)) {
             source.sendFailure(Component.translatable(REFUSED_KEY, name));
             return 0;
         }

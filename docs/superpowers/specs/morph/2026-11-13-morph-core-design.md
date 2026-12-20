@@ -990,6 +990,10 @@ written: where a row here disagrees with it, the row is what was built. The fact
   `id` key. The deny-list gained `Sitting`, `CanBreakDoors`, `InWaterTime`, `DrownedConversionTime`, `Tame`, `Bred` and
   `Temper` (each checked against the save methods in `build/mc-src`). Other mods' own UUID and item keys are still not
   known; the deny-list design stays.
+- **A click attaches no library.** `Collecting.onClick` reads the player's library with `getExistingData` for the
+  owned-kind test and attaches one only when it collects or swaps, so a player who never collects gets no empty library
+  saved (§2.1, §14 Collecting). `Celebrations` keys its shows by the player's UUID (a respawned player is a new object
+  with the old one's id).
 
 ### Left for later parts
 

@@ -16,6 +16,7 @@ import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
+import net.minecraft.world.phys.Vec3;
 
 /** The freeze of a collected mob (Morph spec §2.5, §14 Freeze). */
 final class MorphFreezeGameTests {
@@ -39,6 +40,8 @@ final class MorphFreezeGameTests {
                 MorphFreezeGameTests::aFrozenPigStruckByLightningStaysFrozenToTheSameTime);
         add("a_cure_hold_keeps_the_flag_after_the_thaw", MorphFreezeGameTests::aCureHoldKeepsTheFlagAfterTheThaw);
         add("a_hissing_creeper_stops_hissing", MorphFreezeGameTests::aHissingCreeperStopsHissing);
+        add("a_lit_creeper_stays_lit", MorphFreezeGameTests::aLitCreeperStaysLit);
+        add("a_frozen_mob_in_the_air_stays_put", MorphFreezeGameTests::aFrozenMobInTheAirStaysPut);
     }
 
     /** Registers {@code body} as the padded test {@code morph_freeze_<name>}, in the shared batch. */
@@ -256,5 +259,47 @@ final class MorphFreezeGameTests {
         // Assert
         helper.assertValueEqual(creeper.getSwellDir(), -1, "the fuse runs back down");
         helper.succeed();
+    }
+
+    /**
+     * When a creeper lit with flint and steel (swell direction 1) is frozen, should its swell direction stay 1.
+     *
+     * <p>Method under test: {@link Freezes#freeze}
+     *
+     * <p>Morph spec §2.5; this plan's decision 2.
+     */
+    static void aLitCreeperStaysLit(GameTestHelper helper) {
+        // Arrange
+        Creeper creeper = awake(helper, EntityTypes.CREEPER);
+        creeper.ignite();
+        creeper.setSwellDir(1);
+
+        // Act
+        Freezes.freeze(creeper, FREEZE);
+
+        // Assert
+        helper.assertValueEqual(creeper.getSwellDir(), 1, "the fuse keeps burning");
+        helper.succeed();
+    }
+
+    /**
+     * When a cow with gravity on, in the air, is frozen, should its position be the same 10 ticks later.
+     *
+     * <p>Method under test: {@link Freezes#freeze}
+     *
+     * <p>Morph spec §2.5.
+     */
+    static void aFrozenMobInTheAirStaysPut(GameTestHelper helper) {
+        // Arrange
+        Mob cow = awake(helper, EntityTypes.COW);
+        cow.setNoGravity(false);
+        Freezes.freeze(cow, FREEZE);
+        Vec3 before = cow.position();
+
+        // Act & Assert
+        helper.runAfterDelay(10, () -> {
+            helper.assertValueEqual(cow.position(), before, "the frozen cow did not move");
+            helper.succeed();
+        });
     }
 }

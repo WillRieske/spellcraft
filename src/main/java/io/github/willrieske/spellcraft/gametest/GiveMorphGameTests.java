@@ -3,9 +3,12 @@ package io.github.willrieske.spellcraft.gametest;
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
 import io.github.willrieske.spellcraft.evoking.ModEntities;
+import io.github.willrieske.spellcraft.morph.Celebrations;
 import io.github.willrieske.spellcraft.morph.GiveMorphCommand;
 import io.github.willrieske.spellcraft.morph.MorphAttachments;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
+import io.github.willrieske.spellcraft.spell.Spell;
+import io.github.willrieske.spellcraft.spell.Spells;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.commands.CommandSourceStack;
@@ -26,6 +29,7 @@ final class GiveMorphGameTests {
 
     static void registerAll() {
         add("adds_a_plain_entry_and_tells_the_player", GiveMorphGameTests::addsAPlainEntryAndTellsThePlayer);
+        add("it_works_for_a_player_with_morphation", GiveMorphGameTests::itWorksForAPlayerWithMorphation);
         add("an_owned_kind_is_refused_and_kept", GiveMorphGameTests::anOwnedKindIsRefusedAndKept);
         add("kinds_that_cannot_be_collected_are_refused", GiveMorphGameTests::kindsThatCannotBeCollectedAreRefused);
         add("only_operators_can_run_it", GiveMorphGameTests::onlyOperatorsCanRunIt);
@@ -42,7 +46,7 @@ final class GiveMorphGameTests {
 
     /**
      * When the console gives a wolf to a player without Morphation, should the command succeed, the library hold a
-     * wolf with an empty appearance and no owner, and the player get the "Added" line.
+     * wolf with an empty appearance and no owner, the player get the "Added" line, and no stars or words show.
      *
      * <p>Method under test: {@link GiveMorphCommand#give}
      *
@@ -62,12 +66,36 @@ final class GiveMorphGameTests {
                 player.getData(MorphAttachments.LIBRARY).get(EntityTypes.WOLF).orElseThrow();
         helper.assertTrue(entry.appearance().isEmpty(), "the default look");
         helper.assertValueEqual(entry.owner(), "", "no owner");
+        helper.assertFalse(Celebrations.isRunning(player), "no stars");
+        helper.assertValueEqual(player.getData(MorphAttachments.JUST_ACQUIRED).gameTime(), Long.MIN_VALUE, "no words");
         List<Component> chat = GameTestSupport.drainChat(player);
         helper.assertTrue(
                 chat.stream()
                         .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
                                 && contents.getKey().equals(GiveMorphCommand.ADDED_KEY)),
                 "the player is told");
+        helper.succeed();
+    }
+
+    /**
+     * When the console gives a wolf to a player who has Morphation, should the command succeed and the library hold a
+     * wolf.
+     *
+     * <p>Method under test: {@link GiveMorphCommand#give}
+     *
+     * <p>Morph spec §3.3.
+     */
+    static void itWorksForAPlayerWithMorphation(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        Spells.cast(player, Spells.MORPH, Spell.INFINITE.getAsInt());
+
+        // Act
+        int result = GiveMorphCommand.give(console(helper), player, EntityTypes.WOLF);
+
+        // Assert
+        helper.assertValueEqual(result, 1, "the command succeeds");
+        helper.assertTrue(player.getData(MorphAttachments.LIBRARY).has(EntityTypes.WOLF), "the wolf is added");
         helper.succeed();
     }
 
