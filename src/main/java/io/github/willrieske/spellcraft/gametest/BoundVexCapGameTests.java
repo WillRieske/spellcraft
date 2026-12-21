@@ -23,8 +23,10 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -495,9 +497,10 @@ public final class BoundVexCapGameTests {
     }
 
     /**
-     * When the summoner has twelve Bound Vexes and presses V, should play no sound (the refusal shows only the notice;
-     * a started cast plays the evoker's prepare-summon sound, the control once the vexes are gone). Padded: twelve
-     * vexes in the shared box would sit near the edge of a neighbor's vex search.
+     * When the summoner has twelve Bound Vexes and presses V, should send no sound at all and give no casting effect
+     * (the refusal shows only the notice); once the vexes are gone, the control press gives the effect. A sound played
+     * at the player is heard by the mock player, so silence is the refusal's doing. Padded: twelve vexes in the shared
+     * box would sit near the edge of a neighbor's vex search.
      *
      * <p>Method under test: {@link EvokingCaster#request}
      *
@@ -518,14 +521,24 @@ public final class BoundVexCapGameTests {
 
         // Assert
         helper.assertValueEqual(refused, Request.CAPPED, "setup: capped");
-        helper.assertFalse(
-                GameTestSupport.drainSounds(player).contains(SoundEvents.EVOKER_PREPARE_SUMMON),
-                "a refused press plays no prepare sound");
+        helper.assertTrue(GameTestSupport.drainSounds(player).isEmpty(), "a refused press plays no sound");
+        helper.assertFalse(player.hasEffect(ModEffects.CASTING_VEXES), "and gives no casting effect");
         vexes.forEach(Entity::discard);
         helper.assertValueEqual(EvokingCaster.request(player, EvokerSpell.VEXES), Request.STARTED, "control: starts");
+        helper.assertTrue(player.hasEffect(ModEffects.CASTING_VEXES), "control: a started press gives the effect");
+        ServerLevel level = helper.getLevel();
+        level.playSound(
+                null,
+                player.getX(),
+                player.getY(),
+                player.getZ(),
+                SoundEvents.VEX_AMBIENT,
+                SoundSource.PLAYERS,
+                1.0F,
+                1.0F);
         helper.assertTrue(
-                GameTestSupport.drainSounds(player).contains(SoundEvents.EVOKER_PREPARE_SUMMON),
-                "control: a started press plays the prepare sound, so the mock player does hear sounds");
+                GameTestSupport.drainSounds(player).contains(SoundEvents.VEX_AMBIENT),
+                "control: the mock player does hear sounds");
         cancelCast(player);
         helper.succeed();
     }

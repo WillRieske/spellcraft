@@ -1,6 +1,7 @@
 package io.github.willrieske.spellcraft.gametest;
 
 import static io.github.willrieske.spellcraft.gametest.FangGameTests.NORTH;
+import static io.github.willrieske.spellcraft.gametest.GameTestSupport.drainSounds;
 import static io.github.willrieske.spellcraft.gametest.GameTestSupport.isSummonedBy;
 import static io.github.willrieske.spellcraft.gametest.GameTestSupport.requireEffect;
 import static io.github.willrieske.spellcraft.gametest.GameTestSupport.summonedVex;
@@ -25,6 +26,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -59,6 +62,7 @@ public final class VexGameTests {
 
     static void registerAll() {
         FangGameTests.addPadded(SHARED, "vexes_e8_three_beside_the_caster", VexGameTests::e8ThreeBesideTheCaster);
+        FangGameTests.addPadded(SHARED, "vexes_summon_sounds", VexGameTests::summonSounds);
         SpellcraftGameTests.add("team_mutation", "vexes_e9_join_the_team", VexGameTests::e9JoinTheTeam);
         SpellcraftGameTests.add(SHARED, "vexes_e12_trail_spares_summons", VexGameTests::e12TrailSparesSummons);
         FangGameTests.addPadded(SHARED, "vexes_e16_summoned_in_the_nether", VexGameTests::e16SummonedInTheNether);
@@ -131,6 +135,38 @@ public final class VexGameTests {
                 helper.assertTrue(vex.getMainHandItem().is(Items.IRON_SWORD), "the evoker's iron sword");
                 helper.assertValueEqual(FangGameTests.savedInt(vex, "life_ticks"), Integer.MIN_VALUE, "no life limit");
             }
+            helper.succeed();
+        });
+    }
+
+    /**
+     * When a player presses V, should hear none of the evoker's prepare sounds at the press (vanilla's summon sound is
+     * a long rush of water-like noise), and the cast sound (a magic poof) once the warmup has passed.
+     *
+     * <p>Method under test: {@link EvokingCaster#request}, then {@link EvokingCaster#tick}
+     *
+     * <p>Functional spec §2.2.
+     */
+    static void summonSounds(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = FangGameTests.caster(helper, NORTH);
+        discardLeftoverVexes(helper);
+        drainSounds(player);
+
+        // Act
+        Request request = EvokingCaster.request(player, EvokerSpell.VEXES);
+
+        // Assert
+        helper.assertValueEqual(request, Request.STARTED, "setup: the press starts");
+        List<SoundEvent> atPress = drainSounds(player);
+        helper.assertFalse(atPress.contains(SoundEvents.EVOKER_PREPARE_SUMMON), "no prepare-summon sound");
+        helper.assertFalse(atPress.contains(SoundEvents.EVOKER_PREPARE_ATTACK), "no prepare-attack sound");
+        helper.assertFalse(atPress.contains(SoundEvents.EVOKER_CAST_SPELL), "no cast sound yet");
+        helper.runAfterDelay(WARMUP, () -> {
+            FangGameTests.step(player);
+            List<SoundEvent> atCast = drainSounds(player);
+            helper.assertTrue(atCast.contains(SoundEvents.EVOKER_CAST_SPELL), "the cast sound");
+            helper.assertFalse(atCast.contains(SoundEvents.EVOKER_PREPARE_SUMMON), "still no prepare-summon");
             helper.succeed();
         });
     }

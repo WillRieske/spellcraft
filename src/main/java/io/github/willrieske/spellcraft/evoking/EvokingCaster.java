@@ -74,7 +74,7 @@ public final class EvokingCaster {
      * Handles one key press for {@code spell} (spec §4): ignored without Evoking, while dead or as a spectator;
      * refused silently while busy or cooling; for vexes at the cap of twelve Bound Vexes, sends the too-many notice at once
      * and starts nothing; for fangs, scans for targets and schedules only the notice when there are none;
-     * otherwise starts the cast (prepare sound, casting effect, timers).
+     * otherwise starts the cast (the prepare sound for fangs only, casting effect, timers).
      * Functional spec §2.2, §2.3, §2.6, §3.3, §5.3.
      *
      * @param player the server-side player who pressed the key
@@ -112,7 +112,10 @@ public final class EvokingCaster {
             casting.snapshot = snapshot;
         }
         casting.cast.start(spell, now);
-        playSound(level, player, prepareSound(spell));
+        if (spell == EvokerSpell.FANGS) {
+            // Vexes start silent: vanilla's summon sound is a long rush of water-like noise. Functional spec §2.2.
+            playSound(level, player, SoundEvents.EVOKER_PREPARE_ATTACK);
+        }
         player.addEffect(new MobEffectInstance(castingEffect(spell), spell.castingTicks(), 0, false, true, false));
         return Request.STARTED;
     }
@@ -202,13 +205,6 @@ public final class EvokingCaster {
 
     private static void playSound(ServerLevel level, ServerPlayer player, SoundEvent sound) {
         level.playSound(null, player.getX(), player.getY(), player.getZ(), sound, SoundSource.PLAYERS, 1.0F, 1.0F);
-    }
-
-    private static SoundEvent prepareSound(EvokerSpell spell) {
-        return switch (spell) {
-            case FANGS -> SoundEvents.EVOKER_PREPARE_ATTACK;
-            case VEXES -> SoundEvents.EVOKER_PREPARE_SUMMON;
-        };
     }
 
     private static Holder<MobEffect> castingEffect(EvokerSpell spell) {

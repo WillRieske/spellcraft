@@ -90,9 +90,9 @@ Fangs", **V** "Evoking: Summon Vexes", **J** "Evoking: Next Team Move", **K** "E
 do nothing without the Evoking effect. If you bind a casting key to the same key as vanilla's "swap item
 with offhand", then while you have Evoking that key casts and does not swap.
 
-**2.2 A cast.** When a press is accepted you hear the evoker's "prepare" sound and your arms go up. One
-second later the spell happens, with the evoker's "cast" sound. Your arms stay up for 2 seconds for fangs
-and 5 seconds for vexes. You can move freely the whole time.
+**2.2 A cast.** When a press is accepted your arms go up; for fangs you also hear the evoker's "prepare" sound,
+while vexes start in silence. One second later the spell happens, with the evoker's "cast" sound (a magic poof). Your arms stay up
+for 2 seconds for fangs and 5 seconds for vexes. You can move freely the whole time.
 
 **2.3 Busy and cooldowns.** No cast is accepted while your arms are up. Fangs can be cast again 5 seconds
 after the press, vexes 17 seconds after the press. A press that comes too early does nothing and says
