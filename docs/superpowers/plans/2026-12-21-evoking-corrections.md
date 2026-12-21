@@ -12,8 +12,8 @@
 
 ## Global Constraints
 
-- Branch `claude/evoking-corrections`, checked out in `C:\dev\spellcraft`. Push nothing. Never bump the version or create a tag.
-- Decompiled Minecraft is in `build/mc-src`, NeoForge in `build/nf-src`: check every API there, never guess. `docs/api-notes.md` §21 and §22 hold the vex and gear facts.
+- Branch `claude/evoking-corrections` in the worktree `C:\dev\spellcraft\.claude\worktrees\evoking-corrections`; run everything from its root, never from `C:\dev\spellcraft`. Push nothing. Never bump the version or create a tag.
+- Decompiled Minecraft is in `C:/dev/spellcraft/build/mc-src`, NeoForge in `C:/dev/spellcraft/build/nf-src` (the worktree has no copy; every `build/mc-src` below means that folder): check every API there, never guess. `docs/api-notes.md` §21 and §22 hold the vex and gear facts.
 - Main code is under `src/main/java/io/github/willrieske/spellcraft/`; paths below are relative to it unless they start with `src/`, `docs/` or `scripts/`. GameTests are in `gametest/`.
 - Client-only code stays under `client/` (ArchUnit rule 1). Add no packet and no synced attachment.
 - Error Prone and `-Xlint:all` run with `-Werror`. Never assign `getMoveControl()` to a local (raw type).
