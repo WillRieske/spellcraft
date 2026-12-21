@@ -7,7 +7,7 @@
 **Written by:** `/one-shot`, unattended, from Will's four corrections; §8 lists the decisions Will did not state.
 **Target:** Minecraft Java 26.3, NeoForge 26.3.0.23-beta, Java 25, ModDevGradle
 **Amends:** [`2026-11-07-evoking-ii-design.md`](2026-11-07-evoking-ii-design.md) §3.1 (the entity type and
-its class) and §3.2 (the press on Peaceful),
+its class) and §3.2 (the press on Peaceful, in both),
 [`2026-11-09-evoking-ii-part-3-gear-and-stay-design.md`](2026-11-09-evoking-ii-part-3-gear-and-stay-design.md) §4.1,
 §4.3, §5.2 (gear kinds, the crossbow, Peaceful drops),
 [`2026-11-10-evoking-ii-parts-6-7-design.md`](2026-11-10-evoking-ii-parts-6-7-design.md) §4.4 (whom a rocket hurts),
@@ -79,7 +79,8 @@ keeps vexes out of the animal spawn cap.
 the three sounds, the full-bright value, the iron sword at spawn (with vanilla's
 difficulty-based chance of an enchantment and its drop chance of 0), and the attributes (14 health, 4 attack damage, on
 `Animal.createAnimalAttributes()`). Not copied: the limited life and vanilla's own owner field, which Bound Vexes never
-used. The ambient sound interval stays 80 ticks (animals use 120).
+used. The ambient sound interval stays 80 ticks (animals use 120). The hostile swim, splash and fall sounds
+become the ordinary ones.
 
 The flight control and the synced flag go into the class in the simplest form; the plan may put the move control in its
 own file, since `BoundVex.java` is already over 1,100 lines.
@@ -138,8 +139,9 @@ one. The setters do nothing. The target goals stay the only thing that decides w
   `PEACEFUL_KEY` and its lang line are removed.
 - `VillagerGhosts` asks whether a villager's killer is an `Enemy`; unchanged, since vexes were already excluded.
 - `GolemMercy.onChangeTarget` stays: a golem a vex hits would still answer.
-- `BoundVexEvents.sparesWithoutOwner` and `BoundVex.huntable` keep their code. A Bound Vex is no `Enemy` any more, so
-  both already spare it; the summoner-mark tests still matter for other summoned mobs.
+- `BoundVexEvents.sparesWithoutOwner` and `BoundVex.huntable` keep their code. `huntable` never picked another
+  player's vex. `sparesWithoutOwner` now also spares one: an arrow in flight whose shooter's summoner has left no longer
+  hurts a stranger's vex, as it already spared every other non-monster.
 
 ## 3. The summoning sound
 

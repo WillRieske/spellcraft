@@ -47,13 +47,13 @@ gametest/BoundVexFireworkGameTests.java  new (4)
 **Files:**
 
 - Create: `evoking/BoundVexMoveControl.java`, `gametest/BoundVexAnimalGameTests.java`
-- Modify: `evoking/BoundVex.java`, `evoking/ModEntities.java`, `evoking/EvokingCaster.java`, `evoking/VexSummons.java` (Javadoc only), `evoking/Ghostrail.java`, `client/evoking/BoundVexRenderer.java`, `src/main/resources/assets/spellcraft/lang/en_us.json`, `spell/GolemMercy.java` and `spell/Allies.java` (Javadoc only)
-- Modify tests: `gametest/VexGameTests.java`, `gametest/FangGameTests.java`, `gametest/BoundVexGearGameTests.java`, `gametest/ScrollMobGameTests.java`, `gametest/SpellcraftGameTests.java`, and any other test that casts a Bound Vex to `Vex`
+- Modify: `evoking/BoundVex.java`, `evoking/ModEntities.java`, `evoking/EvokingCaster.java`, `evoking/VexSummons.java` (Javadoc only), `evoking/Ghostrail.java`, `client/evoking/BoundVexRenderer.java`, `client/evoking/BoundVexRenderers.java` (Javadoc only), `src/main/resources/assets/spellcraft/lang/en_us.json`, `spell/GolemMercy.java` and `spell/Allies.java` (Javadoc only)
+- Modify tests: `gametest/VexGameTests.java`, `gametest/FangGameTests.java`, `gametest/BoundVexGearGameTests.java`, `gametest/ScrollMobGameTests.java`, `gametest/GameTestSupport.java`, `gametest/BoundVexCapGameTests.java`, `gametest/VillagerGhostGameTests.java`, `gametest/SpellcraftGameTests.java`, and any other test that casts a Bound Vex to `Vex`
 - Modify: `docs/superpowers/specs/evoking/evoking-functional-spec.md`
 
 **Interfaces:**
 
-- Produces: `public class BoundVex extends TamableAnimal implements NeutralMob`, keeping its public API, plus `public boolean isCharging()`, `public void setIsCharging(boolean)`, `public @Nullable BlockPos getBoundOrigin()`, `public void setBoundOrigin(@Nullable BlockPos)`, `public @Nullable EntityReference<LivingEntity> getOwnerReference()`, `public boolean isTame()`. `EvokingCaster.Request` loses `PEACEFUL`; `EvokingCaster.PEACEFUL_KEY` is gone.
+- Produces: `public final class BoundVex extends TamableAnimal implements NeutralMob`, keeping its public API, plus `public boolean isCharging()`, `public void setIsCharging(boolean)`, `public @Nullable BlockPos getBoundOrigin()`, `public void setBoundOrigin(@Nullable BlockPos)`, `public @Nullable EntityReference<LivingEntity> getOwnerReference()`, `public boolean isTame()`. `EvokingCaster.Request` loses `PEACEFUL`; `EvokingCaster.PEACEFUL_KEY` is gone.
 
 - [ ] **Step 1: Write `BoundVexMoveControl`**
 
@@ -100,7 +100,7 @@ final class BoundVexMoveControl extends MoveControl<BoundVex> {
 
 - [ ] **Step 2: Move `BoundVex` to `TamableAnimal`**
 
-Compare with `build/mc-src/net/minecraft/world/entity/monster/Vex.java` as you go. Change the declaration to `public class BoundVex extends TamableAnimal implements NeutralMob`. In the constructor drop the `xpReward` line and its comment and set `moveControl = new BoundVexMoveControl(this);`. Remove the `checkDespawn` override and imports it leaves unused. Keep the four existing `restoreFrom`/`onAddedToLevel`/`requiresCustomPersistence`/`removeWhenFarAway` overrides. Then add or change:
+Compare with `build/mc-src/net/minecraft/world/entity/monster/Vex.java` as you go. Change the declaration to `public final class BoundVex extends TamableAnimal implements NeutralMob` (final, because the constructor now hands `this` to another class, which `-Xlint:this-escape` rejects in an open one). In the constructor drop the `xpReward` line and its comment and set `moveControl = new BoundVexMoveControl(this);`. Remove the `checkDespawn` override and imports it leaves unused. Keep the four existing `restoreFrom`/`onAddedToLevel`/`requiresCustomPersistence`/`removeWhenFarAway` overrides. Then add or change:
 
 ```java
     /** Synced: whether the vex is charging (the client swaps the texture and raises the arms), as vanilla's vex. */
@@ -180,7 +180,7 @@ Compare with `build/mc-src/net/minecraft/world/entity/monster/Vex.java` as you g
     @Override
     public @Nullable EntityReference<LivingEntity> getPersistentAngerTarget() {
         LivingEntity target = getTarget();
-        return target != null ? EntityReference.of(target.getUUID()) : null;
+        return target != null ? EntityReference.of(target) : null;
     }
 
     @Override
@@ -254,6 +254,8 @@ Update the class Javadoc: no longer a `Vex`; add `§5.7` to its functional-spec 
 - `EvokingCaster`: delete the `canSpawn` block, `Request.PEACEFUL`, `PEACEFUL_KEY`, and every mention of Peaceful; drop `§5.4` from its comments. Delete `message.spellcraft.peaceful_vexes` from `en_us.json`.
 - `VexSummons.summon` Javadoc: `create` returns null only when the entity type cannot spawn; no Peaceful wording.
 - `Ghostrail.flies`: `carrier instanceof Vex || carrier instanceof BoundVex || carrier instanceof VillagerGhost`, Javadoc to match.
+- The existing `GhostrailGameTests` test `ghostrail_vex_carrier_is_left_alone` uses a Bound Vex: it is the proof of the `flies` change.
+- Stale words: `client/evoking/BoundVexRenderers.java:21-22` ("vanilla's VexRenderer"), `BoundVexCapGameTests:376` ("constructor (xpReward)" is now `getBaseExperienceReward`), `VillagerGhostGameTests:380` ("an Enemy that carries a summoner mark": a Bound Vex is no `Enemy` now), `BoundVexGearGameTests:111` (cites `peacefulNotice`).
 - `GolemMercy.onChangeTarget` Javadoc: a Bound Vex is no `Enemy`, but a golem one hits would still target it. `Allies` class Javadoc: correct what it says of vexes only if it is now false.
 
 - [ ] **Step 4: The renderer**
@@ -298,17 +300,30 @@ Run `./gradlew compileJava --console=plain`. In tests, a Bound Vex is no longer 
 
 - [ ] **Step 6: Write `BoundVexAnimalGameTests`** and register it in `SpellcraftGameTests`
 
-Test names start with `bound_vex_animal_`. Tests, each with full Javadoc:
+These are written against the new class, so there is no red run. In `GameTestSupport`, split `reloaded` so a test can load an edited save:
+
+```java
+    /** Loads {@code tag} (a save, perhaps edited) into a fresh entity of {@code type}, as a chunk load does. */
+    public static Entity loaded(ServerLevel level, EntityType<?> type, CompoundTag tag) {
+        return EntityType.create(
+                        type,
+                        TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag),
+                        level,
+                        EntitySpawnReason.LOAD)
+                .orElseThrow(() -> new IllegalStateException("could not load " + type));
+    }
+```
+
+`reloaded` becomes `return loaded(level, entity.getType(), saved(entity));`. Test names start with `bound_vex_animal_`. Tests, each with full Javadoc:
 
 | Test | Asserts |
 |---|---|
 | `is_a_tame_neutral_animal` | With `Entity entity = boundVex(…)`: `instanceof TamableAnimal`, `instanceof NeutralMob`; not `Enemy`, not `Monster`, not `Vex`; type category `CREATURE`; `isTame()`; `getOwner()` is the summoner; `summoner.isAlliedTo(entity)`; `getSoundSource()` is `NEUTRAL`. `unmarkedVex` is not tame and has a null owner reference |
-| `loads_an_old_save` | A staying Caster vex with a helmet and a bound origin: `tag = GameTestSupport.saved(vex)`, remove `Owner`, `Sitting`, `InLove`, `LoveCause`, put `LeftHanded` true, load into a new vex: tame, same owner UUID, staying, Caster, helmet, bound origin, not left-handed |
+| `loads_an_old_save` | A staying Caster vex with a helmet and a bound origin: `tag = GameTestSupport.saved(vex)`, remove `Owner`, `Sitting`, `InLove`, `LoveCause`, put `LeftHanded` true, `loaded(…)`: tame, same owner UUID, staying, Caster, helmet, bound origin, not left-handed |
 | `loads_a_new_save` | `GameTestSupport.reloaded` keeps it tame with the same owner; an unmarked one stays untamed |
 | `anger_follows_the_target` | `isAngry()` false without a target, true with one, and `getPersistentAngerTarget()` matches it; false once cleared |
-| `is_no_farm_animal` | `isFood` false for wheat and beef; a click with a lead changes nothing (`isLeashed()` false) and leaves the lead in hand; `setBaby(true)` leaves it adult; killed by a player who is no ally, no `ExperienceOrb` within 3 blocks |
+| `is_no_farm_animal` | `isFood` false for wheat and beef; a click with a lead or a golden dandelion changes nothing (`isLeashed()` false) and leaves the item in hand; `setBaby(true)` leaves it adult; killed by a player who is no ally, no `ExperienceOrb` within 3 blocks |
 | `flies_through_blocks` (padded) | With no goals, two blocks from a stone block and a wanted position beyond it, reaches the far side; `noPhysics` is false between ticks |
-| `ghostrail_leaves_its_physics_alone` | A vex given `ModEffects.GHOSTRAIL` for 5 ticks, then stripped of it, keeps no gravity and is not moved out of a block (follow the existing Ghostrail tests' setup for a vanilla vex if there is one) |
 | `its_kill_counts_as_its_summoners` | A husk killed by `mobAttack(vex)` for 1000 leaves experience orbs near it (wait up to 40 ticks), a husk killed by `generic()` elsewhere leaves none |
 | `its_death_is_told_to_its_summoner` | After `drainChat`, a vex killed by a husk sends its summoner exactly one chat line |
 | `joins_its_summoners_later_team` (`team_mutation`) | Inside `withTeam`, adding only the summoner makes `vex.getTeam()` that team |
@@ -319,17 +334,17 @@ In `ScrollMobGameTests` add `drops_on_a_bound_vexes_kill` beside `dropsOnAPlayer
 - [ ] **Step 7: Functional spec**
 
 ```markdown
-**5.1** … Each arrives holding an iron sword in its right hand; a Bound Vex is never left-handed. …
+**5.1 The summon.** … Each arrives holding an iron sword in its right hand; a Bound Vex is never left-handed. …
 **5.4 Peaceful.** Bound Vexes live on Peaceful like any tamed animal: V summons them there, and switching a world to
 Peaceful leaves them alone.
 **5.7 A tamed animal.** To the game a Bound Vex is its summoner's tamed, neutral animal, not a monster. You can sleep with
 vexes near your bed, golems have no quarrel with them, and another player's tamed wolves leave them alone. A mob your vex
 kills gives experience and drops as if you had killed it, as with a wolf. You get a message when one of your vexes dies.
 They cannot be fed, bred or put on a lead. One made with `/summon` is an untamed animal.
-**15.3** Killed by a player, or by a player's tamed animal or Bound Vex, …
+**15.3 The drop.** Killed by a player, or by a player's tamed animal or Bound Vex, …
 ```
 
-Put 5.7 after 5.6. Read the whole of sections 4.6, 5, 6.5 and 15 for other sentences this makes false.
+"…" stands for the paragraph's existing words; keep each heading exactly, because `FunctionalSpecReferencesTest` reads it. In 5.2 the experience and loot sentences stay true; check the rest. Put 5.7 after 5.6. Read the whole of sections 4.6, 5, 6.5 and 15 for other sentences this makes false.
 
 - [ ] **Step 8: Verify and commit**
 
@@ -403,8 +418,8 @@ First lines of `hurtServer`: `if (isFriendlyPlayer(source.getEntity())) { return
 - [ ] **Step 3: Functional spec**, after 4.7, and in 4.2 and 10.9 as needed so neither contradicts it (a crystal you break no longer throws your vexes):
 
 ```markdown
-**4.8 Your own hits.** Nothing you do hurts your Bound Vexes, in any game mode: not your sword, arrows, thrown potions,
-explosions or fireworks. They are not pushed, poisoned or angered either. The same goes for a teammate's hits. Other
+**4.8 Your own hits.** Nothing you hit, shoot, throw or blow up hurts your Bound Vexes, in any game mode: not your sword,
+arrows, thrown potions, explosions or fireworks. They are not pushed, poisoned or angered either. The same goes for a teammate's hits. Other
 players can still hurt them when PvP allows. Your wolves and other pets have no such protection from you: that is
 Minecraft's own rule.
 ```
@@ -432,7 +447,7 @@ Minecraft's own rule.
 
 Correct the method's Javadoc ("prepare sound").
 
-- [ ] **Step 3: Repair `BoundVexCapGameTests`** (lines 505-530). A silent V press proves nothing about sound any more: assert the refused press sends no sound at all and gives no `CASTING_VEXES` effect, and use the effect after the control press as the proof that a press was heard.
+- [ ] **Step 3: Repair `BoundVexCapGameTests`** (lines 505-530). A silent V press proves nothing about sound any more: assert the refused press sends no sound at all and gives no `CASTING_VEXES` effect, and that the control press gives the effect. Keep a control that this mock player hears sounds: `level.playSound(null, x, y, z, SoundEvents.VEX_AMBIENT, SoundSource.PLAYERS, 1.0F, 1.0F)` at the player, then `drainSounds(player)` contains it.
 
 - [ ] **Step 4: Functional spec 2.2**
 
@@ -500,7 +515,7 @@ Add plain and loaded rockets to `kindsAndSlots`.
 
 Javadoc: the current target counts even when a patrol would not pick it (a creeper, a player, a mad golem). `Functional spec §8.14, §11.11.`
 
-- [ ] **Step 5: Write `BoundVexFireworkGameTests`.** Names start with `bound_vex_firework_`. Copy the helpers `arrowsOf` and `rockets` you need (`BoundVexGearGameTests:916`, `BoundVexTeamMoveRaidGameTests`), or move them to `BoundVexTestSupport` and use them from both places. A two-star rocket is `new Fireworks(1, List.of(FireworkExplosion.DEFAULT, FireworkExplosion.DEFAULT))`.
+- [ ] **Step 5: Write `BoundVexFireworkGameTests`.** Names start with `bound_vex_firework_`. Move `arrowsOf` and `toughen` (`BoundVexGearGameTests`) and `rockets` (`BoundVexTeamMoveRaidGameTests`) to `BoundVexTestSupport` as package-private statics and use them from all three classes. `gametest/BoundVexTestSupport.java` and `gametest/BoundVexTeamMoveRaidGameTests.java` are part of this task's files. A two-star rocket is `new Fireworks(1, List.of(FireworkExplosion.DEFAULT, FireworkExplosion.DEFAULT))`.
 
 | Test | Asserts |
 |---|---|
@@ -512,6 +527,7 @@ Javadoc: the current target counts even when a patrol would not pick it (a creep
 | `a_plain_rocket_is_not_shot` (padded) | Same with a plain rocket: an arrow flies, no rocket |
 | `a_bow_ignores_the_rocket` (padded) | Same with a bow and the loaded rocket |
 | `a_caster_does_not_shoot` (padded) | Same with `setCaster(true)`: neither for 100 ticks |
+| `a_volley_still_fires_arrows` | A vex with a Multishot crossbow in its main hand and a loaded rocket in its off hand, in the Multishot scene of `BoundVexTeamMoveMultishotGameTests`: arrows fly, no rocket, and the rocket is still held |
 | `the_blast_hurts_the_target_only` | `hurtServer` with `fireworks(rocketEntity, vex)`: a calm creeper is unhurt; hurt once it is `vex.getTarget()`; a cow, the summoner and a sibling vex are unhurt |
 
 - [ ] **Step 6: Functional spec.** 8.1/8.2: a firework rocket is gear (off hand). 8.4: "armor and the off-hand item". 8.6: point to 8.14. 8.11: "the main-hand item and the off-hand item". 11.11: "hurts only what your vexes would hunt, and the enemy itself". New:
@@ -535,8 +551,8 @@ no star does no damage in Minecraft, so a vex only holds it and its crossbow sho
 - Modify: `README.md`, `docs/superpowers/specs/evoking/evoking-kids-guide.md`, `evoking-functional-spec.md` (header date, sources table, summary), the four amended design specs, `docs/api-notes.md`, `docs/playtest-checklist.md`, `CLAUDE.md` only if a sentence in it became false, `src/main/templates/META-INF/neoforge.mods.toml` only if its description became false
 
 - [ ] **Step 1: Player docs.** README line 20: vexes stay until they die, on Peaceful too. README and kids' guide: you cannot hurt your own vexes; they count as your pets (sleep near them, experience from their kills); the rocket row in the gear table ("A firework rocket: it holds it in its left hand. With a crossbow, it shoots it, if the rocket has a firework star.").
-- [ ] **Step 2: Design specs.** At each amended place add one line: `**Amended 2026-12-21:** see [Evoking corrections](2026-12-21-evoking-corrections-design.md) §N.` Places: Evoking I at the Peaceful refusal and at the V press sound; Evoking II §3.1 and §3.2; Part 3 §4.1, §4.3, §5.2; Parts 6-7 §4.4. Add the new spec to the functional spec's sources table.
-- [ ] **Step 3: `docs/api-notes.md`.** New `## 31. Evoking corrections: a Bound Vex as a tamed animal`: what `Vex` gave and where it lives now; `TamableAnimal`'s readers of `isTame`/`getOwnerReference` (`LivingEntity.java:1443` kill credit, `die` message, `getTeam`, `considersEntityAsAlly`); vanilla has no friendly-fire rule for pets (`Player.java:986`, sweep `:1218`); `ServerExplosion` pushes even when `hurtServer` is false; which source `addEffect` gets from a splash and from a cloud; a plain rocket does no damage; the lengths of the two evoker sounds (spec §3); the new GameTest baseline N. In §21 and §22 mark the facts about Peaceful and `extends Vex` as superseded by §31.
+- [ ] **Step 2: Design specs.** At each amended place add one line: `**Amended 2026-12-21:** see [Evoking corrections](2026-12-21-evoking-corrections-design.md) §N.` Places: Evoking I at the Peaceful refusal and at the V press sound; Evoking II §3.1 (twice: the type, and the Peaceful press at line 213) and §3.2; Part 3 §4.1, §4.3, §5.2; Parts 6-7 §4.4. Add the new spec to the functional spec's sources table.
+- [ ] **Step 3: `docs/api-notes.md`.** New `## 31. Evoking corrections: a Bound Vex as a tamed animal`: what `Vex` gave and where it lives now; `TamableAnimal`'s readers of `isTame`/`getOwnerReference` (`LivingEntity.java:1443` kill credit, `die` message, `getTeam`, `considersEntityAsAlly`); vanilla has no friendly-fire rule for pets (`Player.java:986`, sweep `:1218`); `ServerExplosion` pushes even when `hurtServer` is false; which source `addEffect` gets from a splash and from a cloud; a plain rocket does no damage; the lengths of the two evoker sounds (spec §3); the new GameTest baseline N. In §20 (lines 479-480), §21 and §22 mark the facts about Peaceful and `extends Vex` as superseded by §31.
 - [ ] **Step 4: Playtest checklist.** Correct lines 135, 145, 189 and 213. New section "Evoking corrections (2026-12-21)", items: hitting your vex with a sword, bow, splash of poison and TNT does nothing but the dull thud; V is silent at the press and only poofs as the vexes appear (a Caster casting Mirror still makes the long sound); vexes look as before (charging face, robe, armor, item in hand, shadow, glow in the dark); sleep with vexes around; Peaceful keeps them; a rocket shows in the left hand, weapon in the right, at rest and charging; a crossbow vex with a star rocket shoots it and the burst looks and sounds right; a vex from an existing world is intact.
 - [ ] **Step 5: Verify and commit.** `./gradlew test` (functional-spec references), `pre-commit run markdownlint-cli2 --all-files`; commit `docs(evoking): describe the four corrections`.
 
@@ -546,3 +562,9 @@ no star does no damage in Minecraft, so a vex only holds it and its crossbow sho
 
 - [ ] **Step 1:** `./gradlew build runData --console=plain`, then the full `runGameTestServer`; quote its "All N required tests passed" line.
 - [ ] **Step 2:** Boot the dev client once and read `run/logs/latest.log` for errors that name `BoundVex`, a renderer, a model or a texture; stop only the client you started. If it cannot run unattended, say so.
+
+## Divergence index
+
+<!-- generated by plan_map.py --write-index; do not edit -->
+
+*No divergences recorded.*
