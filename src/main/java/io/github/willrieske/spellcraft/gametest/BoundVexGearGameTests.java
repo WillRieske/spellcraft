@@ -33,12 +33,10 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -72,7 +70,7 @@ import net.minecraft.world.phys.Vec3;
  * Bound Vex GameTests (Evoking II Part 3 spec §3-§5, §8): the stash, drops, saving, giving, taking back, fighting with
  * gear. Shared constants and helpers live in {@link BoundVexTestSupport}.
  *
- * <p>Functional spec §4.3, §5.4, §5.6, §6.4, §7.5, §7.9, §8.1, §8.2, §8.3, §8.4, §8.5, §8.6, §8.7, §8.8, §8.9, §8.10,
+ * <p>Functional spec §4.3, §5.6, §6.4, §7.5, §7.9, §8.1, §8.2, §8.3, §8.4, §8.5, §8.6, §8.7, §8.8, §8.9, §8.10,
  * §8.12, §8.13.
  */
 public final class BoundVexGearGameTests {
@@ -107,12 +105,6 @@ public final class BoundVexGearGameTests {
                 SHARED,
                 "bound_vex_gear_stash_keeps_copies_of_the_stacks",
                 BoundVexGearGameTests::stashKeepsCopiesOfTheStacks);
-        // Sets the server difficulty, which is global, so it runs alone in its own batch, apart from the one of
-        // VexGameTests.peacefulNotice (tests of one batch run side by side).
-        FangGameTests.addPadded(
-                "peaceful_gear",
-                "bound_vex_gear_peaceful_removal_drops_gear",
-                BoundVexGearGameTests::peacefulRemovalDropsGear);
         registerGiving();
         registerFighting();
     }
@@ -358,43 +350,6 @@ public final class BoundVexGearGameTests {
         vex.dismiss(EquipmentSlot.MAINHAND);
         helper.assertValueEqual(vex.getMainHandItem().getDamageValue(), 0, "the restored sword is undamaged");
         helper.succeed();
-    }
-
-    /**
-     * When the difficulty becomes Peaceful under a vex wearing a helmet and holding its sword, should remove the vex
-     * and leave a sword and a helmet where it hung.
-     *
-     * <p>Method under test: {@code BoundVex#checkDespawn}
-     *
-     * <p>Sets the server difficulty, which is global, so it runs alone in the {@code peaceful_gear} batch; the
-     * difficulty
-     * is restored through {@code whenDone}.
-     *
-     * <p>Functional spec §5.4.
-     */
-    static void peacefulRemovalDropsGear(GameTestHelper helper) {
-        // Arrange
-        ServerPlayer player = FangGameTests.caster(helper, NORTH);
-        BoundVex vex = parked(helper, VEX_SPOT, player);
-        vex.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-        Vec3 where = vex.position();
-        whenDone(helper, () -> itemsNear(helper, where).forEach(ItemEntity::discard));
-        MinecraftServer server = helper.getLevel().getServer();
-        Difficulty saved = helper.getLevel().getDifficulty();
-        whenDone(helper, () -> server.setDifficulty(saved, true));
-
-        // Act
-        server.setDifficulty(Difficulty.PEACEFUL, true);
-
-        // Assert
-        helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(vex.isRemoved(), "the vex is removed on Peaceful"))
-                .thenExecute(() -> {
-                    List<ItemEntity> items = itemsNear(helper, where);
-                    helper.assertTrue(countOf(items, Items.IRON_SWORD) >= 1, "the sword dropped");
-                    helper.assertTrue(countOf(items, Items.IRON_HELMET) >= 1, "the helmet dropped");
-                })
-                .thenSucceed();
     }
 
     /** A click of the main hand on {@code vex}, holding {@code stack}. */

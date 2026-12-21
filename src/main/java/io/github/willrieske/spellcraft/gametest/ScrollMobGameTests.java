@@ -10,6 +10,7 @@ import static io.github.willrieske.spellcraft.gametest.ScrollTestSupport.plainPl
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
 import io.github.willrieske.spellcraft.effect.ModEffects;
+import io.github.willrieske.spellcraft.evoking.BoundVex;
 import io.github.willrieske.spellcraft.evoking.Dice;
 import io.github.willrieske.spellcraft.evoking.EvokingAttachments;
 import io.github.willrieske.spellcraft.evoking.GhostrailChaseGoal;
@@ -88,6 +89,8 @@ final class ScrollMobGameTests {
         FangGameTests.addPadded(SHARED, "scroll_mob_drops_on_a_player_kill", ScrollMobGameTests::dropsOnAPlayerKill);
         FangGameTests.addPadded(
                 SHARED, "scroll_mob_keeps_it_on_another_kill", ScrollMobGameTests::keepsItOnAnotherKill);
+        FangGameTests.addPadded(
+                SHARED, "scroll_mob_drops_on_a_bound_vexes_kill", ScrollMobGameTests::dropsOnABoundVexesKill);
     }
 
     /**
@@ -404,6 +407,26 @@ final class ScrollMobGameTests {
         // Act
         List<ItemEntity> dropped =
                 killedWith(helper, level -> level.damageSources().playerAttack(player));
+        // Assert
+        helper.assertValueEqual(dropped.size(), 1, "the scroll drops");
+        helper.succeed();
+    }
+
+    /**
+     * When a Bound Vex kills an evoker that carries a scroll, should the scroll drop: the vex is its summoner's tamed
+     * animal, as a wolf is.
+     *
+     * <p>Method under test: {@code ScrollMobs}: the offhand scroll is the player-kill loot
+     *
+     * <p>Functional spec §15.3.
+     */
+    static void dropsOnABoundVexesKill(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = plainPlayer(helper);
+        BoundVex vex = BoundVexTestSupport.parked(helper, BoundVexTestSupport.VEX_SPOT, player);
+        // Act
+        List<ItemEntity> dropped =
+                killedWith(helper, level -> level.damageSources().mobAttack(vex));
         // Assert
         helper.assertValueEqual(dropped.size(), 1, "the scroll drops");
         helper.succeed();

@@ -10,6 +10,7 @@ import static io.github.willrieske.spellcraft.gametest.GameTestSupport.withTeam;
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
 import io.github.willrieske.spellcraft.effect.ModEffects;
+import io.github.willrieske.spellcraft.evoking.BoundVex;
 import io.github.willrieske.spellcraft.evoking.EvokingCaster;
 import io.github.willrieske.spellcraft.evoking.EvokingCaster.Request;
 import io.github.willrieske.spellcraft.evoking.EvokingRequest;
@@ -315,6 +316,7 @@ public final class FangGameTests {
             AABB around = new AABB(feet).inflate(16.0);
             nether.getEntitiesOfClass(EvokerFangs.class, around).forEach(Entity::discard);
             nether.getEntitiesOfClass(Vex.class, around).forEach(Entity::discard);
+            nether.getEntitiesOfClass(BoundVex.class, around).forEach(Entity::discard);
             was.forEach((pos, state) -> nether.setBlock(pos, state, Block.UPDATE_ALL));
             chunks.forEach(chunk -> nether.setChunkForced(chunk.x(), chunk.z(), false));
             MockPlayers.moveTo(helper, player, STAND);

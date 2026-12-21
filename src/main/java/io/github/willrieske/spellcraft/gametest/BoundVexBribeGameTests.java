@@ -201,7 +201,7 @@ public final class BoundVexBribeGameTests {
     }
 
     /** Whether {@code vex} carries neither bribe mark. */
-    private static boolean unmarked(Vex vex) {
+    private static boolean unmarked(LivingEntity vex) {
         return !AllyAttachments.isBribed(vex) && !AllyAttachments.wasOfferedBribe(vex);
     }
 

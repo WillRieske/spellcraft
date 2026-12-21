@@ -91,7 +91,6 @@
   "entity.spellcraft.villager_ghost": "Villager Ghost",
   "message.spellcraft.scroll_not_needed": "Scroll not needed; already have effect!",
   "message.spellcraft.no_targets": "No targets in range",
-  "message.spellcraft.peaceful_vexes": "Vexes cannot be summoned on Peaceful",
   "message.spellcraft.too_many_vexes": "You have too many vexes",
   "message.spellcraft.vex_busy": "That vex is busy",
   "message.spellcraft.team_move_shield": "Your vexes form a Shield!",

@@ -377,7 +377,7 @@ final class VillagerGhostGameTests {
     }
 
     /**
-     * When a Bound Vex (an Enemy that carries a summoner mark) kills a villager, should no record be written.
+     * When a Bound Vex (a mob that carries a summoner mark) kills a villager, should no record be written.
      *
      * <p>Method under test: {@code Allies#isPlayersSide} through {@code VillagerGhosts#onDeath}
      *

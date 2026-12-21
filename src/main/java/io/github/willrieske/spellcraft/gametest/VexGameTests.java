@@ -12,7 +12,6 @@ import io.github.willrieske.spellcraft.effect.ModEffects;
 import io.github.willrieske.spellcraft.evoking.BoundVex;
 import io.github.willrieske.spellcraft.evoking.EvokingCaster;
 import io.github.willrieske.spellcraft.evoking.EvokingCaster.Request;
-import io.github.willrieske.spellcraft.evoking.ModEntities;
 import io.github.willrieske.spellcraft.evoking.VexSummons;
 import io.github.willrieske.spellcraft.spell.AllyAttachments;
 import io.github.willrieske.spellcraft.spell.rules.EvokerSpell;
@@ -26,7 +25,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -66,12 +64,12 @@ public final class VexGameTests {
         FangGameTests.addPadded(SHARED, "vexes_e16_summoned_in_the_nether", VexGameTests::e16SummonedInTheNether);
         SpellcraftGameTests.add("team_mutation", "vexes_prey_rule", VexGameTests::preyRule);
         // Sets the server difficulty, which is global, so it runs alone in its own batch.
-        FangGameTests.addPadded("peaceful", "vexes_peaceful_notice", VexGameTests::peacefulNotice);
+        FangGameTests.addPadded("peaceful", "vexes_work_on_peaceful", VexGameTests::vexesWorkOnPeaceful);
     }
 
-    /** Every vex within 14 blocks of {@code center} in {@code level}. */
-    static List<Vex> vexesAround(ServerLevel level, BlockPos center) {
-        return level.getEntitiesOfClass(Vex.class, new AABB(center).inflate(14.0, 14.0, 14.0));
+    /** Every Bound Vex within 14 blocks of {@code center} in {@code level}. */
+    static List<BoundVex> vexesAround(ServerLevel level, BlockPos center) {
+        return level.getEntitiesOfClass(BoundVex.class, new AABB(center).inflate(14.0, 14.0, 14.0));
     }
 
     static int chebyshev(BlockPos a, BlockPos b) {
@@ -85,7 +83,7 @@ public final class VexGameTests {
     static void discardLeftoverVexes(GameTestHelper helper) {
         whenDone(
                 helper,
-                () -> vexesAround(helper.getLevel(), helper.absolutePos(FEET)).forEach(Vex::discard));
+                () -> vexesAround(helper.getLevel(), helper.absolutePos(FEET)).forEach(BoundVex::discard));
     }
 
     /**
@@ -115,9 +113,9 @@ public final class VexGameTests {
         helper.runAfterDelay(WARMUP, () -> {
             FangGameTests.step(player);
             BlockPos feet = helper.absolutePos(FEET);
-            List<Vex> vexes = vexesAround(helper.getLevel(), feet);
+            List<BoundVex> vexes = vexesAround(helper.getLevel(), feet);
             helper.assertValueEqual(vexes.size(), VexRing.SUMMON_COUNT, "three vexes");
-            for (Vex vex : vexes) {
+            for (BoundVex vex : vexes) {
                 BlockPos origin = vex.getBoundOrigin();
                 if (origin == null) {
                     throw helper.assertionException("a summoned vex has a bound origin");
@@ -128,7 +126,6 @@ public final class VexGameTests {
                         distance >= VexRing.MIN_DISTANCE && distance <= VexRing.MAX_DISTANCE,
                         "spawned 2-3 blocks away, got " + distance);
                 helper.assertTrue(isSummonedBy(vex, player), "marked with the summoner");
-                helper.assertTrue(vex instanceof BoundVex, "a Bound Vex, not a vanilla vex");
                 helper.assertValueEqual(
                         vex.getAttributeValue(Attributes.FOLLOW_RANGE), GuardArea.FOLLOW_RANGE, "range");
                 helper.assertTrue(vex.getMainHandItem().is(Items.IRON_SWORD), "the evoker's iron sword");
@@ -232,16 +229,14 @@ public final class VexGameTests {
             FangGameTests.step(player);
             helper.assertTrue(
                     vexesAround(helper.getLevel(), helper.absolutePos(FEET)).isEmpty(), "none in the Overworld");
-            List<Vex> vexes = vexesAround(nether, netherFeet);
+            List<BoundVex> vexes = vexesAround(nether, netherFeet);
             helper.assertValueEqual(vexes.size(), VexRing.SUMMON_COUNT, "three vexes in the Nether");
         });
     }
 
     /**
-     * When a player presses V on Peaceful, should send the notice at once, play no sound, start no cast (no casting effect, no vex
-     * after the warmup) and not use up the cooldown: on Normal the same player's next press starts. The Bound Vex type
-     * is {@code notInPeaceful} (docs/api-notes.md §21), so it cannot be created there and {@code Mob.checkDespawn}
-     * removes one already out (spec §10).
+     * When the difficulty is Peaceful, should leave a Bound Vex already out alive and let a player's V press summon
+     * three more: a Bound Vex is a tamed animal, which Peaceful keeps (Evoking corrections spec §2.1).
      *
      * <p>Method under test: {@link EvokingCaster#request}, and {@link net.minecraft.world.entity.Mob#checkDespawn}
      *
@@ -250,7 +245,7 @@ public final class VexGameTests {
      *
      * <p>Functional spec §5.4.
      */
-    static void peacefulNotice(GameTestHelper helper) {
+    static void vexesWorkOnPeaceful(GameTestHelper helper) {
         // Arrange
         ServerPlayer player = FangGameTests.caster(helper, NORTH);
         discardLeftoverVexes(helper);
@@ -259,31 +254,20 @@ public final class VexGameTests {
         Difficulty saved = helper.getLevel().getDifficulty();
         whenDone(helper, () -> server.setDifficulty(saved, true));
         server.setDifficulty(Difficulty.PEACEFUL, true);
-        helper.assertFalse(
-                ModEntities.BOUND_VEX.get().canSpawn(helper.getLevel()),
-                "setup: a Bound Vex cannot be created on Peaceful");
-        parkedVex.checkDespawn();
-        helper.assertTrue(parkedVex.isRemoved(), "a Bound Vex already out is removed on Peaceful");
-        GameTestSupport.drainSounds(player);
-        helper.assertValueEqual(EvokingCaster.request(player, EvokerSpell.VEXES), Request.PEACEFUL, "silent press");
-        helper.assertFalse(
-                GameTestSupport.drainSounds(player).contains(SoundEvents.EVOKER_PREPARE_SUMMON),
-                "the refusal plays no prepare sound");
 
         // Act
+        parkedVex.checkDespawn();
         Request request = EvokingCaster.request(player, EvokerSpell.VEXES);
 
         // Assert
-        helper.assertValueEqual(request, Request.PEACEFUL, "request");
-        GameTestSupport.assertActionBarKey(helper, player, EvokingCaster.PEACEFUL_KEY);
-        helper.assertFalse(player.hasEffect(ModEffects.CASTING_VEXES), "no casting effect");
+        helper.assertFalse(parkedVex.isRemoved(), "a Bound Vex already out stays on Peaceful");
+        helper.assertValueEqual(request, Request.STARTED, "the press starts on Peaceful");
         helper.runAfterDelay(WARMUP, () -> {
             FangGameTests.step(player);
-            helper.assertTrue(
-                    vexesAround(helper.getLevel(), helper.absolutePos(FEET)).isEmpty(), "no vex was summoned");
-            server.setDifficulty(Difficulty.NORMAL, true);
-            helper.assertValueEqual(
-                    EvokingCaster.request(player, EvokerSpell.VEXES), Request.STARTED, "no cooldown was spent");
+            List<BoundVex> others = vexesAround(helper.getLevel(), helper.absolutePos(FEET)).stream()
+                    .filter(vex -> !vex.equals(parkedVex))
+                    .toList();
+            helper.assertValueEqual(others.size(), VexRing.SUMMON_COUNT, "three new vexes besides the parked one");
             helper.succeed();
         });
     }

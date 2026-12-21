@@ -14,7 +14,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 /**
  * The mod's entity types. {@code Spellcraft} registers {@link #ENTITIES} on the mod bus.
  *
- * <p>Functional spec §5.2, §5.4, §13.3, §16.5.
+ * <p>Functional spec §5.2, §5.4, §5.7, §13.3, §16.5.
  */
 @EventBusSubscriber(modid = Spellcraft.MODID)
 public final class ModEntities {
@@ -22,23 +22,22 @@ public final class ModEntities {
 
     /**
      * The Bound Vex (Evoking II spec §3.1): vanilla's vex build (docs/api-notes.md §21), so it is fire immune,
-     * 0.4×0.8, tracked eight chunks out and not allowed on Peaceful, where {@code create} refuses and
-     * {@code Mob.checkDespawn} discards it. No spawn egg, no natural spawn, no loot table (stated by
-     * {@code noLootTable()}, so a datapack cannot add one by accident) and no experience; {@code /summon
-     * spellcraft:bound_vex} makes one with no summoner, which idles. Functional spec §5.2, §5.4.
+     * 0.4×0.8 and tracked eight chunks out. It counts as a creature, not a monster, and lives on Peaceful (Evoking
+     * corrections spec §2.1). No spawn egg, no natural spawn, no loot table (stated by {@code noLootTable()}, so a
+     * datapack cannot add one by accident) and no experience; {@code /summon spellcraft:bound_vex} makes one with no
+     * summoner, which idles. Functional spec §5.2, §5.4, §5.7.
      */
     public static final DeferredHolder<EntityType<?>, EntityType<BoundVex>> BOUND_VEX = ENTITIES.registerEntityType(
             "bound_vex",
             BoundVex::new,
-            MobCategory.MONSTER,
+            MobCategory.CREATURE,
             builder -> builder.fireImmune()
                     .sized(0.4F, 0.8F)
                     .eyeHeight(0.51875F)
                     .passengerAttachments(0.7375F)
                     .ridingOffset(0.04F)
                     .clientTrackingRange(8)
-                    .noLootTable()
-                    .notInPeaceful());
+                    .noLootTable());
 
     /**
      * The Mirror image (Parts 6-7 spec §7.2): a copy of a caster that wanders and can be hit. Not a mob: a living

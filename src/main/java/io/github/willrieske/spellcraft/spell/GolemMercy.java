@@ -56,7 +56,8 @@ public final class GolemMercy {
     /**
      * A golem never targets a mob a player summoned (the summoner attachment) nor a zombie villager a Bound Vex
      * is curing (the cure mark, Parts 4-5 spec §2.1): vanilla's golem attacks every {@code Enemy} but creepers, and a
-     * summoned vex or a zombie villager is one. A canceled change keeps the golem's old target. Functional spec §4.6.
+     * zombie villager or a mob summoned from a monster class is one. A Bound Vex is no {@code Enemy}, but a golem one
+     * hits would still target it, so the rule stays. A canceled change keeps the golem's old target. Functional spec §4.6.
      *
      * @param event the change-target event for any living entity
      */

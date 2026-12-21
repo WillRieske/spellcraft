@@ -73,6 +73,7 @@ public final class SpellcraftGameTests {
         FangGameTests.registerAll();
         VexGameTests.registerAll();
         BoundVexCapGameTests.registerAll();
+        BoundVexAnimalGameTests.registerAll();
         BoundVexFollowGameTests.registerAll();
         BoundVexTargetGameTests.registerAll();
         BoundVexJobGameTests.registerAll();

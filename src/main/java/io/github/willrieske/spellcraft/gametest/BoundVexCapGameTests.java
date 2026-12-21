@@ -373,7 +373,7 @@ public final class BoundVexCapGameTests {
      * When a Bound Vex is asked what killing it is worth, should answer no experience (vanilla's vex gives 3, which
      * three vexes a press would farm), whoever killed it.
      *
-     * <p>Method under test: {@code BoundVex}'s constructor ({@code xpReward}), through
+     * <p>Method under test: {@code BoundVex#getBaseExperienceReward}, through
      * {@code LivingEntity.getExperienceReward}
      *
      * <p>Functional spec §5.2.

@@ -174,7 +174,8 @@ alone, and with PvP on they fight it only after it has hurt your side (7.2), nev
 ## 5. Summoning Bound Vexes (V)
 
 **5.1 The summon.** V summons three Bound Vexes around you, two to three blocks away and one block up.
-Each arrives holding an iron sword. If you are on a scoreboard team they join it.
+Each arrives holding an iron sword in its right hand; a Bound Vex is never left-handed. If you are on a scoreboard
+team they join it.
 
 **5.2 Permanent.** A Bound Vex has no timer and never despawns. It gives no experience and has no loot of
 its own (it drops only gear, 8.12). There is no spawn egg and it never spawns naturally. One made with
@@ -184,9 +185,8 @@ its own (it drops only gear, 8.12). There is no spawn egg and it never spawns na
 many vexes": no cast, no sound, no cooldown. With 10 or 11 out, V summons just enough to make 12. Only
 vexes in loaded parts of the world are counted.
 
-**5.4 Peaceful.** On Peaceful, V is refused with "Vexes cannot be summoned on Peaceful" and no cooldown is
-spent. Switching a world to Peaceful removes Bound Vexes as it removes monsters; the gear you gave them
-drops.
+**5.4 Peaceful.** Bound Vexes live on Peaceful like any tamed animal: V summons them there, and switching a world
+to Peaceful leaves them alone.
 
 **5.5 When you are away.** While you are offline, dead, a spectator or in another dimension, your vexes
 stay where they are, hover, fight nothing and answer no clicks. They carry on when you are back in their
@@ -194,6 +194,11 @@ dimension. Nothing is removed when you log out or die.
 
 **5.6 Only your clicks.** A Bound Vex answers only its summoner's right-clicks. Anyone else's click does
 nothing.
+
+**5.7 A tamed animal.** To the game a Bound Vex is its summoner's tamed, neutral animal, not a monster. You can sleep
+with vexes near your bed, golems have no quarrel with them, and another player's tamed wolves leave them alone. A mob
+your vex kills gives experience and drops as if you had killed it, as with a wolf. You get a message when one of your
+vexes dies. They cannot be fed, bred or put on a lead. One made with `/summon` is an untamed animal.
 
 ## 6. Following, staying and travel
 
@@ -591,8 +596,8 @@ cast sound and a burst of purple particles. Mirror makes 13 images of the mob (a
 minutes). Ghostrail gives it 2 seconds to come through a wall at you (at most once every 30 seconds). The
 scroll is not used up.
 
-**15.3 The drop.** Killed by a player, the mob drops its scroll one time in two (Looting improves the
-odds).
+**15.3 The drop.** Killed by a player, or by a player's tamed animal or Bound Vex, the mob drops its scroll one time in two
+(Looting improves the odds).
 
 ## 16. Villager ghosts
 

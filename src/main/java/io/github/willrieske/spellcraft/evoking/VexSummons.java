@@ -41,8 +41,8 @@ public final class VexSummons {
      * @param level the level to summon in
      * @param summoner the player who summons them
      * @param count how many; {@code EvokingCaster} takes it from {@code VexCap.toSummon} at the press
-     * @return the vexes, in spawn order; empty on Peaceful, where the type cannot be created
-     *     ({@code EvokingCaster.request} refuses first, so this is only a guard for another caller)
+     * @return the vexes, in spawn order; fewer only when {@code create} returns null, which it does only when the
+     *     entity type cannot spawn
      */
     public static List<BoundVex> summon(ServerLevel level, ServerPlayer summoner, int count) {
         RandomSource random = level.getRandom();
