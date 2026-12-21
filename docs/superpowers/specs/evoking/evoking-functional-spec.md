@@ -171,6 +171,11 @@ Vexes.
 rule off). A mob another player summoned is treated like that player: with PvP off your vexes leave it
 alone, and with PvP on they fight it only after it has hurt your side (7.2), never on sight.
 
+**4.8 Your own hits.** Nothing you hit, shoot, throw or blow up hurts your Bound Vexes, in any game mode: not your
+sword, arrows, thrown potions, explosions or fireworks. They are not pushed, poisoned or angered either. The same
+goes for a teammate's hits. Other players can still hurt them when PvP allows. Your wolves and other pets have no
+such protection from you: that is Minecraft's own rule.
+
 ## 5. Summoning Bound Vexes (V)
 
 **5.1 The summon.** V summons three Bound Vexes around you, two to three blocks away and one block up.
@@ -407,7 +412,7 @@ crystal it cannot reach in 10 seconds.
 
 **10.9 Crystal blasts.** An End crystal's explosion never hurts a Bound Vex. A crystal that one of your
 vexes breaks neither hurts nor throws you, your allies or your vexes. A crystal you break yourself still
-throws you.
+throws you, but never your vexes (4.8).
 
 **10.10 Critical hits in the End.** In the End every melee hit by a Bound Vex does three times its damage,
 with critical-hit sparks and sound. Arrows and potions are not tripled. Mercy for golems (4.4) still

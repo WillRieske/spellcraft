@@ -288,8 +288,9 @@ public final class BoundVexEvents {
      * Stops a blast from throwing those it may not hurt (Parts 4–5 spec §7.1): vanilla pushes everything in range
      * even when the damage was canceled. A crystal's blast never moves a Bound Vex; a blast a Bound Vex caused never
      * moves its summoner or anyone the friendly-fire backstop spares. When the vex's summoner is absent, that is
-     * exactly the victims whose damage the absent-summoner branch cancels ({@link #sparesWithoutOwner}).
-     * Functional spec §10.9.
+     * exactly the victims whose damage the absent-summoner branch cancels ({@link #sparesWithoutOwner}). A blast a
+     * friendly player caused never moves the player's Bound Vex ({@code BoundVex#isFriendlyPlayer}).
+     * Functional spec §4.8, §10.9.
      *
      * @param event the knockback for one entity, after the damage and before the push
      */
@@ -299,6 +300,11 @@ public final class BoundVexEvents {
         Entity affected = event.getAffectedEntity();
         if (explosion.getDirectSourceEntity() instanceof EndCrystal && affected instanceof BoundVex) {
             event.setKnockbackVelocity(Vec3.ZERO);
+            return;
+        }
+        if (affected instanceof BoundVex vex
+                && vex.isFriendlyPlayer(explosion.getDamageSource().getEntity())) {
+            event.setKnockbackVelocity(Vec3.ZERO); // the damage was refused, so the push is too: Functional spec §4.8
             return;
         }
         if (explosion.getDamageSource().getEntity() instanceof BoundVex vex

@@ -32,6 +32,8 @@ import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityReference;
@@ -43,6 +45,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.TraceableEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -79,7 +82,7 @@ import org.jspecify.annotations.Nullable;
  * {@link AllyAttachments#SUMMONER} mark, so {@code Allies}, {@code GolemMercy} and the Trailing flame already treat it
  * as the summoner's.
  *
- * <p>Functional spec §4.7, §5.1, §5.2, §5.3, §5.5, §5.6, §5.7, §6.1, §6.2, §6.4, §7.1, §7.3, §7.4, §7.5, §7.6.
+ * <p>Functional spec §4.7, §4.8, §5.1, §5.2, §5.3, §5.5, §5.6, §5.7, §6.1, §6.2, §6.4, §7.1, §7.3, §7.4, §7.5, §7.6.
  * Functional spec §8.1, §8.3, §8.4, §8.5, §8.9, §8.10, §8.12, §8.13, §9.2, §9.4, §9.6, §9.7, §11.7, §12.1, §12.2.
  */
 public final class BoundVex extends TamableAnimal implements NeutralMob {
@@ -1159,9 +1162,15 @@ public final class BoundVex extends TamableAnimal implements NeutralMob {
      * blocked, as in vanilla). A hit that would not hurt anyway is no block (it falls through to {@code super}); a
      * block records its attacker through {@code setLastHurtByMob}, so the grudge goal answers it. No durability is
      * spent. Functional spec §8.9.
+     *
+     * <p>A hit from a friendly player ({@link #isFriendlyPlayer}) is refused before anything else: no damage, no
+     * grudge, no shield block. Functional spec §4.8.
      */
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        if (isFriendlyPlayer(source.getEntity())) {
+            return false;
+        }
         // A hit that would not have hurt anyway (a dead or dying vex, damage it is immune to, zero damage) is no block.
         if (!isDeadOrDying() && !isInvulnerableTo(level, source) && damage > 0.0F && blocksWithShield(source)) {
             playSound(SoundEvents.SHIELD_BLOCK.value(), 1.0F, 1.0F);
@@ -1172,6 +1181,32 @@ public final class BoundVex extends TamableAnimal implements NeutralMob {
             return false;
         }
         return super.hurtServer(level, source, damage);
+    }
+
+    /**
+     * Whether {@code entity} is a player this vex is an ally of ({@link Allies#isAllyOf}: its summoner, or a player on
+     * its team), who can do it no harm (Evoking corrections spec §1). Vanilla has no such rule even for wolves, so
+     * this uses the one the spells use. Functional spec §4.8.
+     *
+     * @param entity whoever caused the harm, or null
+     * @return true when the harm is refused
+     */
+    boolean isFriendlyPlayer(@Nullable Entity entity) {
+        return entity instanceof Player player && Allies.isAllyOf(player, this);
+    }
+
+    /**
+     * Refuses a harmful effect from a friendly player: poison and wither hurt with no attacker named, so
+     * {@link #hurtServer} could not refuse them later. A splash passes the thrower or the potion as the source, a
+     * lingering cloud passes itself; both name their owner. Functional spec §4.8.
+     */
+    @Override
+    public boolean addEffect(MobEffectInstance effect, @Nullable Entity source) {
+        Entity from = source instanceof TraceableEntity traceable ? traceable.getOwner() : source;
+        if (effect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL && isFriendlyPlayer(from)) {
+            return false;
+        }
+        return super.addEffect(effect, source);
     }
 
     /** Whether the off-hand shield stops {@code source} (see {@link #hurtServer}). */
