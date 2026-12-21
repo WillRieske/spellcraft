@@ -55,7 +55,7 @@ gametest/BoundVexFireworkGameTests.java  new (4)
 
 - Produces: `public final class BoundVex extends TamableAnimal implements NeutralMob`, keeping its public API, plus `public boolean isCharging()`, `public void setIsCharging(boolean)`, `public @Nullable BlockPos getBoundOrigin()`, `public void setBoundOrigin(@Nullable BlockPos)`, `public @Nullable EntityReference<LivingEntity> getOwnerReference()`, `public boolean isTame()`. `EvokingCaster.Request` loses `PEACEFUL`; `EvokingCaster.PEACEFUL_KEY` is gone.
 
-- [ ] **Step 1: Write `BoundVexMoveControl`**
+- [x] **Step 1: Write `BoundVexMoveControl`**
 
 ```java
 package io.github.willrieske.spellcraft.evoking;
@@ -98,7 +98,7 @@ final class BoundVexMoveControl extends MoveControl<BoundVex> {
 }
 ```
 
-- [ ] **Step 2: Move `BoundVex` to `TamableAnimal`**
+- [x] **Step 2: Move `BoundVex` to `TamableAnimal`**
 
 Compare with `build/mc-src/net/minecraft/world/entity/monster/Vex.java` as you go. Change the declaration to `public final class BoundVex extends TamableAnimal implements NeutralMob` (final, because the constructor now hands `this` to another class, which `-Xlint:this-escape` rejects in an open one). In the constructor drop the `xpReward` line and its comment and set `moveControl = new BoundVexMoveControl(this);`. Remove the `checkDespawn` override and imports it leaves unused. Keep the four existing `restoreFrom`/`onAddedToLevel`/`requiresCustomPersistence`/`removeWhenFarAway` overrides. Then add or change:
 
@@ -248,7 +248,7 @@ One-line bodies above are shorthand: Spotless expands them. Error Prone may want
 
 Update the class Javadoc: no longer a `Vex`; add `§5.7` to its functional-spec list. `§5.4` moves to `ModEntities`.
 
-- [ ] **Step 3: The type, the press, Ghostrail**
+- [x] **Step 3: The type, the press, Ghostrail**
 
 - `ModEntities.BOUND_VEX`: `MobCategory.CREATURE`, no `.notInPeaceful()`. Its Javadoc says a Bound Vex counts as a creature and lives on Peaceful, `Functional spec §5.2, §5.4, §5.7`.
 - `EvokingCaster`: delete the `canSpawn` block, `Request.PEACEFUL`, `PEACEFUL_KEY`, and every mention of Peaceful; drop `§5.4` from its comments. Delete `message.spellcraft.peaceful_vexes` from `en_us.json`.
@@ -258,7 +258,7 @@ Update the class Javadoc: no longer a `Vex`; add `§5.7` to its functional-spec 
 - Stale words: `client/evoking/BoundVexRenderers.java:21-22` ("vanilla's VexRenderer"), `BoundVexCapGameTests:376` ("constructor (xpReward)" is now `getBaseExperienceReward`), `VillagerGhostGameTests:380` ("an Enemy that carries a summoner mark": a Bound Vex is no `Enemy` now), `BoundVexGearGameTests:111` (cites `peacefulNotice`).
 - `GolemMercy.onChangeTarget` Javadoc: a Bound Vex is no `Enemy`, but a golem one hits would still target it. `Allies` class Javadoc: correct what it says of vexes only if it is now false.
 
-- [ ] **Step 4: The renderer**
+- [x] **Step 4: The renderer**
 
 `BoundVexRenderer extends MobRenderer<BoundVex, VexRenderState, VexModel>`. Read `build/mc-src/net/minecraft/client/renderer/entity/VexRenderer.java` and repeat it:
 
@@ -288,7 +288,7 @@ Update the class Javadoc: no longer a `Vex`; add `§5.7` to its functional-spec 
 
 `extractRenderState(BoundVex entity, …)` calls `super`, then `ArmedEntityRenderState.extractArmedEntityRenderState(entity, state, itemModelResolver, partialTicks)`, sets `state.isCharging`, then the existing body (`gear.caster = entity.isCaster()`). `createRenderState` stays.
 
-- [ ] **Step 5: Compile and repair the existing tests**
+- [x] **Step 5: Compile and repair the existing tests**
 
 Run `./gradlew compileJava --console=plain`. In tests, a Bound Vex is no longer a `Vex`:
 
@@ -298,7 +298,7 @@ Run `./gradlew compileJava --console=plain`. In tests, a Bound Vex is no longer 
 - Replace `VexGameTests.peacefulNotice` (test name `vexes_peaceful_notice` → `vexes_work_on_peaceful`, same `"peaceful"` environment and difficulty restore): on Peaceful, `parkedVex.checkDespawn()` leaves it alive; `request(VEXES)` is `STARTED`; after `WARMUP` and `FangGameTests.step(player)` there are `VexRing.SUMMON_COUNT` new vexes besides the parked one. `Functional spec §5.4.`
 - Delete `BoundVexGearGameTests.peacefulRemovalDropsGear` and its registration; drop `§5.4` from that class's list.
 
-- [ ] **Step 6: Write `BoundVexAnimalGameTests`** and register it in `SpellcraftGameTests`
+- [x] **Step 6: Write `BoundVexAnimalGameTests`** and register it in `SpellcraftGameTests`
 
 These are written against the new class, so there is no red run. In `GameTestSupport`, split `reloaded` so a test can load an edited save:
 
@@ -331,7 +331,7 @@ These are written against the new class, so there is no red run. In `GameTestSup
 
 In `ScrollMobGameTests` add `drops_on_a_bound_vexes_kill` beside `dropsOnAPlayerKill`, using `killedWith(helper, level -> level.damageSources().mobAttack(vex))`: one scroll. `Functional spec §15.3.`
 
-- [ ] **Step 7: Functional spec**
+- [x] **Step 7: Functional spec**
 
 ```markdown
 **5.1 The summon.** … Each arrives holding an iron sword in its right hand; a Bound Vex is never left-handed. …
@@ -346,9 +346,11 @@ They cannot be fed, bred or put on a lead. One made with `/summon` is an untamed
 
 "…" stands for the paragraph's existing words; keep each heading exactly, because `FunctionalSpecReferencesTest` reads it. In 5.2 the experience and loot sentences stay true; check the rest. Put 5.7 after 5.6. Read the whole of sections 4.6, 5, 6.5 and 15 for other sentences this makes false.
 
-- [ ] **Step 8: Verify and commit**
+- [x] **Step 8: Verify and commit**
 
 Run `./gradlew spotlessApply build runData --console=plain` (exit 0), then the **full** `./gradlew runGameTestServer`: a changed superclass can break any vex test. Record N from "All N required tests passed". Commit `feat(evoking): make a Bound Vex a tamed neutral animal instead of a monster`.
+
+> **As built (`304a059`):** matches plan, apart from what the sources required: `mobInteract` is public, and two suppressions.
 
 ---
 
