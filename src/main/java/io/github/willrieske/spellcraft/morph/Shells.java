@@ -4,6 +4,7 @@ import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.spell.rules.MorphRules;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -119,7 +120,7 @@ public final class Shells {
     private static final TagKey<DamageType> REACHES_A_RIDER =
             TagKey.create(Registries.DAMAGE_TYPE, Spellcraft.id("reaches_a_rider"));
 
-    /** The id of the transient scale modifier on a shell; fixed, so setting it again replaces it. */
+    /** The id of the saved scale modifier on a shell; fixed, so setting it again replaces it. */
     private static final Identifier SCALE_ID = Spellcraft.id("morph_scale");
 
     private Shells() {}
@@ -246,21 +247,21 @@ public final class Shells {
     }
 
     /**
-     * Takes {@code rider} out of its shell and discards the shell (it drops nothing: a discard is not a death). The
-     * player does not stay where it sat: {@code LivingEntity.stopRiding} calls {@code dismountVehicle}
-     * ({@code LivingEntity.java:3400-3404}), which moves it to the shell's dismount spot
-     * ({@code getDismountLocationForPassenger}, {@code LivingEntity.java:2434-2456}), up to about a block from the
-     * seat. That spot is worked out while the player is still 0.1 wide, before its size is refreshed, so it is not
-     * known to fit a full-size player: Part 3 must place the player itself (spec §7.4's nearest free spot). Does
-     * nothing for a player who is in no shell. Part 3's change back builds on this. Morph spec §7.2.
+     * Takes {@code rider} out of its shell, puts the rider at the shell's feet at a player's size and discards the shell
+     * (it drops nothing: a discard is not a death). Vanilla's dismount would put the player on top of the mob; the
+     * player is moved back with {@code teleportTo}, which tells the client, and keeps the fall the shell had. Does
+     * nothing for a player who is in no shell, or whose shell is being removed (a removal already lets its rider go, and
+     * asking again inside that dismount would run it twice). Morph spec §7.2.
      *
      * @param rider the player to let out
      */
     public static void release(ServerPlayer rider) {
         Mob shell = shellOf(rider);
-        if (shell == null) {
+        if (shell == null || shell.isRemoved()) {
             return;
         }
+        Vec3 feet = shell.position();
+        double fall = shell.fallDistance;
         releasing = rider;
         try {
             rider.stopRiding();
@@ -268,7 +269,21 @@ public final class Shells {
             releasing = null;
         }
         rider.refreshDimensions();
+        // Vanilla put the player on top of the mob; teleportTo tells the client, which setPos would not.
+        rider.teleportTo(feet.x, feet.y, feet.z);
+        rider.fallDistance = fall;
         shell.discard();
+    }
+
+    /**
+     * Where a morph starts: the shell's position if {@code player} is in one, else the player's own.
+     *
+     * @param player the player who morphs
+     * @return the position to build the next shell at
+     */
+    public static Vec3 feetOf(ServerPlayer player) {
+        Mob shell = shellOf(player);
+        return shell != null ? shell.position() : player.position();
     }
 
     /**
@@ -454,13 +469,11 @@ public final class Shells {
     }
 
     /**
-     * Builds a shell from {@code entry} where {@code rider} stands and puts the rider in it: creates the mob, places
-     * it, marks it (before it joins the level, so the marker reaches clients with the mob), sets it up, makes the rider
-     * its owner where the kind can be owned, adds it to the level and mounts the rider by force. Mobs that were hunting
-     * the rider stop. If the kind cannot be created here, the answer is null and nothing else changes: a rider already
-     * in a shell keeps it. A rider already in a shell is released once the new mob exists, so it is out of the old
-     * shell even if the new one then fails: null, with no new shell left in the level, if the level or the mount
-     * refuses. Morph spec §6.2, §17.
+     * Builds a shell from {@code entry} and puts {@code rider} in it, at the feet of the shell the rider is in or else
+     * of the rider ({@link #feetOf}), with no scale: this is the unscaled way in that tests use, and production goes
+     * through {@link #enter}. If the kind cannot be created here, the answer is null and nothing else changes: a rider
+     * already in a shell keeps it. Otherwise it is {@link #enter}: null, with no new shell left in the level, if the
+     * level or the mount refuses. Morph spec §6.2, §17.
      *
      * @param level the rider's level
      * @param entry the appearance to build
@@ -469,24 +482,40 @@ public final class Shells {
      */
     public static @Nullable Mob spawn(ServerLevel level, MorphEntry entry, ServerPlayer rider) {
         Mob shell = entry.create(level);
-        if (shell == null) {
-            return null;
-        }
+        return shell != null && enter(level, shell, rider, feetOf(rider)) ? shell : null;
+    }
+
+    /**
+     * Puts {@code rider} in {@code shell}, a built mob that is not in the level yet: lets the rider out of any shell
+     * it is in (the old shell is discarded), places the new one at {@code feet} facing the way the rider faces, with
+     * the rider's fall, marks it (before it joins the level, so the marker reaches clients with the mob), sets it up,
+     * makes the rider its owner where the kind can be owned, adds it to the level and mounts the rider by force. Mobs
+     * that were hunting the rider stop. Morph spec §6.2, §17.
+     *
+     * @param level the rider's level
+     * @param shell the built mob, not yet in the level
+     * @param rider the player who will be inside
+     * @param feet where the shell stands
+     * @return true if the rider is in the shell; false, with the shell not left in the level, if the level or the
+     *     mount refused it (the rider is then in no shell)
+     */
+    public static boolean enter(ServerLevel level, Mob shell, ServerPlayer rider, Vec3 feet) {
         release(rider);
-        shell.snapTo(rider.getX(), rider.getY(), rider.getZ(), rider.getYRot(), 0.0F);
+        shell.snapTo(feet.x, feet.y, feet.z, rider.getYRot(), 0.0F);
+        shell.fallDistance = rider.fallDistance;
         mark(shell);
         apply(shell);
         own(shell, rider);
         if (!level.addFreshEntity(shell)) {
-            return null;
+            return false;
         }
         if (!rider.startRiding(shell, true, false)) {
             shell.discard();
-            return null;
+            return false;
         }
         rider.refreshDimensions();
         dropTargetsOn(rider);
-        return shell;
+        return true;
     }
 
     /**
@@ -716,6 +745,7 @@ public final class Shells {
     public static void onJoin(EntityJoinLevelEvent event) {
         if (!event.getLevel().isClientSide() && event.getEntity() instanceof Mob mob && isShell(mob)) {
             apply(mob);
+            mob.refreshDimensions();
         }
     }
 
@@ -918,12 +948,11 @@ public final class Shells {
     }
 
     /**
-     * Sets a shell's scale through one transient modifier (not saved; Part 3 re-applies it from the morph state).
-     * Vanilla changes the box on the shell's next tick and, on the server, shifts a grown mob to nearby free space if
-     * it is at most 4 wide and tall, except cube mobs and the vex (docs/api-notes.md §29, Size). Vanilla clamps the
-     * scale to {@code MorphRules.MIN_SCALE} to {@code MorphRules.MAX_SCALE} in the attribute, so this does not.
-     * Kinds that sanitize their scale (the ender dragon always 1, the shulker at most 3, the happy ghast at most 1)
-     * show less than asked. Morph spec §6.3, §6.5.
+     * Sets a shell's scale through one saved modifier, so the scale survives a save and a load, and refreshes the size
+     * at once. Vanilla shifts a grown mob to nearby free space if it is at most 4 wide and tall, except cube mobs and
+     * the vex (docs/api-notes.md §29, Size). Vanilla clamps the scale to {@code MorphRules.MIN_SCALE} to
+     * {@code MorphRules.MAX_SCALE} in the attribute, so this does not. Kinds that sanitize their scale (the ender
+     * dragon always 1, the shulker at most 3, the happy ghast at most 1) show less than asked. Morph spec §6.3, §6.5.
      *
      * @param shell the shell
      * @param scale the scale to show, inside Minecraft's 0.0625 to 16
@@ -931,13 +960,15 @@ public final class Shells {
     public static void setScale(Mob shell, float scale) {
         AttributeInstance instance = shell.getAttribute(Attributes.SCALE);
         if (instance != null) {
-            instance.addOrUpdateTransientModifier(
+            instance.addOrReplacePermanentModifier(
                     new AttributeModifier(SCALE_ID, scale - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            shell.refreshDimensions();
         }
     }
 
     /**
-     * Removes the scale modifier, so the shell is exactly its true size. Morph spec §14 (The change).
+     * Removes the scale modifier, so the shell is exactly its true size, and refreshes the size at once. Morph spec
+     * §14 (The change).
      *
      * @param shell the shell
      */
@@ -945,6 +976,19 @@ public final class Shells {
         AttributeInstance instance = shell.getAttribute(Attributes.SCALE);
         if (instance != null) {
             instance.removeModifier(SCALE_ID);
+            shell.refreshDimensions();
+        }
+    }
+
+    /**
+     * Sends the rider's client the shell's position, after the server moved or resized the shell: the client owns the
+     * shell's movement and would otherwise keep its old place. Does nothing for a shell with no player in it.
+     *
+     * @param shell the shell
+     */
+    public static void tellRider(Mob shell) {
+        if (riderOf(shell) instanceof ServerPlayer rider) {
+            rider.connection.send(ClientboundMoveVehiclePacket.fromEntity(shell));
         }
     }
 }

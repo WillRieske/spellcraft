@@ -324,7 +324,7 @@ final class ShellTravelGameTests {
         // Arrange
         Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
         ServerPlayer rider = MorphTestSupport.rider(helper, shell);
-        Vec3 before = rider.position();
+        Vec3 before = shell.position(); // the rider lands at the shell's feet, not at its seat
 
         // Act
         Entity moved = shell.teleport(new TeleportTransition(
@@ -333,9 +333,8 @@ final class ShellTravelGameTests {
         // Assert
         helper.assertTrue(moved == null, "the shell did not travel");
         assertReleased(helper, rider, shell);
-        // the release puts the player at the shell's dismount spot, up to a block from where it sat (not at the
-        // target): LivingEntity.stopRiding -> dismountVehicle (LivingEntity.java:3400-3404, 2439)
-        helper.assertTrue(rider.position().distanceTo(before) < 1.0, "the player stayed where it was");
+        // the release puts the player at the shell's feet (not at the target)
+        helper.assertTrue(rider.position().distanceTo(before) < 0.01, "the player stayed where it was");
         helper.succeed();
     }
 

@@ -18,6 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -32,6 +33,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.entity.animal.pig.Pig;
@@ -130,6 +132,12 @@ final class ShellSetupGameTests {
                 "a_copper_golem_shell_never_turns_into_a_statue",
                 ShellSetupGameTests::aCopperGolemShellNeverTurnsIntoAStatue);
         add("a_copper_golem_shell_still_tarnishes", ShellSetupGameTests::aCopperGolemShellStillTarnishes);
+        add("a_released_rider_stands_at_the_shells_feet", ShellSetupGameTests::aReleasedRiderStandsAtTheShellsFeet);
+        add("a_second_shell_stands_where_the_first_stood", ShellSetupGameTests::aSecondShellStandsWhereTheFirstStood);
+        add("the_fall_so_far_goes_along", ShellSetupGameTests::theFallSoFarGoesAlong);
+        add("a_scaled_shell_loads_at_its_scale", ShellSetupGameTests::aScaledShellLoadsAtItsScale);
+        add("tell_rider_sends_the_shells_position", ShellSetupGameTests::tellRiderSendsTheShellsPosition);
+        add("a_release_during_a_removal_is_harmless", ShellSetupGameTests::aReleaseDuringARemovalIsHarmless);
     }
 
     /** Registers {@code body} as the padded test {@code shell_setup_<name>}, in the shared batch. */
@@ -843,5 +851,174 @@ final class ShellSetupGameTests {
                     golem.getWeatherState(), WeatheringCopper.WeatherState.EXPOSED, "the shell tarnished one stage");
             helper.succeed();
         });
+    }
+
+    /**
+     * When a rider is released from a wolf shell, the rider should stand at the wolf's position (not on top of it or
+     * at a dismount spot), at a player's width, and the wolf should be removed.
+     *
+     * <p>Method under test: {@link Shells#release}
+     *
+     * <p>Morph spec §7.2.
+     */
+    static void aReleasedRiderStandsAtTheShellsFeet(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        Vec3 feet = shell.position();
+
+        // Act
+        Shells.release(rider);
+
+        // Assert
+        helper.assertTrue(rider.position().distanceTo(feet) < 0.01, "the rider is at the shell's feet");
+        helper.assertValueEqual(rider.getBbWidth(), 0.6F, "the player's width");
+        helper.assertTrue(shell.isRemoved(), "the wolf is removed");
+        helper.succeed();
+    }
+
+    /**
+     * When a rider in an iron golem shell is spawned into a wolf, the wolf should stand where the golem stood.
+     *
+     * <p>Method under test: {@link Shells#spawn}
+     *
+     * <p>Morph spec §6.2, §7.2.
+     */
+    static void aSecondShellStandsWhereTheFirstStood(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer rider = player(helper);
+        Mob golem = shellFrom(helper, MorphEntry.of(plain(helper, EntityTypes.IRON_GOLEM)), rider);
+        Vec3 stood = golem.position();
+
+        // Act
+        Mob wolf = shellFrom(helper, MorphEntry.of(plain(helper, EntityTypes.WOLF)), rider);
+
+        // Assert
+        helper.assertTrue(wolf.position().distanceTo(stood) < 0.01, "the wolf stands where the golem stood");
+        helper.succeed();
+    }
+
+    /**
+     * When a player who has fallen 5 blocks becomes a wolf shell, the wolf should have fallen 5; when the wolf has
+     * fallen 7 and the rider is released, the player should have fallen 7.
+     *
+     * <p>Method under test: {@link Shells#spawn} and {@link Shells#release}
+     *
+     * <p>Morph spec §7.2.
+     */
+    static void theFallSoFarGoesAlong(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer rider = player(helper);
+        rider.fallDistance = 5.0;
+
+        // Act
+        Mob wolf = wolfShell(helper, rider);
+        double inShell = wolf.fallDistance;
+        wolf.fallDistance = 7.0;
+        Shells.release(rider);
+
+        // Assert
+        helper.assertValueEqual(inShell, 5.0, "the shell's fall after the spawn");
+        helper.assertValueEqual(rider.fallDistance, 7.0, "the player's fall after the release");
+        helper.succeed();
+    }
+
+    /**
+     * When a cow shell with a scale of a half is saved and loaded, the copy should be full height until it joins the
+     * level, half height right after joining, and full height after its scale is cleared, with the saved data no longer
+     * holding the scale modifier.
+     *
+     * <p>Method under test: {@link Shells#setScale}, {@link Shells#clearScale} and {@link Shells#onJoin}
+     *
+     * <p>Morph spec §6.3, §14 (Shell).
+     */
+    static void aScaledShellLoadsAtItsScale(GameTestHelper helper) {
+        // Arrange
+        Cow cow = MorphTestSupport.shell(helper, EntityTypes.COW);
+        MorphTestSupport.rider(helper, cow);
+        float full = cow.getBbHeight();
+        Shells.setScale(cow, 0.5F);
+        Cow copy = (Cow) GameTestSupport.reloaded(helper.getLevel(), cow);
+        cow.discard();
+        helper.assertTrue(
+                Math.abs(copy.getBbHeight() - full) < 1.0e-3F, "setup: the copy is full height before it joins");
+
+        // Act
+        helper.getLevel().addFreshEntity(copy);
+        GameTestSupport.whenDone(helper, copy::discard);
+
+        // Assert
+        helper.assertTrue(
+                Math.abs(copy.getBbHeight() - full * 0.5F) < 1.0e-3F,
+                "half height right after joining, got " + copy.getBbHeight());
+        Shells.clearScale(copy);
+        helper.assertTrue(Math.abs(copy.getBbHeight() - full) < 1.0e-3F, "full height after the clear");
+        helper.assertFalse(
+                GameTestSupport.saved(copy).toString().contains("spellcraft:morph_scale"),
+                "the save no longer holds the scale modifier");
+        helper.succeed();
+    }
+
+    /**
+     * When a moved shell with a rider is told to its rider, exactly one vehicle-move packet should go out, at the
+     * shell's position; a shell with no rider should send nothing and not throw.
+     *
+     * <p>Method under test: {@link Shells#tellRider}
+     *
+     * <p>Morph spec §6.3.
+     */
+    static void tellRiderSendsTheShellsPosition(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        Wolf empty = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        GameTestSupport.drainOutbound(rider);
+        shell.setPos(shell.getX() + 0.5, shell.getY(), shell.getZ() + 0.25);
+
+        // Act
+        Shells.tellRider(shell);
+        Shells.tellRider(empty);
+
+        // Assert
+        List<ClientboundMoveVehiclePacket> moves = GameTestSupport.drainOutbound(rider).stream()
+                .filter(ClientboundMoveVehiclePacket.class::isInstance)
+                .map(ClientboundMoveVehiclePacket.class::cast)
+                .toList();
+        helper.assertValueEqual(moves.size(), 1, "one move packet");
+        helper.assertTrue(
+                moves.get(0).movingTo().position().distanceTo(shell.position()) < 1.0e-6, "at the shell's position");
+        helper.succeed();
+    }
+
+    /**
+     * When something calls release for the rider while the shell is being discarded (a listener on the dismount), the
+     * release should do nothing and not throw: the removal is already letting the rider go. The rider should end out
+     * of the shell at full size, and a player in no shell should have its own position as its feet.
+     *
+     * <p>Method under test: {@link Shells#release} and {@link Shells#feetOf}
+     *
+     * <p>Morph spec §7.2.
+     */
+    static void aReleaseDuringARemovalIsHarmless(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        Consumer<EntityMountEvent> release = event -> {
+            if (rider.equals(event.getEntityMounting())) {
+                Shells.release(rider);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, EntityMountEvent.class, release);
+        GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(release));
+
+        // Act
+        shell.discard();
+
+        // Assert
+        helper.assertTrue(rider.getVehicle() == null, "the rider is out");
+        rider.refreshDimensions();
+        helper.assertValueEqual(rider.getBbHeight(), 1.8F, "full size");
+        helper.assertTrue(Shells.feetOf(rider).equals(rider.position()), "a player in no shell stands at its own feet");
+        helper.succeed();
     }
 }

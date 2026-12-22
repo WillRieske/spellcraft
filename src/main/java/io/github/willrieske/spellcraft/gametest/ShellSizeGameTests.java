@@ -35,6 +35,7 @@ final class ShellSizeGameTests {
         add(
                 "a_rider_let_out_by_other_means_is_full_size_again",
                 ShellSizeGameTests::aRiderLetOutByOtherMeansIsFullSizeAgain);
+        add("a_scale_is_seen_at_once", ShellSizeGameTests::aScaleIsSeenAtOnce);
         add("the_scale_changes_the_shells_box", ShellSizeGameTests::theScaleChangesTheShellsBox);
         add("an_out_of_range_scale_is_clamped_by_vanilla", ShellSizeGameTests::anOutOfRangeScaleIsClampedByVanilla);
         add("a_growing_shell_shifts_off_a_wall", ShellSizeGameTests::aGrowingShellShiftsOffAWall);
@@ -169,6 +170,29 @@ final class ShellSizeGameTests {
 
         // Assert
         helper.assertValueEqual(rider.getBbHeight(), 1.8F, "the player's height");
+        helper.succeed();
+    }
+
+    /**
+     * When a cow shell is given a scale of a quarter, its box should be a quarter as high in the same tick.
+     *
+     * <p>Method under test: {@link Shells#setScale}
+     *
+     * <p>Morph spec §6.3.
+     */
+    static void aScaleIsSeenAtOnce(GameTestHelper helper) {
+        // Arrange
+        Cow shell = MorphTestSupport.shell(helper, EntityTypes.COW);
+        MorphTestSupport.rider(helper, shell);
+        float height = shell.getBbHeight();
+
+        // Act
+        Shells.setScale(shell, 0.25F);
+
+        // Assert
+        helper.assertTrue(
+                Math.abs(shell.getBbHeight() - height * 0.25F) < 1.0e-3F,
+                "a quarter as high at once, got " + shell.getBbHeight());
         helper.succeed();
     }
 
