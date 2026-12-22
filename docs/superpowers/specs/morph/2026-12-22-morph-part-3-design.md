@@ -78,10 +78,11 @@ Events are still used where the timing matters: death and travel.
 | `MorphBody` | `morph` | The player's borrowed health and natural armor (two attribute modifiers) |
 | `MorphSmoke` | `morph` | The swirl of the change and the 15-second cloud |
 | `ShellTravel` | `morph` | The travel handlers, moved out of `Shells` and changed to call `Morphing.changeBack` |
+| `ShellTargets` | `morph` | Which mobs may hunt a rider, and who fights the shell instead (moved out of `Shells`) |
 | `ShellEffects` | `morph` | Potion effects between shell and rider, both ways |
 | `ShellLife` | `morph` | Breath and sleep: what the rider and shell do together each tick |
 | `ShellClicks` | `morph` | What other players may do to a shell by hand (moved out of `Shells`) |
-| `Shells` (shrinks) | `morph` | Stays the mechanism: marker, steering, mounting, damage passing, targets, size |
+| `Shells` (shrinks) | `morph` | Stays the mechanism: marker, steering, mounting, damage passing, size |
 | `MorphRequest`, `MorphNetwork` | `morph` | The serverbound packet and its handler |
 | `ConfirmMorphScreen`, `MorphLibraryScreen` | `client.morph` | The "Are You Sure?" box and the clicks that open it |
 | `ShellHiding` | `client.morph` | Hides riders, and the viewer's own shell in first person |
@@ -120,7 +121,7 @@ readable entry of it. (§6.1)
 
 1. Work out the old shape's width and height: the shell's box now, or the player's own box at that moment (a crawling
    player is 0.6 tall, so the shell starts no taller, §6.3).
-2. `Shells.spawn` builds the mob from the entry, at the old shape's feet, already at its start scale, so no client ever
+2. The mob is built from the entry and scaled to its start size, and only then `Shells.enter` puts it at the old shape's feet, so no client ever
    sees it at full size first. The old shell is discarded once the new mob exists. The fall so far moves along (from
    player to shell, shell to shell, and back in section 7), so a change of shape never cancels a fall.
 3. The player's health and armor modifiers are replaced and health is set by `carryHealth`.
@@ -358,7 +359,7 @@ rider's own trail and a mad golem; Ghostrail (D13); mining speed.
 undo. `MorphTestSupport` gives such a rider both, so those tests keep testing the mechanism alone. The travel tests move to
 `ShellTravel`. `a_growing_slime_is_not_shifted` is replaced by one where a morphing slime is shifted (§20).
 
-**`runData`** proves the client classes load and their Mixins apply.
+**`runData`** proves only that `ShellHiding` and `MountMessage` load. The client Mixin is first checked when a world is joined.
 
 **Playtest (Will).** Everything seen or felt: the confirm box, the slide, the swirl, the smoke, hiding in first and third
 person and for a second player, the HUD, sleeping, breaking out of a house, whether the shell jumps back when it is
