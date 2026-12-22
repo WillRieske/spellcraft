@@ -366,7 +366,7 @@ Run `./gradlew spotlessApply build runData --console=plain` (exit 0), then the *
 - Consumes: `BoundVex` from Task 1.
 - Produces: `boolean isFriendlyPlayer(@Nullable Entity entity)` on `BoundVex` (package-private).
 
-- [ ] **Step 1: Write the tests and see them fail.** Names start with `bound_vex_friendly_hit_`; all use `parked` vexes and set `vex.damageCooldownTime = 0` before each hit.
+- [x] **Step 1: Write the tests and see them fail.** Names start with `bound_vex_friendly_hit_`; all use `parked` vexes and set `vex.damageCooldownTime = 0` before each hit.
 
 | Test | Asserts |
 |---|---|
@@ -377,7 +377,7 @@ Run `./gradlew spotlessApply build runData --console=plain` (exit 0), then the *
 | `a_teammates_hit_does_nothing` (`team_mutation`) | Another player on the summoner's team: `hurtServer(playerAttack(mate))` false |
 | `others_still_hurt_it` | `playerAttack(stranger)` and `mobAttack(husk)` return true and lower its health |
 
-- [ ] **Step 2: Implement**
+- [x] **Step 2: Implement**
 
 ```java
     /**
@@ -417,7 +417,7 @@ First lines of `hurtServer`: `if (isFriendlyPlayer(source.getEntity())) { return
         }
 ```
 
-- [ ] **Step 3: Functional spec**, after 4.7, and in 4.2 and 10.9 as needed so neither contradicts it (a crystal you break no longer throws your vexes):
+- [x] **Step 3: Functional spec**, after 4.7, and in 4.2 and 10.9 as needed so neither contradicts it (a crystal you break no longer throws your vexes):
 
 ```markdown
 **4.8 Your own hits.** Nothing you hit, shoot, throw or blow up hurts your Bound Vexes, in any game mode: not your sword,
@@ -426,7 +426,9 @@ players can still hurt them when PvP allows. Your wolves and other pets have no 
 Minecraft's own rule.
 ```
 
-- [ ] **Step 4: Verify and commit.** `spellcraft:bound_vex_*` GameTests pass; commit `fix(evoking): stop players hurting their own Bound Vexes`.
+- [x] **Step 4: Verify and commit.** `spellcraft:bound_vex_*` GameTests pass; commit `fix(evoking): stop players hurting their own Bound Vexes`.
+
+> **As built (`1e4d3b9`):** matches plan.
 
 ---
 
@@ -436,9 +438,9 @@ Minecraft's own rule.
 
 - Modify: `evoking/EvokingCaster.java`, `gametest/VexGameTests.java`, `gametest/BoundVexCapGameTests.java`, the functional spec
 
-- [ ] **Step 1: Write `VexGameTests.summonSounds`** (`vexes_summon_sounds`, padded) and see it fail: after `drainSounds`, a `STARTED` V press sends none of `EVOKER_PREPARE_SUMMON`, `EVOKER_PREPARE_ATTACK`, `EVOKER_CAST_SPELL`; after `WARMUP` and a step, the sounds contain `EVOKER_CAST_SPELL` and not `EVOKER_PREPARE_SUMMON`. `Functional spec §2.2.` Check that a Y press with a target still sends `EVOKER_PREPARE_ATTACK` (extend an existing fang test if none asserts it).
+- [x] **Step 1: Write `VexGameTests.summonSounds`** (`vexes_summon_sounds`, padded) and see it fail: after `drainSounds`, a `STARTED` V press sends none of `EVOKER_PREPARE_SUMMON`, `EVOKER_PREPARE_ATTACK`, `EVOKER_CAST_SPELL`; after `WARMUP` and a step, the sounds contain `EVOKER_CAST_SPELL` and not `EVOKER_PREPARE_SUMMON`. `Functional spec §2.2.` Check that a Y press with a target still sends `EVOKER_PREPARE_ATTACK` (extend an existing fang test if none asserts it).
 
-- [ ] **Step 2: Implement.** Delete `prepareSound`. In `request`:
+- [x] **Step 2: Implement.** Delete `prepareSound`. In `request`:
 
 ```java
         if (spell == EvokerSpell.FANGS) {
@@ -449,16 +451,18 @@ Minecraft's own rule.
 
 Correct the method's Javadoc ("prepare sound").
 
-- [ ] **Step 3: Repair `BoundVexCapGameTests`** (lines 505-530). A silent V press proves nothing about sound any more: assert the refused press sends no sound at all and gives no `CASTING_VEXES` effect, and that the control press gives the effect. Keep a control that this mock player hears sounds: `level.playSound(null, x, y, z, SoundEvents.VEX_AMBIENT, SoundSource.PLAYERS, 1.0F, 1.0F)` at the player, then `drainSounds(player)` contains it.
+- [x] **Step 3: Repair `BoundVexCapGameTests`** (lines 505-530). A silent V press proves nothing about sound any more: assert the refused press sends no sound at all and gives no `CASTING_VEXES` effect, and that the control press gives the effect. Keep a control that this mock player hears sounds: `level.playSound(null, x, y, z, SoundEvents.VEX_AMBIENT, SoundSource.PLAYERS, 1.0F, 1.0F)` at the player, then `drainSounds(player)` contains it.
 
-- [ ] **Step 4: Functional spec 2.2**
+- [x] **Step 4: Functional spec 2.2**
 
 ```markdown
 **2.2 A cast.** When a press is accepted your arms go up; for fangs you also hear the evoker's "prepare" sound, while
 vexes start in silence. One second later the spell happens, with the evoker's "cast" sound (a magic poof). …
 ```
 
-- [ ] **Step 5: Verify and commit.** `spellcraft:vexes_*` and `spellcraft:bound_vex_cap_*` (check the real prefix) pass; commit `fix(evoking): drop the rushing sound at a vex summon`.
+- [x] **Step 5: Verify and commit.** `spellcraft:vexes_*` and `spellcraft:bound_vex_cap_*` (check the real prefix) pass; commit `fix(evoking): drop the rushing sound at a vex summon`.
+
+> **As built (`1842d38`):** matches plan.
 
 ---
 
