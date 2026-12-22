@@ -155,7 +155,7 @@ final class MorphTestSupport {
 
     /**
      * The counterpart of {@link #adopt}: removes the morph state, for tests that release or discard a shell by hand and
-     * then check positions or entities (otherwise the tick check would change the player back, with smoke).
+     * then wait a tick (otherwise the tick check would change the player back, with smoke).
      *
      * @param player the player to forget
      */

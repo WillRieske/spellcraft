@@ -8,6 +8,7 @@ import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARE
 import com.mojang.serialization.DataResult;
 import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.effect.ModEffects;
+import io.github.willrieske.spellcraft.evoking.FreeSpots;
 import io.github.willrieske.spellcraft.evoking.ModEntities;
 import io.github.willrieske.spellcraft.morph.MorphAttachments;
 import io.github.willrieske.spellcraft.morph.MorphBody;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -52,13 +54,16 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 
@@ -68,6 +73,9 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
  */
 final class MorphingGameTests {
     private static final Identifier WOLF = EntityType.getKey(EntityTypes.WOLF);
+    /** How close to the test's players a mob must join for a test's listener to act on it. */
+    private static final double NEAR = 8.0;
+
     private static final Identifier COW = EntityType.getKey(EntityTypes.COW);
 
     private MorphingGameTests() {}
@@ -97,6 +105,10 @@ final class MorphingGameTests {
                 MorphingGameTests::aPlayerIsNotAliveWhenTheDeathEventComes);
         add("a_death_stays_a_death", MorphingGameTests::aDeathStaysADeath);
         add("kill_and_starvation_kill_too", MorphingGameTests::killAndStarvationKillToo);
+        add(
+                "a_killed_shell_leaves_the_dead_player_at_its_feet",
+                MorphingGameTests::aKilledShellLeavesTheDeadPlayerAtItsFeet);
+        add("a_morph_ended_by_the_check_keeps_the_fall", MorphingGameTests::aMorphEndedByTheCheckKeepsTheFall);
         FangGameTests.addPadded(
                 "peaceful_morphing",
                 "morphing_a_monster_on_peaceful_is_refused",
@@ -122,7 +134,7 @@ final class MorphingGameTests {
         player.getData(MorphAttachments.LIBRARY).put(entry);
     }
 
-    /** The smoke clouds in the test's area, all discarded when the test ends. */
+    /** The smoke clouds in the test's area. */
     private static List<AreaEffectCloud> clouds(GameTestHelper helper) {
         AABB area = AABB.ofSize(helper.absoluteVec(MorphTestSupport.HANG), 24.0, 24.0, 24.0);
         return helper.getLevel().getEntitiesOfClass(AreaEffectCloud.class, area);
@@ -306,8 +318,8 @@ final class MorphingGameTests {
     }
 
     /**
-     * When a poisoned and hasty player turns into a zombie, should lose the poison (a zombie is immune) and keep the
-     * speed.
+     * When a player with Poison and Speed turns into a zombie, should lose the poison (a zombie is immune) and keep
+     * the speed.
      *
      * <p>Method under test: {@link Morphing#morph}
      *
@@ -424,10 +436,7 @@ final class MorphingGameTests {
         AreaEffectCloud cloud = clouds.get(0);
         helper.assertTrue(cloud.position().distanceTo(feet) < 0.01, "at the wolf's feet");
         helper.assertValueEqual(cloud.getDuration(), 300, "for fifteen seconds");
-        helper.assertFalse(
-                cloud.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS)
-                        .hasEffects(),
-                "with no potion effects");
+        helper.assertFalse(cloud.get(DataComponents.POTION_CONTENTS).hasEffects(), "with no potion effects");
         helper.succeed();
     }
 
@@ -460,8 +469,7 @@ final class MorphingGameTests {
         MockPlayers.moveTo(helper, player, MorphTestSupport.HANG);
         Mob shell = morphed(helper, player, entry(helper, EntityTypes.SILVERFISH, null));
         helper.assertFalse(
-                io.github.willrieske.spellcraft.evoking.FreeSpots.fits(
-                        helper.getLevel(), player, EntityTypes.PLAYER.getDimensions(), shell.position()),
+                FreeSpots.fits(helper.getLevel(), player, EntityTypes.PLAYER.getDimensions(), shell.position()),
                 "setup: a standing player does not fit where the shell is");
 
         // Act
@@ -616,16 +624,21 @@ final class MorphingGameTests {
         player.setHealth(10.0F);
         morphed(helper, player, entry(helper, EntityTypes.WOLF, null));
         own(player, entry(helper, EntityTypes.COW, null));
+        Vec3 here = helper.absoluteVec(MorphTestSupport.HANG);
         Consumer<EntityJoinLevelEvent> refuse = event -> {
-            if (event.getEntity().getType().equals(EntityTypes.COW)) {
+            if (event.getEntity().getType().equals(EntityTypes.COW)
+                    && event.getEntity().position().distanceTo(here) < NEAR) {
                 event.setCanceled(true);
             }
         };
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, EntityJoinLevelEvent.class, refuse);
-        GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(refuse));
 
-        // Act
-        Morphing.request(player, Optional.of(COW));
+        // Act: the refusal is synchronous, so the listener is on for this call only (tests of a batch run together)
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, EntityJoinLevelEvent.class, refuse);
+        try {
+            Morphing.request(player, Optional.of(COW));
+        } finally {
+            NeoForge.EVENT_BUS.unregister(refuse);
+        }
 
         // Assert
         helper.startSequence()
@@ -687,11 +700,18 @@ final class MorphingGameTests {
                 .addPermanentModifier(new AttributeModifier(
                         Spellcraft.id("morph_health"), 10.0, AttributeModifier.Operation.ADD_VALUE));
         helper.assertValueEqual(player.getMaxHealth(), 30.0F, "setup: the modifier is on");
+        // A low ceiling a standing player does not fit under, so that a placing would move the player.
+        BlockPos ceiling = BlockPos.containing(MorphTestSupport.HANG).above();
+        helper.setBlock(ceiling, Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP));
+        GameTestSupport.whenDone(helper, () -> helper.setBlock(ceiling, Blocks.AIR));
+        Vec3 before = player.position();
 
         // Act and assert
         helper.startSequence()
-                .thenExecuteAfter(
-                        2, () -> helper.assertValueEqual(player.getMaxHealth(), 20.0F, "the modifier is gone"))
+                .thenExecuteAfter(2, () -> {
+                    helper.assertValueEqual(player.getMaxHealth(), 20.0F, "the modifier is gone");
+                    helper.assertTrue(player.position().distanceTo(before) < 0.01, "the player was not moved");
+                })
                 .thenSucceed();
     }
 
@@ -757,14 +777,36 @@ final class MorphingGameTests {
         helper.succeed();
     }
 
-    /** Asserts that {@code player}, who was a wolf in {@code shell}, is dead and entirely themself again. */
-    private static void assertDeathCleared(GameTestHelper helper, ServerPlayer player, Mob shell) {
+    /**
+     * Asserts that {@code player}, who was a wolf in {@code shell} at {@code feet}, is dead and entirely themself
+     * again; that nothing but {@code items} (the player's own, each a stick) dropped, at the shell's feet; and that the
+     * respawned player has full health, Morphation and the library.
+     */
+    private static void assertDeathCleared(
+            GameTestHelper helper, ServerPlayer player, Mob shell, Vec3 feet, int items) {
+        ServerLevel level = helper.getLevel();
         helper.assertValueEqual(player.getHealth(), 0.0F, "a dead player's health stays 0");
         helper.assertTrue(player.isDeadOrDying(), "the player is dead");
         helper.assertTrue(player.getExistingData(MorphAttachments.MORPH_STATE).isEmpty(), "the state is gone");
         helper.assertTrue(shell.isRemoved(), "the shell is gone");
         helper.assertTrue(Shells.shellOf(player) == null, "the player is in no shell");
         helper.assertFalse(MorphBody.isWorn(player), "the borrowed health is gone");
+        List<ItemEntity> drops = level.getEntitiesOfClass(
+                ItemEntity.class, AABB.ofSize(feet, 6.0, 6.0, 6.0).inflate(0, 4.0, 0));
+        drops.forEach(drop -> GameTestSupport.whenDone(helper, drop::discard));
+        helper.assertValueEqual(drops.size(), items, "only the player's own items dropped, none from the wolf");
+        for (ItemEntity drop : drops) {
+            helper.assertTrue(drop.getItem().is(Items.STICK), "a dropped item is the player's stick");
+            helper.assertTrue(Math.hypot(drop.getX() - feet.x, drop.getZ() - feet.z) < 1.5, "at the shell's feet");
+        }
+        ServerPlayer respawned = level.getServer().getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
+        GameTestSupport.whenDone(helper, respawned::discard);
+        helper.assertValueEqual(respawned.getMaxHealth(), 20.0F, "the new player's full health");
+        helper.assertValueEqual(respawned.getHealth(), 20.0F, "the new player's health");
+        helper.assertTrue(respawned.hasEffect(ModEffects.MORPHATION), "Morphation is back");
+        helper.assertTrue(respawned.getData(MorphAttachments.LIBRARY).has(EntityTypes.WOLF), "the library is kept");
+        helper.assertTrue(
+                respawned.getExistingData(MorphAttachments.MORPH_STATE).isEmpty(), "no morph state");
     }
 
     /**
@@ -792,22 +834,7 @@ final class MorphingGameTests {
         shell.hurtServer(level, blow, 1000.0F);
 
         // Assert
-        assertDeathCleared(helper, player, shell);
-        List<ItemEntity> drops = level.getEntitiesOfClass(
-                ItemEntity.class, AABB.ofSize(feet, 6.0, 6.0, 6.0).inflate(0, 4.0, 0));
-        drops.forEach(drop -> GameTestSupport.whenDone(helper, drop::discard));
-        helper.assertValueEqual(drops.size(), 1, "only the player's stick dropped");
-        helper.assertTrue(drops.get(0).getItem().is(Items.STICK), "and it is the stick");
-        helper.assertTrue(
-                Math.hypot(drops.get(0).getX() - feet.x, drops.get(0).getZ() - feet.z) < 1.5, "at the shell's feet");
-        ServerPlayer respawned = level.getServer().getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
-        GameTestSupport.whenDone(helper, respawned::discard);
-        helper.assertValueEqual(respawned.getMaxHealth(), 20.0F, "the new player's full health");
-        helper.assertValueEqual(respawned.getHealth(), 20.0F, "the new player's health");
-        helper.assertTrue(respawned.hasEffect(ModEffects.MORPHATION), "Morphation is back");
-        helper.assertTrue(respawned.getData(MorphAttachments.LIBRARY).has(EntityTypes.WOLF), "the library is kept");
-        helper.assertTrue(
-                respawned.getExistingData(MorphAttachments.MORPH_STATE).isEmpty(), "no morph state");
+        assertDeathCleared(helper, player, shell, feet, 1);
         helper.succeed();
     }
 
@@ -824,17 +851,75 @@ final class MorphingGameTests {
         sweepClouds(helper);
         ServerLevel level = helper.getLevel();
         ServerPlayer killed = morpher(helper);
+        own(killed, entry(helper, EntityTypes.WOLF, null));
         Mob killedShell = morphed(helper, killed, entry(helper, EntityTypes.WOLF, null));
         ServerPlayer starved = morpher(helper);
+        own(starved, entry(helper, EntityTypes.WOLF, null));
         Mob starvedShell = morphed(helper, starved, entry(helper, EntityTypes.WOLF, null));
+        Vec3 feet = killedShell.position();
 
         // Act
         killed.kill(level);
         starved.hurtServer(level, level.damageSources().starve(), 1000.0F);
 
         // Assert
-        assertDeathCleared(helper, killed, killedShell);
-        assertDeathCleared(helper, starved, starvedShell);
+        assertDeathCleared(helper, killed, killedShell, feet, 0);
+        assertDeathCleared(helper, starved, starvedShell, feet, 0);
+        helper.succeed();
+    }
+
+    /**
+     * When a player who is an ender dragon is killed by {@code /kill} on the shell (the shell is removed as killed and
+     * kills the rider it lets go), should die at the shell's feet, not at seat height, so the items drop there.
+     *
+     * <p>Method under test: {@link Morphing#end}, from {@link Morphing#onDeath}
+     *
+     * <p>Morph Part 3 spec §7 (Death).
+     */
+    static void aKilledShellLeavesTheDeadPlayerAtItsFeet(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        Mob dragon = morphed(helper, player, new MorphEntry(EntityTypes.ENDER_DRAGON, new CompoundTag()));
+        Vec3 feet = dragon.position();
+
+        // Act
+        dragon.kill(helper.getLevel());
+
+        // Assert
+        helper.assertTrue(player.isDeadOrDying(), "setup: the rider died");
+        helper.assertTrue(player.getExistingData(MorphAttachments.MORPH_STATE).isEmpty(), "the state is gone");
+        helper.assertTrue(player.position().distanceTo(feet) < 0.01, "the dead player is at the shell's feet");
+        helper.succeed();
+    }
+
+    /**
+     * When a morphed player loses Morphation in mid-air, should be checked at the end of the shell's tick and not of its
+     * own tick as a rider (vanilla resets a rider's fall right after that event, so the fall would be lost), and then
+     * be out of the shell with the fall the shell had. The events are posted by hand: a mock player does not show the
+     * reset, so this pins the routing.
+     *
+     * <p>Method under test: {@link Morphing#onShellTick}
+     *
+     * <p>Morph Part 3 spec §5 (step 2), §7.
+     */
+    static void aMorphEndedByTheCheckKeepsTheFall(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        Mob shell = morphed(helper, player, entry(helper, EntityTypes.WOLF, null));
+        shell.fallDistance = 7.0;
+
+        player.removeAllEffects();
+
+        // Act and assert: the rider's own end of tick does not check it
+        EventHooks.fireEntityTickPost(player);
+        helper.assertTrue(shell.equals(Shells.shellOf(player)), "the rider's own tick leaves it in the shell");
+
+        // Act and assert: the shell's does
+        EventHooks.fireEntityTickPost(shell);
+        helper.assertTrue(Shells.shellOf(player) == null, "the shell's tick lets the player out");
+        helper.assertValueEqual(player.fallDistance, 7.0, "the fall is kept");
         helper.succeed();
     }
 

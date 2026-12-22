@@ -35,6 +35,9 @@ public final class Morphing {
     /** The chat line for a mob that cannot be built here: "You cannot morph into %s here." */
     public static final String CANNOT_KEY = "message.spellcraft.morph.cannot";
 
+    /** How far, squared, the player may be from the shell's feet before it is moved back there. */
+    private static final double FEET_TOLERANCE = 1.0E-4;
+
     private Morphing() {}
 
     /**
@@ -125,9 +128,8 @@ public final class Morphing {
         return true;
     }
 
-    @SuppressWarnings(
-            "deprecation") // CommonHooks.canMobEffectBeApplied would post Applicable for the shell, which ShellEffects
-    // hands to the rider
+    // CommonHooks.canMobEffectBeApplied would post Applicable for the shell, which ShellEffects hands to the rider
+    @SuppressWarnings("deprecation")
     private static boolean canBeAffected(Mob shell, MobEffectInstance effect) {
         return shell.canBeAffected(effect);
     }
@@ -153,10 +155,17 @@ public final class Morphing {
     public static void end(ServerPlayer player, boolean smoke) {
         ServerLevel level = player.level();
         Vec3 feet = Shells.feetOf(player);
+        boolean wasMorphed = Shells.shellOf(player) != null
+                || player.getExistingData(MorphAttachments.MORPH_STATE).isPresent();
         player.removeData(MorphAttachments.MORPH_STATE);
         Shells.release(player);
         MorphBody.take(player);
-        if (player.isAlive()) {
+        if (player.position().distanceToSqr(feet) > FEET_TOLERANCE) {
+            // A shell that is already being removed (a killed dragon) was not released: the player still sits at seat
+            // height, and its items would drop there.
+            player.teleportTo(feet.x, feet.y, feet.z);
+        }
+        if (wasMorphed && player.isAlive()) {
             place(player, feet);
         }
         if (smoke) {
@@ -180,15 +189,41 @@ public final class Morphing {
     }
 
     /**
-     * The per-tick check of a living server player: a player with no state is let out of any shell and loses any
-     * borrowed body (no smoke); a player with a state changes back when its shell is gone, its kind is not the state's,
-     * the player is a spectator or Morphation is gone. Does not touch a dead player. Morph Part 3 spec §7.
+     * The check for a rider, run at the end of its shell's tick. A rider's own tick is posted inside the shell's tick
+     * of its passengers, and vanilla resets the rider's fall right after it, so a morph that ended there would lose the
+     * fall the release carried over. Morph Part 3 spec §5, §7.
+     *
+     * @param event the end of any entity's tick
+     */
+    @SubscribeEvent
+    public static void onShellTick(EntityTickEvent.Post event) {
+        if (event.getEntity() instanceof Mob shell
+                && Shells.isShell(shell)
+                && Shells.riderOf(shell) instanceof ServerPlayer rider) {
+            check(rider);
+        }
+    }
+
+    /**
+     * The check for a player who is in no shell, run at the end of its own tick (a rider is checked on its shell's
+     * tick, {@link #onShellTick}). Morph Part 3 spec §7.
      *
      * @param event the end of any entity's tick
      */
     @SubscribeEvent
     public static void onPlayerTick(EntityTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !player.isAlive()) {
+        if (event.getEntity() instanceof ServerPlayer player && Shells.shellOf(player) == null) {
+            check(player);
+        }
+    }
+
+    /**
+     * The check of a living server player: a player with no state is let out of any shell and loses any borrowed body
+     * (no smoke); a player with a state changes back when its shell is gone, its kind is not the state's, the player is
+     * a spectator or Morphation is gone. Does not touch a dead player. Morph Part 3 spec §7.
+     */
+    private static void check(ServerPlayer player) {
+        if (!player.isAlive()) {
             return;
         }
         Optional<MorphState> state = player.getExistingData(MorphAttachments.MORPH_STATE);

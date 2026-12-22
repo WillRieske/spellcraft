@@ -189,6 +189,8 @@ final class ShellMountGameTests {
         Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
         ServerPlayer rider = MorphTestSupport.rider(helper, shell);
 
+        MorphTestSupport.forget(rider); // the check would otherwise change the spectator back, with smoke
+
         // Act
         rider.setGameMode(GameType.SPECTATOR);
 

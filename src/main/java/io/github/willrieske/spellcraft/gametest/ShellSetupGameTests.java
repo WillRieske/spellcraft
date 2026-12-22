@@ -333,6 +333,7 @@ final class ShellSetupGameTests {
         CompoundTag saved = savedPlayer(rider);
         rider.disconnect(); // lets the dismount through, as a logout does
         rider.stopRiding(); // the shell stays in the level with nobody in it: the stale chunk copy
+        MorphTestSupport.forget(rider);
 
         // Act
         rider.loadAndSpawnParentVehicle(
