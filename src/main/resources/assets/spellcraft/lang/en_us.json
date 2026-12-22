@@ -82,6 +82,7 @@
   "gui.spellcraft.morph.acquired": "You acquired a mob!",
   "message.spellcraft.morph.swapped": "Your %s is now %s.",
   "message.spellcraft.morph.swapped_unnamed": "Your %s is now this one.",
+  "message.spellcraft.morph.cannot": "You cannot morph into %s here.",
   "effect.spellcraft.casting_fangs": "Casting Fangs",
   "effect.spellcraft.casting_vexes": "Casting Vexes",
   "effect.spellcraft.casting_scroll": "Casting Scroll",

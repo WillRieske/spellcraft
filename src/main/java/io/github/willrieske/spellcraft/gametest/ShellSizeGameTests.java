@@ -96,6 +96,7 @@ final class ShellSizeGameTests {
             if (shell == null) {
                 throw helper.assertionException("setup: the shell was built");
             }
+            MorphTestSupport.adopt(rider, shell);
             GameTestSupport.whenDone(helper, shell::discard);
             shell.setNoGravity(true);
 

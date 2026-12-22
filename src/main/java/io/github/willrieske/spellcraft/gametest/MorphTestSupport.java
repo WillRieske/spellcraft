@@ -1,6 +1,13 @@
 package io.github.willrieske.spellcraft.gametest;
 
+import io.github.willrieske.spellcraft.morph.MorphAttachments;
+import io.github.willrieske.spellcraft.morph.MorphEntry;
+import io.github.willrieske.spellcraft.morph.MorphState;
+import io.github.willrieske.spellcraft.morph.Morphing;
 import io.github.willrieske.spellcraft.morph.Shells;
+import io.github.willrieske.spellcraft.spell.Spell;
+import io.github.willrieske.spellcraft.spell.Spells;
+import java.util.Optional;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -128,6 +135,77 @@ final class MorphTestSupport {
     static void mount(GameTestHelper helper, ServerPlayer player, Mob shell) {
         MockPlayers.moveTo(helper, player, HANG);
         helper.assertTrue(player.startRiding(shell, true, false), "setup: the player mounts the shell");
+        if (Shells.isShell(shell)) {
+            adopt(player, shell);
+        }
+    }
+
+    /**
+     * Gives a raw rider the state of a morphed player: Morphation, and a morph state of {@code shell}'s kind with no
+     * change running, so {@code Morphing.onPlayerTick} leaves it alone. For tests that put a player in a shell without
+     * {@link Morphing#morph}.
+     *
+     * @param player the rider
+     * @param shell the shell it rides
+     */
+    static void adopt(ServerPlayer player, Mob shell) {
+        Spells.cast(player, Spells.MORPH, Spell.INFINITE.getAsInt());
+        player.setData(MorphAttachments.MORPH_STATE, new MorphState(shell.getType(), Optional.empty()));
+    }
+
+    /**
+     * The counterpart of {@link #adopt}: removes the morph state, for tests that release or discard a shell by hand and
+     * then check positions or entities (otherwise the tick check would change the player back, with smoke).
+     *
+     * @param player the player to forget
+     */
+    static void forget(ServerPlayer player) {
+        player.removeData(MorphAttachments.MORPH_STATE);
+    }
+
+    /**
+     * A survival mock player at {@link #HANG} with Morphation, discarded when the test ends.
+     *
+     * @param helper the test's helper
+     * @return the player, in no shell
+     */
+    static ServerPlayer morpher(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        GameTestSupport.whenDone(helper, player::discard);
+        Spells.cast(player, Spells.MORPH, Spell.INFINITE.getAsInt());
+        return player;
+    }
+
+    /**
+     * Morphs {@code player} through {@link Morphing#morph} and ends the change at once ({@link #finishChange}), so the
+     * shell is at full size and the player has the real health and armor. Fails the test if the morph is refused.
+     *
+     * @param helper the test's helper
+     * @param player the player, with Morphation
+     * @param entry the mob to become
+     * @return the shell
+     */
+    static Mob morphed(GameTestHelper helper, ServerPlayer player, MorphEntry entry) {
+        helper.assertTrue(Morphing.morph(player, entry), "setup: the morph is accepted");
+        finishChange(player);
+        Mob shell = Shells.shellOf(player);
+        helper.assertTrue(shell != null, "setup: the player is in a shell");
+        return shell;
+    }
+
+    /**
+     * Ends a running change as it would end on its own: the shell's scale cleared, the state without a change.
+     *
+     * @param player a morphed player
+     */
+    static void finishChange(ServerPlayer player) {
+        Mob shell = Shells.shellOf(player);
+        if (shell != null) {
+            Shells.clearScale(shell);
+        }
+        player.getExistingData(MorphAttachments.MORPH_STATE)
+                .ifPresent(state ->
+                        player.setData(MorphAttachments.MORPH_STATE, new MorphState(state.kind(), Optional.empty())));
     }
 
     /**

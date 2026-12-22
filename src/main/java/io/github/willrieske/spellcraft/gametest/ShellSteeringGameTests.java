@@ -583,6 +583,7 @@ final class ShellSteeringGameTests {
         if (!rider.startRiding(shell, true, false) || !rider.equals(shell.getControllingPassenger())) {
             throw helper.assertionException(id + " cannot be ridden and controlled as a shell");
         }
+        MorphTestSupport.adopt(rider, shell); // each kind is its own morph, or the check would change the rider back
         helper.runAfterDelay(SWEEP_TICKS, () -> {
             if (!shell.isAlive()) {
                 died.add(id);

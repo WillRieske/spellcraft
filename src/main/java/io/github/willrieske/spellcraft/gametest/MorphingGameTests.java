@@ -1,0 +1,876 @@
+package io.github.willrieske.spellcraft.gametest;
+
+import static io.github.willrieske.spellcraft.gametest.MorphTestSupport.morphed;
+import static io.github.willrieske.spellcraft.gametest.MorphTestSupport.morpher;
+import static io.github.willrieske.spellcraft.gametest.MorphTestSupport.plain;
+import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
+
+import com.mojang.serialization.DataResult;
+import io.github.willrieske.spellcraft.Spellcraft;
+import io.github.willrieske.spellcraft.effect.ModEffects;
+import io.github.willrieske.spellcraft.evoking.ModEntities;
+import io.github.willrieske.spellcraft.morph.MorphAttachments;
+import io.github.willrieske.spellcraft.morph.MorphBody;
+import io.github.willrieske.spellcraft.morph.MorphEntry;
+import io.github.willrieske.spellcraft.morph.MorphState;
+import io.github.willrieske.spellcraft.morph.Morphing;
+import io.github.willrieske.spellcraft.morph.Shells;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.AreaEffectCloud;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.wolf.Wolf;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+
+/**
+ * Turning a player into a library mob and back: the request, the way in and out, death and the per-tick check (Morph
+ * Part 3 spec §5, §7).
+ */
+final class MorphingGameTests {
+    private static final Identifier WOLF = EntityType.getKey(EntityTypes.WOLF);
+    private static final Identifier COW = EntityType.getKey(EntityTypes.COW);
+
+    private MorphingGameTests() {}
+
+    /** Registers every test of this class; {@code SpellcraftGameTests} calls it once. */
+    static void registerAll() {
+        add("a_request_for_an_owned_kind_makes_a_shell", MorphingGameTests::aRequestForAnOwnedKindMakesAShell);
+        add("requests_that_must_be_ignored", MorphingGameTests::requestsThatMustBeIgnored);
+        add("health_keeps_its_share", MorphingGameTests::healthKeepsItsShare);
+        add("a_shell_gives_its_natural_armor", MorphingGameTests::aShellGivesItsNaturalArmor);
+        add("an_immune_effect_goes", MorphingGameTests::anImmuneEffectGoes);
+        add("mob_to_mob_replaces_the_shell", MorphingGameTests::mobToMobReplacesTheShell);
+        add("a_swap_while_morphed_changes_the_entry_only", MorphingGameTests::aSwapWhileMorphedChangesTheEntryOnly);
+        add("changing_back_leaves_smoke", MorphingGameTests::changingBackLeavesSmoke);
+        add("changing_back_in_a_gap_finds_a_free_spot", MorphingGameTests::changingBackInAGapFindsAFreeSpot);
+        add("losing_morphation_changes_back", MorphingGameTests::losingMorphationChangesBack);
+        add("a_lost_shell_changes_back", MorphingGameTests::aLostShellChangesBack);
+        add("a_spectator_is_let_out", MorphingGameTests::aSpectatorIsLetOut);
+        add("a_rider_without_a_state_is_let_out", MorphingGameTests::aRiderWithoutAStateIsLetOut);
+        add("a_shell_of_another_kind_changes_back", MorphingGameTests::aShellOfAnotherKindChangesBack);
+        add("a_refused_shell_after_a_mob_changes_back", MorphingGameTests::aRefusedShellAfterAMobChangesBack);
+        add("an_unreadable_old_shape_is_dropped", MorphingGameTests::anUnreadableOldShapeIsDropped);
+        add("a_modifier_without_a_state_goes", MorphingGameTests::aModifierWithoutAStateGoes);
+        add("a_save_and_load_keeps_health_above_twenty", MorphingGameTests::aSaveAndLoadKeepsHealthAboveTwenty);
+        add(
+                "a_player_is_not_alive_when_the_death_event_comes",
+                MorphingGameTests::aPlayerIsNotAliveWhenTheDeathEventComes);
+        add("a_death_stays_a_death", MorphingGameTests::aDeathStaysADeath);
+        add("kill_and_starvation_kill_too", MorphingGameTests::killAndStarvationKillToo);
+        FangGameTests.addPadded(
+                "peaceful_morphing",
+                "morphing_a_monster_on_peaceful_is_refused",
+                MorphingGameTests::aMonsterOnPeacefulIsRefused);
+    }
+
+    /** Registers {@code body} as the padded test {@code morphing_<name>}, in the shared batch. */
+    private static void add(String name, Consumer<GameTestHelper> body) {
+        FangGameTests.addPadded(SHARED, "morphing_" + name, body);
+    }
+
+    /** An entry of a mob of {@code type} with {@code name} as its name tag (none when null). */
+    private static MorphEntry entry(GameTestHelper helper, EntityType<? extends Mob> type, String name) {
+        Mob mob = plain(helper, type);
+        if (name != null) {
+            mob.setCustomName(Component.literal(name));
+        }
+        return MorphEntry.of(mob);
+    }
+
+    /** Puts {@code entry} in the library of {@code player}. */
+    private static void own(ServerPlayer player, MorphEntry entry) {
+        player.getData(MorphAttachments.LIBRARY).put(entry);
+    }
+
+    /** The smoke clouds in the test's area, all discarded when the test ends. */
+    private static List<AreaEffectCloud> clouds(GameTestHelper helper) {
+        AABB area = AABB.ofSize(helper.absoluteVec(MorphTestSupport.HANG), 24.0, 24.0, 24.0);
+        return helper.getLevel().getEntitiesOfClass(AreaEffectCloud.class, area);
+    }
+
+    /** Makes sure every smoke cloud the test leaves is gone when it ends. */
+    private static void sweepClouds(GameTestHelper helper) {
+        GameTestSupport.whenDone(helper, () -> clouds(helper).forEach(Entity::discard));
+    }
+
+    private static boolean isMorphed(ServerPlayer player) {
+        return player.getExistingData(MorphAttachments.MORPH_STATE).isPresent()
+                || Shells.shellOf(player) != null
+                || MorphBody.isWorn(player);
+    }
+
+    /** Asserts the player is entirely themself: no state, no shell, no borrowed body, full player size. */
+    private static void assertThemself(GameTestHelper helper, ServerPlayer player, String when) {
+        helper.assertTrue(player.getExistingData(MorphAttachments.MORPH_STATE).isEmpty(), when + ": no morph state");
+        helper.assertTrue(Shells.shellOf(player) == null, when + ": in no shell");
+        helper.assertFalse(MorphBody.isWorn(player), when + ": no borrowed health");
+        helper.assertValueEqual(player.getMaxHealth(), 20.0F, when + ": full health");
+        helper.assertValueEqual(player.getBbHeight(), 1.8F, when + ": a player's height");
+    }
+
+    /**
+     * When a player with Morphation asks for a kind that is in the library, should be in a shell of that kind, built
+     * from the entry (its name tag kept), owned by the player, with a morph state of that kind and a change at tick 0.
+     *
+     * <p>Method under test: {@link Morphing#request}
+     *
+     * <p>Morph spec §6.1; Morph Part 3 spec §5.
+     */
+    static void aRequestForAnOwnedKindMakesAShell(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = morpher(helper);
+        own(player, entry(helper, EntityTypes.WOLF, "Rex"));
+
+        // Act
+        Morphing.request(player, Optional.of(WOLF));
+
+        // Assert
+        Mob shell = Shells.shellOf(player);
+        helper.assertTrue(shell instanceof Wolf, "the player is in a wolf shell");
+        GameTestSupport.whenDone(helper, shell::discard);
+        helper.assertValueEqual(shell.getCustomName().getString(), "Rex", "the shell has the entry's name");
+        helper.assertTrue(((Wolf) shell).isOwnedBy(player), "the player owns the shell");
+        MorphState state = player.getExistingData(MorphAttachments.MORPH_STATE).orElse(null);
+        helper.assertTrue(state != null, "the player has a morph state");
+        helper.assertTrue(state.kind().equals(EntityTypes.WOLF), "of the wolf kind");
+        helper.assertTrue(state.change().isPresent() && state.change().get().ticks() == 0, "with a change at tick 0");
+        helper.succeed();
+    }
+
+    /**
+     * When a request cannot be honored (no Morphation, a spectator, a kind the library lacks, an unknown id, the shape
+     * the player already has, a change that is running, a sleeper, a kind nobody may morph into, or Yourself with no
+     * state), should change nothing.
+     *
+     * <p>Method under test: {@link Morphing#request}
+     *
+     * <p>Morph spec §6.1; Morph Part 3 spec §5.
+     */
+    static void requestsThatMustBeIgnored(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        MorphEntry wolf = entry(helper, EntityTypes.WOLF, null);
+        ServerPlayer noEffect = MorphTestSupport.player(helper);
+        GameTestSupport.whenDone(helper, noEffect::discard);
+        own(noEffect, wolf);
+        ServerPlayer spectator = morpher(helper);
+        own(spectator, wolf);
+        spectator.setGameMode(GameType.SPECTATOR);
+        ServerPlayer lacking = morpher(helper);
+        own(lacking, wolf);
+        ServerPlayer unknown = morpher(helper);
+        own(unknown, wolf);
+        ServerPlayer forbidden = morpher(helper);
+        own(forbidden, new MorphEntry(ModEntities.BOUND_VEX.get(), new CompoundTag()));
+        ServerPlayer yourself = morpher(helper);
+        ServerPlayer sleeper = morpher(helper);
+        own(sleeper, wolf);
+        BlockPos foot = BlockPos.containing(MorphTestSupport.HANG).offset(2, 0, 0);
+        BlockPos head = foot.north();
+        helper.setBlock(foot, Blocks.BED.pick(DyeColor.RED).defaultBlockState().setValue(BedBlock.PART, BedPart.FOOT));
+        helper.setBlock(head, Blocks.BED.pick(DyeColor.RED).defaultBlockState().setValue(BedBlock.PART, BedPart.HEAD));
+        GameTestSupport.whenDone(helper, () -> {
+            helper.setBlock(foot, Blocks.AIR);
+            helper.setBlock(head, Blocks.AIR);
+        });
+        helper.assertTrue(sleeper.startSleeping(helper.absolutePos(foot)), "setup: the bed takes a sleeper");
+        ServerPlayer same = morpher(helper);
+        own(same, wolf);
+        own(same, entry(helper, EntityTypes.COW, null));
+        Mob sameShell = morphed(helper, same, wolf);
+        ServerPlayer changing = morpher(helper);
+        own(changing, wolf);
+        own(changing, entry(helper, EntityTypes.COW, null));
+        helper.assertTrue(Morphing.morph(changing, wolf), "setup: the change starts");
+        Mob changingShell = Shells.shellOf(changing);
+
+        // Act
+        Morphing.request(noEffect, Optional.of(WOLF));
+        Morphing.request(spectator, Optional.of(WOLF));
+        Morphing.request(lacking, Optional.of(COW));
+        Morphing.request(unknown, Optional.of(Spellcraft.id("no_such_mob")));
+        Morphing.request(forbidden, Optional.of(EntityType.getKey(ModEntities.BOUND_VEX.get())));
+        Morphing.request(yourself, Optional.empty());
+        Morphing.request(sleeper, Optional.of(WOLF));
+        Morphing.request(same, Optional.of(WOLF));
+        Morphing.request(changing, Optional.of(COW));
+
+        // Assert
+        for (ServerPlayer player : List.of(noEffect, spectator, lacking, unknown, forbidden, yourself, sleeper)) {
+            helper.assertFalse(isMorphed(player), "an ignored request changes nothing");
+        }
+        helper.assertTrue(sameShell.equals(Shells.shellOf(same)), "the same kind keeps its shell");
+        helper.assertTrue(changingShell.equals(Shells.shellOf(changing)), "a running change keeps its shell");
+        helper.assertTrue(
+                changing.getExistingData(MorphAttachments.MORPH_STATE)
+                        .orElseThrow()
+                        .kind()
+                        .equals(EntityTypes.WOLF),
+                "and its kind");
+        sleeper.stopSleeping();
+        helper.succeed();
+    }
+
+    /**
+     * When a player at half health turns into a wolf, then an iron golem, then back, should keep its share of health
+     * each time.
+     *
+     * <p>Method under test: {@link Morphing#morph}, {@link Morphing#changeBack} and {@code MorphBody}
+     *
+     * <p>Morph spec §6.7.
+     */
+    static void healthKeepsItsShare(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        player.setHealth(10.0F);
+
+        // Act and assert: a wolf (8)
+        morphed(helper, player, entry(helper, EntityTypes.WOLF, null));
+        helper.assertValueEqual(player.getMaxHealth(), 8.0F, "a wolf's full health");
+        helper.assertValueEqual(player.getHealth(), 4.0F, "half of a wolf's");
+
+        // Act and assert: an iron golem (100)
+        morphed(helper, player, entry(helper, EntityTypes.IRON_GOLEM, null));
+        helper.assertValueEqual(player.getMaxHealth(), 100.0F, "an iron golem's full health");
+        helper.assertValueEqual(player.getHealth(), 50.0F, "half of a golem's");
+
+        // Act and assert: back
+        Morphing.request(player, Optional.empty());
+        helper.assertValueEqual(player.getMaxHealth(), 20.0F, "a player's full health again");
+        helper.assertValueEqual(player.getHealth(), 10.0F, "half of a player's");
+        helper.succeed();
+    }
+
+    /**
+     * When a player turns into a zombie (armor 2) and back, should wear the zombie's natural armor and lose it again.
+     *
+     * <p>Method under test: {@code MorphBody.wear} and {@code take}
+     *
+     * <p>Morph spec §6.8.
+     */
+    static void aShellGivesItsNaturalArmor(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        helper.assertValueEqual(player.getArmorValue(), 0, "setup: no armor");
+
+        // Act
+        morphed(helper, player, entry(helper, EntityTypes.ZOMBIE, null));
+
+        // Assert
+        helper.assertValueEqual(player.getArmorValue(), 2, "the zombie's armor");
+        Morphing.request(player, Optional.empty());
+        helper.assertValueEqual(player.getArmorValue(), 0, "no armor again");
+        helper.succeed();
+    }
+
+    /**
+     * When a poisoned and hasty player turns into a zombie, should lose the poison (a zombie is immune) and keep the
+     * speed.
+     *
+     * <p>Method under test: {@link Morphing#morph}
+     *
+     * <p>Morph Part 3 spec D3.
+     */
+    static void anImmuneEffectGoes(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        player.addEffect(new MobEffectInstance(MobEffects.POISON, 600));
+        player.addEffect(new MobEffectInstance(MobEffects.SPEED, 600));
+
+        // Act
+        morphed(helper, player, entry(helper, EntityTypes.ZOMBIE, null));
+
+        // Assert
+        helper.assertFalse(player.hasEffect(MobEffects.POISON), "the poison is gone");
+        helper.assertTrue(player.hasEffect(MobEffects.SPEED), "the speed stays");
+        helper.succeed();
+    }
+
+    /**
+     * When a player who is a wolf turns into a cow, should leave the wolf shell, be in a new cow shell at the wolf's
+     * feet, and the change should remember a wolf entry as the shape it left.
+     *
+     * <p>Method under test: {@link Morphing#morph}
+     *
+     * <p>Morph Part 3 spec §5, D4.
+     */
+    static void mobToMobReplacesTheShell(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        Mob wolf = morphed(helper, player, entry(helper, EntityTypes.WOLF, null));
+        Vec3 feet = wolf.position();
+
+        // Act
+        boolean accepted = Morphing.morph(player, entry(helper, EntityTypes.COW, null));
+
+        // Assert
+        helper.assertTrue(accepted, "the morph is accepted");
+        helper.assertTrue(wolf.isRemoved(), "the wolf shell is gone");
+        Mob shell = Shells.shellOf(player);
+        helper.assertTrue(shell instanceof Cow, "the player is in a cow shell");
+        GameTestSupport.whenDone(helper, shell::discard);
+        helper.assertTrue(shell.position().distanceTo(feet) < 0.01, "the cow stands at the wolf's feet");
+        MorphState.Change change = player.getExistingData(MorphAttachments.MORPH_STATE)
+                .orElseThrow()
+                .change()
+                .orElseThrow();
+        helper.assertTrue(
+                change.from().isPresent() && change.from().get().kind().equals(EntityTypes.WOLF),
+                "the shape left is a wolf");
+        helper.succeed();
+    }
+
+    /**
+     * When a player who is a library wolf gets another wolf entry in the library (a swap), should keep the shell it
+     * has; only the next morph into a wolf should use the new entry.
+     *
+     * <p>Method under test: {@link Morphing#request}
+     *
+     * <p>Morph spec §2.11.
+     */
+    static void aSwapWhileMorphedChangesTheEntryOnly(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        own(player, entry(helper, EntityTypes.WOLF, "Rex"));
+        Mob shell = morphed(helper, player, entry(helper, EntityTypes.WOLF, "Rex"));
+
+        // Act
+        own(player, entry(helper, EntityTypes.WOLF, "Max"));
+
+        // Assert: the shell is as it was
+        helper.assertValueEqual(shell.getCustomName().getString(), "Rex", "the shell keeps its name");
+
+        // Act: out and in again
+        Morphing.request(player, Optional.empty());
+        Morphing.request(player, Optional.of(WOLF));
+
+        // Assert
+        Mob again = Shells.shellOf(player);
+        helper.assertTrue(again != null, "the player is a wolf again");
+        GameTestSupport.whenDone(helper, again::discard);
+        helper.assertValueEqual(again.getCustomName().getString(), "Max", "the new shell has the new entry's name");
+        helper.succeed();
+    }
+
+    /**
+     * When a player who is a wolf asks for Yourself, should be a player again at the wolf's feet: no shell, no state,
+     * no borrowed health, full size; and one smoke cloud with no effects and the configured duration should stay
+     * there.
+     *
+     * <p>Method under test: {@link Morphing#changeBack}
+     *
+     * <p>Morph spec §7.3.
+     */
+    static void changingBackLeavesSmoke(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        Mob wolf = morphed(helper, player, entry(helper, EntityTypes.WOLF, null));
+        Vec3 feet = wolf.position();
+
+        // Act
+        Morphing.request(player, Optional.empty());
+
+        // Assert
+        assertThemself(helper, player, "after changing back");
+        helper.assertTrue(player.position().distanceTo(feet) < 0.01, "the player stands at the wolf's feet");
+        List<AreaEffectCloud> clouds = clouds(helper);
+        helper.assertValueEqual(clouds.size(), 1, "one smoke cloud");
+        AreaEffectCloud cloud = clouds.get(0);
+        helper.assertTrue(cloud.position().distanceTo(feet) < 0.01, "at the wolf's feet");
+        helper.assertValueEqual(cloud.getDuration(), 300, "for fifteen seconds");
+        helper.assertFalse(
+                cloud.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS)
+                        .hasEffects(),
+                "with no potion effects");
+        helper.succeed();
+    }
+
+    /**
+     * When a player who is a silverfish in a one-block-high tunnel in stone changes back, should end up where a
+     * standing player's box is free of blocks, not inside the stone.
+     *
+     * <p>Method under test: {@link Morphing#changeBack}
+     *
+     * <p>Morph spec §7.4.
+     */
+    static void changingBackInAGapFindsAFreeSpot(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        BlockPos center = BlockPos.containing(MorphTestSupport.HANG);
+        List<BlockPos> placed = new ArrayList<>();
+        for (int x = 0; x <= 4; x++) {
+            for (int y = -1; y <= 1; y++) {
+                for (int z = -1; z <= 1; z++) {
+                    BlockPos pos = center.offset(x - 1, y, z);
+                    helper.setBlock(pos, Blocks.STONE);
+                    placed.add(pos);
+                }
+            }
+        }
+        GameTestSupport.whenDone(helper, () -> placed.forEach(pos -> helper.setBlock(pos, Blocks.AIR)));
+        helper.setBlock(center, Blocks.AIR);
+        helper.setBlock(center.east(), Blocks.AIR);
+        ServerPlayer player = morpher(helper);
+        MockPlayers.moveTo(helper, player, MorphTestSupport.HANG);
+        Mob shell = morphed(helper, player, entry(helper, EntityTypes.SILVERFISH, null));
+        helper.assertFalse(
+                io.github.willrieske.spellcraft.evoking.FreeSpots.fits(
+                        helper.getLevel(), player, EntityTypes.PLAYER.getDimensions(), shell.position()),
+                "setup: a standing player does not fit where the shell is");
+
+        // Act
+        Morphing.request(player, Optional.empty());
+
+        // Assert
+        assertThemself(helper, player, "after changing back");
+        helper.assertTrue(
+                helper.getLevel().noCollision(player, player.getBoundingBox()), "the player's box is free of blocks");
+        helper.succeed();
+    }
+
+    /**
+     * When a morphed player loses Morphation (an effect clear), should be changed back within two ticks.
+     *
+     * <p>Method under test: {@link Morphing#onPlayerTick}
+     *
+     * <p>Morph spec §1.7; Morph Part 3 spec §7 (The tick check).
+     */
+    static void losingMorphationChangesBack(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        morphed(helper, player, entry(helper, EntityTypes.WOLF, null));
+
+        // Act
+        player.removeAllEffects();
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> assertThemself(helper, player, "after losing Morphation"))
+                .thenSucceed();
+    }
+
+    /**
+     * When a morphed player's shell is discarded, should be changed back within two ticks, with the share of health
+     * kept.
+     *
+     * <p>Method under test: {@link Morphing#onPlayerTick}
+     *
+     * <p>Morph Part 3 spec §7 (The tick check).
+     */
+    static void aLostShellChangesBack(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        player.setHealth(10.0F);
+        Mob shell = morphed(helper, player, entry(helper, EntityTypes.WOLF, null));
+        helper.assertValueEqual(player.getHealth(), 4.0F, "setup: the share is 4 of 8");
+
+        // Act
+        shell.discard();
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    assertThemself(helper, player, "after losing the shell");
+                    helper.assertValueEqual(player.getHealth(), 10.0F, "the share of health is kept");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a morphed player becomes a spectator, should be changed back within two ticks.
+     *
+     * <p>Method under test: {@link Morphing#onPlayerTick}
+     *
+     * <p>Morph Part 3 spec §7 (The tick check).
+     */
+    static void aSpectatorIsLetOut(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        morphed(helper, player, entry(helper, EntityTypes.WOLF, null));
+
+        // Act
+        player.setGameMode(GameType.SPECTATOR);
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(
+                            player.getExistingData(MorphAttachments.MORPH_STATE).isEmpty(), "the state is gone");
+                    helper.assertTrue(Shells.shellOf(player) == null, "the spectator is out of the shell");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a rider in a shell has no morph state, should be let out within two ticks, with no smoke.
+     *
+     * <p>Method under test: {@link Morphing#onPlayerTick}
+     *
+     * <p>Morph Part 3 spec §7 (The tick check).
+     */
+    static void aRiderWithoutAStateIsLetOut(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        morphed(helper, player, entry(helper, EntityTypes.WOLF, null));
+
+        // Act
+        player.removeData(MorphAttachments.MORPH_STATE);
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    assertThemself(helper, player, "after losing the state");
+                    helper.assertTrue(clouds(helper).isEmpty(), "no smoke is left");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a morphed player's state names another kind than the shell it is in, should be changed back within two
+     * ticks, leaving smoke.
+     *
+     * <p>Method under test: {@link Morphing#onPlayerTick}
+     *
+     * <p>Morph Part 3 spec §7 (The tick check).
+     */
+    static void aShellOfAnotherKindChangesBack(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        morphed(helper, player, entry(helper, EntityTypes.WOLF, null));
+
+        // Act
+        player.setData(MorphAttachments.MORPH_STATE, new MorphState(EntityTypes.COW, Optional.empty()));
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    assertThemself(helper, player, "after the mismatch");
+                    helper.assertValueEqual(clouds(helper).size(), 1, "one smoke cloud");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a player who is a wolf asks for a cow and the level refuses the cow, should be changed back to themself
+     * within two ticks (the wolf shell is already gone), with the share of health kept.
+     *
+     * <p>Method under test: {@link Morphing#morph} and {@link Morphing#onPlayerTick}
+     *
+     * <p>Morph Part 3 spec §11.
+     */
+    static void aRefusedShellAfterAMobChangesBack(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        player.setHealth(10.0F);
+        morphed(helper, player, entry(helper, EntityTypes.WOLF, null));
+        own(player, entry(helper, EntityTypes.COW, null));
+        Consumer<EntityJoinLevelEvent> refuse = event -> {
+            if (event.getEntity().getType().equals(EntityTypes.COW)) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, EntityJoinLevelEvent.class, refuse);
+        GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(refuse));
+
+        // Act
+        Morphing.request(player, Optional.of(COW));
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    assertThemself(helper, player, "after the refusal");
+                    helper.assertValueEqual(player.getHealth(), 10.0F, "the share of health is kept");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a saved morph state names an old shape that cannot be read now (a kind that no longer exists), should load
+     * with that shape dropped and everything else kept.
+     *
+     * <p>Method under test: {@code MorphState.CODEC}
+     *
+     * <p>Morph Part 3 spec §4.
+     */
+    static void anUnreadableOldShapeIsDropped(GameTestHelper helper) {
+        // Arrange
+        CompoundTag from = new CompoundTag();
+        from.putString("id", "spellcraft:no_such_mob");
+        CompoundTag change = new CompoundTag();
+        change.putInt("ticks", 7);
+        change.putFloat("start_scale", 0.5F);
+        change.putBoolean("reversing", true);
+        change.put("from", from);
+        CompoundTag saved = new CompoundTag();
+        saved.putString("kind", "minecraft:wolf");
+        saved.put("change", change);
+
+        // Act
+        DataResult<MorphState> result = MorphState.CODEC.codec().parse(NbtOps.INSTANCE, (Tag) saved);
+
+        // Assert
+        MorphState state = result.result().orElse(null);
+        helper.assertTrue(state != null, "the state loads: " + result.error());
+        helper.assertTrue(state.kind().equals(EntityTypes.WOLF), "its kind is kept");
+        MorphState.Change loaded = state.change().orElseThrow();
+        helper.assertValueEqual(loaded.ticks(), 7, "its ticks are kept");
+        helper.assertValueEqual(loaded.reversing(), true, "its direction is kept");
+        helper.assertTrue(loaded.from().isEmpty(), "the unreadable shape is dropped");
+        helper.succeed();
+    }
+
+    /**
+     * When a player with a borrowed health modifier and no morph state ticks, should lose the modifier within two
+     * ticks.
+     *
+     * <p>Method under test: {@link Morphing#onPlayerTick}
+     *
+     * <p>Morph Part 3 spec §7 (The tick check).
+     */
+    static void aModifierWithoutAStateGoes(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MorphTestSupport.player(helper);
+        GameTestSupport.whenDone(helper, player::discard);
+        player.getAttribute(Attributes.MAX_HEALTH)
+                .addPermanentModifier(new AttributeModifier(
+                        Spellcraft.id("morph_health"), 10.0, AttributeModifier.Operation.ADD_VALUE));
+        helper.assertValueEqual(player.getMaxHealth(), 30.0F, "setup: the modifier is on");
+
+        // Act and assert
+        helper.startSequence()
+                .thenExecuteAfter(
+                        2, () -> helper.assertValueEqual(player.getMaxHealth(), 20.0F, "the modifier is gone"))
+                .thenSucceed();
+    }
+
+    /**
+     * When a player who is an iron golem at 80 health is saved and loaded into a new player, should have 80 of 100
+     * health and an equal state.
+     *
+     * <p>Method under test: {@link MorphBody} with the saved modifiers, {@code MorphAttachments.MORPH_STATE}
+     *
+     * <p>Morph Part 3 spec D2.
+     */
+    static void aSaveAndLoadKeepsHealthAboveTwenty(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        morphed(helper, player, entry(helper, EntityTypes.IRON_GOLEM, null));
+        player.setHealth(80.0F);
+        MorphState state = player.getExistingData(MorphAttachments.MORPH_STATE).orElseThrow();
+        TagValueOutput output = TagValueOutput.createWithContext(
+                ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        player.saveWithoutId(output);
+        ServerPlayer loaded = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        GameTestSupport.whenDone(helper, loaded::discard);
+
+        // Act
+        loaded.load(TagValueInput.create(
+                ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), output.buildResult()));
+
+        // Assert
+        helper.assertValueEqual(loaded.getMaxHealth(), 100.0F, "the full health");
+        helper.assertValueEqual(loaded.getHealth(), 80.0F, "the health");
+        helper.assertValueEqual(loaded.getExistingData(MorphAttachments.MORPH_STATE), Optional.of(state), "the state");
+        helper.succeed();
+    }
+
+    /**
+     * When a player is killed, should already be not alive when {@code LivingDeathEvent} is posted: the premise the
+     * death handler's "a dead player stays at 0" relies on.
+     *
+     * <p>Method under test: {@code LivingEntity.die}, as {@link Morphing#onDeath} sees it
+     *
+     * <p>Morph Part 3 spec §7 (Death).
+     */
+    static void aPlayerIsNotAliveWhenTheDeathEventComes(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        List<Boolean> alive = new ArrayList<>();
+        Consumer<LivingDeathEvent> watch = event -> {
+            if (event.getEntity().equals(player)) {
+                alive.add(player.isAlive());
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, LivingDeathEvent.class, watch);
+        GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(watch));
+
+        // Act
+        player.kill(helper.getLevel());
+
+        // Assert
+        helper.assertValueEqual(alive.size(), 1, "the event was posted once");
+        helper.assertFalse(alive.get(0), "the player is not alive in it");
+        helper.succeed();
+    }
+
+    /** Asserts that {@code player}, who was a wolf in {@code shell}, is dead and entirely themself again. */
+    private static void assertDeathCleared(GameTestHelper helper, ServerPlayer player, Mob shell) {
+        helper.assertValueEqual(player.getHealth(), 0.0F, "a dead player's health stays 0");
+        helper.assertTrue(player.isDeadOrDying(), "the player is dead");
+        helper.assertTrue(player.getExistingData(MorphAttachments.MORPH_STATE).isEmpty(), "the state is gone");
+        helper.assertTrue(shell.isRemoved(), "the shell is gone");
+        helper.assertTrue(Shells.shellOf(player) == null, "the player is in no shell");
+        helper.assertFalse(MorphBody.isWorn(player), "the borrowed health is gone");
+    }
+
+    /**
+     * When the shell of a morphed player is hit for far more than the player's health, should kill the player: health
+     * 0 and not lifted, state, shell and modifiers gone, the player's items dropped at the shell's feet, nothing from
+     * the wolf; after the respawn, a full-health player with Morphation and the library.
+     *
+     * <p>Method under test: {@link Morphing#onDeath}
+     *
+     * <p>Morph spec §7.5; Morph Part 3 spec §7 (Death).
+     */
+    static void aDeathStaysADeath(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = morpher(helper);
+        own(player, entry(helper, EntityTypes.WOLF, null));
+        Mob shell = morphed(helper, player, entry(helper, EntityTypes.WOLF, null));
+        player.getInventory().setItem(0, new ItemStack(Items.STICK));
+        Vec3 feet = shell.position();
+        Zombie zombie = plain(helper, EntityTypes.ZOMBIE);
+        DamageSource blow = level.damageSources().mobAttack(zombie);
+
+        // Act
+        shell.hurtServer(level, blow, 1000.0F);
+
+        // Assert
+        assertDeathCleared(helper, player, shell);
+        List<ItemEntity> drops = level.getEntitiesOfClass(
+                ItemEntity.class, AABB.ofSize(feet, 6.0, 6.0, 6.0).inflate(0, 4.0, 0));
+        drops.forEach(drop -> GameTestSupport.whenDone(helper, drop::discard));
+        helper.assertValueEqual(drops.size(), 1, "only the player's stick dropped");
+        helper.assertTrue(drops.get(0).getItem().is(Items.STICK), "and it is the stick");
+        helper.assertTrue(
+                Math.hypot(drops.get(0).getX() - feet.x, drops.get(0).getZ() - feet.z) < 1.5, "at the shell's feet");
+        ServerPlayer respawned = level.getServer().getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
+        GameTestSupport.whenDone(helper, respawned::discard);
+        helper.assertValueEqual(respawned.getMaxHealth(), 20.0F, "the new player's full health");
+        helper.assertValueEqual(respawned.getHealth(), 20.0F, "the new player's health");
+        helper.assertTrue(respawned.hasEffect(ModEffects.MORPHATION), "Morphation is back");
+        helper.assertTrue(respawned.getData(MorphAttachments.LIBRARY).has(EntityTypes.WOLF), "the library is kept");
+        helper.assertTrue(
+                respawned.getExistingData(MorphAttachments.MORPH_STATE).isEmpty(), "no morph state");
+        helper.succeed();
+    }
+
+    /**
+     * When a morphed player is killed by {@code /kill} and another by starvation damage, should both end as in
+     * {@link #aDeathStaysADeath}.
+     *
+     * <p>Method under test: {@link Morphing#onDeath}
+     *
+     * <p>Morph Part 3 spec §7 (Death).
+     */
+    static void killAndStarvationKillToo(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerLevel level = helper.getLevel();
+        ServerPlayer killed = morpher(helper);
+        Mob killedShell = morphed(helper, killed, entry(helper, EntityTypes.WOLF, null));
+        ServerPlayer starved = morpher(helper);
+        Mob starvedShell = morphed(helper, starved, entry(helper, EntityTypes.WOLF, null));
+
+        // Act
+        killed.kill(level);
+        starved.hurtServer(level, level.damageSources().starve(), 1000.0F);
+
+        // Assert
+        assertDeathCleared(helper, killed, killedShell);
+        assertDeathCleared(helper, starved, starvedShell);
+        helper.succeed();
+    }
+
+    /**
+     * When a player asks for a zombie on Peaceful, should stay themself and be told "You cannot morph into Zombie
+     * here."
+     *
+     * <p>Method under test: {@link Morphing#morph}
+     *
+     * <p>Sets the server difficulty, which is global, so it runs alone in the {@code peaceful_morphing} batch; the
+     * difficulty is restored through {@code whenDone}.
+     *
+     * <p>Morph Part 3 spec §5.
+     */
+    static void aMonsterOnPeacefulIsRefused(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        own(player, entry(helper, EntityTypes.ZOMBIE, null)); // built before Peaceful: create refuses
+        MinecraftServer server = helper.getLevel().getServer();
+        Difficulty saved = helper.getLevel().getDifficulty();
+        GameTestSupport.whenDone(helper, () -> server.setDifficulty(saved, true));
+        server.setDifficulty(Difficulty.PEACEFUL, true);
+        GameTestSupport.drainChat(player);
+
+        // Act
+        Morphing.request(player, Optional.of(EntityType.getKey(EntityTypes.ZOMBIE)));
+
+        // Assert
+        helper.assertFalse(isMorphed(player), "nothing changed");
+        List<Component> told = GameTestSupport.drainChat(player);
+        helper.assertTrue(
+                told.stream()
+                        .anyMatch(message -> message.getContents() instanceof TranslatableContents contents
+                                && contents.getKey().equals(Morphing.CANNOT_KEY)),
+                "the player is told it cannot");
+        helper.succeed();
+    }
+}

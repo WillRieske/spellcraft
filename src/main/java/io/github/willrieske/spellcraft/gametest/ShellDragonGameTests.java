@@ -393,6 +393,7 @@ final class ShellDragonGameTests {
         if (shell == null) {
             throw helper.assertionException("setup: the dragon shell was built");
         }
+        MorphTestSupport.adopt(rider, shell);
         GameTestSupport.whenDone(helper, shell::discard);
         GameTestSupport.whenDone(helper, rider::discard);
         Vec3 start = shell.position();
