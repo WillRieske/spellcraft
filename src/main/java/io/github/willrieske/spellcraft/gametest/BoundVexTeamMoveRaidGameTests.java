@@ -1,5 +1,6 @@
 package io.github.willrieske.spellcraft.gametest;
 
+import static io.github.willrieske.spellcraft.gametest.BoundVexTestSupport.rockets;
 import static io.github.willrieske.spellcraft.gametest.FangGameTests.NORTH;
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 import static io.github.willrieske.spellcraft.gametest.TeamMoveTestSupport.bigHusk;
@@ -26,10 +27,8 @@ import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.monster.Ravager;
 import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.entity.monster.zombie.Husk;
-import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -467,14 +466,5 @@ final class BoundVexTeamMoveRaidGameTests {
                 .thenExecute(() -> helper.assertValueEqual(
                         cow[0].getHealth(), cow[0].getMaxHealth(), "and the cow beside it is unhurt"))
                 .thenSucceed();
-    }
-
-    /** The rockets of {@code vex} still in flight. */
-    private static List<FireworkRocketEntity> rockets(GameTestHelper helper, BoundVex vex) {
-        return helper.getLevel()
-                .getEntitiesOfClass(
-                        FireworkRocketEntity.class,
-                        new AABB(vex.position(), vex.position()).inflate(30.0),
-                        rocket -> vex.equals(rocket.getOwner()));
     }
 }

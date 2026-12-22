@@ -8,6 +8,7 @@ import io.github.willrieske.spellcraft.evoking.FollowSummonerGoal;
 import io.github.willrieske.spellcraft.evoking.ModEntities;
 import io.github.willrieske.spellcraft.spell.AllyAttachments;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -20,11 +21,14 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.monster.zombie.ZombieVillager;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
@@ -34,6 +38,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -356,6 +361,28 @@ public final class BoundVexTestSupport {
         zombieVillager.setPos(at.add(dx, 0.0, dz));
         whenDone(helper, zombieVillager::discard);
         return zombieVillager;
+    }
+
+    /** Gives {@code mob} a thousand health, so a few hits cannot kill it. */
+    static void toughen(LivingEntity mob) {
+        TeamMoveTestSupport.setBase(mob, Attributes.MAX_HEALTH, 1000.0);
+        mob.setHealth(1000.0F);
+    }
+
+    /** The arrows {@code vex} shot that are alive near it. */
+    static List<AbstractArrow> arrowsOf(GameTestHelper helper, BoundVex vex) {
+        return helper.getLevel()
+                .getEntitiesOfClass(
+                        AbstractArrow.class, vex.getBoundingBox().inflate(16.0), arrow -> vex.equals(arrow.getOwner()));
+    }
+
+    /** The rockets of {@code vex} still in flight. */
+    static List<FireworkRocketEntity> rockets(GameTestHelper helper, BoundVex vex) {
+        return helper.getLevel()
+                .getEntitiesOfClass(
+                        FireworkRocketEntity.class,
+                        new AABB(vex.position(), vex.position()).inflate(30.0),
+                        rocket -> vex.equals(rocket.getOwner()));
     }
 
     /** Whether {@code vex} holds its own iron sword again, nothing conjured. */

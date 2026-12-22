@@ -35,7 +35,7 @@ import net.minecraft.world.phys.Vec3;
  * AbstractSkeleton.performRangedAttack}) for arrows and the witch ({@code Witch.performRangedAttack}) for potions,
  * through the two {@code Projectile.spawnProjectileUsingShoot} helpers (docs/api-notes.md §22).
  *
- * <p>Functional spec §8.6, §8.7, §8.8, §8.10, §11.9, §11.11.
+ * <p>Functional spec §8.6, §8.7, §8.8, §8.10, §8.14, §11.9, §11.11.
  */
 final class VexShots {
     /** Arrow launch speed: the skeleton's. */
@@ -80,8 +80,9 @@ final class VexShots {
     private VexShots() {}
 
     /**
-     * Shoots or throws a copy of the main-hand item at {@code at}; the held stack is untouched. Does nothing for an
-     * item that is not launchable, or on the client. Functional spec §8.6, §8.8, §8.10.
+     * Shoots or throws a copy of the main-hand item at {@code at}; the held stack is untouched. A crossbow with a loaded
+     * rocket in the off hand ({@link VexGear#isLoadedRocket}) shoots a copy of that rocket instead of an arrow. Does
+     * nothing for an item that is not launchable, or on the client. Functional spec §8.6, §8.8, §8.10, §8.14.
      *
      * @param vex the shooter
      * @param at the target (an enemy, or a friend to heal)
@@ -93,6 +94,11 @@ final class VexShots {
         ItemStack held = vex.getMainHandItem().copy();
         switch (VexGear.kindOf(held)) {
             case LAUNCHER -> {
+                ItemStack rocket = vex.getOffhandItem();
+                if (held.getItem() instanceof CrossbowItem && VexGear.isLoadedRocket(rocket)) {
+                    rocket(vex, at, rocket.copyWithCount(1)); // Functional spec §8.14
+                    return;
+                }
                 ItemStack ammo = new ItemStack(Items.ARROW);
                 shootArrow(level, vex, ProjectileUtil.getMobArrow(vex, ammo, 1.0F, held), ammo, at);
                 vex.playSound(
@@ -142,19 +148,21 @@ final class VexShots {
     }
 
     /**
-     * One rocket with one explosion (Parts 6-7 spec §4.4); a rocket with none does no damage. The crossbow in the main
-     * hand is the kit item and the sound; the rocket itself is spawned the way {@link #shootArrow} spawns an arrow,
+     * One firework rocket (Parts 6-7 spec §4.4); a rocket with no star does no damage. The crossbow in the main hand
+     * is the kit item and the sound; the rocket itself is spawned the way {@link #shootArrow} spawns an arrow,
      * aimed straight at {@link #aimPoint}. {@code CrossbowItem.performShooting} with a target would lift the aim by a
      * fifth of the flat distance for an arrow's drop, and a rocket shot at an angle has no gravity, so it would fly
-     * that lifted line over a short enemy. Functional spec §11.11.
+     * that lifted line over a short enemy. Functional spec §8.14, §11.11.
+     *
+     * @param vex the shooter, holding a crossbow
+     * @param at the target
+     * @param rocket the rocket to spawn; the entity keeps this stack
      */
-    static void rocket(BoundVex vex, LivingEntity at) {
+    static void rocket(BoundVex vex, LivingEntity at, ItemStack rocket) {
         if (!(vex.level() instanceof ServerLevel level)
                 || !(vex.getMainHandItem().getItem() instanceof CrossbowItem)) {
             return;
         }
-        ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
-        rocket.set(DataComponents.FIREWORKS, new Fireworks(1, List.of(FireworkExplosion.DEFAULT)));
         FireworkRocketEntity entity =
                 new FireworkRocketEntity(level, rocket, vex, vex.getX(), vex.getEyeY() - 0.15F, vex.getZ(), true);
         Vec3 aim = aimPoint(at);
@@ -168,6 +176,17 @@ final class VexShots {
                 ROCKET_SPEED,
                 ROCKET_INACCURACY);
         vex.playSound(SoundEvents.CROSSBOW_SHOOT, 1.0F, 1.0F);
+    }
+
+    /**
+     * A rocket with one star: what a Raid rocketeer shoots (Parts 6-7 spec §4.4). Functional spec §11.11.
+     *
+     * @return a new stack
+     */
+    static ItemStack oneStarRocket() {
+        ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
+        rocket.set(DataComponents.FIREWORKS, new Fireworks(1, List.of(FireworkExplosion.DEFAULT)));
+        return rocket;
     }
 
     /** What a pillager's crossbow uses: {@code 14 - difficulty * 4}. */

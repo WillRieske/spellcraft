@@ -1079,14 +1079,14 @@ public final class BoundVex extends TamableAnimal implements NeutralMob {
      * the slot holds a conjured item the gift waits in the stash and the previously stashed item comes back instead.
      * What does not fit the player's inventory is dropped at the player. {@code setItemSlot} plays the equip sound of
      * armor and of a shield in the off hand itself ({@code LivingEntity.onEquipItem}, docs/api-notes.md §22), so only
-     * the silent cases get the vex's own sound: the main hand, a gift that goes to the stash, and a gift identical to
-     * the piece it replaces (vanilla plays no sound when the item and its components do not change).
-     * Functional spec §8.3, §8.13.
+     * the silent cases get the vex's own sound: the main hand, a firework rocket (it has no equip sound), a gift that
+     * goes to the stash, and a gift identical to the piece it replaces (vanilla plays no sound when the item and its
+     * components do not change). Functional spec §8.3, §8.13, §8.14.
      */
     private void give(Player player, ItemStack held, EquipmentSlot slot) {
         ItemStack gift = held.consumeAndReturn(1, player);
         ItemStack back;
-        boolean silent = slot == EquipmentSlot.MAINHAND;
+        boolean silent = slot == EquipmentSlot.MAINHAND || VexGear.kindOf(gift) == VexGear.Kind.FIREWORK;
         if (isConjured(slot)) {
             back = stashGift(slot, gift);
             silent = true;

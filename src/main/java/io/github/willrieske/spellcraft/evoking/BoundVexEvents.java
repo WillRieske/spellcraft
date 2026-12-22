@@ -212,14 +212,16 @@ public final class BoundVexEvents {
 
     /**
      * Whether {@code victim} is spared a firework rocket's blast fired by {@code vex} (the Raid's rockets, Parts 6-7
-     * spec §4.4): the blast reaches 5 blocks, so beyond the usual sparing ({@link #spares}) it hurts only what the vex
-     * may hunt ({@link BoundVex#huntable}) and fight, and not the farm animals and neutral mobs around the enemy.
-     * Functional spec §11.11.
+     * spec §4.4, and a rocket in a vex's left hand): the blast reaches 5 blocks, so beyond the usual sparing
+     * ({@link #spares}) it hurts only what the vex may hunt ({@link BoundVex#huntable}) and fight, and the vex's
+     * current target, and not the farm animals and neutral mobs around the enemy. The current target counts even when
+     * a patrol would not pick it (a creeper, a player, a mad golem). Functional spec §8.14, §11.11.
      */
     private static boolean sparesFromRocket(
             DamageSource source, BoundVex vex, ServerPlayer owner, LivingEntity victim) {
         return source.getDirectEntity() instanceof FireworkRocketEntity
-                && !(BoundVex.huntable(owner.getUUID(), victim) && vex.isPrey(victim));
+                && !(vex.isPrey(victim)
+                        && (BoundVex.huntable(owner.getUUID(), victim) || victim.equals(vex.getTarget())));
     }
 
     /**

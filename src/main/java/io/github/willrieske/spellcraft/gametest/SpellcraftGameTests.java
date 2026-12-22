@@ -80,6 +80,7 @@ public final class SpellcraftGameTests {
         BoundVexJobGameTests.registerAll();
         BoundVexStayGameTests.registerAll();
         BoundVexGearGameTests.registerAll();
+        BoundVexFireworkGameTests.registerAll();
         BoundVexCureGameTests.registerAll();
         BoundVexBribeGameTests.registerAll();
         BoundVexWorldGameTests.registerAll();

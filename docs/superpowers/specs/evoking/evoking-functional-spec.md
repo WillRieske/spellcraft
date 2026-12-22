@@ -280,8 +280,8 @@ hostile, or another of your vexes.
 | a gear item (8.2) | either | Give it (8.3) |
 | anything else | either | Nothing |
 
-**8.2 What is gear.** A helmet, chestplate or leggings (worn in that slot); a shield (off hand); and, for
-the main hand: a bow or crossbow, a splash or lingering potion that has an effect, an arrow of any kind,
+**8.2 What is gear.** A helmet, chestplate or leggings (worn in that slot); a shield or a firework rocket
+(off hand); and, for the main hand: a bow or crossbow, a splash or lingering potion that has an effect, an arrow of any kind,
 or anything with attack damage (swords, axes, maces, tridents, tools). Not gear: boots and body armor,
 water and other effect-less potions, and tipped arrows whose effects are all helpful.
 
@@ -290,7 +290,7 @@ it in its slot. What the vex had in that slot comes back to your inventory, or d
 inventory is full. Armor gives the vex its protection and enchantments.
 
 **8.4 Taking the weapon back.** A plain empty-hand click puts the vex's main-hand item in your hand, and
-the vex fights bare-handed. Armor and the shield cannot be taken back by a click: they come back when you
+the vex fights bare-handed. Armor and the off-hand item cannot be taken back by a click: they come back when you
 replace them or when the vex dies.
 
 **8.5 Melee.** A vex holding a melee weapon, or nothing, charges its target. The weapon's damage and
@@ -299,7 +299,8 @@ thrown.
 
 **8.6 Ranged.** A vex holding a bow, a crossbow, an arrow, or a potion that is not a healing potion (8.8:
 any effect that is not helpful) keeps 6 to 10 blocks from its target and, every 2 seconds when it can see the target, shoots an arrow or throws a
-copy of the potion. A held tipped or spectral arrow is shot as that arrow. Its arrows cannot be picked up.
+copy of the potion. A held tipped or spectral arrow is shot as that arrow. Its arrows cannot be picked up. A crossbow with
+a loaded firework rocket in the off hand shoots rockets instead (8.14).
 
 **8.7 Holding fire.** A ranged vex does not shoot while a friend (you, an ally, another of your vexes) is
 within 1 block of the arrow's path, and does not throw a potion while a friend is within 4 blocks of the
@@ -317,7 +318,7 @@ shield.
 **8.10 Nothing is used up.** Weapons, armor and shields a vex holds never lose durability, and the potion
 or arrow in its hand is never spent: you get back exactly what you gave.
 
-**8.11 Seeing the gear.** The armor shows on the vex, sized to it. The main-hand item and the shield show
+**8.11 Seeing the gear.** The armor shows on the vex, sized to it. The main-hand item and the off-hand item show
 in its hands.
 
 **8.12 Drops.** When a Bound Vex dies, everything you gave it drops, and so does its own iron sword.
@@ -328,6 +329,12 @@ and an item with Curse of Vanishing is destroyed.
 gave it for that hand or slot is set aside and comes back when the conjured one vanishes. A gift made
 meanwhile also waits and appears afterward. A conjured item cannot be taken back. Gear, what is set aside,
 and the stay order all survive saving and portals.
+
+**8.14 Fireworks.** A vex can hold a firework rocket in its left hand, beside any weapon in its right. The rocket shares
+that hand with the shield: giving one hands back the other. A vex with a crossbow and a rocket that has at least one
+firework star shoots copies of that rocket instead of arrows, as in 8.6 and 8.7; more stars hurt more, and the rocket is
+never used up. The blast reaches 5 blocks but hurts only the vex's target and what your vexes would hunt. A rocket with
+no star does no damage in Minecraft, so a vex only holds it and its crossbow shoots arrows. A bow always shoots arrows.
 
 ## 9. Jobs: repair, cure, bribe
 
@@ -488,7 +495,7 @@ came. Ghast fireballs are left to the fireball return (10.6).
 crossbow that fires firework rockets; a shield; and a full set of netherite or diamond armor. For 2
 seconds the twelve gather in a 3 × 4 block, 8 blocks from the enemy and facing it. Then they charge
 together: melee vexes strike about once a second, and rocket vexes hold 8 blocks off and fire a rocket
-every 2 seconds, holding fire as in 11.9. A rocket's blast hurts only what your vexes would hunt: animals and neutral mobs near the
+every 2 seconds, holding fire as in 11.9. A rocket's blast hurts only what your vexes would hunt, and the enemy itself: animals and neutral mobs near the
 enemy are spared, as is your side. A Caster in a Raid gets the armor and the shield but no weapon: it
 holds a Mirror scroll, casts Mirror on you as soon as the Raid starts (at once, with no wind-up, and
 whatever its 6 minutes say, if you have no Mirror), then holds its place and never attacks.
