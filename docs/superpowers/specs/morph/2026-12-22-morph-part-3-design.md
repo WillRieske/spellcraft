@@ -1,7 +1,7 @@
 # Spellcraft: Morph, Part 3 "morphing" (design)
 
 **Date:** 2026-12-22
-**Status:** approved after the review of 2026-12-22; plan not yet written
+**Status:** plan written (`2026-12-22-morph-part-3.md`)
 **Target:** Minecraft Java 26.3, NeoForge 26.3.0.23-beta, Java 25, ModDevGradle
 **Amends:** [`2026-11-13-morph-core-design.md`](2026-11-13-morph-core-design.md) ("the core spec"). This is its build
 step 3 (§16), plus what its §20 and §21 left for "Part 3". A bare § number below is a paragraph of the core spec; "D7" is
