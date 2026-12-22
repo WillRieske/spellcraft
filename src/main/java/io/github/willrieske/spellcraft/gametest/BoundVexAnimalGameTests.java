@@ -69,8 +69,13 @@ public final class BoundVexAnimalGameTests {
         SpellcraftGameTests.add(SHARED, "bound_vex_animal_loads_a_new_save", BoundVexAnimalGameTests::loadsANewSave);
         SpellcraftGameTests.add(
                 SHARED, "bound_vex_animal_anger_follows_the_target", BoundVexAnimalGameTests::angerFollowsTheTarget);
+        SpellcraftGameTests.add(SHARED, "bound_vex_animal_is_no_farm_animal", BoundVexAnimalGameTests::isNoFarmAnimal);
         SpellcraftGameTests.add(
-                SHARED, "bound_vex_animal_is_no_farm_animal", DEATH_LIMIT, 0, BoundVexAnimalGameTests::isNoFarmAnimal);
+                SHARED,
+                "bound_vex_animal_gives_no_experience",
+                DEATH_LIMIT,
+                0,
+                BoundVexAnimalGameTests::givesNoExperience);
         FangGameTests.addPadded(
                 SHARED,
                 "bound_vex_animal_flies_through_blocks",
@@ -219,11 +224,10 @@ public final class BoundVexAnimalGameTests {
     }
 
     /**
-     * When a player tries to feed, lead or breed a Bound Vex, or to make it a baby, or a stranger kills it, should
-     * nothing farm-like happen: no food, no lead, no baby, no experience.
+     * When a player clicks a Bound Vex with a lead, then with a golden dandelion, and the vex's age is made negative,
+     * should not leash it, keep both items in hand, take neither wheat nor beef as food, and never be a baby.
      *
-     * <p>Method under test: {@link BoundVex#isFood}, {@link BoundVex#canBeLeashed}, {@link BoundVex#canBeABaby},
-     * {@code BoundVex#getBaseExperienceReward}
+     * <p>Method under test: {@link BoundVex#isFood}, {@link BoundVex#canBeLeashed}, {@link BoundVex#canBeABaby}
      *
      * <p>Functional spec §5.2, §5.7, §8.1.
      */
@@ -231,8 +235,6 @@ public final class BoundVexAnimalGameTests {
         // Arrange
         ServerPlayer player = summoner(helper);
         BoundVex vex = parked(helper, VEX_SPOT, player);
-        ServerPlayer stranger = MockPlayers.inLevel(helper, GameType.SURVIVAL);
-        MockPlayers.moveIntoTest(helper, stranger);
 
         // Act
         GameTestSupport.hold(player, new ItemStack(Items.LEAD));
@@ -245,7 +247,6 @@ public final class BoundVexAnimalGameTests {
         vex.interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO);
         boolean dandelionKept = player.getMainHandItem().is(Items.GOLDEN_DANDELION);
         vex.setBaby(true);
-        vex.hurtServer(helper.getLevel(), helper.getLevel().damageSources().playerAttack(stranger), 1000.0F);
 
         // Assert
         helper.assertFalse(vex.isFood(new ItemStack(Items.WHEAT)), "wheat is no food");
@@ -255,6 +256,27 @@ public final class BoundVexAnimalGameTests {
         helper.assertFalse(babyBeforeClick, "setup: a negative age makes no baby");
         helper.assertTrue(dandelionKept, "the dandelion stays in hand");
         helper.assertFalse(vex.isBaby(), "never a baby");
+        helper.succeed();
+    }
+
+    /**
+     * When a stranger kills a Bound Vex, should drop no experience orbs.
+     *
+     * <p>Method under test: {@code BoundVex#getBaseExperienceReward}
+     *
+     * <p>Functional spec §5.2, §5.7.
+     */
+    static void givesNoExperience(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = summoner(helper);
+        BoundVex vex = parked(helper, VEX_SPOT, player);
+        ServerPlayer stranger = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        MockPlayers.moveIntoTest(helper, stranger);
+
+        // Act
+        vex.hurtServer(helper.getLevel(), helper.getLevel().damageSources().playerAttack(stranger), 1000.0F);
+
+        // Assert
         helper.assertTrue(vex.isDeadOrDying(), "setup: the stranger's hit killed it");
         helper.startSequence()
                 .thenIdle(DEATH_TICKS)

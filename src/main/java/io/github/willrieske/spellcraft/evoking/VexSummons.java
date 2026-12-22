@@ -63,6 +63,8 @@ public final class VexSummons {
                 vex.setCaster(true);
             }
             vex.setData(AllyAttachments.SUMMONER, summoner.getUUID());
+            // TamableAnimal derives the owner's team, but the mark is not synced: the client learns the team only from
+            // the scoreboard.
             if (team != null) {
                 level.getScoreboard().addPlayerToTeam(vex.getScoreboardName(), team);
             }

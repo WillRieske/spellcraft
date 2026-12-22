@@ -525,8 +525,9 @@ public final class BoundVex extends TamableAnimal implements NeutralMob {
 
     /** Nothing to store: the anger end time is derived from the target. Functional spec §5.7. */
     @Override
-    @SuppressWarnings("EmptyMethod") // NeutralMob's setter, whose state this class derives instead of storing
-    public void setPersistentAngerEndTime(long endTime) {}
+    public void setPersistentAngerEndTime(long endTime) {
+        // Derived from the target, not stored.
+    }
 
     /** The current target as the anger target. Functional spec §5.7. */
     @Override
@@ -537,13 +538,15 @@ public final class BoundVex extends TamableAnimal implements NeutralMob {
 
     /** Nothing to store: the anger target is derived from the target. Functional spec §5.7. */
     @Override
-    @SuppressWarnings("EmptyMethod") // NeutralMob's setter, whose state this class derives instead of storing
-    public void setPersistentAngerTarget(@Nullable EntityReference<LivingEntity> target) {}
+    public void setPersistentAngerTarget(@Nullable EntityReference<LivingEntity> target) {
+        // Derived from the target, not stored.
+    }
 
     /** Nothing to start: the anger lasts while the vex has a target. Functional spec §5.7. */
     @Override
-    @SuppressWarnings("EmptyMethod") // NeutralMob's hook, whose timer this class derives instead of storing
-    public void startPersistentAngerTimer() {}
+    public void startPersistentAngerTimer() {
+        // The anger lasts while there is a target: no timer.
+    }
 
     /** A vex never grows up. Functional spec §5.2, §5.7. */
     @Override
