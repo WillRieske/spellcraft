@@ -17,7 +17,7 @@ A NeoForge mod for Minecraft that adds spells cast from scrolls, and an Inventin
   big mob that covers several blocks gets one fang under each block; enemies up to 14 blocks below
   you and 6 above count). An enemy that steps off its block before the bite gets one more fang
   under its new spot. Press **V** to call three **Bound Vexes** to your side. They stay until they
-  die (Peaceful removes them), and you can have twelve at once: with ten or eleven, V calls just
+  die (Peaceful does not remove them), and you can have twelve at once: with ten or eleven, V calls just
   enough to make twelve, and at twelve V only says "You have too many vexes". They fly around you,
   pop up beside you when you get more than 12 blocks away, and follow you through portals when they
   are within 16 blocks of you and not told to stay. They fight whatever attacks you, your pets or
@@ -31,8 +31,11 @@ A NeoForge mod for Minecraft that adds spells cast from scrolls, and an Inventin
   bow, a harmful potion or arrows shoots from a distance, and holds its fire when you or an ally is in
   the way; a vex with a healing potion (splash or lingering) throws it at you and your allies when you
   are badly hurt; a shield blocks hits from the front. Nothing a vex holds is ever used up.
+  You cannot hurt your own vexes, and neither can your team. To the game they are your pets, not monsters: you can
+  sleep with them near your bed, and what they kill gives you experience.
   Right-click with an empty hand (not sneaking) to take its weapon back; everything you gave drops
-  when it dies. A vex flies away from a hissing creeper, sidesteps after an iron golem's swing, and
+  when it dies. A firework rocket goes in its left hand: with a crossbow it shoots the rocket, if the rocket has a
+  firework star. A vex flies away from a hissing creeper, sidesteps after an iron golem's swing, and
   patches up a hurt iron golem with an iron ingot. Your vexes never fight a zombie villager: one flies
   up, feeds it a golden apple and throws it a potion, and twenty seconds later it is a villager again,
   and the cured villager gives you the cure discount. It costs you nothing, and your fangs and village

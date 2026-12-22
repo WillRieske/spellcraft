@@ -2,6 +2,7 @@ package io.github.willrieske.spellcraft.gametest;
 
 import static io.github.willrieske.spellcraft.gametest.GameTestSupport.assertActionBarKey;
 import static io.github.willrieske.spellcraft.gametest.GameTestSupport.drainActionBar;
+import static io.github.willrieske.spellcraft.gametest.GameTestSupport.drainSounds;
 import static io.github.willrieske.spellcraft.gametest.GameTestSupport.requireEffect;
 import static io.github.willrieske.spellcraft.gametest.GameTestSupport.saved;
 import static io.github.willrieske.spellcraft.gametest.GameTestSupport.summonedVex;
@@ -10,6 +11,7 @@ import static io.github.willrieske.spellcraft.gametest.GameTestSupport.withTeam;
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
 import io.github.willrieske.spellcraft.effect.ModEffects;
+import io.github.willrieske.spellcraft.evoking.BoundVex;
 import io.github.willrieske.spellcraft.evoking.EvokingCaster;
 import io.github.willrieske.spellcraft.evoking.EvokingCaster.Request;
 import io.github.willrieske.spellcraft.evoking.EvokingRequest;
@@ -33,6 +35,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -315,6 +318,7 @@ public final class FangGameTests {
             AABB around = new AABB(feet).inflate(16.0);
             nether.getEntitiesOfClass(EvokerFangs.class, around).forEach(Entity::discard);
             nether.getEntitiesOfClass(Vex.class, around).forEach(Entity::discard);
+            nether.getEntitiesOfClass(BoundVex.class, around).forEach(Entity::discard);
             was.forEach((pos, state) -> nether.setBlock(pos, state, Block.UPDATE_ALL));
             chunks.forEach(chunk -> nether.setChunkForced(chunk.x(), chunk.z(), false));
             MockPlayers.moveTo(helper, player, STAND);
@@ -395,9 +399,9 @@ public final class FangGameTests {
     }
 
     /**
-     * When a caster facing north presses the key with a pig on a carpet in the square, should the cast start, the
-     * casting effect sync its particle, and one warmup later exactly one fang stand under the pig, on the carpet's
-     * collision top, owned by the caster, with no warmup delay.
+     * When a caster facing north presses the key with a pig on a carpet in the square, should the cast start with the
+     * evoker's prepare-attack sound, the casting effect sync its particle, and one warmup later exactly one fang stand
+     * under the pig, on the carpet's collision top, owned by the caster, with no warmup delay.
      *
      * <p>Method under test: {@link EvokingCaster#request}
      *
@@ -410,9 +414,13 @@ public final class FangGameTests {
         helper.setBlock(carpet, Blocks.MOSS_CARPET);
         ServerPlayer player = caster(helper, NORTH);
         pig(helper, carpet);
+        drainSounds(player);
 
         // Act & Assert
         helper.assertValueEqual(EvokingCaster.request(player, EvokerSpell.FANGS), Request.STARTED, "request");
+        helper.assertTrue(
+                drainSounds(player).contains(SoundEvents.EVOKER_PREPARE_ATTACK),
+                "the evoker's prepare-attack sound at the press");
         MobEffectInstance casting = requireEffect(helper, player, ModEffects.CASTING_FANGS);
         helper.assertValueEqual(casting.getDuration(), EvokerSpell.FANGS.castingTicks(), "casting ticks");
         helper.assertTrue(casting.isVisible(), "visible: the particle syncs");

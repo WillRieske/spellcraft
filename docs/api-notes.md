@@ -477,7 +477,8 @@ Verified 2026-11-06 against the same unpacked sources, plus FML `loader-12.0.0-s
 - Under `/tick freeze` the client particle engine does not tick but players do, so `CastingParticles` skips its hand
   particles when `!level.tickRateManager().runsNormally()`.
 - `EntityType.canSpawn(Level)` (`EntityType.java:339`) is false on Peaceful for types not allowed there, and `create`
-  returns null then (`:348`): a vex cannot be created on Peaceful.
+  returns null then (`:348`): a vex cannot be created on Peaceful. **Superseded by §31:** a Bound Vex is a `CREATURE`
+  without `notInPeaceful()`, so V works on Peaceful.
 - `TargetGoal.canContinueToUse` (`TargetGoal.java:37-72`) never re-checks the selector (it checks `canAttack`, the
   team, the follow range and, with `mustSee`, line of sight, then re-sets the target; §21), so an anonymous subclass is
   needed to drop a target that became an ally.
@@ -568,6 +569,8 @@ Verified 2026-11-07 against the same unpacked sources. Paths relative to `build/
 
 Verified 2026-11-08 against the same unpacked sources (`build/mc-src`, `build/nf-src`).
 
+- **Superseded by §31:** `BoundVex` no longer extends `Vex`; it extends `TamableAnimal`. What follows describes what
+  `Vex` itself holds, and §31 says where each part lives now.
 - `Vex` (`monster/Vex.java`): `public class Vex extends Monster implements TraceableEntity, OwnableEntity` (`:47`), one
   constructor `Vex(EntityType<? extends Vex>, Level)` (`:57`) whose body (`:58-61`) calls `super` and then assigns
   `this.moveControl = new VexMoveControl<>(this)` (`:59`), so a subclass inherits the move control. `createAttributes()`
@@ -587,7 +590,8 @@ Verified 2026-11-08 against the same unpacked sources (`build/mc-src`, `build/nf
   (`Mob.java:702`), `Mob.requiresCustomPersistence()` is public (`:706`, declared in `Mob`, not `Entity`).
   `Mob.RANDOM_SPAWN_BONUS_ID` is `protected static` (`Mob.java:122`); `finalizeSpawn` adds that random `FOLLOW_RANGE`
   modifier (`:1120-1125`), so a subclass removes it by that name without redeclaring it.
-- Peaceful: `Mob.checkDespawn` (`Mob.java:711-741`) discards a mob whose type is not `isAllowedInPeaceful()`
+- Peaceful (**superseded by §31**: a Bound Vex is no longer built with `notInPeaceful()`): `Mob.checkDespawn`
+  (`Mob.java:711-741`) discards a mob whose type is not `isAllowedInPeaceful()`
   (`:715-716`, `EntityType.java:501`), set by `EntityType.Builder.notInPeaceful()` (`:653`);
   `EntityType.canSpawn(Level)` (`:339`) and `create` (`:348`) refuse on Peaceful for the same flag. Vanilla's `VEX` is
   built (`EntityTypes.java:1056-1066`) `EntityType.Builder.of(Vex::new, MobCategory.MONSTER).fireImmune().sized(0.4F,
@@ -754,7 +758,8 @@ Verified 2026-11-09 against the unpacked sources (`build/mc-src`). Paths are und
   slot is then emptied. `Vex.populateDefaultEquipmentSlots` (`Vex.java:217-220`) sets the main hand's
   chance to 0 at spawn. `drop_chances` is saved (`Mob.java:388-389`).
 - Peaceful: `Mob.checkDespawn` (`Mob.java:711-716`) asks NeoForge's `checkMobDespawn` hook first, then
-  `discard()`s a mob whose type is not allowed in Peaceful: no death, no drops.
+  `discard()`s a mob whose type is not allowed in Peaceful: no death, no drops. **Superseded for Bound Vexes by §31:**
+  they stay on Peaceful, and `BoundVex.checkDespawn` no longer drops gear.
 - Armor wear: `LivingEntity.hurtArmor` and `hurtHelmet` are empty (`LivingEntity.java:1957-1961`);
   only `Player`, `Wolf` and `Horse` override them, so a mob's worn armor is never damaged.
 - Weapon wear: `Mob.doHurtTarget` (`Mob.java:1415-1436`) reads `getWeaponItem()` (the main hand,
@@ -1999,3 +2004,45 @@ Verified against `build/mc-src` and `build/nf-src` while building Part 2; paths 
   mock player; the packet waits in the mock's outbound queue.
 - **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1144** (2026-12-20,
   Part 2 built).
+
+## 31. Evoking corrections: a Bound Vex as a tamed animal (2026-12-21)
+
+Verified 2026-12-21 against `build/mc-src` and `build/nf-src`. Spec: `docs/superpowers/specs/evoking/2026-12-21-evoking-corrections-design.md`.
+
+- **What `Vex` gave, and where it lives now.** `BoundVex` is `final class BoundVex extends TamableAnimal implements
+  NeutralMob` (`BoundVex.java:88`), no longer a `Vex` (§21 describes `Vex`). It owns its own `isFlapping` (`:474`),
+  `isAffectedByBlocks` (`:479`), the synced charging flag (`CHARGING`, `:96`), the bound origin and its `bound_pos` tag
+  (`:100`), the three sounds (`:591-601`), `getLightLevelDependentMagicValue` (`:608`), the iron sword in `finalizeSpawn`
+  (`:362`) and `createAttributes` (`:213`). The flight control is `BoundVexMoveControl` (its own file). The type is
+  `MobCategory.CREATURE` with no `notInPeaceful()` (`ModEntities.java:33`). `requiresCustomPersistence` (`:350`) stays true.
+- **Ownership has one source.** The summoner mark answers `getOwnerReference` (`BoundVex.java:509`) and `isTame` (`:516`).
+  `TamableAnimal` reads them in: `getTeam` (`TamableAnimal.java:192`, a tamed animal with no team of its own takes its
+  owner's), `considersEntityAsAlly` (`:209`), `die` (`:225`, the death message goes to the owner when it is a
+  `ServerPlayer`), `canAttack` (`:179`, never its owner) and `addAdditionalSaveData` (`:58-62`, which saves an `Owner`
+  tag from the getter). `LivingEntity.resolvePlayerResponsibleForDamage` (`LivingEntity.java:1443-1445`) gives a tamed
+  animal's kill to its owner: that is the experience, the player-only drops and the scroll carriers' drops.
+- **Vanilla has no friendly-fire rule for pets.** `Player.attack` (`Player.java:986`) tests only `cannotAttack`
+  (`:1065`: `isAttackable` and `skipAttackInteraction`), so you can kill your own wolf. The only ally check is the sweep
+  (`Player.java:1218`, `!this.isAlliedTo(nearby)`). The mod's own rule is `Allies.isAllyOf`, behind
+  `BoundVex.isFriendlyPlayer` (`:1194`), asked from `hurtServer` (`:1170`), `addEffect` (`:1204`) and `knockback`
+  (`:1219`), and from `BoundVexEvents.onExplosionKnockback` (`BoundVexEvents.java:300`).
+- **A refused hit can still push.** `ServerExplosion` calls `hurtServer` only when `shouldDamageEntity` holds
+  (`ServerExplosion.java:199`) and then pushes whatever the answer was (`:208`, after NeoForge's
+  `getExplosionKnockback` event at `:207`), so the push is cancelled in the event. `Player.stabAttack` does the same:
+  it calls `causeExtraKnockback` (`Player.java:1285-1286`) whether or not `hurtOrSimulate` hurt, and that ends in
+  `LivingEntity.knockback(double, double, double, DamageSource, float, boolean)` (`LivingEntity.java:1714`), which the
+  five-argument overload calls (`:1740`). `BoundVex` overrides the six-argument one.
+- **Which source `addEffect` gets.** A splash potion passes `getEffectSource()` (`ThrownSplashPotion.java:50,68`), which
+  is `Projectile.getEffectSource` (`Projectile.java:92`): the owner, or the potion itself when it has none. A lingering
+  cloud passes itself (`AreaEffectCloud.java:235`), and its owner is `getOwner()`. Poison and wither name no attacker
+  when they tick, so `hurtServer` cannot refuse them; only `addEffect` can. `BoundVex.addEffect` reads the source's
+  `TraceableEntity.getOwner()` when it has one.
+- **A plain rocket does no damage.** `FireworkRocketEntity.dealExplosionDamage` (`FireworkRocketEntity.java:227-236`)
+  starts at damage 0 and sets `5 + 2 * stars` only when the rocket has at least one explosion (`:229-232`), so a rocket
+  with no firework star hurts nobody. The blast reaches 5 blocks (`:256`).
+- **The two evoker sounds** (measured from the game's files, spec §3): `EVOKER_PREPARE_SUMMON` runs 3.5 s, a loud steady
+  rush that drains away (the "flush"); `EVOKER_CAST_SPELL` runs 1.6 to 2.0 s, a short burst (the "poof"). A V press now
+  plays neither at the press and the poof as the vexes appear (`EvokingCaster.java:202`); Y keeps
+  `EVOKER_PREPARE_ATTACK` (`:117`), and a Caster's Mirror and Ghostrail keep the prepare sound (`ScrollCasting.java:57`).
+- **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1177** (2026-12-21, after
+  the Evoking corrections, the spear fix and the branch review).

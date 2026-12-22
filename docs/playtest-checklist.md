@@ -132,7 +132,7 @@ Use a **Survival** world with open flat ground and a few animals (cows, pigs) ab
 - [ ] Y with nothing ahead: no arms, no sound; after a second "No targets in range" above the hotbar. Press Y twice quickly with nothing ahead: one message.
 - [ ] Y while the arms are still up, or within five seconds of a cast: nothing happens (no message; a known decision, say if you want a hint).
 - [ ] Stand on a hill above a cow, and in a pit below one: the fangs find the ground at both heights.
-- [ ] V: the "prepare summon" sound, arms up for five seconds, pale particles at the hands; after a second three Bound Vexes appear 2–3 blocks from you, one block up. They look like vexes, fly around you and ignore you. Tame a wolf: they ignore it. They do not die on their own (watch one for three minutes).
+- [ ] V: no sound at the press (see the corrections section below), arms up for five seconds, pale particles at the hands; after a second three Bound Vexes appear 2–3 blocks from you, one block up. They look like vexes, fly around you and ignore you. Tame a wolf: they ignore it. They do not die on their own (watch one for three minutes).
 - [ ] With vexes out, press Y at a cow near them: the fangs do not hurt your vexes. Cast Strength of Trailing and walk your vexes through the trail: unharmed.
 - [ ] Creative players and spectators ahead are not targets (a LAN second client in creative is never bitten).
 - [ ] Press F with Evoking on: your hands swap as normal. Press Y: the cast starts and nothing swaps (Y is free in vanilla). Rebind Fangs to F in Controls: F casts instead of swapping while Evoking is on, and swaps again once the effect ends. Rebind Fangs to Shift+F: a plain F press swaps, Shift+F casts.
@@ -142,7 +142,7 @@ Use a **Survival** world with open flat ground and a few animals (cows, pigs) ab
 - [ ] Type "y" and "v" in chat, and in an anvil rename box: nothing casts (the keys work only in game).
 - [ ] `/tick freeze`, press V, wait a few seconds, `/tick unfreeze`: no burst of hand particles.
 - [ ] Fangs near the edge of simulation distance place no fangs in the far, non-ticking cells.
-- [ ] On Peaceful, press V: the action bar says `Vexes cannot be summoned on Peaceful`, arms stay down, no cooldown: switch to Normal and V casts at once.
+- [ ] On Peaceful, press V: it casts as on Normal (arms up, three vexes appear); there is no Peaceful message.
 - [ ] With `/gamerule pvp false`, Y with only another player in the square gives `No targets in range`, and V's vexes never attack another player or that player's vexes. With pvp on, they attack another player or that player's vexes only after it hurts you, one of your vexes or an ally of yours inside their guard box, or after you hit it: never on sight (a vex that merely hovers near another player's vex ignores it).
 - [ ] Press Esc (singleplayer) during a V cast and wait ten seconds: nothing piles up; on resume the hand particles continue normally.
 - [ ] Optional (Open to LAN + a second client): the other player sees your arms raised and the hand particles during a cast, and nothing else unusual.
@@ -186,7 +186,7 @@ Survival world, open ground, a village nearby if you can, with Strength of Evoki
 - [ ] Hurt a calm golem without angering it, standing a few blocks from it with your vexes (`/damage @e[type=iron_golem,limit=1,sort=nearest] 40`): one vex flies to its chest, an iron ingot appears in its hand there, and every 1.5 seconds you hear the repair sound (an anvil-like clank; the vex's arm may not move, the vex model has no swing) until the golem is full; then it holds its sword again. A second vex nearby does not join the repair. Walk off mid-repair: the vex finishes (at most about three seconds) before it follows.
 - [ ] While a vex repairs a golem, `/summon zombie` beside it: the vex drops the repair, fights the zombie, and holds its sword again (not the ingot).
 - [ ] `/summon spellcraft:bound_vex`: a vex that hovers and fights nothing, even with a zombie next to it; its name reads "Bound Vex" (`/data get entity @e[type=spellcraft:bound_vex,limit=1,sort=nearest] id` shows `spellcraft:bound_vex`; `/kill` it and the death message names it).
-- [ ] On Peaceful: existing Bound Vexes vanish (vanilla's monster rule); V says "Vexes cannot be summoned on Peaceful". Back on Normal, V works.
+- [ ] On Peaceful: existing Bound Vexes stay (they are tamed animals, not monsters), and V works there.
 - [ ] Optional (LAN, two players with vexes, `/gamerule pvp false`): your vexes and theirs leave each other alone; with pvp on, they still ignore each other on sight and fight only after one side hurts the other, its player or an ally.
 - [ ] Known and accepted: two vexes can land on the same spot after a portal; a vex only follows or rides a portal while its chunk is loaded, so after an elytra flight, a pearl or a `/tp` far away, vexes left in unloaded chunks stay there until you come back.
 - [ ] If this world still has round-one vexes (summoned before this update): those vanilla vexes may attack you for their remaining seconds, then die on their own.
@@ -210,7 +210,7 @@ Survival world, open ground, Strength of Evoking on, a few Bound Vexes out. Wher
 - [ ] Give a splash potion of harming (from a stack of several: only one leaves your hand): the vex throws one at its target every two seconds and still holds one.
 - [ ] Give a splash potion of healing, then get below half health near the vex: it throws healing at you. It does not attack while it holds the healing potion. A zombie or skeleton ally of yours is not healed (it would be hurt).
 - [ ] Refused gifts: a splash water bottle, boots and a regeneration-tipped arrow are not taken (the click does nothing).
-- [ ] Give a vex full armor, a shield and a sword, then `/kill` it: everything drops, undamaged. Switch to Peaceful with a geared vex out: its gear drops where it was.
+- [ ] Give a vex full armor, a shield and a sword, then `/kill` it: everything drops, undamaged. Switch to Peaceful with a geared vex out: the vex and its gear stay.
 - [ ] While a vex repairs a golem (ingot in hand), give it a sword: the ingot stays until the repair ends, then the new sword is in its hand and the old one came back to you.
 - [ ] A friend (LAN) right-clicks your vex with a sword or an empty hand: nothing happens.
 - [ ] Hold an ender pearl in your off hand, empty main hand, and click your vex (sneaking and not): no pearl is thrown.
@@ -422,6 +422,26 @@ Dev client (`./gradlew runClient`), a world with cheats on; for the dedicated-se
 - [ ] The library reaches the client: after logging in, after a respawn, after changing dimension, the grid shows what you own; after logging out and into another world, the old world's library is gone.
 - [ ] `/givemorph @s minecraft:wolf` as an operator adds a plain wolf and says "Added Wolf to your morph library."; again says you already have it; `/givemorph @s minecraft:armor_stand` is refused; a player who is not an operator cannot run it.
 - [ ] On a dedicated server, two players: each sees only their own library.
+
+## Evoking corrections (2026-12-21)
+
+Survival world, Strength of Evoking on, three or more Bound Vexes out.
+
+- [ ] Hit your own vex with a sword, a bow, a splash potion of poison and lit TNT beside it: nothing happens to it (no
+  damage, no push, no poison, no hurt sound) except the dull "no damage" thud at you for the sword.
+- [ ] The same hits from a second player on no team of yours still hurt it (PvP on).
+- [ ] Press V: no sound at the press. About a second later, as the vexes appear, only the short magic poof (no long
+  rushing sound). A Caster casting Mirror still makes the long sound.
+- [ ] The vexes look as before: the charging face, the robe, the armor, the item in hand, the shadow, and they glow in
+  the dark.
+- [ ] Sleep in a bed with your vexes around: it works (no "monsters nearby" message).
+- [ ] Switch to Peaceful: the vexes stay, and V works.
+- [ ] Give a vex a firework rocket (right-click with it): the rocket shows in its left hand and the weapon in its right,
+  at rest and while it charges. Give it a shield next: the rocket comes back to you and the shield shows in its left hand.
+- [ ] Give a vex a crossbow and a rocket with a firework star, then let it fight a zombie: it shoots the rocket, the
+  burst looks and sounds right, and the rocket stays in its hand. With a plain rocket it shoots arrows.
+- [ ] Load a world saved before this update that has vexes in it: they are all there, with their gear and posts, and
+  they follow you.
 
 ## Findings
 

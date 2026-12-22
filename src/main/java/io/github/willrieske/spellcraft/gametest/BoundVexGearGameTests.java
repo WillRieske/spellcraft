@@ -4,6 +4,7 @@ import static io.github.willrieske.spellcraft.gametest.BoundVexTestSupport.AIR_S
 import static io.github.willrieske.spellcraft.gametest.BoundVexTestSupport.FEET;
 import static io.github.willrieske.spellcraft.gametest.BoundVexTestSupport.PREY_SPOT;
 import static io.github.willrieske.spellcraft.gametest.BoundVexTestSupport.VEX_SPOT;
+import static io.github.willrieske.spellcraft.gametest.BoundVexTestSupport.arrowsOf;
 import static io.github.willrieske.spellcraft.gametest.BoundVexTestSupport.boundVex;
 import static io.github.willrieske.spellcraft.gametest.BoundVexTestSupport.followOnly;
 import static io.github.willrieske.spellcraft.gametest.BoundVexTestSupport.husk;
@@ -12,6 +13,7 @@ import static io.github.willrieske.spellcraft.gametest.BoundVexTestSupport.parke
 import static io.github.willrieske.spellcraft.gametest.BoundVexTestSupport.placeBeside;
 import static io.github.willrieske.spellcraft.gametest.BoundVexTestSupport.stayingVex;
 import static io.github.willrieske.spellcraft.gametest.BoundVexTestSupport.summoner;
+import static io.github.willrieske.spellcraft.gametest.BoundVexTestSupport.toughen;
 import static io.github.willrieske.spellcraft.gametest.FangGameTests.NORTH;
 import static io.github.willrieske.spellcraft.gametest.GameTestSupport.whenDone;
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
@@ -33,12 +35,10 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -47,7 +47,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -63,6 +62,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.component.FireworkExplosion;
+import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.AABB;
@@ -72,7 +73,7 @@ import net.minecraft.world.phys.Vec3;
  * Bound Vex GameTests (Evoking II Part 3 spec §3-§5, §8): the stash, drops, saving, giving, taking back, fighting with
  * gear. Shared constants and helpers live in {@link BoundVexTestSupport}.
  *
- * <p>Functional spec §4.3, §5.4, §5.6, §6.4, §7.5, §7.9, §8.1, §8.2, §8.3, §8.4, §8.5, §8.6, §8.7, §8.8, §8.9, §8.10,
+ * <p>Functional spec §4.3, §5.6, §6.4, §7.5, §7.9, §8.1, §8.2, §8.3, §8.4, §8.5, §8.6, §8.7, §8.8, §8.9, §8.10,
  * §8.12, §8.13.
  */
 public final class BoundVexGearGameTests {
@@ -107,12 +108,6 @@ public final class BoundVexGearGameTests {
                 SHARED,
                 "bound_vex_gear_stash_keeps_copies_of_the_stacks",
                 BoundVexGearGameTests::stashKeepsCopiesOfTheStacks);
-        // Sets the server difficulty, which is global, so it runs alone in its own batch, apart from the one of
-        // VexGameTests.peacefulNotice (tests of one batch run side by side).
-        FangGameTests.addPadded(
-                "peaceful_gear",
-                "bound_vex_gear_peaceful_removal_drops_gear",
-                BoundVexGearGameTests::peacefulRemovalDropsGear);
         registerGiving();
         registerFighting();
     }
@@ -360,43 +355,6 @@ public final class BoundVexGearGameTests {
         helper.succeed();
     }
 
-    /**
-     * When the difficulty becomes Peaceful under a vex wearing a helmet and holding its sword, should remove the vex
-     * and leave a sword and a helmet where it hung.
-     *
-     * <p>Method under test: {@code BoundVex#checkDespawn}
-     *
-     * <p>Sets the server difficulty, which is global, so it runs alone in the {@code peaceful_gear} batch; the
-     * difficulty
-     * is restored through {@code whenDone}.
-     *
-     * <p>Functional spec §5.4.
-     */
-    static void peacefulRemovalDropsGear(GameTestHelper helper) {
-        // Arrange
-        ServerPlayer player = FangGameTests.caster(helper, NORTH);
-        BoundVex vex = parked(helper, VEX_SPOT, player);
-        vex.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-        Vec3 where = vex.position();
-        whenDone(helper, () -> itemsNear(helper, where).forEach(ItemEntity::discard));
-        MinecraftServer server = helper.getLevel().getServer();
-        Difficulty saved = helper.getLevel().getDifficulty();
-        whenDone(helper, () -> server.setDifficulty(saved, true));
-
-        // Act
-        server.setDifficulty(Difficulty.PEACEFUL, true);
-
-        // Assert
-        helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(vex.isRemoved(), "the vex is removed on Peaceful"))
-                .thenExecute(() -> {
-                    List<ItemEntity> items = itemsNear(helper, where);
-                    helper.assertTrue(countOf(items, Items.IRON_SWORD) >= 1, "the sword dropped");
-                    helper.assertTrue(countOf(items, Items.IRON_HELMET) >= 1, "the helmet dropped");
-                })
-                .thenSucceed();
-    }
-
     /** A click of the main hand on {@code vex}, holding {@code stack}. */
     private static InteractionResult click(BoundVex vex, ServerPlayer player, ItemStack stack) {
         GameTestSupport.hold(player, stack);
@@ -428,15 +386,15 @@ public final class BoundVexGearGameTests {
     }
 
     /**
-     * When {@code VexGear} classifies armor, a shield, launchers, throwables, arrows, melee weapons and junk, should
-     * give
-     * the kind and slot of the spec's table (a potion with no effects and a beneficial tipped arrow are not gear), and
-     * tell support (potions only) from ranged by the potion's effects.
+     * When {@code VexGear} classifies armor, a shield, firework rockets, launchers, throwables, arrows, melee weapons
+     * and junk, should give the kind and slot of the spec's table (a potion with no effects and a beneficial tipped
+     * arrow are not gear), tell support (potions only) from ranged by the potion's effects, and call a rocket loaded
+     * only when it has a star.
      *
-     * <p>Method under test: {@link VexGear#kindOf}, {@link VexGear#slotFor}, {@link VexGear#isSupport} and
-     * {@link VexGear#isRanged}
+     * <p>Method under test: {@link VexGear#kindOf}, {@link VexGear#slotFor}, {@link VexGear#isSupport},
+     * {@link VexGear#isRanged} and {@link VexGear#isLoadedRocket}
      *
-     * <p>Functional spec §8.2.
+     * <p>Functional spec §8.2, §8.14.
      */
     static void kindsAndSlots(GameTestHelper helper) {
         // Arrange
@@ -449,6 +407,11 @@ public final class BoundVexGearGameTests {
         assertGear(helper, new ItemStack(Items.DIAMOND_LEGGINGS), VexGear.Kind.ARMOR, Optional.of(EquipmentSlot.LEGS));
         assertGear(helper, new ItemStack(Items.DIAMOND_BOOTS), VexGear.Kind.NONE, Optional.empty());
         assertGear(helper, new ItemStack(Items.SHIELD), VexGear.Kind.SHIELD, Optional.of(EquipmentSlot.OFFHAND));
+        assertGear(
+                helper,
+                new ItemStack(Items.FIREWORK_ROCKET),
+                VexGear.Kind.FIREWORK,
+                Optional.of(EquipmentSlot.OFFHAND));
         assertGear(helper, new ItemStack(Items.BOW), VexGear.Kind.LAUNCHER, main);
         assertGear(helper, new ItemStack(Items.CROSSBOW), VexGear.Kind.LAUNCHER, main);
         assertGear(helper, potion(Items.SPLASH_POTION, Potions.HEALING), VexGear.Kind.THROWABLE, main);
@@ -486,6 +449,17 @@ public final class BoundVexGearGameTests {
         helper.assertTrue(VexGear.isRanged(new ItemStack(Items.ARROW)), "a plain arrow is ranged");
         helper.assertFalse(VexGear.isRanged(potion(Items.SPLASH_POTION, Potions.HEALING)), "healing is not ranged");
         helper.assertFalse(VexGear.isRanged(new ItemStack(Items.IRON_SWORD)), "a sword is not ranged");
+
+        // Act & Assert: loaded rockets
+        ItemStack plain = new ItemStack(Items.FIREWORK_ROCKET);
+        plain.set(DataComponents.FIREWORKS, new Fireworks(1, List.of()));
+        ItemStack loaded = new ItemStack(Items.FIREWORK_ROCKET);
+        loaded.set(DataComponents.FIREWORKS, new Fireworks(1, List.of(FireworkExplosion.DEFAULT)));
+        helper.assertFalse(VexGear.isLoadedRocket(plain), "a rocket with no star is not loaded");
+        helper.assertTrue(VexGear.isLoadedRocket(loaded), "a rocket with a star is loaded");
+        helper.assertFalse(VexGear.isLoadedRocket(new ItemStack(Items.ARROW)), "an arrow is no rocket");
+        helper.assertFalse(VexGear.isLoadedRocket(ItemStack.EMPTY), "nothing is no rocket");
+        helper.assertFalse(VexGear.isRanged(loaded), "a rocket is not ranged gear by itself");
         helper.succeed();
     }
 
@@ -904,19 +878,6 @@ public final class BoundVexGearGameTests {
                 SHARED,
                 "bound_vex_gear_a_staying_bow_vex_returns_to_its_post_when_the_target_dies",
                 BoundVexGearGameTests::aStayingBowVexReturnsToItsPostWhenTheTargetDies);
-    }
-
-    /** Gives {@code mob} a thousand health, so a few hits cannot kill it. */
-    private static void toughen(LivingEntity mob) {
-        TeamMoveTestSupport.setBase(mob, Attributes.MAX_HEALTH, 1000.0);
-        mob.setHealth(1000.0F);
-    }
-
-    /** The arrows {@code vex} shot that are alive near it. */
-    private static List<AbstractArrow> arrowsOf(GameTestHelper helper, BoundVex vex) {
-        return helper.getLevel()
-                .getEntitiesOfClass(
-                        AbstractArrow.class, vex.getBoundingBox().inflate(16.0), arrow -> vex.equals(arrow.getOwner()));
     }
 
     /** The splash potions {@code vex} threw that are alive near it. */

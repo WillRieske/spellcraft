@@ -1,11 +1,11 @@
 # Spellcraft: Strength of Evoking (functional spec)
 
-**Status:** implemented; describes the mod as of 2026-11-12 (Evoking I and Evoking II Parts 1–7). Playtest pending.
+**Status:** implemented; describes the mod as of 2026-12-21 (Evoking I, Evoking II Parts 1–7 and the Evoking corrections). Playtest pending.
 <!-- organize-docs: pinned -->
 **Audience:** players, and anyone who needs to know what the spell does without reading how it is built.
 **Short version:** [`evoking-kids-guide.md`](evoking-kids-guide.md), the main features in plain words, for a young
 reader.
-**Sources:** the five design specs in this folder. This document merges them, with every later amendment
+**Sources:** the six design specs in this folder. This document merges them, with every later amendment
 already applied. Where this document and a design spec disagree about *what the player sees*, this one is
 meant to be right: fix it here. The design specs stay the record of *how* and *why*.
 
@@ -16,6 +16,7 @@ meant to be right: fix it here. The design specs stay the record of *how* and *w
 | [`2026-11-09-evoking-ii-part-3-gear-and-stay-design.md`](2026-11-09-evoking-ii-part-3-gear-and-stay-design.md) | Part 3: gear, the stay order |
 | [`2026-11-09-evoking-ii-parts-4-5-design.md`](2026-11-09-evoking-ii-parts-4-5-design.md) | Parts 4–5: cure, bribes, rescues, the Nether and the End |
 | [`2026-11-10-evoking-ii-parts-6-7-design.md`](2026-11-10-evoking-ii-parts-6-7-design.md) | Parts 6–7: team moves, Casters, Mirror, Ghostrail, scroll mobs, villager ghosts |
+| [`2026-12-21-evoking-corrections-design.md`](2026-12-21-evoking-corrections-design.md) | The four corrections: no friendly fire on your vexes, a tamed neutral animal, a silent V press, rockets in the left hand |
 
 ## Summary
 
@@ -28,6 +29,10 @@ over the void. With enough of them out they fight as a team (**Shield**, **Multi
 of you that draw attacks away) and **Ghostrail** (fly through walls, unhurt). Both are scrolls you can read
 yourself; illagers sometimes carry them; and a villager killed by monsters leaves a **ghost** that comes
 back to help you when you are in trouble.
+
+Your own hits never hurt your vexes. To the game a Bound Vex is your tamed, neutral animal, so you can sleep near
+them and they stay on Peaceful. V is silent at the press and only poofs as the vexes appear. A vex can also hold a
+firework rocket in its left hand, and with a crossbow it shoots it.
 
 ## How the paragraph numbers are used
 
@@ -90,9 +95,9 @@ Fangs", **V** "Evoking: Summon Vexes", **J** "Evoking: Next Team Move", **K** "E
 do nothing without the Evoking effect. If you bind a casting key to the same key as vanilla's "swap item
 with offhand", then while you have Evoking that key casts and does not swap.
 
-**2.2 A cast.** When a press is accepted you hear the evoker's "prepare" sound and your arms go up. One
-second later the spell happens, with the evoker's "cast" sound. Your arms stay up for 2 seconds for fangs
-and 5 seconds for vexes. You can move freely the whole time.
+**2.2 A cast.** When a press is accepted your arms go up; for fangs you also hear the evoker's "prepare" sound,
+while vexes start in silence. One second later the spell happens, with the evoker's "cast" sound (a magic
+poof). Your arms stay up for 2 seconds for fangs and 5 seconds for vexes. You can move freely the whole time.
 
 **2.3 Busy and cooldowns.** No cast is accepted while your arms are up. Fangs can be cast again 5 seconds
 after the press, vexes 17 seconds after the press. A press that comes too early does nothing and says
@@ -171,10 +176,17 @@ Vexes.
 rule off). A mob another player summoned is treated like that player: with PvP off your vexes leave it
 alone, and with PvP on they fight it only after it has hurt your side (7.2), never on sight.
 
+**4.8 Your own hits.** Nothing you hit, shoot, throw or blow up hurts your Bound Vexes, in any game mode: not your
+sword, spear, arrows, thrown potions, TNT, End crystals or fireworks. They are not pushed (a spear stab included),
+poisoned or angered either. The same goes for a teammate's hits. Other players can still hurt them when PvP allows.
+A bed or a respawn anchor that blows up names nobody as its cause, so it still hurts them, and so does lightning.
+Your wolves and other pets have no such protection from you: that is Minecraft's own rule.
+
 ## 5. Summoning Bound Vexes (V)
 
 **5.1 The summon.** V summons three Bound Vexes around you, two to three blocks away and one block up.
-Each arrives holding an iron sword. If you are on a scoreboard team they join it.
+Each arrives holding an iron sword in its right hand; a Bound Vex is never left-handed. If you are on a scoreboard
+team they join it.
 
 **5.2 Permanent.** A Bound Vex has no timer and never despawns. It gives no experience and has no loot of
 its own (it drops only gear, 8.12). There is no spawn egg and it never spawns naturally. One made with
@@ -184,9 +196,8 @@ its own (it drops only gear, 8.12). There is no spawn egg and it never spawns na
 many vexes": no cast, no sound, no cooldown. With 10 or 11 out, V summons just enough to make 12. Only
 vexes in loaded parts of the world are counted.
 
-**5.4 Peaceful.** On Peaceful, V is refused with "Vexes cannot be summoned on Peaceful" and no cooldown is
-spent. Switching a world to Peaceful removes Bound Vexes as it removes monsters; the gear you gave them
-drops.
+**5.4 Peaceful.** Bound Vexes live on Peaceful like any tamed animal: V summons them there, and switching a world
+to Peaceful leaves them alone.
 
 **5.5 When you are away.** While you are offline, dead, a spectator or in another dimension, your vexes
 stay where they are, hover, fight nothing and answer no clicks. They carry on when you are back in their
@@ -194,6 +205,11 @@ dimension. Nothing is removed when you log out or die.
 
 **5.6 Only your clicks.** A Bound Vex answers only its summoner's right-clicks. Anyone else's click does
 nothing.
+
+**5.7 A tamed animal.** To the game a Bound Vex is its summoner's tamed, neutral animal, not a monster. You can sleep
+with vexes near your bed, golems have no quarrel with them, and another player's tamed wolves leave them alone. A mob
+your vex kills gives experience and drops as if you had killed it, as with a wolf. You get a message when one of your
+vexes dies. They cannot be fed, bred or put on a lead. One made with `/summon` is an untamed animal.
 
 ## 6. Following, staying and travel
 
@@ -270,17 +286,17 @@ hostile, or another of your vexes.
 | a gear item (8.2) | either | Give it (8.3) |
 | anything else | either | Nothing |
 
-**8.2 What is gear.** A helmet, chestplate or leggings (worn in that slot); a shield (off hand); and, for
-the main hand: a bow or crossbow, a splash or lingering potion that has an effect, an arrow of any kind,
-or anything with attack damage (swords, axes, maces, tridents, tools). Not gear: boots and body armor,
-water and other effect-less potions, and tipped arrows whose effects are all helpful.
+**8.2 What is gear.** A helmet, chestplate or leggings (worn in that slot); a shield or a firework rocket (off hand);
+and, for the main hand: a bow or crossbow, a splash or lingering potion that has an effect, an arrow of any kind, or
+anything with attack damage (swords, axes, maces, tridents, tools). Not gear: boots and body armor, water and other
+effect-less potions, and tipped arrows whose effects are all helpful.
 
 **8.3 Giving.** The vex takes one item from your hand (a creative player's stack is not reduced) and puts
 it in its slot. What the vex had in that slot comes back to your inventory, or drops at your feet if the
 inventory is full. Armor gives the vex its protection and enchantments.
 
 **8.4 Taking the weapon back.** A plain empty-hand click puts the vex's main-hand item in your hand, and
-the vex fights bare-handed. Armor and the shield cannot be taken back by a click: they come back when you
+the vex fights bare-handed. Armor and the off-hand item cannot be taken back by a click: they come back when you
 replace them or when the vex dies.
 
 **8.5 Melee.** A vex holding a melee weapon, or nothing, charges its target. The weapon's damage and
@@ -289,7 +305,8 @@ thrown.
 
 **8.6 Ranged.** A vex holding a bow, a crossbow, an arrow, or a potion that is not a healing potion (8.8:
 any effect that is not helpful) keeps 6 to 10 blocks from its target and, every 2 seconds when it can see the target, shoots an arrow or throws a
-copy of the potion. A held tipped or spectral arrow is shot as that arrow. Its arrows cannot be picked up.
+copy of the potion. A held tipped or spectral arrow is shot as that arrow. Its arrows cannot be picked up. A crossbow with
+a loaded firework rocket in the off hand shoots rockets instead (8.14).
 
 **8.7 Holding fire.** A ranged vex does not shoot while a friend (you, an ally, another of your vexes) is
 within 1 block of the arrow's path, and does not throw a potion while a friend is within 4 blocks of the
@@ -304,10 +321,10 @@ It keeps following you while it does this.
 of it, with the shield sound. Arrows with Piercing get through. The vex still turns on whoever hit the
 shield.
 
-**8.10 Nothing is used up.** Weapons, armor and shields a vex holds never lose durability, and the potion
-or arrow in its hand is never spent: you get back exactly what you gave.
+**8.10 Nothing is used up.** Weapons, armor and shields a vex holds never lose durability, and the potion, arrow or
+firework rocket it holds is never spent: you get back exactly what you gave.
 
-**8.11 Seeing the gear.** The armor shows on the vex, sized to it. The main-hand item and the shield show
+**8.11 Seeing the gear.** The armor shows on the vex, sized to it. The main-hand item and the off-hand item show
 in its hands.
 
 **8.12 Drops.** When a Bound Vex dies, everything you gave it drops, and so does its own iron sword.
@@ -318,6 +335,14 @@ and an item with Curse of Vanishing is destroyed.
 gave it for that hand or slot is set aside and comes back when the conjured one vanishes. A gift made
 meanwhile also waits and appears afterward. A conjured item cannot be taken back. Gear, what is set aside,
 and the stay order all survive saving and portals.
+
+**8.14 Fireworks.** A vex can hold a firework rocket in its left hand, beside any weapon in its right. The rocket shares
+that hand with the shield: giving one hands back the other. A vex with a crossbow and a rocket that has at least one
+firework star shoots copies of that rocket instead of arrows, as in 8.6 and 8.7; the rocket keeps its stars and its
+flight time, more stars hurt more, and the rocket is never used up. The blast reaches 5 blocks but, while you are
+present, hurts only the vex's target and what your vexes would hunt; for an absent summoner see 7.9. A rocket with no
+star does no damage in Minecraft, so a vex only holds it and its crossbow shoots arrows. A bow always shoots arrows. A
+Caster never shoots. While you glide with an elytra, a click with a rocket boosts you as usual and never goes to a vex.
 
 ## 9. Jobs: repair, cure, bribe
 
@@ -402,7 +427,7 @@ crystal it cannot reach in 10 seconds.
 
 **10.9 Crystal blasts.** An End crystal's explosion never hurts a Bound Vex. A crystal that one of your
 vexes breaks neither hurts nor throws you, your allies or your vexes. A crystal you break yourself still
-throws you.
+throws you, but never your vexes (4.8).
 
 **10.10 Critical hits in the End.** In the End every melee hit by a Bound Vex does three times its damage,
 with critical-hit sparks and sound. Arrows and potions are not tripled. Mercy for golems (4.4) still
@@ -474,14 +499,14 @@ hostile that comes within 3 blocks of the ward is shoved away (no damage; each h
 second). Any projectile about to hit the ward that was not shot by your side is knocked back the way it
 came. Ghast fireballs are left to the fireball return (10.6).
 
-**11.11 Raid.** Kit, different for each vex: a netherite or diamond sword or axe, a mace, a trident, or a
-crossbow that fires firework rockets; a shield; and a full set of netherite or diamond armor. For 2
-seconds the twelve gather in a 3 × 4 block, 8 blocks from the enemy and facing it. Then they charge
-together: melee vexes strike about once a second, and rocket vexes hold 8 blocks off and fire a rocket
-every 2 seconds, holding fire as in 11.9. A rocket's blast hurts only what your vexes would hunt: animals and neutral mobs near the
-enemy are spared, as is your side. A Caster in a Raid gets the armor and the shield but no weapon: it
-holds a Mirror scroll, casts Mirror on you as soon as the Raid starts (at once, with no wind-up, and
-whatever its 6 minutes say, if you have no Mirror), then holds its place and never attacks.
+**11.11 Raid.** Kit, different for each vex: a netherite or diamond sword or axe, a mace, a trident, or a crossbow that
+fires firework rockets; a shield; and a full set of netherite or diamond armor. For 2 seconds the twelve gather in a 3 ×
+4 block, 8 blocks from the enemy and facing it. Then they charge together: melee vexes strike about once a second, and
+rocket vexes hold 8 blocks off and fire a rocket every 2 seconds, holding fire as in 11.9. A rocket's blast hurts only
+what your vexes would hunt, and the enemy itself: animals and neutral mobs near the enemy are spared, as is your side. A
+Caster in a Raid gets the armor and the shield but no weapon: it holds a Mirror scroll, casts Mirror on you as soon as
+the Raid starts (at once, with no wind-up, and whatever its 6 minutes say, if you have no Mirror), then holds its place
+and never attacks.
 
 **11.12 Manual mode.** **J** steps through Shield, Multishot, Evader, Raid and shows "Team move: …". **K**
 asks for the selected move; you do not need the Evoking effect. The game answers with the first of these
@@ -591,8 +616,8 @@ cast sound and a burst of purple particles. Mirror makes 13 images of the mob (a
 minutes). Ghostrail gives it 2 seconds to come through a wall at you (at most once every 30 seconds). The
 scroll is not used up.
 
-**15.3 The drop.** Killed by a player, the mob drops its scroll one time in two (Looting improves the
-odds).
+**15.3 The drop.** Killed by a player, or by a player's tamed animal (a Bound Vex included), the mob drops its scroll one time in two
+(Looting improves the odds).
 
 ## 16. Villager ghosts
 

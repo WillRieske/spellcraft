@@ -171,6 +171,8 @@ difference.
 `VexGear` (`evoking` package; it reads vanilla items, so it is not pure core) classifies a stack,
 in this order:
 
+**Amended 2026-12-21:** see [Evoking corrections](2026-12-21-evoking-corrections-design.md) §4.1.
+
 | Kind | Test | Slot |
 |---|---|---|
 | Armor | `DataComponents.EQUIPPABLE` with slot `HEAD`, `CHEST` or `LEGS` | that slot |
@@ -198,6 +200,8 @@ Armor applies its attributes and enchantments (vanilla `setItemSlot`).
 
 The main-hand item picks the fighting style; the charge goal's copy and the two new goals check
 it in `canUse`, so exactly one runs:
+
+**Amended 2026-12-21:** see [Evoking corrections](2026-12-21-evoking-corrections-design.md) §4.2.
 
 - **Melee, or bare-handed, or a non-combat item** (nothing, or the conjured ingot): the charge
   goal, as today. Vanilla's `Mob.doHurtTarget` uses the main hand's attribute modifiers and
@@ -312,6 +316,8 @@ and the type is not allowed there, dismisses conjured slots and spawns every slo
 for `DISCARDED`"; that would also drop gear on a test cleanup or a later part's silent
 `discard()`, so the drop is tied to the Peaceful check alone. If a NeoForge despawn listener
 keeps the vex alive, it has dropped its gear anyway; accepted. `/kill` is a death and drops.
+
+**Amended 2026-12-21:** see [Evoking corrections](2026-12-21-evoking-corrections-design.md) §2.6.
 
 ### 5.3 Saving
 

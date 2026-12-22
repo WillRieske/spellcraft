@@ -31,7 +31,7 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
  * once its warmup has passed. The map is transient, like {@code TrailLayer}'s trackers: dropped on logout and when the
  * server stops, so a relog forgets cooldowns.
  *
- * <p>Functional spec §1.4, §2.2, §2.3, §2.4, §2.6, §3.3, §5.3, §5.4.
+ * <p>Functional spec §1.4, §2.2, §2.3, §2.4, §2.6, §3.3, §5.3.
  */
 @EventBusSubscriber(modid = Spellcraft.MODID)
 public final class EvokingCaster {
@@ -45,11 +45,6 @@ public final class EvokingCaster {
         COOLING,
         /** Fangs with nothing to bite: only the notice, one warmup later. Functional spec §3.3. */
         NO_TARGETS,
-        /**
-         * Vexes on Peaceful, where the Bound Vex type cannot be created: only the notice, at once; no cooldown.
-         * Functional spec §5.4.
-         */
-        PEACEFUL,
         /** Vexes at the cap of twelve: only the notice, at once; no cast, no cooldown. Functional spec §5.3. */
         CAPPED,
         /** The cast started. */
@@ -58,9 +53,6 @@ public final class EvokingCaster {
 
     /** Lang key of the action-bar notice. Functional spec §3.3. */
     public static final String NO_TARGETS_KEY = "message.spellcraft.no_targets";
-
-    /** Lang key of the notice for a vex request on Peaceful. Functional spec §5.4. */
-    public static final String PEACEFUL_KEY = "message.spellcraft.peaceful_vexes";
 
     /** Lang key of the notice for a vex request at the cap. Functional spec §5.3. */
     public static final String TOO_MANY_KEY = "message.spellcraft.too_many_vexes";
@@ -80,11 +72,10 @@ public final class EvokingCaster {
 
     /**
      * Handles one key press for {@code spell} (spec §4): ignored without Evoking, while dead or as a spectator;
-     * refused silently while busy or cooling; for vexes on Peaceful, where no Bound Vex can be created, sends the
-     * notice at once and starts nothing; for vexes at the cap of twelve Bound Vexes, sends the too-many notice at once
-     * and starts nothing; for fangs, scans for targets and schedules only the notice when there are none;
-     * otherwise starts the cast (prepare sound, casting effect, timers).
-     * Functional spec §2.2, §2.3, §2.6, §3.3, §5.3, §5.4.
+     * refused silently while busy or cooling; for vexes at the cap of twelve Bound Vexes, sends the too-many notice at
+     * once and starts nothing; for fangs, scans for targets and schedules only the notice when there are none;
+     * otherwise starts the cast (the prepare sound for fangs only, casting effect, timers).
+     * Functional spec §2.2, §2.3, §2.6, §3.3, §5.3.
      *
      * @param player the server-side player who pressed the key
      * @param spell the spell whose key was pressed
@@ -105,10 +96,6 @@ public final class EvokingCaster {
             return Request.COOLING;
         }
         if (spell == EvokerSpell.VEXES) {
-            if (!ModEntities.BOUND_VEX.get().canSpawn(level)) {
-                player.sendOverlayMessage(Component.translatable(PEACEFUL_KEY));
-                return Request.PEACEFUL;
-            }
             int toSummon = VexCap.toSummon(BoundVex.countOwnedBy(level.getServer(), player.getUUID()));
             if (toSummon == 0) {
                 player.sendOverlayMessage(Component.translatable(TOO_MANY_KEY));
@@ -125,7 +112,10 @@ public final class EvokingCaster {
             casting.snapshot = snapshot;
         }
         casting.cast.start(spell, now);
-        playSound(level, player, prepareSound(spell));
+        if (spell == EvokerSpell.FANGS) {
+            // Vexes start silent: vanilla's summon sound is a long rush of water-like noise. Functional spec §2.2.
+            playSound(level, player, SoundEvents.EVOKER_PREPARE_ATTACK);
+        }
         player.addEffect(new MobEffectInstance(castingEffect(spell), spell.castingTicks(), 0, false, true, false));
         return Request.STARTED;
     }
@@ -215,13 +205,6 @@ public final class EvokingCaster {
 
     private static void playSound(ServerLevel level, ServerPlayer player, SoundEvent sound) {
         level.playSound(null, player.getX(), player.getY(), player.getZ(), sound, SoundSource.PLAYERS, 1.0F, 1.0F);
-    }
-
-    private static SoundEvent prepareSound(EvokerSpell spell) {
-        return switch (spell) {
-            case FANGS -> SoundEvents.EVOKER_PREPARE_ATTACK;
-            case VEXES -> SoundEvents.EVOKER_PREPARE_SUMMON;
-        };
     }
 
     private static Holder<MobEffect> castingEffect(EvokerSpell spell) {

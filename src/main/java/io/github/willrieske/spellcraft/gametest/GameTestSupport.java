@@ -164,12 +164,17 @@ public final class GameTestSupport {
      * level, so discard the original before adding it.
      */
     public static Entity reloaded(ServerLevel level, Entity entity) {
+        return loaded(level, entity.getType(), saved(entity));
+    }
+
+    /** Loads {@code tag} (a save, perhaps edited) into a fresh entity of {@code type}, as a chunk load does. */
+    public static Entity loaded(ServerLevel level, EntityType<?> type, CompoundTag tag) {
         return EntityType.create(
-                        entity.getType(),
-                        TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved(entity)),
+                        type,
+                        TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag),
                         level,
                         EntitySpawnReason.LOAD)
-                .orElseThrow(() -> new IllegalStateException("could not reload " + entity.getType()));
+                .orElseThrow(() -> new IllegalStateException("could not load " + type));
     }
 
     /**

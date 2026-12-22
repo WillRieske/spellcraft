@@ -171,7 +171,7 @@ public final class RaidMove {
         if (now >= member.nextAction
                 && vex.hasLineOfSight(enemy)
                 && !VexShots.friendInTheWay(vex, enemy, record.roster)) {
-            VexShots.rocket(vex, enemy);
+            VexShots.rocket(vex, enemy, VexShots.oneStarRocket());
             member.nextAction = now + ROCKET_INTERVAL;
         }
     }

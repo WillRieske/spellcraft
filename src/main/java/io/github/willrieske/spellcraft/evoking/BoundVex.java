@@ -23,27 +23,36 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Prediction;
-import net.minecraft.world.Difficulty;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.TraceableEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
@@ -52,8 +61,7 @@ import net.minecraft.world.entity.monster.zombie.ZombieVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.storage.ValueInput;
@@ -63,8 +71,9 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Bound Vex (Evoking II spec §3): a vex a player summons on V that lives until it dies. Vanilla's {@code Vex} gives
- * it the no-clip flight, the move control, the charging texture and the iron sword; this class owns the goals
+ * The Bound Vex (Evoking II spec §3): a vex a player summons on V that lives until it dies. It is no {@code Vex} but
+ * its summoner's tamed, neutral animal (Evoking corrections spec §2); it copies vanilla's vex for the no-clip flight,
+ * the move control ({@link BoundVexMoveControl}), the charging flag and the iron sword. This class owns the goals
  * (vanilla's are private classes, docs/api-notes.md §21), the stay flag, the summoner lookup, the prey rule, and the
  * small rules every goal shares (a staying vex hovers at its post point and guards the stay area around it, Part 3
  * spec §2): {@link #scanDue} (the clock), {@link #inGuardArea} (the box), {@link #takesTarget}, {@link #keepsTarget}
@@ -73,15 +82,25 @@ import org.jspecify.annotations.Nullable;
  * {@link AllyAttachments#SUMMONER} mark, so {@code Allies}, {@code GolemMercy} and the Trailing flame already treat it
  * as the summoner's.
  *
- * <p>Functional spec §4.7, §5.2, §5.3, §5.4, §5.5, §5.6, §6.1, §6.2, §6.4, §7.1, §7.3, §7.4, §7.5, §7.6.
+ * <p>Functional spec §4.7, §4.8, §5.1, §5.2, §5.3, §5.5, §5.6, §5.7, §6.1, §6.2, §6.4, §7.1, §7.3, §7.4, §7.5, §7.6.
  * Functional spec §8.1, §8.3, §8.4, §8.5, §8.9, §8.10, §8.12, §8.13, §9.2, §9.4, §9.6, §9.7, §11.7, §12.1, §12.2.
  */
-public class BoundVex extends Vex {
+public final class BoundVex extends TamableAnimal implements NeutralMob {
     /** Synced: whether the vex holds its post instead of following (spec §3.3). Functional spec §6.4. */
     private static final EntityDataAccessor<Boolean> STAYING =
             SynchedEntityData.defineId(BoundVex.class, EntityDataSerializers.BOOLEAN);
 
     private static final String STAYING_TAG = "staying";
+
+    /** Synced: whether the vex is charging (the client swaps the texture and raises the arms), as vanilla's vex. */
+    private static final EntityDataAccessor<Boolean> CHARGING =
+            SynchedEntityData.defineId(BoundVex.class, EntityDataSerializers.BOOLEAN);
+
+    /** The save tag of the bound origin: vanilla's vex tag, so vexes saved before the change of class load as before. */
+    private static final String BOUND_ORIGIN_TAG = "bound_pos";
+
+    /** Ticks between ambient sounds: a vex's 80, not an animal's 120. */
+    private static final int AMBIENT_INTERVAL = 80;
 
     /**
      * Synced: whether the vex is a Caster (the client draws the robe and the casting pose). Functional spec §12.1.
@@ -176,21 +195,26 @@ public class BoundVex extends Vex {
     /** The Caster's casting goal, kept for {@link #casterWindUpTicks} (null until {@code registerGoals} has run). */
     private @Nullable CasterSpellGoal casterSpellGoal;
 
+    /** Where a staying vex's post is (vanilla's bound origin); null for a vex that has none. Saved. */
+    private @Nullable BlockPos boundOrigin;
+
     public BoundVex(EntityType<? extends BoundVex> type, Level level) {
         super(type, level);
-        // No experience: summon-and-kill would farm 3 XP per vex, 3 vexes per press (vanilla's vex gives 3).
-        // Functional spec §5.2
-        xpReward = 0;
+        moveControl = new BoundVexMoveControl(this);
     }
 
     /**
-     * Vanilla's vex attributes with the follow-range bound as the follow range (Part 3 spec §2.3): wide enough for a
-     * staying vex and a target at opposite corners of the stay box; the box and the reach are the real limits.
+     * Vanilla's vex attributes (14 health, 4 attack damage) on an animal's base, with the follow-range bound as the
+     * follow range (Part 3 spec §2.3): wide enough for a staying vex and a target at opposite corners of the stay box;
+     * the box and the reach are the real limits.
      *
      * @return the attribute builder {@code ModEntities} registers
      */
     public static AttributeSupplier.Builder createAttributes() {
-        return Vex.createAttributes().add(Attributes.FOLLOW_RANGE, GuardArea.FOLLOW_RANGE);
+        return Animal.createAnimalAttributes()
+                .add(Attributes.MAX_HEALTH, 14.0)
+                .add(Attributes.ATTACK_DAMAGE, 4.0)
+                .add(Attributes.FOLLOW_RANGE, GuardArea.FOLLOW_RANGE);
     }
 
     @Override
@@ -198,6 +222,7 @@ public class BoundVex extends Vex {
         super.defineSynchedData(entityData);
         entityData.define(STAYING, false);
         entityData.define(CASTER, false);
+        entityData.define(CHARGING, false);
     }
 
     /**
@@ -247,6 +272,7 @@ public class BoundVex extends Vex {
         output.putBoolean(CASTER_TAG, isCaster());
         output.putLong(MIRROR_READY_TAG, mirrorReadyAt);
         output.putLong(GHOSTRAIL_READY_TAG, ghostrailReadyAt);
+        output.storeNullable(BOUND_ORIGIN_TAG, BlockPos.CODEC, boundOrigin);
         for (EquipmentSlot slot : GEAR_SLOTS) {
             // ItemStack.CODEC rejects an empty stack, so only a real stash is written.
             if (!stashed(slot).isEmpty()) {
@@ -261,6 +287,10 @@ public class BoundVex extends Vex {
     @Override
     protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
+        boundOrigin = input.read(BOUND_ORIGIN_TAG, BlockPos.CODEC).orElse(null);
+        // Vanilla makes one mob in twenty left-handed, and a save may say so; the vex is right-handed (Functional
+        // spec §5.1).
+        setLeftHanded(false);
         entityData.set(STAYING, input.getBooleanOr(STAYING_TAG, false));
         entityData.set(CASTER, input.getBooleanOr(CASTER_TAG, false));
         mirrorReadyAt = input.getLongOr(MIRROR_READY_TAG, 0L);
@@ -310,10 +340,7 @@ public class BoundVex extends Vex {
         }
     }
 
-    /**
-     * Never removed for being far from players (spec §3.1); Peaceful still removes it through the type.
-     * Functional spec §5.2.
-     */
+    /** Never removed for being far from players (spec §3.1), nor on Peaceful. Functional spec §5.2, §5.4. */
     @Override
     public boolean removeWhenFarAway(double distanceSquared) {
         return false;
@@ -325,9 +352,11 @@ public class BoundVex extends Vex {
     }
 
     /**
-     * Vanilla's spawn (the iron sword), then the random follow-range bonus {@code Mob.finalizeSpawn} adds (the
-     * inherited {@code RANDOM_SPAWN_BONUS_ID}, docs/api-notes.md §21) goes, so the attribute is exactly
-     * {@link GuardArea#FOLLOW_RANGE} (docs/api-notes.md §19: the targeting goal reads the attribute).
+     * Vanilla's vex spawn (the iron sword, its random enchantment), then the random follow-range bonus
+     * {@code Mob.finalizeSpawn} adds (the inherited {@code RANDOM_SPAWN_BONUS_ID}, docs/api-notes.md §21) goes, so the
+     * attribute is exactly {@link GuardArea#FOLLOW_RANGE} (docs/api-notes.md §19: the targeting goal reads the
+     * attribute). Last, the vex is made right-handed: vanilla makes one mob in twenty left-handed, which would swap
+     * weapon and shield. Functional spec §5.1.
      */
     @Override
     public @Nullable SpawnGroupData finalizeSpawn(
@@ -335,11 +364,15 @@ public class BoundVex extends Vex {
             DifficultyInstance difficulty,
             EntitySpawnReason reason,
             @Nullable SpawnGroupData groupData) {
+        RandomSource random = level.getRandom();
+        populateDefaultEquipmentSlots(random, difficulty);
+        populateDefaultEquipmentEnchantments(level, random, difficulty);
         SpawnGroupData data = super.finalizeSpawn(level, difficulty, reason, groupData);
         AttributeInstance range = getAttribute(Attributes.FOLLOW_RANGE);
         if (range != null) {
             range.removeModifier(RANDOM_SPAWN_BONUS_ID);
         }
+        setLeftHanded(false);
         return data;
     }
 
@@ -428,31 +461,162 @@ public class BoundVex extends Vex {
         super.dropCustomDeathLoot(level, source, killedByPlayer);
     }
 
+    /** Passes through blocks: no physics during its own tick only, and never any gravity, as vanilla's vex. */
+    @Override
+    public void tick() {
+        noPhysics = true;
+        super.tick();
+        noPhysics = false;
+        setNoGravity(true);
+    }
+
+    @Override
+    public boolean isFlapping() {
+        return tickCount % Vex.TICKS_PER_FLAP == 0;
+    }
+
+    @Override
+    protected boolean isAffectedByBlocks() {
+        return !isRemoved();
+    }
+
+    /** Whether the vex is charging: the client swaps the texture and raises the arms. */
+    public boolean isCharging() {
+        return entityData.get(CHARGING);
+    }
+
+    /** Sets whether the vex is charging. */
+    public void setIsCharging(boolean charging) {
+        entityData.set(CHARGING, charging);
+    }
+
+    /** The post a staying vex hovers at (vanilla's bound origin), or null for a vex that has none. */
+    public @Nullable BlockPos getBoundOrigin() {
+        return boundOrigin;
+    }
+
+    /** Sets the post (vanilla's bound origin). */
+    public void setBoundOrigin(@Nullable BlockPos origin) {
+        boundOrigin = origin;
+    }
+
     /**
-     * On Peaceful, vanilla discards the vex with no death and no drops (docs/api-notes.md §22), so its gear is dropped
-     * here first (Part 3 spec §5.2), under the rules of the death path: nothing drops when the {@code mob_drops} game
-     * rule is off ({@code shouldDropLoot}), and a stack with Curse of Vanishing ({@code PREVENT_EQUIPMENT_DROP}, as in
-     * {@code Mob.dropCustomDeathLoot}) is not dropped. A stack that is not dropped is cleared with the vex.
-     * Functional spec §5.4, §8.12.
+     * The summoner, from the summoner mark: the mark is the one record of who owns a vex (Evoking corrections spec
+     * §2.3), so {@code TamableAnimal}'s own owner field is never read. The mark is not synced: null on a client.
+     * Functional spec §5.7.
      */
     @Override
-    public void checkDespawn() {
-        if (level() instanceof ServerLevel level
-                && level.getDifficulty() == Difficulty.PEACEFUL
-                && !getType().isAllowedInPeaceful()) {
-            boolean dropsLoot = shouldDropLoot(level);
-            for (EquipmentSlot slot : GEAR_SLOTS) {
-                dismiss(slot);
-                ItemStack stack = getItemBySlot(slot);
-                if (dropsLoot
-                        && !stack.isEmpty()
-                        && !EnchantmentHelper.has(stack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
-                    spawnAtLocation(level, stack);
-                }
-                setItemSlot(slot, ItemStack.EMPTY);
-            }
-        }
-        super.checkDespawn();
+    public @Nullable EntityReference<LivingEntity> getOwnerReference() {
+        Optional<UUID> summoner = summonerId();
+        return summoner.isPresent() ? EntityReference.of(summoner.get()) : null;
+    }
+
+    /** Tame exactly when somebody summoned it. Functional spec §5.7. */
+    @Override
+    public boolean isTame() {
+        return summonerId().isPresent();
+    }
+
+    /** Anger is derived from the target and never stored (Evoking corrections spec §2.4). Functional spec §5.7. */
+    @Override
+    public long getPersistentAngerEndTime() {
+        return getTarget() != null ? level().getGameTime() + 1 : NO_ANGER_END_TIME;
+    }
+
+    /** Nothing to store: the anger end time is derived from the target. Functional spec §5.7. */
+    @Override
+    public void setPersistentAngerEndTime(long endTime) {
+        // Derived from the target, not stored.
+    }
+
+    /** The current target as the anger target. Functional spec §5.7. */
+    @Override
+    public @Nullable EntityReference<LivingEntity> getPersistentAngerTarget() {
+        LivingEntity target = getTarget();
+        return target != null ? EntityReference.of(target) : null;
+    }
+
+    /** Nothing to store: the anger target is derived from the target. Functional spec §5.7. */
+    @Override
+    public void setPersistentAngerTarget(@Nullable EntityReference<LivingEntity> target) {
+        // Derived from the target, not stored.
+    }
+
+    /** Nothing to start: the anger lasts while the vex has a target. Functional spec §5.7. */
+    @Override
+    public void startPersistentAngerTimer() {
+        // The anger lasts while there is a target: no timer.
+    }
+
+    /** A vex never grows up. Functional spec §5.2, §5.7. */
+    @Override
+    protected boolean canBeABaby() {
+        return false;
+    }
+
+    /** Nothing feeds a vex. Functional spec §5.2, §5.7. */
+    @Override
+    public boolean isFood(ItemStack stack) {
+        return false;
+    }
+
+    /** A vex never breeds. Functional spec §5.2, §5.7. */
+    @Override
+    public boolean canMate(Animal partner) {
+        return false;
+    }
+
+    /** A vex never breeds. Functional spec §5.2, §5.7. */
+    @Override
+    public @Nullable AgeableMob getBreedOffspring(ServerLevel level, AgeableMob partner) {
+        return null;
+    }
+
+    /** Never on a lead: a click with one does nothing. Functional spec §8.1. */
+    @Override
+    public boolean canBeLeashed() {
+        return false;
+    }
+
+    /** No experience: summon-and-kill would farm it. Functional spec §5.2. */
+    @Override
+    protected int getBaseExperienceReward(ServerLevel level) {
+        return 0;
+    }
+
+    /** A vex's 80 ticks between ambient sounds, not an animal's 120. */
+    @Override
+    public int getAmbientSoundInterval() {
+        return AMBIENT_INTERVAL;
+    }
+
+    @Override
+    protected SoundEvent getAmbientSound() {
+        return SoundEvents.VEX_AMBIENT;
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return SoundEvents.VEX_DEATH;
+    }
+
+    @Override
+    protected SoundEvent getHurtSound(DamageSource source) {
+        return SoundEvents.VEX_HURT;
+    }
+
+    /** Full-bright, as vanilla's vex. */
+    @Override
+    @SuppressWarnings("deprecation") // overrides Entity's deprecated method, as vanilla's Vex does
+    public float getLightLevelDependentMagicValue() {
+        return 1.0F;
+    }
+
+    /** Vanilla's vex: an iron sword that does not drop by chance (the death drop marks it itself). */
+    @Override
+    protected void populateDefaultEquipmentSlots(RandomSource random, DifficultyInstance difficulty) {
+        setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+        setDropChance(EquipmentSlot.MAINHAND, 0.0F);
     }
 
     /** Whether this vex is a Caster: it wears the robe, never fights, and casts scrolls on its summoner (Part 7). */
@@ -880,16 +1044,21 @@ public class BoundVex extends Vex {
      * summoner (the mark is not synced). The client answers {@code SUCCESS_SERVER} for an empty hand and for a gear
      * item: a client {@code PASS} would send {@code Minecraft.startUseItem} on to the off hand and throw a pearl or
      * raise a shield on each click (docs/api-notes.md §22). The swing comes from the server; a stranger's click is
-     * answered {@code PASS} there and changes nothing. Functional spec §5.6, §6.4, §8.1, §11.7.
+     * answered {@code PASS} there and changes nothing. A firework rocket clicked while the player glides is answered
+     * {@code PASS} on both sides, for your vex or a stranger's, so vanilla's elytra boost goes ahead and a vex in the
+     * crosshair never takes the rocket. Functional spec §5.6, §6.4, §8.1, §8.14, §11.7.
      */
     @Override
-    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+    public InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) {
             return InteractionResult.PASS;
         }
         ItemStack held = player.getMainHandItem();
         Optional<EquipmentSlot> slot = VexGear.slotFor(held);
         if (!held.isEmpty() && slot.isEmpty()) {
+            return InteractionResult.PASS;
+        }
+        if (player.isFallFlying() && VexGear.kindOf(held) == VexGear.Kind.FIREWORK) {
             return InteractionResult.PASS;
         }
         if (!(level() instanceof ServerLevel)) {
@@ -918,14 +1087,14 @@ public class BoundVex extends Vex {
      * the slot holds a conjured item the gift waits in the stash and the previously stashed item comes back instead.
      * What does not fit the player's inventory is dropped at the player. {@code setItemSlot} plays the equip sound of
      * armor and of a shield in the off hand itself ({@code LivingEntity.onEquipItem}, docs/api-notes.md §22), so only
-     * the silent cases get the vex's own sound: the main hand, a gift that goes to the stash, and a gift identical to
-     * the piece it replaces (vanilla plays no sound when the item and its components do not change).
-     * Functional spec §8.3, §8.13.
+     * the silent cases get the vex's own sound: the main hand, a firework rocket (it has no equip sound), a gift that
+     * goes to the stash, and a gift identical to the piece it replaces (vanilla plays no sound when the item and its
+     * components do not change). Functional spec §8.3, §8.13, §8.14.
      */
     private void give(Player player, ItemStack held, EquipmentSlot slot) {
         ItemStack gift = held.consumeAndReturn(1, player);
         ItemStack back;
-        boolean silent = slot == EquipmentSlot.MAINHAND;
+        boolean silent = slot == EquipmentSlot.MAINHAND || VexGear.kindOf(gift) == VexGear.Kind.FIREWORK;
         if (isConjured(slot)) {
             back = stashGift(slot, gift);
             silent = true;
@@ -1001,9 +1170,15 @@ public class BoundVex extends Vex {
      * blocked, as in vanilla). A hit that would not hurt anyway is no block (it falls through to {@code super}); a
      * block records its attacker through {@code setLastHurtByMob}, so the grudge goal answers it. No durability is
      * spent. Functional spec §8.9.
+     *
+     * <p>A hit from a friendly player ({@link #isFriendlyPlayer}) is refused before anything else: no damage, no
+     * grudge, no shield block. Functional spec §4.8.
      */
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        if (isFriendlyPlayer(source.getEntity())) {
+            return false;
+        }
         // A hit that would not have hurt anyway (a dead or dying vex, damage it is immune to, zero damage) is no block.
         if (!isDeadOrDying() && !isInvulnerableTo(level, source) && damage > 0.0F && blocksWithShield(source)) {
             playSound(SoundEvents.SHIELD_BLOCK.value(), 1.0F, 1.0F);
@@ -1014,6 +1189,47 @@ public class BoundVex extends Vex {
             return false;
         }
         return super.hurtServer(level, source, damage);
+    }
+
+    /**
+     * Whether {@code entity} is a player this vex is an ally of ({@link Allies#isAllyOf}: its summoner, or a player on
+     * its team), who can do it no harm (Evoking corrections spec §1). Vanilla has no such rule even for wolves, so
+     * this uses the one the spells use. Functional spec §4.8.
+     *
+     * @param entity whoever caused the harm, or null
+     * @return true when the harm is refused
+     */
+    boolean isFriendlyPlayer(@Nullable Entity entity) {
+        return entity instanceof Player player && Allies.isAllyOf(player, this);
+    }
+
+    /**
+     * Refuses a harmful effect from a friendly player: poison and wither hurt with no attacker named, so
+     * {@link #hurtServer} could not refuse them later. A splash passes the thrower or the potion as the source, a
+     * lingering cloud passes itself; both name their owner. Functional spec §4.8.
+     */
+    @Override
+    public boolean addEffect(MobEffectInstance effect, @Nullable Entity source) {
+        Entity from = source instanceof TraceableEntity traceable ? traceable.getOwner() : source;
+        if (effect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL && isFriendlyPlayer(from)) {
+            return false;
+        }
+        return super.addEffect(effect, source);
+    }
+
+    /**
+     * Refuses the push of a friendly player's hit. Vanilla's spear stab pushes its target even when the stab did no
+     * damage ({@code Player.stabAttack} calls {@code causeExtraKnockback} whatever {@code hurtServer} said), and every
+     * push of a living target, melee or stab, ends in this overload (the five-argument one calls it). A null source
+     * pushes as before. Functional spec §4.8.
+     */
+    @Override
+    public void knockback(
+            double power, double xd, double zd, @Nullable DamageSource source, float damage, boolean comesFromEffect) {
+        if (source != null && isFriendlyPlayer(source.getEntity())) {
+            return;
+        }
+        super.knockback(power, xd, zd, source, damage, comesFromEffect);
     }
 
     /** Whether the off-hand shield stops {@code source} (see {@link #hurtServer}). */

@@ -164,3 +164,9 @@ b43c001 Task 9: All 1005 required tests passed x2 (995 + 10)
 78e597b Task 10: All 1021 required tests passed x2 (1005 + 16)
 125156c Task 11: All 1031 required tests passed x2 (1021 + 10); library: 80 zombie-villager looks = 14,966 bytes
 7fc6a93 Task 12: probe + docs; All 1057 required tests passed twice (3m 8s, 3m 26s); build green; pitest 751/761
+304a059 1155 required tests passed
+1e4d3b9 Task 2: 362 bound_vex_* tests passed
+1842d38 Task 3: 362 bound_vex_* and 7 vexes_* tests passed
+f47360c Task 4: All 1173 required tests passed
+c626117 Task 5: All 1174 required tests passed (at 842c22c)
+1550296 Task 6 + review fixes: All 1177 required tests passed; build and runData green
