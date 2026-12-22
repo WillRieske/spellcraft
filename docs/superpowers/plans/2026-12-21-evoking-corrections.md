@@ -477,7 +477,7 @@ vexes start in silence. One second later the spell happens, with the evoker's "c
 
 - Produces: `VexGear.Kind.FIREWORK`; `public static boolean VexGear.isLoadedRocket(ItemStack)`; `static void VexShots.rocket(BoundVex vex, LivingEntity at, ItemStack rocket)`; `static ItemStack VexShots.oneStarRocket()`.
 
-- [ ] **Step 1: `VexGear`**
+- [x] **Step 1: `VexGear`**
 
 `kindOf`, after the shield test: `if (stack.is(Items.FIREWORK_ROCKET)) { return Kind.FIREWORK; }`. `slotFor`: `case SHIELD, FIREWORK -> Optional.of(EquipmentSlot.OFFHAND);`. The enum constant's Javadoc: "A firework rocket: held in the off hand; a crossbow shoots it when it is loaded. Functional spec §8.14." And:
 
@@ -497,7 +497,7 @@ vexes start in silence. One second later the spell happens, with the evoker's "c
 
 Add plain and loaded rockets to `kindsAndSlots`.
 
-- [ ] **Step 2: `VexShots` and `RaidMove`**
+- [x] **Step 2: `VexShots` and `RaidMove`**
 
 `rocket` takes the stack as its third parameter instead of building it; `oneStarRocket()` holds the two lines that built it; `RaidMove` calls `VexShots.rocket(vex, enemy, VexShots.oneStarRocket())`. In `launch`, `case LAUNCHER` starts:
 
@@ -509,9 +509,9 @@ Add plain and loaded rockets to `kindsAndSlots`.
                 }
 ```
 
-- [ ] **Step 3: `give`.** `boolean silent = slot == EquipmentSlot.MAINHAND || VexGear.kindOf(gift) == VexGear.Kind.FIREWORK;` and one Javadoc clause: a rocket has no equip sound.
+- [x] **Step 3: `give`.** `boolean silent = slot == EquipmentSlot.MAINHAND || VexGear.kindOf(gift) == VexGear.Kind.FIREWORK;` and one Javadoc clause: a rocket has no equip sound.
 
-- [ ] **Step 4: `sparesFromRocket`**
+- [x] **Step 4: `sparesFromRocket`**
 
 ```java
         return source.getDirectEntity() instanceof FireworkRocketEntity
@@ -521,7 +521,7 @@ Add plain and loaded rockets to `kindsAndSlots`.
 
 Javadoc: the current target counts even when a patrol would not pick it (a creeper, a player, a mad golem). `Functional spec §8.14, §11.11.`
 
-- [ ] **Step 5: Write `BoundVexFireworkGameTests`.** Names start with `bound_vex_firework_`. Move `arrowsOf` and `toughen` (`BoundVexGearGameTests`) and `rockets` (`BoundVexTeamMoveRaidGameTests`) to `BoundVexTestSupport` as package-private statics and use them from all three classes. `gametest/BoundVexTestSupport.java` and `gametest/BoundVexTeamMoveRaidGameTests.java` are part of this task's files. A two-star rocket is `new Fireworks(1, List.of(FireworkExplosion.DEFAULT, FireworkExplosion.DEFAULT))`.
+- [x] **Step 5: Write `BoundVexFireworkGameTests`.** Names start with `bound_vex_firework_`. Move `arrowsOf` and `toughen` (`BoundVexGearGameTests`) and `rockets` (`BoundVexTeamMoveRaidGameTests`) to `BoundVexTestSupport` as package-private statics and use them from all three classes. `gametest/BoundVexTestSupport.java` and `gametest/BoundVexTeamMoveRaidGameTests.java` are part of this task's files. A two-star rocket is `new Fireworks(1, List.of(FireworkExplosion.DEFAULT, FireworkExplosion.DEFAULT))`.
 
 | Test | Asserts |
 |---|---|
@@ -536,7 +536,7 @@ Javadoc: the current target counts even when a patrol would not pick it (a creep
 | `a_volley_still_fires_arrows` | A vex with a Multishot crossbow in its main hand and a loaded rocket in its off hand, in the Multishot scene of `BoundVexTeamMoveMultishotGameTests`: arrows fly, no rocket, and the rocket is still held |
 | `the_blast_hurts_the_target_only` | `hurtServer` with `fireworks(rocketEntity, vex)`: a calm creeper is unhurt; hurt once it is `vex.getTarget()`; a cow, the summoner and a sibling vex are unhurt |
 
-- [ ] **Step 6: Functional spec.** 8.1/8.2: a firework rocket is gear (off hand). 8.4: "armor and the off-hand item". 8.6: point to 8.14. 8.11: "the main-hand item and the off-hand item". 11.11: "hurts only what your vexes would hunt, and the enemy itself". New:
+- [x] **Step 6: Functional spec.** 8.1/8.2: a firework rocket is gear (off hand). 8.4: "armor and the off-hand item". 8.6: point to 8.14. 8.11: "the main-hand item and the off-hand item". 11.11: "hurts only what your vexes would hunt, and the enemy itself". New:
 
 ```markdown
 **8.14 Fireworks.** A vex can hold a firework rocket in its left hand, beside any weapon in its right. The rocket shares
@@ -546,7 +546,9 @@ never used up. The blast reaches 5 blocks but hurts only the vex's target and wh
 no star does no damage in Minecraft, so a vex only holds it and its crossbow shoots arrows. A bow always shoots arrows.
 ```
 
-- [ ] **Step 7: Verify and commit.** `spellcraft:bound_vex_*` pass; commit `feat(evoking): let a Bound Vex hold and shoot firework rockets`.
+- [x] **Step 7: Verify and commit.** `spellcraft:bound_vex_*` pass; commit `feat(evoking): let a Bound Vex hold and shoot firework rockets`.
+
+> **As built (`f47360c`):** matches plan.
 
 ---
 
