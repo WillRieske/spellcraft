@@ -400,8 +400,8 @@ public final class FangGameTests {
 
     /**
      * When a caster facing north presses the key with a pig on a carpet in the square, should the cast start with the
-     * evoker's prepare-attack sound, the casting effect sync its particle, and one warmup later exactly one fang stand under the pig, on the carpet's
-     * collision top, owned by the caster, with no warmup delay.
+     * evoker's prepare-attack sound, the casting effect sync its particle, and one warmup later exactly one fang stand
+     * under the pig, on the carpet's collision top, owned by the caster, with no warmup delay.
      *
      * <p>Method under test: {@link EvokingCaster#request}
      *

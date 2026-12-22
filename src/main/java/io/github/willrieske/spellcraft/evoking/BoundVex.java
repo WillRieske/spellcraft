@@ -1209,6 +1209,21 @@ public final class BoundVex extends TamableAnimal implements NeutralMob {
         return super.addEffect(effect, source);
     }
 
+    /**
+     * Refuses the push of a friendly player's hit. Vanilla's spear stab pushes its target even when the stab did no
+     * damage ({@code Player.stabAttack} calls {@code causeExtraKnockback} whatever {@code hurtServer} said), and every
+     * push of a living target, melee or stab, ends in this overload (the five-argument one calls it). A null source
+     * pushes as before. Functional spec §4.8.
+     */
+    @Override
+    public void knockback(
+            double power, double xd, double zd, @Nullable DamageSource source, float damage, boolean comesFromEffect) {
+        if (source != null && isFriendlyPlayer(source.getEntity())) {
+            return;
+        }
+        super.knockback(power, xd, zd, source, damage, comesFromEffect);
+    }
+
     /** Whether the off-hand shield stops {@code source} (see {@link #hurtServer}). */
     private boolean blocksWithShield(DamageSource source) {
         Vec3 from = source.getSourcePosition();

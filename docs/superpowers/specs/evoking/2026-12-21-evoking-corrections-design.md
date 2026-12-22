@@ -45,11 +45,12 @@ Will asked for four corrections.
 (`Player.java:1218`). The rule to build on is therefore the mod's own ally rule.
 
 One helper, `BoundVex.isFriendlyPlayer(Entity)`, answers whether an entity is a `Player` for whom
-`Allies.isAllyOf(player, this)` holds. It spares a teammate's vexes too, as fangs do. Three places ask it:
+`Allies.isAllyOf(player, this)` holds. It spares a teammate's vexes too, as fangs do. Four places ask it:
 
 | Place | What it refuses |
 |---|---|
 | `BoundVex.hurtServer`, before the shield test, with `source.getEntity()` | Melee, sweeps, arrows, tridents, harming potions, TNT, crystals and fireworks, in every game mode |
+| `BoundVex.knockback`, with the hit's damage source | The push of such a player's melee or spear stab: vanilla's stab pushes even when the damage was refused |
 | `BoundVexEvents.onExplosionKnockback`, with the blast's damage source | The push of such a player's explosion, which vanilla gives even when the damage was refused |
 | `BoundVex.addEffect(effect, source)`, for a harmful effect | Poison, wither and the like from a thrown potion. The source is the player, or a potion or lingering cloud whose owner is one |
 
@@ -58,7 +59,8 @@ The effect rule is needed because poison and wither hurt with no attacker named,
 A refused hit causes nothing else: no damage, knockback, shield sound, vex hurt sound, grudge, or durability loss.
 Vanilla still plays its dull "no damage" thud at the player for a refused melee hit.
 
-Not covered: damage nobody's side caused (`/kill`, the void), and players who are no ally, who hurt the vex as before.
+Not covered: damage nobody's side caused (`/kill`, the void, lightning, a bed or a respawn anchor that blows up, which
+names nobody as its cause), and players who are no ally, who hurt the vex as before.
 Wolves and other pets keep vanilla's behavior: the request names vexes.
 
 ## 2. A tamed, neutral animal

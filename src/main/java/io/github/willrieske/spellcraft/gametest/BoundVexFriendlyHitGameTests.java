@@ -18,6 +18,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownSplashPotion;
@@ -51,6 +52,8 @@ public final class BoundVexFriendlyHitGameTests {
                 SHARED,
                 "bound_vex_friendly_hit_tnt_neither_hurts_nor_pushes",
                 BoundVexFriendlyHitGameTests::tntNeitherHurtsNorPushes);
+        SpellcraftGameTests.add(
+                SHARED, "bound_vex_friendly_hit_spear_does_not_push", BoundVexFriendlyHitGameTests::spearDoesNotPush);
         SpellcraftGameTests.add(
                 SHARED,
                 "bound_vex_friendly_hit_lasting_effects_are_refused",
@@ -132,7 +135,7 @@ public final class BoundVexFriendlyHitGameTests {
     }
 
     /**
-     * When the summoner's explosion goes off beside a Bound Vex, should the vex take no damage and no push; a husk's
+     * When the summoner's explosion, or a primed TNT the summoner lit, goes off beside a Bound Vex, should the vex take no damage and no push; a husk's
      * explosion in the same spot hurts and pushes it (the control).
      *
      * <p>Method under test: {@code BoundVexEvents#onExplosionKnockback}
@@ -153,13 +156,52 @@ public final class BoundVexFriendlyHitGameTests {
         float ownHealth = vex.getHealth();
         Vec3 ownPush = vex.getDeltaMovement();
         vex.damageCooldownTime = 0;
+        PrimedTnt tnt = new PrimedTnt(level, vex.getX() + 1.5, vex.getY(), vex.getZ(), player);
+        level.explode(tnt, vex.getX() + 1.5, vex.getY(), vex.getZ(), 3.0F, Level.ExplosionInteraction.NONE);
+        float tntHealth = vex.getHealth();
+        Vec3 tntPush = vex.getDeltaMovement();
+        vex.damageCooldownTime = 0;
         level.explode(husk, vex.getX() + 1.5, vex.getY(), vex.getZ(), 3.0F, Level.ExplosionInteraction.NONE);
 
         // Assert
         helper.assertValueEqual(ownHealth, health, "no damage from the summoner's blast");
         helper.assertValueEqual(ownPush, Vec3.ZERO, "no push from the summoner's blast");
+        helper.assertValueEqual(tntHealth, health, "no damage from the summoner's primed TNT");
+        helper.assertValueEqual(tntPush, Vec3.ZERO, "no push from the summoner's primed TNT");
         helper.assertTrue(vex.getHealth() < health, "control: a husk's blast hurts");
         helper.assertFalse(vex.getDeltaMovement().equals(Vec3.ZERO), "control: a husk's blast pushes");
+        helper.succeed();
+    }
+
+    /**
+     * When the summoner stabs a Bound Vex with a spear, should the vex keep full health and not move (vanilla pushes
+     * even when the stab did no damage); a stranger's stab moves it (the control).
+     *
+     * <p>Method under test: {@code BoundVex#knockback}
+     *
+     * <p>Functional spec §4.8.
+     */
+    static void spearDoesNotPush(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = summoner(helper);
+        ServerPlayer stranger = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        BoundVex vex = parked(helper, VEX_SPOT, player);
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SPEAR));
+        stranger.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SPEAR));
+        float health = vex.getHealth();
+
+        // Act
+        vex.damageCooldownTime = 0;
+        player.stabAttack(EquipmentSlot.MAINHAND, vex, 4.0F, true, true, false);
+        float ownHealth = vex.getHealth();
+        Vec3 ownPush = vex.getDeltaMovement();
+        vex.damageCooldownTime = 0;
+        stranger.stabAttack(EquipmentSlot.MAINHAND, vex, 4.0F, true, true, false);
+
+        // Assert
+        helper.assertValueEqual(ownHealth, health, "full health");
+        helper.assertValueEqual(ownPush, Vec3.ZERO, "no push from the summoner's stab");
+        helper.assertFalse(vex.getDeltaMovement().equals(Vec3.ZERO), "control: a stranger's stab pushes");
         helper.succeed();
     }
 

@@ -91,8 +91,8 @@ do nothing without the Evoking effect. If you bind a casting key to the same key
 with offhand", then while you have Evoking that key casts and does not swap.
 
 **2.2 A cast.** When a press is accepted your arms go up; for fangs you also hear the evoker's "prepare" sound,
-while vexes start in silence. One second later the spell happens, with the evoker's "cast" sound (a magic poof). Your arms stay up
-for 2 seconds for fangs and 5 seconds for vexes. You can move freely the whole time.
+while vexes start in silence. One second later the spell happens, with the evoker's "cast" sound (a magic
+poof). Your arms stay up for 2 seconds for fangs and 5 seconds for vexes. You can move freely the whole time.
 
 **2.3 Busy and cooldowns.** No cast is accepted while your arms are up. Fangs can be cast again 5 seconds
 after the press, vexes 17 seconds after the press. A press that comes too early does nothing and says
@@ -172,9 +172,10 @@ rule off). A mob another player summoned is treated like that player: with PvP o
 alone, and with PvP on they fight it only after it has hurt your side (7.2), never on sight.
 
 **4.8 Your own hits.** Nothing you hit, shoot, throw or blow up hurts your Bound Vexes, in any game mode: not your
-sword, arrows, thrown potions, explosions or fireworks. They are not pushed, poisoned or angered either. The same
-goes for a teammate's hits. Other players can still hurt them when PvP allows. Your wolves and other pets have no
-such protection from you: that is Minecraft's own rule.
+sword, spear, arrows, thrown potions, TNT, End crystals or fireworks. They are not pushed (a spear stab included),
+poisoned or angered either. The same goes for a teammate's hits. Other players can still hurt them when PvP allows.
+A bed or a respawn anchor that blows up names nobody as its cause, so it still hurts them, and so does lightning.
+Your wolves and other pets have no such protection from you: that is Minecraft's own rule.
 
 ## 5. Summoning Bound Vexes (V)
 
