@@ -2044,5 +2044,5 @@ Verified 2026-12-21 against `build/mc-src` and `build/nf-src`. Spec: `docs/super
   rush that drains away (the "flush"); `EVOKER_CAST_SPELL` runs 1.6 to 2.0 s, a short burst (the "poof"). A V press now
   plays neither at the press and the poof as the vexes appear (`EvokingCaster.java:202`); Y keeps
   `EVOKER_PREPARE_ATTACK` (`:117`), and a Caster's Mirror and Ghostrail keep the prepare sound (`ScrollCasting.java:57`).
-- **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1174** (2026-12-21, after
-  the Evoking corrections and the spear fix).
+- **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1177** (2026-12-21, after
+  the Evoking corrections, the spear fix and the branch review).
