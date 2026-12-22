@@ -1,7 +1,7 @@
 # Spellcraft: Evoking corrections (design)
 
 **Date:** 2026-12-21
-**Status:** implemented (plan: `2026-12-21-evoking-corrections.md`); playtest pending
+**Status:** implemented 2026-12-21 via `2026-12-21-evoking-corrections.md`
 <!-- organize-docs: pinned -->
 **Current behavior in one place:** [`evoking-functional-spec.md`](evoking-functional-spec.md).
 **Written by:** `/one-shot`, unattended, from Will's four corrections; §8 lists the decisions Will did not state.

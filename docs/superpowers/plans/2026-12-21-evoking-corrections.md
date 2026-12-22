@@ -570,8 +570,12 @@ no star does no damage in Minecraft, so a vex only holds it and its crossbow sho
 
 ### Task 6: Whole-branch verification
 
-- [ ] **Step 1:** `./gradlew build runData --console=plain`, then the full `runGameTestServer`; quote its "All N required tests passed" line.
-- [ ] **Step 2:** Boot the dev client once and read `run/logs/latest.log` for errors that name `BoundVex`, a renderer, a model or a texture; stop only the client you started. If it cannot run unattended, say so.
+- [x] **Step 1:** `./gradlew build runData --console=plain`, then the full `runGameTestServer`; quote its "All N required tests passed" line.
+- [x] **Step 2:** Boot the dev client once and read `run/logs/latest.log` for errors that name `BoundVex`, a renderer, a model or a texture; stop only the client you started. If it cannot run unattended, say so.
+
+> **As built (`1550296`):** matches plan.
+
+---
 
 ## Divergence index
 
@@ -580,3 +584,11 @@ no star does no damage in Minecraft, so a vex only holds it and its crossbow sho
 | Task | SHA | Divergence |
 |---|---|---|
 | 1 | `304a059` | `mobInteract` is public and `getLightLevelDependentMagicValue` carries a deprecation suppression; reason: the vanilla sources require it. |
+
+## Resume State
+
+- Last completed task: Task 6: Whole-branch verification
+- Commit SHA: 1550296
+- Checkboxes: 31/31 ticked
+- Next task: none (plan complete)
+- Known-failing tests / caveats: visual and sound checks are open in docs/playtest-checklist.md

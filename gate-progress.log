@@ -169,3 +169,4 @@ b43c001 Task 9: All 1005 required tests passed x2 (995 + 10)
 1842d38 Task 3: 362 bound_vex_* and 7 vexes_* tests passed
 f47360c Task 4: All 1173 required tests passed
 c626117 Task 5: All 1174 required tests passed (at 842c22c)
+1550296 Task 6 + review fixes: All 1177 required tests passed; build and runData green
