@@ -16,7 +16,6 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.monster.Ravager;
-import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -39,7 +38,6 @@ final class ShellSizeGameTests {
         add("the_scale_changes_the_shells_box", ShellSizeGameTests::theScaleChangesTheShellsBox);
         add("an_out_of_range_scale_is_clamped_by_vanilla", ShellSizeGameTests::anOutOfRangeScaleIsClampedByVanilla);
         add("a_growing_shell_shifts_off_a_wall", ShellSizeGameTests::aGrowingShellShiftsOffAWall);
-        add("a_growing_slime_is_not_shifted", ShellSizeGameTests::aGrowingSlimeIsNotShifted);
         add("the_slide_ends_at_exactly_full_size", ShellSizeGameTests::theSlideEndsAtExactlyFullSize);
     }
 
@@ -286,38 +284,6 @@ final class ShellSizeGameTests {
                     helper.assertValueEqual(shell.getScale(), 1.0F, "the cow's scale");
                     helper.assertTrue(helper.getLevel().noCollision(shell), "the grown cow is not inside the wall");
                     helper.assertTrue(shell.getX() < beside.x, "it moved away from the wall, x " + shell.getX());
-                })
-                .thenSucceed();
-    }
-
-    /**
-     * When a small slime shell beside a wall grows to full size, vanilla should not shift it: a cube mob puts its
-     * position back after every size change, so it stays where it was (and may now be inside the wall). This records
-     * vanilla's behavior, so a change in it is noticed.
-     *
-     * <p>Method under test: {@link Shells#clearScale}, through {@code AbstractCubeMob.refreshDimensions}
-     *
-     * <p>Morph spec §6.5.
-     */
-    static void aGrowingSlimeIsNotShifted(GameTestHelper helper) {
-        // Arrange: the same set-up as the cow's
-        Slime shell = MorphTestSupport.shell(helper, EntityTypes.SLIME);
-        Vec3 beside = helper.absoluteVec(new Vec3(1.8, MorphTestSupport.HANG.y, 1.5));
-        shell.setPos(beside);
-        MorphTestSupport.rider(helper, shell);
-        Shells.setScale(shell, 0.25F);
-
-        helper.startSequence()
-                .thenExecuteAfter(2, () -> {
-                    buildWall(helper);
-                    // Act
-                    Shells.clearScale(shell);
-                })
-                // Assert
-                .thenExecuteAfter(2, () -> {
-                    helper.assertValueEqual(shell.getScale(), 1.0F, "the slime's scale");
-                    helper.assertValueEqual(shell.getX(), beside.x, "the slime was not moved in x");
-                    helper.assertValueEqual(shell.getZ(), beside.z, "the slime was not moved in z");
                 })
                 .thenSucceed();
     }

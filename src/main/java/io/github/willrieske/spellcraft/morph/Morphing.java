@@ -108,6 +108,40 @@ public final class Morphing {
     }
 
     /**
+     * Builds the shape a reversed change goes back to: the mob of {@code entry}, at full size and with no change, at the
+     * shell's feet if its whole box is free there, else at the nearest spot within 8 blocks where it is. If the mob
+     * cannot be built, no spot is free or the level refuses it, the player becomes themself ({@link #end}, no smoke).
+     *
+     * <p>Runs inside the old shell's own tick, and the old shell is discarded in it (as {@link #end} does). The level
+     * then reads the old shell's passengers, and the release has already emptied them, so nothing asks the rider to
+     * get off the new shell; were it asked, {@code Shells.mustStay} would refuse, because the rider is alive and its
+     * shell is live. Morph Part 3 spec §6 (The reversal).
+     *
+     * @param player the morphed player, riding the shell that was changing
+     * @param entry the shape the player had before the change
+     */
+    public static void restore(ServerPlayer player, MorphEntry entry) {
+        ServerLevel level = player.level();
+        Mob shell = entry.create(level);
+        if (shell == null) {
+            end(player, false);
+            return;
+        }
+        EntityDimensions full = shell.getDimensions(shell.getPose());
+        Vec3 here = Shells.feetOf(player);
+        Vec3 feet = FreeSpots.fits(level, player, full, here)
+                ? here
+                : FreeSpots.nearest(level, player, full, BlockPos.containing(here))
+                        .map(Vec3::atBottomCenterOf)
+                        .orElse(null);
+        if (feet == null || !become(player, shell, feet)) {
+            end(player, false);
+            return;
+        }
+        player.setData(MorphAttachments.MORPH_STATE, new MorphState(entry.kind(), Optional.empty()));
+    }
+
+    /**
      * Puts the player in a built mob with its health, armor and immunities. The caller writes the morph state.
      *
      * @param player the player
