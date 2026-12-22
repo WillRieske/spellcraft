@@ -233,6 +233,7 @@ without a packet). `Request` is `IGNORED`, `BUSY`, `COOLING`, `NO_TARGETS`, `PEA
    ("Vexes cannot be summoned on Peaceful") at once, the answer is `PEACEFUL`, and nothing else
    happens: no cast, no casting effect, no sound, no cooldown (§10). Busy and cooling presses
    stay silent, because step 2 answers them first.
+   **Amended 2026-12-21:** see [Evoking corrections](2026-12-21-evoking-corrections-design.md) §2.6.
 4. `FANGS` only, when ready: take the snapshot and scan for targets (§5). With none,
    `EvokingCast.noTargets(now)` schedules the notice (below), the answer is `NO_TARGETS`, and
    nothing else happens: no arms, no sound, no cooldown.
@@ -240,6 +241,7 @@ without a packet). `Request` is `IGNORED`, `BUSY`, `COOLING`, `NO_TARGETS`, `PEA
    the player (`EVOKER_PREPARE_ATTACK` or `EVOKER_PREPARE_SUMMON`, source `PLAYERS`, volume 1,
    pitch 1), and the spell's casting effect goes on for its casting ticks (§2). The player keeps
    moving freely; only the evoker (a mob) stands still to cast.
+   **Amended 2026-12-21:** see [Evoking corrections](2026-12-21-evoking-corrections-design.md) §3.
 
 `now` is the level's game time (`DerivedLevelData.getGameTime` delegates to the overworld's, so
 every dimension shares it).

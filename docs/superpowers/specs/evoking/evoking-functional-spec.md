@@ -1,11 +1,11 @@
 # Spellcraft: Strength of Evoking (functional spec)
 
-**Status:** implemented; describes the mod as of 2026-11-12 (Evoking I and Evoking II Parts 1–7). Playtest pending.
+**Status:** implemented; describes the mod as of 2026-12-21 (Evoking I, Evoking II Parts 1–7 and the Evoking corrections). Playtest pending.
 <!-- organize-docs: pinned -->
 **Audience:** players, and anyone who needs to know what the spell does without reading how it is built.
 **Short version:** [`evoking-kids-guide.md`](evoking-kids-guide.md), the main features in plain words, for a young
 reader.
-**Sources:** the five design specs in this folder. This document merges them, with every later amendment
+**Sources:** the six design specs in this folder. This document merges them, with every later amendment
 already applied. Where this document and a design spec disagree about *what the player sees*, this one is
 meant to be right: fix it here. The design specs stay the record of *how* and *why*.
 
@@ -16,6 +16,7 @@ meant to be right: fix it here. The design specs stay the record of *how* and *w
 | [`2026-11-09-evoking-ii-part-3-gear-and-stay-design.md`](2026-11-09-evoking-ii-part-3-gear-and-stay-design.md) | Part 3: gear, the stay order |
 | [`2026-11-09-evoking-ii-parts-4-5-design.md`](2026-11-09-evoking-ii-parts-4-5-design.md) | Parts 4–5: cure, bribes, rescues, the Nether and the End |
 | [`2026-11-10-evoking-ii-parts-6-7-design.md`](2026-11-10-evoking-ii-parts-6-7-design.md) | Parts 6–7: team moves, Casters, Mirror, Ghostrail, scroll mobs, villager ghosts |
+| [`2026-12-21-evoking-corrections-design.md`](2026-12-21-evoking-corrections-design.md) | The four corrections: no friendly fire on your vexes, a tamed neutral animal, a silent V press, rockets in the left hand |
 
 ## Summary
 
@@ -28,6 +29,10 @@ over the void. With enough of them out they fight as a team (**Shield**, **Multi
 of you that draw attacks away) and **Ghostrail** (fly through walls, unhurt). Both are scrolls you can read
 yourself; illagers sometimes carry them; and a villager killed by monsters leaves a **ghost** that comes
 back to help you when you are in trouble.
+
+Your own hits never hurt your vexes. To the game a Bound Vex is your tamed, neutral animal, so you can sleep near
+them and they stay on Peaceful. V is silent at the press and only poofs as the vexes appear. A vex can also hold a
+firework rocket in its left hand, and with a crossbow it shoots it.
 
 ## How the paragraph numbers are used
 

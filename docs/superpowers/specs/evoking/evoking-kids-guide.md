@@ -43,7 +43,7 @@ Your spells and your vexes never hurt:
 
 - you and your team
 - your pets
-- your vexes
+- your vexes (and nothing you do can hurt them either)
 - villagers and wandering traders
 - iron golems (unless one is mad at you)
 
@@ -63,6 +63,8 @@ Your vexes:
 - help your wolves and golems in a fight (and your wolves help them)
 - fly away from a creeper that is about to blow up
 - stay closer to you when it is dangerous: at night, in the Nether, and closest of all in the End
+- count as your pets: you can sleep with them near your bed, they stay when the game is on Peaceful, and what they
+  kill gives you experience
 
 **Telling a vex to stay:** sneak and right-click it with an empty hand. It will guard that spot. Do it
 again and it follows you.
@@ -79,6 +81,7 @@ Right-click a vex while holding something, and it takes it. It hands back whatev
 | A harming potion | It throws it at enemies. |
 | A healing potion | It becomes a healer and throws it at hurt friends. |
 | A shield | It blocks hits from the front. |
+| A firework rocket | It holds it in its left hand. With a crossbow, it shoots it, if the rocket has a firework star. |
 
 Good news: nothing a vex holds ever wears out or gets used up. If a vex dies, it drops everything you
 gave it.

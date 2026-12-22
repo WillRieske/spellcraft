@@ -184,6 +184,8 @@ flight and the vex model are inherited. Vanilla's vex goals are private inner cl
 copies of the charge and wander goals. **Amended by the Part 3 spec §2.2:** the wander goal is
 replaced by `HoldPostGoal`. What changes:
 
+**Amended 2026-12-21:** see [Evoking corrections](2026-12-21-evoking-corrections-design.md) §2.1.
+
 - **Registration:** `ModEntities.BOUND_VEX` (`DeferredRegister<EntityType<?>>`,
   `EntityType.Builder.of(BoundVex::new, MobCategory.MONSTER).sized(0.4F, 0.8F)` with vex's
   tracking settings and `notInPeaceful()`), attributes = `Vex.createAttributes()` with `FOLLOW_RANGE` 7.25 (**amended by the Part 3 spec §2.3:** now 20),
@@ -214,12 +216,15 @@ replaced by `HoldPostGoal`. What changes:
   now by reading `ModEntities.BOUND_VEX.get().canSpawn(level)`. The type's `notInPeaceful()` flag
   (`EntityType.java:653`) is what makes `create` refuse on Peaceful and `Mob.checkDespawn` remove
   one already out (`Mob.java:715-716`); a `Monster` built without it would live on Peaceful.
+  **Amended 2026-12-21:** see [Evoking corrections](2026-12-21-evoking-corrections-design.md) §2.6.
 
 ### 3.2 The cap of twelve
 
 `EvokingCaster.request(VEXES)`, when ready and not Peaceful, counts the summoner's living Bound
 Vexes in every loaded level (`server.getAllLevels()`, `level.getEntities(ModEntities.BOUND_VEX,
 v -> summoner matches)`; unloaded vexes are not counted, accepted §13).
+
+**Amended 2026-12-21:** see [Evoking corrections](2026-12-21-evoking-corrections-design.md) §2.6.
 
 - `count ≥ 12`: the answer is the new outcome `CAPPED`, `sendOverlayMessage` with
   `message.spellcraft.too_many_vexes` ("You have too many vexes"), no cast, no cooldown, no sound.

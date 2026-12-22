@@ -347,6 +347,8 @@ Every kit item is `Unbreakable`. A **Caster** (Part 7) rolls only the armor and 
 offhand shield; its main hand holds the conjured Mirror scroll during the gather and is conjured
 **empty** during the charge (so its given gear stays stashed).
 
+**Amended 2026-12-21:** see [Evoking corrections](2026-12-21-evoking-corrections-design.md) §4.3.
+
 Phases (the record's phase):
 
 1. **Gather** (40 ticks): the grid is 3 rows × 4 columns, 1.5 blocks apart, centered on the point
