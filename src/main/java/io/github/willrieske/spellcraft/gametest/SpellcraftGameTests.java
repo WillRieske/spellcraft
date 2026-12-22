@@ -107,6 +107,7 @@ public final class SpellcraftGameTests {
         MirrorConfusionGameTests.registerAll();
         GhostrailFlightGameTests.registerAll();
         GhostrailGameTests.registerAll();
+        FreeSpotsGameTests.registerAll();
         CasterGameTests.registerAll();
         CasterSpellGameTests.registerAll();
         ScrollMobGameTests.registerAll();

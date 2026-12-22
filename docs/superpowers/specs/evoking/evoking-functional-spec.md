@@ -594,7 +594,8 @@ is kept flying the whole time (otherwise they would sink through the floor).
 cobwebs, honey or powder snow.
 
 **14.6 How it ends.** When Ghostrail ends inside a block, the carrier is moved to the nearest free spot
-within 8 blocks (a standable one if there is one; never into liquid or fire). With none, it goes back to
+within 8 blocks (a standable one if there is one; never into liquid or fire, and never outside the world
+border or the build height). With none, it goes back to
 where the spell began, if that is still free; otherwise it stays put and suffocates as usual. Flight ends,
 fall distance is cleared, and a carrier in mid-air falls from there.
 

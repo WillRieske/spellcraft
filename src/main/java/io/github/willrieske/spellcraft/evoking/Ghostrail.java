@@ -8,13 +8,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -33,9 +32,6 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
  */
 @EventBusSubscriber(modid = Spellcraft.MODID)
 public final class Ghostrail {
-    /** How far from a carrier that ends inside blocks to look for a free spot. Functional spec §14.6. */
-    static final int SEARCH_RADIUS = 8;
-
     /** Trail particles per tick, at the carrier's previous position. */
     private static final int TRAIL_COUNT = 2;
 
@@ -136,7 +132,7 @@ public final class Ghostrail {
 
     /**
      * When the carrier's box collides with blocks: the nearest standable spot its box fits on within
-     * {@link #SEARCH_RADIUS} blocks, else the nearest free spot that holds no liquid or fire, else the spot the effect
+     * {@link FreeSpots#SEARCH_RADIUS} blocks, else the nearest free spot that holds no liquid or fire, else the spot the effect
      * began at if that is still free, else it stays (and suffocates as vanilla would; accepted, a playtest note).
      *
      * <p>Functional spec §14.6.
@@ -146,54 +142,13 @@ public final class Ghostrail {
             return;
         }
         BlockPos here = carrier.blockPosition();
-        Optional<BlockPos> spot = search(level, carrier, here, true).or(() -> search(level, carrier, here, false));
+        EntityDimensions size = carrier.getDimensions(carrier.getPose());
+        Optional<BlockPos> spot = FreeSpots.nearest(level, carrier, size, here);
         if (spot.isEmpty()) {
             spot = carrier.getExistingData(EvokingAttachments.GHOSTRAIL_START)
-                    .filter(start -> fits(level, carrier, start));
+                    .filter(start -> FreeSpots.fits(level, carrier, size, Vec3.atBottomCenterOf(start)));
         }
         spot.ifPresent(pos -> teleport(level, carrier, Vec3.atBottomCenterOf(pos)));
-    }
-
-    /**
-     * The first spot outward from {@code from}, ring by ring starting with {@code from} itself (ring 0, for a carrier
-     * that overlaps a wall by a sliver), where the box fits (and, if asked, a floor is below; if not, the spot must
-     * also hold no liquid or fire).
-     */
-    private static Optional<BlockPos> search(
-            ServerLevel level, LivingEntity carrier, BlockPos from, boolean standable) {
-        for (int ring = 0; ring <= SEARCH_RADIUS; ring++) {
-            for (int dx = -ring; dx <= ring; dx++) {
-                for (int dy = -ring; dy <= ring; dy++) {
-                    for (int dz = -ring; dz <= ring; dz++) {
-                        if (Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz))) != ring) {
-                            continue;
-                        }
-                        BlockPos pos = from.offset(dx, dy, dz);
-                        if (fits(level, carrier, pos)
-                                && (standable ? StandableSpots.standable(level, pos) : safe(level, carrier, pos))) {
-                            return Optional.of(pos);
-                        }
-                    }
-                }
-            }
-        }
-        return Optional.empty();
-    }
-
-    /** The carrier's box with its feet at the bottom middle of {@code pos}. */
-    private static AABB boxAt(LivingEntity carrier, BlockPos pos) {
-        return carrier.getDimensions(carrier.getPose()).makeBoundingBox(Vec3.atBottomCenterOf(pos));
-    }
-
-    /** Whether the carrier's box, with its feet at the bottom middle of {@code pos}, touches no block. */
-    private static boolean fits(ServerLevel level, LivingEntity carrier, BlockPos pos) {
-        return level.noCollision(carrier, boxAt(carrier, pos));
-    }
-
-    /** Whether the carrier's box at {@code pos} holds no liquid (lava, water) and no fire. */
-    private static boolean safe(ServerLevel level, LivingEntity carrier, BlockPos pos) {
-        AABB box = boxAt(carrier, pos);
-        return !level.containsAnyLiquid(box) && level.getBlockStates(box).noneMatch(state -> state.is(BlockTags.FIRE));
     }
 
     /**
