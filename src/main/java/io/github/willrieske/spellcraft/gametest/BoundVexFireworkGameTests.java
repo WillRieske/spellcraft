@@ -28,6 +28,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -53,13 +54,24 @@ import net.minecraft.world.phys.Vec3;
 public final class BoundVexFireworkGameTests {
     private BoundVexFireworkGameTests() {}
 
-    /** A rocket with two stars: it hurts, and it hurts more than one with a single star. */
+    /** A rocket with two stars and flight time 1: it hurts, and it hurts more than one with a single star. */
     private static ItemStack twoStarRocket() {
+        return twoStarRocket(1);
+    }
+
+    /** A rocket with two stars and the flight time {@code flight}. */
+    private static ItemStack twoStarRocket(int flight) {
         ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
         rocket.set(
                 DataComponents.FIREWORKS,
-                new Fireworks(1, List.of(FireworkExplosion.DEFAULT, FireworkExplosion.DEFAULT)));
+                new Fireworks(flight, List.of(FireworkExplosion.DEFAULT, FireworkExplosion.DEFAULT)));
         return rocket;
+    }
+
+    /** The flight time {@code rocket} carries. */
+    private static int flightOf(ItemStack rocket) {
+        Fireworks fireworks = rocket.get(DataComponents.FIREWORKS);
+        return fireworks == null ? 0 : fireworks.flightDuration();
     }
 
     /** A rocket with no star: it does no damage. */
@@ -107,6 +119,10 @@ public final class BoundVexFireworkGameTests {
                 "bound_vex_firework_is_given_to_the_left_hand",
                 BoundVexFireworkGameTests::isGivenToTheLeftHand);
         SpellcraftGameTests.add(
+                SHARED,
+                "bound_vex_firework_gliding_click_keeps_the_rocket",
+                BoundVexFireworkGameTests::glidingClickKeepsTheRocket);
+        SpellcraftGameTests.add(
                 SHARED, "bound_vex_firework_swaps_with_a_shield", BoundVexFireworkGameTests::swapsWithAShield);
         SpellcraftGameTests.add(
                 SHARED,
@@ -117,7 +133,11 @@ public final class BoundVexFireworkGameTests {
         FangGameTests.addPadded(
                 SHARED,
                 "bound_vex_firework_a_crossbow_shoots_the_held_rocket",
-                BoundVexFireworkGameTests::aCrossbowShootsTheHeldRocket);
+                helper -> aCrossbowShootsTheHeldRocket(helper, 1, 5.0, true));
+        FangGameTests.addPadded(
+                SHARED,
+                "bound_vex_firework_a_crossbow_shoots_the_held_rocket_of_flight_three",
+                helper -> aCrossbowShootsTheHeldRocket(helper, 3, 6.0, false));
         FangGameTests.addPadded(
                 SHARED,
                 "bound_vex_firework_a_plain_rocket_is_not_shot",
@@ -164,6 +184,43 @@ public final class BoundVexFireworkGameTests {
         helper.assertTrue(
                 GameTestSupport.drainSounds(player).contains(SoundEvents.VEX_AMBIENT),
                 "the vex's ambient sound played");
+        helper.succeed();
+    }
+
+    /**
+     * When the summoner glides with an elytra and clicks the vex with a stack of rockets, should get PASS, keep every
+     * rocket and leave the vex's off hand empty, so vanilla's boost goes ahead; the same click on foot gives one.
+     *
+     * <p>Method under test: {@code BoundVex#mobInteract} (protected), through {@link BoundVex#interact}
+     *
+     * <p>Functional spec §8.14.
+     */
+    static void glidingClickKeepsTheRocket(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = summoner(helper);
+        BoundVex vex = parked(helper, VEX_SPOT, player);
+        ItemStack stack = twoStarRocket();
+        stack.setCount(3);
+        GameTestSupport.hold(player, stack);
+        player.startFallFlying();
+        helper.assertTrue(player.isFallFlying(), "setup: the mock player glides");
+
+        // Act
+        InteractionResult gliding = vex.interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO);
+
+        // Assert
+        helper.assertTrue(gliding.equals(InteractionResult.PASS), "a gliding click is passed on");
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 3, "rockets kept");
+        helper.assertTrue(vex.getOffhandItem().isEmpty(), "the vex's off hand stays empty");
+
+        // Act
+        player.stopFallFlying();
+        InteractionResult onFoot = vex.interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO);
+
+        // Assert
+        helper.assertTrue(!onFoot.equals(InteractionResult.PASS), "the same click on foot is taken");
+        helper.assertTrue(vex.getOffhandItem().is(Items.FIREWORK_ROCKET), "the vex holds the rocket on foot");
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 2, "one rocket was given");
         helper.succeed();
     }
 
@@ -271,24 +328,35 @@ public final class BoundVexFireworkGameTests {
     }
 
     /**
-     * When a staying vex holding a crossbow and a two-star rocket has a toughened husk five blocks away, should shoot
-     * a rocket it owns that carries two stars within a hundred and thirty ticks, shoot no arrow, hurt the husk, and
-     * still hold one two-star rocket (it is never used up).
+     * When a staying vex holding a crossbow and a two-star rocket of flight time {@code flight} has a toughened husk
+     * {@code distance} blocks away (and, when {@code cowNearby}, a cow two blocks from the husk), should shoot a rocket
+     * it owns that carries two stars and the same flight time within a hundred and thirty ticks, shoot no arrow, hurt
+     * the husk, leave the cow unhurt, and still hold one two-star rocket (it is never used up).
      *
      * <p>Method under test: {@code VexShots#launch} and {@code VexShots#rocket}, through {@code RangedGearGoal}
      *
      * <p>Functional spec §8.14.
      */
-    static void aCrossbowShootsTheHeldRocket(GameTestHelper helper) {
+    static void aCrossbowShootsTheHeldRocket(GameTestHelper helper, int flight, double distance, boolean cowNearby) {
         // Arrange
         ServerPlayer player = FangGameTests.caster(helper, NORTH);
         BoundVex vex = stayingVex(helper, player, new ItemStack(Items.CROSSBOW));
-        vex.setItemSlot(EquipmentSlot.OFFHAND, twoStarRocket());
-        Husk husk = huskAt(helper, vex.position(), 5.0, 0.0);
+        vex.setItemSlot(EquipmentSlot.OFFHAND, twoStarRocket(flight));
+        Husk husk = huskAt(helper, vex.position(), distance, 0.0);
         toughen(husk);
+        Cow cow = null;
+        if (cowNearby) {
+            cow = helper.spawn(EntityTypes.COW, BoundVexTestSupport.FEET);
+            cow.setNoAi(true);
+            cow.setNoGravity(true);
+            cow.setPos(husk.position().add(0.0, 0.0, 2.0));
+            whenDone(helper, cow::discard);
+        }
+        Cow bystander = cow;
         discardShotsWhenDone(helper, vex);
         AtomicBoolean flew = new AtomicBoolean();
         AtomicBoolean twoStars = new AtomicBoolean();
+        AtomicBoolean sameFlight = new AtomicBoolean();
         AtomicBoolean arrowFlew = new AtomicBoolean();
 
         // Act & Assert
@@ -297,6 +365,7 @@ public final class BoundVexFireworkGameTests {
                     for (FireworkRocketEntity rocket : rockets(helper, vex)) {
                         flew.set(true);
                         twoStars.set(starsOf(rocket.getItem()) == 2);
+                        sameFlight.set(flightOf(rocket.getItem()) == flight);
                     }
                     if (!arrowsOf(helper, vex).isEmpty()) {
                         arrowFlew.set(true);
@@ -305,11 +374,17 @@ public final class BoundVexFireworkGameTests {
                 .thenExecute(() -> {
                     helper.assertTrue(flew.get(), "a rocket of the vex flew");
                     helper.assertTrue(twoStars.get(), "the rocket carried two stars");
+                    helper.assertTrue(sameFlight.get(), "the rocket kept the held flight time");
                     helper.assertFalse(arrowFlew.get(), "no arrow flew");
                     helper.assertTrue(husk.getHealth() < 1000.0F, "the blast hurt the husk");
+                    if (bystander != null) {
+                        helper.assertValueEqual(
+                                bystander.getHealth(), bystander.getMaxHealth(), "the cow beside the husk is unhurt");
+                    }
                     helper.assertTrue(vex.getOffhandItem().is(Items.FIREWORK_ROCKET), "the vex still holds a rocket");
                     helper.assertValueEqual(vex.getOffhandItem().getCount(), 1, "rockets held");
                     helper.assertValueEqual(starsOf(vex.getOffhandItem()), 2, "with its two stars");
+                    helper.assertValueEqual(flightOf(vex.getOffhandItem()), flight, "and its flight time");
                 })
                 .thenSucceed();
     }
@@ -416,7 +491,8 @@ public final class BoundVexFireworkGameTests {
 
     /**
      * When the three vexes of a Multishot team move each hold a rocket in the off hand, should fire volleys of arrows,
-     * shoot no rocket, and still hold the rockets.
+     * shoot no rocket, and still hold the rockets. The team move calls {@code VexShots.volley}, not {@code launch}, so
+     * this guards against a rewire that would make a volley shoot the held rocket.
      *
      * <p>Method under test: {@code VexShots#volley}, through {@code MultishotMove.tick}
      *

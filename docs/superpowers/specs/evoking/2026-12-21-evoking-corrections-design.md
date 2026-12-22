@@ -166,7 +166,8 @@ so they keep it.
 shield's slot does applies: one rocket is taken per click; the shield or rocket that was there comes back; it is set
 aside while a team move or job uses that hand; it is saved; it drops when the vex dies; it cannot be taken back with an
 empty hand. A rocket and a shield share the hand, so a vex holds one or the other. The gift is confirmed with the vex's
-own sound, because vanilla plays no equip sound for a rocket.
+own sound, because vanilla plays no equip sound for a rocket. While the player glides with an elytra, a click with a
+rocket is answered `PASS` on both sides, so vanilla's boost goes ahead and a vex in the crosshair never takes it.
 
 A vex may hold a rocket with any weapon, or with none. Vanilla makes 5% of mobs left-handed, which would swap the two
 hands on screen, so a Bound Vex is always right-handed: set at spawn and on load.

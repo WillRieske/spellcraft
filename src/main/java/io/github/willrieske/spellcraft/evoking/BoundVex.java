@@ -1041,7 +1041,9 @@ public final class BoundVex extends TamableAnimal implements NeutralMob {
      * summoner (the mark is not synced). The client answers {@code SUCCESS_SERVER} for an empty hand and for a gear
      * item: a client {@code PASS} would send {@code Minecraft.startUseItem} on to the off hand and throw a pearl or
      * raise a shield on each click (docs/api-notes.md §22). The swing comes from the server; a stranger's click is
-     * answered {@code PASS} there and changes nothing. Functional spec §5.6, §6.4, §8.1, §11.7.
+     * answered {@code PASS} there and changes nothing. A firework rocket clicked while the player glides is answered
+     * {@code PASS} on both sides, for your vex or a stranger's, so vanilla's elytra boost goes ahead and a vex in the
+     * crosshair never takes the rocket. Functional spec §5.6, §6.4, §8.1, §8.14, §11.7.
      */
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
@@ -1051,6 +1053,9 @@ public final class BoundVex extends TamableAnimal implements NeutralMob {
         ItemStack held = player.getMainHandItem();
         Optional<EquipmentSlot> slot = VexGear.slotFor(held);
         if (!held.isEmpty() && slot.isEmpty()) {
+            return InteractionResult.PASS;
+        }
+        if (player.isFallFlying() && VexGear.kindOf(held) == VexGear.Kind.FIREWORK) {
             return InteractionResult.PASS;
         }
         if (!(level() instanceof ServerLevel)) {

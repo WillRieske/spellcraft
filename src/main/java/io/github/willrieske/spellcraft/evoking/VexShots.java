@@ -31,7 +31,8 @@ import net.minecraft.world.phys.Vec3;
  * What a Bound Vex launches (Evoking II Part 3 spec §4.3). {@link #launch} shoots a copy of the item in its main hand,
  * never the item itself, so nothing is used up (spec §4.5); {@link #volley} and {@link #rocket} (Parts 6-7 spec §4.2,
  * §4.4) fire from the conjured crossbow, which is Unbreakable: the volley loads it and shoots through it, the rocket
- * only plays its sound. The aim and the spawn follow the skeleton ({@code
+ * only plays its sound. A held crossbow also fires a rocket held in the off hand ({@link #launch}), not only the
+ * Raid's conjured one. The aim and the spawn follow the skeleton ({@code
  * AbstractSkeleton.performRangedAttack}) for arrows and the witch ({@code Witch.performRangedAttack}) for potions,
  * through the two {@code Projectile.spawnProjectileUsingShoot} helpers (docs/api-notes.md §22).
  *
