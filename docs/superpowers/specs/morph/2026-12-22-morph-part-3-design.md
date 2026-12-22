@@ -1,7 +1,7 @@
 # Spellcraft: Morph, Part 3 "morphing" (design)
 
 **Date:** 2026-12-22
-**Status:** design written; plan not yet written
+**Status:** approved after the review of 2026-12-22; plan not yet written
 **Target:** Minecraft Java 26.3, NeoForge 26.3.0.23-beta, Java 25, ModDevGradle
 **Amends:** [`2026-11-13-morph-core-design.md`](2026-11-13-morph-core-design.md) ("the core spec"). This is its build
 step 3 (§16), plus what its §20 and §21 left for "Part 3". A bare § number below is a paragraph of the core spec; "D7" is
@@ -73,7 +73,8 @@ Events are still used where the timing matters: death and travel.
 | `MorphState` | `morph` | The saved morph state: the kind, and the running change if any |
 | `Morphing` | `morph` | The one way in and out: `request`, `morph`, `changeBack`, `end`, the per-tick check, death |
 | `MorphChange` | `morph` | One tick of the change: grow, shift, test the room, break blocks, reverse, finish |
-| `MorphRoom` | `morph` | Questions about space: which blocks are in a box, may they break, the nearest free spot for a player |
+| `MorphRoom` | `morph` | Questions about space: which blocks are in a box, and may they break |
+| `FreeSpots` | `evoking` | The nearest spot where a box fits; taken out of `Ghostrail`, which then uses it |
 | `MorphBody` | `morph` | The player's borrowed health and natural armor (two attribute modifiers) |
 | `MorphSmoke` | `morph` | The swirl of the change and the 15-second cloud |
 | `ShellTravel` | `morph` | The travel handlers, moved out of `Shells` and changed to call `Morphing.changeBack` |
@@ -105,8 +106,9 @@ second saved format. What is lost is only timers (a copper golem's time to its n
 **D2. The health and armor modifiers are permanent (saved) modifiers, not transient ones** (§14 says transient). Vanilla
 loads attributes, then health, and clamps health to the maximum at that moment, so with a transient modifier a wither at 280
 health would log in at 20. Both use fixed ids (`spellcraft:morph_health`, `spellcraft:morph_armor`) and
-add-or-replace, and the tick check removes them from a player with no morph state. The shell's scale modifier stays transient:
-the change sets it every tick.
+add-or-replace, and the tick check removes them from a player with no morph state. The shell's scale modifier is saved too, for
+the time of the change, and a shell refreshes its size as it joins a level, so a login during a change never shows (or squeezes)
+the mob at full size for a tick.
 
 ## 5. Morphing
 
@@ -116,9 +118,11 @@ readable entry of it. (§6.1)
 
 **Into a kind:**
 
-1. Work out the old shape's width and height: the shell's box now, or the standing player's.
+1. Work out the old shape's width and height: the shell's box now, or the player's own box at that moment (a crawling
+   player is 0.6 tall, so the shell starts no taller, §6.3).
 2. `Shells.spawn` builds the mob from the entry, at the old shape's feet, already at its start scale, so no client ever
-   sees it at full size first. The old shell is discarded once the new mob exists.
+   sees it at full size first. The old shell is discarded once the new mob exists. The fall so far moves along (from
+   player to shell, shell to shell, and back in section 7), so a change of shape never cancels a fall.
 3. The player's health and armor modifiers are replaced and health is set by `carryHealth`.
 4. Effects the new kind is immune to are removed from the player (**D3**; §6.19 says only that they are not gained).
 5. The morph state is written with the change at tick 0.
@@ -130,7 +134,7 @@ cannot morph into Zombie here."
 `Shells.release` now returns the rider to the shell's feet, so a chain of morphs does not climb.
 
 **Health.** `carryHealth(health, oldMax, newMax)` is `max(1, floor(health * newMax / oldMax))`, never above `newMax`. One
-point is half a heart (§6.7). The health modifier adds the kind's full health minus the player's base full health, so a
+point is half a heart (§6.7). It is only ever called for a living player. The health modifier adds the kind's full health minus the player's base full health, so a
 health-boost effect still counts on top. Natural armor adds the kind's own armor and toughness.
 
 ## 6. The change
@@ -152,8 +156,8 @@ promised by §14 (Config).
 4. List the blocks whose collision shape meets the shell's box. If the box leaves the world border or the build height,
    or any listed block may not be broken, start the reversal and break nothing. Otherwise break them all, with drops.
 
-A block may be broken when its destroy speed is not negative, the mob griefing rule and event allow it, and no mod
-cancels the block-destroy event.
+A block may be broken when its destroy speed is not negative, `EventHooks.canEntityGrief` allows it, and
+`EventHooks.onEntityDestroyBlock` is not canceled. (`CommonHooks.canEntityDestroy` is not used: see D6.)
 
 **D6. Dragon and wither shells break what a player could break.** Vanilla's extra lists for those two (obsidian and end
 stone for the dragon) are not used: §6.6 names only blocks that survival cannot break.
@@ -165,25 +169,29 @@ own tick; the step runs outside that tick. §6.5 is corrected.
 
 **The reversal.** The player is told "Not enough room to morph into Ender Dragon." The ticks count back down with the
 same size line, and no block is tested or broken. At 0: from Yourself, the player is put back with their share and no smoke;
-from a mob, the old shell is built again from `from`, at full size and with no new change. If it cannot be built, the player
-becomes themself.
+from a mob, the old shell is built again from `from`, at full size and with no new change, at the nearest spot within 8
+blocks where its whole box is free (the player may have walked into a low gap while small). With no such spot, or if it
+cannot be built, the player becomes themself.
 
 **Swirl.** During the last third, portal and enchant particles sent from the server ring the shell's box.
 
-**A login during a change** resumes it at the saved tick. A shell loads at full size and gets its scale on its first tick;
-no block test runs before that.
+**A login during a change** resumes it at the saved tick and size (D2).
 
 ## 7. Changing back, dying, travel
 
 `Morphing.changeBack(player)` is the one way back: free the rider, discard the shell, place the player, remove the
 modifiers with the share kept, clear the morph state, leave the smoke. `end` is the same without smoke, for a reversal and
-a death.
+a death. **On a death health is not touched: it stays 0.** (`carryHealth` would lift it to half a heart, and a player whose items
+have dropped would be alive again.)
 
-**Placing (§7.4).** At the shell's feet if a standing player fits. Otherwise the nearest block position within 8 blocks
-where a standing player fits, inside the border and build height, with no lava in the box. If there is none, at the
-shell's feet, where vanilla makes the player crawl.
+**Placing (§7.4).** At the shell's feet if a standing player fits. Otherwise the nearest spot within 8 blocks where a
+standing player fits: one with a floor first, else one with no liquid and no fire. This is the search Ghostrail already does
+when it ends inside blocks; it moves to a shared class, `FreeSpots`, that both use. If there is no spot, the player stays at
+the shell's feet, where vanilla makes them crawl. The player is moved with `ServerPlayer.teleportTo(x, y, z)`, which tells
+the client and posts no travel event; a plain `setPos` would not reach the client.
 
-**The tick check** runs for every living server player:
+**The tick check** runs on `EntityTickEvent.Post` of every living `ServerPlayer` (`PlayerTickEvent` does not fire for a
+GameTest's mock players). A login places the player and mounts the saved shell in one call, so no check runs between:
 
 | Finding | Result |
 |---|---|
@@ -212,34 +220,52 @@ of a player at the first moment.
 **D8. A mob the player hits fights back, against the shell** (§6.11 "the world treats the shell as the mob it is"). The rider
 can never be a target, so today a hit mob does nothing at all. When a mob is about to target a rider and that rider
 provoked it (it was the last to hurt it, or the mob is a neutral mob angry at it), the target becomes the shell. Any
-other try to target the rider is still refused.
+other try to target the rider is still refused. The redirect runs at low priority, after Mirror's own redirect, so mirror
+images still draw attackers off. Mobs that only join a fight because a neighbor was hit (a second zombie) do not join:
+accepted, since vanilla hands them the rider and they were not provoked themselves.
 
-**Brain mobs (§20).** Creaking, warden, hoglin and zoglin can write the rider as their target past the event. Once a second,
-each mob near a rider that has the rider as target is pointed at the shell if provoked, else its target is dropped; a warden
-also forgets its anger at the rider.
+**Brain mobs (§20).** Creaking, warden, hoglin and zoglin can write the rider as their target past the event. After each of
+its own ticks, such a mob with a rider as target is pointed at the shell if provoked, else its target is dropped.
+
+**Grudges move with the target.** Two kinds re-check their grudge and would forget the shell at once. A piglin or piglin
+brute whose `ANGRY_AT` memory names the rider gets the shell's id there instead, for the same time. A warden provoked by the rider
+gets its anger at the rider added to the shell, and then forgets the rider; an unprovoked one just forgets the rider.
 
 **Allies (§6.11).** For `Allies`, a shell is its rider and nothing else: an ally exactly when the rider is one. A villager
-shell of a stranger is therefore not spared as a villager. The player's own shell is always spared.
+shell of a stranger is therefore not spared as a villager. The player's own shell is always spared. The shell rule comes first in
+`Allies.isAllyOf` and `TrailFires.isSpared`, and the quick pre-check `Allies.mayHaveAllies` answers true for any shell. A golem
+that is after the shell counts as mad at its rider (`Allies.isMadAt`), so the player's spells may fight it (Evoking functional
+spec §4.3).
 
 **Potion effects (§6.19).**
 
-- An effect given to a shell is given to its rider instead.
-- The rider refuses an effect the shell's kind is immune to.
+- An effect given to a shell is given to its rider instead. (A wither or dragon shell takes no effects at all, as those kinds
+  do not; what a splash gives such a shell is lost.)
+- The rider refuses an effect the shell's kind is immune to (`shell.canBeAffected`).
 - Healing and harming follow the shell's kind.
-- Healing given to a shell goes to the rider.
+- Healing from outside given to a shell (a splash, a tipped arrow) goes to the rider. Healing a mob gives itself in its own
+  tick (an allay heals every half second) is dropped: it would make an allay shell close to unkillable, and §6.7 says the player
+  heals as a player does.
 - A splash or lingering potion reaches only the shell, never both, so nothing counts twice.
 - **D9. Shared effects:** speed, slowness, jump boost, slow falling, levitation, water breathing, conduit power,
-  dolphin's grace, invisibility and glowing are copied from the rider to the shell each tick, without particles, because
-  only the shell moves, breathes and is seen. The list is the effect tag `spellcraft:shared_with_shell`.
-- A drunk potion of harming hurts the rider: the `magic` damage type joins `spellcraft:reaches_a_rider`.
+  dolphin's grace, invisibility and glowing are copied from the rider to the shell, because only the shell moves,
+  breathes and is seen. The list is the effect tag `spellcraft:shared_with_shell`. A copy is written only when the shell
+  lacks the effect or has another strength, with no end time and no particles, and taken away when the rider's ends. It is written
+  with `forceAddEffect`, since a wither's and a dragon's `addEffect` refuse everything.
+- Both effect handlers run on the server only (the rider's client also posts these events when it receives the copies), and
+  skip the copy `ShellEffects` itself is writing.
+- A potion the rider drinks works: damage whose direct and causing entity are both the rider, of the type `indirect_magic`, gets
+  through, and `magic` with no entity (`/effect give`) joins `spellcraft:reaches_a_rider`.
 
 **Breath (§6.18).** The rider's own breath neither runs out nor refills. After each tick the rider's bubbles are set to the
 shell's breath as a share of its full breath. A dolphin's is the lower of its breath and its moisture.
 
 **Sleep (§6.17).** A click on a bed by the rider of a shell wider than one block (at true size) is refused with "You
 are too big to sleep in a bed." Otherwise vanilla decides, measured from the shell's feet and not from its eyes (an
-enderman's eyes are over 2 blocks up, which vanilla calls too far away). When the rider falls asleep the shell lies down in
-the same bed, and when either wakes both do.
+enderman's eyes are over 2 blocks up, which vanilla calls too far away). From then on **the rider decides**, checked each tick:
+rider asleep and shell not, the shell lies down in the rider's bed; rider awake and shell asleep, the shell gets up. A hit on the
+shell wakes the rider, because the hit is passed on. When the shell gets up, its rider's client is told where it stands, as in
+section 6. A player who logs out asleep is saved awake with a sleeping shell, and the same rule gets the shell up at login.
 
 **D10. A shell never keeps players awake.** Vanilla refuses a bed near a monster, so without this a zombie shell could
 never sleep, nor its neighbors.
@@ -279,7 +305,8 @@ tag, shadow and flames together, covers the ender dragon, and leaves the picture
 because those are never in that list.
 
 **HUD.** `Entity.showVehicleHealth` answers false for a shell, so the mount's hearts go and the food bar stays. The "Press
-Shift to dismount" line is not shown for a shell, since it is not true there.
+Shift to dismount" line is not shown for a shell, since it is not true there. At a login the shell's marker arrives after its
+passengers, so the line is held back for one tick and shown only if the vehicle turns out not to be a shell.
 
 ## 10. Packets and Mixins
 
@@ -289,6 +316,7 @@ One new packet: `MorphRequest`, client to server, as §15 allows. `MorphNetwork`
 |---|---|---|
 | `ShellPotionsMixin` (common) | `LivingEntity.isInvertedHealAndHarm`, `LivingEntity.isAffectedByPotions` | Instant effects post no event |
 | `ShellRestMixin` (common) | `Monster.isPreventingPlayerRest` | The sleep event is never posted in 26.3 |
+| `ShellBedReachMixin` (common) | `ServerPlayer.isReachableBedBlock` (private) | The bed's distance test reads the rider's own height; no event reaches it |
 | `ShellHealthBarMixin` (common) | `Entity.showVehicleHealth` | The food bar asks this method; canceling the layer does not bring it back |
 | `ShellMountMessageMixin` (client) | `ClientPacketListener.handleSetEntityPassengersPacket` | The line and its narration have no event |
 
@@ -310,16 +338,25 @@ Each is thin and `require = 1`.
 **Pure core (TDD, jqwik, PIT).** `carryHealth`: whole points, at least 1, at most the new maximum, there and back never
 gains unless the floor applied. `slideTicks`: two thirds, at least 1. `breath`: 0 to 300, full gives full, empty gives 0.
 
-**GameTests.** Every condition of section 5, each with the request that must be ignored. Morph into and out of a wolf, a
-slime, an ender dragon; mob to mob, with the old shell gone and the new one at its feet. Health share both ways, natural armor.
+**GameTests.** Every condition of section 5, each with the request that must be ignored; a swap while morphed changes the entry and not the shape (§2.11). Morph into and out of a wolf, a
+slime, an ender dragon; mob to mob, with the old shell gone and the new one at its feet. Health share both ways, natural armor,
+the fall carried both ways, an immune effect removed (D3).
 The change: sizes at the start, middle and end; blocks broken with drops; the cube shift; a reversal for each cause of §6.6
 (unbreakable block, griefing off, a canceled destroy event, border, build height), from Yourself and from a mob, breaking
-nothing. A save and load in a morph and in a change, health above 20 kept. Change back: in the open, in a one-block
-gap, the smoke cloud and its length. Each row of the tick-check table. Death: by a hit, `/kill`, starvation; the
-state, shell and modifiers gone, nothing dropped by the shell, Morphation and library kept. Travel: smoke and share. Section
-8: each click pair allowed and a sample refused; each effect rule; breath of a wolf and a cod in and out of water; sleep in a
-zombie shell and an enderman shell, refusal in an iron golem shell, waking by a hit; an oxidized golem not steered;
-retaliation by a wolf and a hoglin; allies; mining speed.
+nothing; a reversal to a mob in a low gap finds a free spot; a crawling player's start size; a dragon shell breaks obsidian (D6);
+the vex is shifted (D7). A save and load in a morph and in a change, health above 20 kept. Change back: in the open, in a one-block
+gap, the smoke cloud and its length. Each row of the tick-check table. Death: by a hit, `/kill`, starvation; health still 0
+after it, a full-health player after the respawn, the state, shell and modifiers gone, nothing dropped by the shell, Morphation and
+library kept. Travel: smoke and share. Section 8: each click pair allowed and a sample refused; every effect rule by name (speed
+reaches a wolf's and a wither's speed and leaves again; a splash lands once; a drunk healing and harming potion in a wolf and
+in a zombie shell; an allay shell heals nobody by itself); breath of a wolf and a cod in and out of water; sleep in a zombie
+shell and an enderman shell, refusal in an iron golem shell, waking by a hit, a logout asleep; an oxidized golem not steered;
+retaliation by a wolf, a hoglin, a piglin and a warden, each still after the shell 20 ticks later; allies, with a cow shell in its
+rider's own trail and a mad golem; Ghostrail (D13); mining speed.
+
+**Existing shell tests.** They mount mock players on raw shells with no morph state and no Morphation, which the tick check would
+undo. `MorphTestSupport` gives such a rider both, so those tests keep testing the mechanism alone. The travel tests move to
+`ShellTravel`. `a_growing_slime_is_not_shifted` is replaced by one where a morphing slime is shifted (§20).
 
 **`runData`** proves the client classes load and their Mixins apply.
 
@@ -329,9 +366,9 @@ shifted. The Part 1 checklist items that used `/morphprobe` are rewritten to use
 
 ## 13. Delivery
 
-- `CLAUDE.md` (packet and Mixin lists, the `/morphprobe` row), `README.md` and `neoforge.mods.toml` (what Morph does now),
+- `CLAUDE.md` (three custom packets become four, the Mixin list, the `/morphprobe` row), `README.md` and `neoforge.mods.toml` (what Morph does now),
   `docs/api-notes.md` (new section), `docs/mutation-testing.md`, `docs/playtest-checklist.md`, the core spec (status,
-  §6.5, §13, §14, §16 and a new §22 "Step 3 notes").
+  §6.5 for D7, §6.11 for D8, §6.17 for D10, §6.19 for D3 and D9, §6.20 for D11, §13, §14, §16 and a new §22 "Step 3 notes").
 - The version is not bumped here: releases bump it in their own commit, and the next one is 1.4.0 (§19).
 
 ## 14. Read from the sources, not yet run
@@ -340,7 +377,7 @@ These are the claims a GameTest must prove early in the build, before code leans
 
 1. Refreshing a shell's size right after setting its scale takes effect in the same call.
 2. A shell put to sleep in its rider's bed stays there, and both wake together.
-3. A rider's `MobEffectEvent.Applicable` answer decides for effects handed over from the shell.
+3. A shared effect copied with `forceAddEffect` changes a wolf's and a wither's speed, and nothing recurses.
 
 The drawing-state mark (section 9) can only be proven by the playtest. If it fails there, the fallback is a client Mixin
 on `LevelExtractor.extractVisibleEntities`.
