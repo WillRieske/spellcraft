@@ -585,7 +585,7 @@ public final class BoundVexJobGameTests {
     }
 
     /**
-     * When the Bound Vex repairing a golem is removed mid-repair (as death, Peaceful or an unload removes it, with no
+     * When the Bound Vex repairing a golem is removed mid-repair (as death or an unload removes it, with no
      * goal {@code stop()}), should leave the golem free: a second vex then repairs it to full.
      *
      * <p>Method under test: {@code RepairGolemGoal}'s claim map (package-private)

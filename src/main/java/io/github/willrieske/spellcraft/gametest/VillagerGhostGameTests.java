@@ -38,6 +38,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.entity.monster.illager.Pillager;
 import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.monster.zombie.ZombieVillager;
@@ -110,6 +111,10 @@ final class VillagerGhostGameTests {
                 SHARED,
                 "villager_ghost_record_none_for_a_bound_vex_kill",
                 VillagerGhostGameTests::boundVexKillWritesNone);
+        FangGameTests.addPadded(
+                SHARED,
+                "villager_ghost_record_none_for_a_summoned_vex_kill",
+                VillagerGhostGameTests::summonedVexKillWritesNone);
         FangGameTests.addPadded(
                 SHARED, "villager_ghost_record_none_for_a_golem_kill", VillagerGhostGameTests::golemKillWritesNone);
         FangGameTests.addPadded(SHARED, "villager_ghost_record_none_for_lava", VillagerGhostGameTests::lavaWritesNone);
@@ -398,6 +403,31 @@ final class VillagerGhostGameTests {
         // Assert
         helper.assertTrue(villager.isDeadOrDying(), "the villager died");
         helper.assertTrue(recordAt(helper, pos).isEmpty(), "no record for a Bound Vex's kill");
+        helper.succeed();
+    }
+
+    /**
+     * When a summoned vanilla vex (an {@code Enemy} that carries a summoner mark) kills a villager, should no record be
+     * written: the mark exempts it.
+     *
+     * <p>Method under test: {@code Allies#isPlayersSide} through {@code VillagerGhosts#onDeath}
+     *
+     * <p>Functional spec §16.1.
+     */
+    static void summonedVexKillWritesNone(GameTestHelper helper) {
+        // Arrange
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = plainPlayer(helper);
+        Vex vex = GameTestSupport.summonedVex(helper, BoundVexTestSupport.AIR_SPOT, player.getUUID());
+        Villager villager = villager(helper);
+        BlockPos pos = villager.blockPosition();
+
+        // Act
+        villager.die(level.damageSources().mobAttack(vex));
+
+        // Assert
+        helper.assertTrue(villager.isDeadOrDying(), "the villager died");
+        helper.assertTrue(recordAt(helper, pos).isEmpty(), "no record for a summoned vex's kill");
         helper.succeed();
     }
 

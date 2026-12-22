@@ -72,8 +72,8 @@ public final class EvokingCaster {
 
     /**
      * Handles one key press for {@code spell} (spec §4): ignored without Evoking, while dead or as a spectator;
-     * refused silently while busy or cooling; for vexes at the cap of twelve Bound Vexes, sends the too-many notice at once
-     * and starts nothing; for fangs, scans for targets and schedules only the notice when there are none;
+     * refused silently while busy or cooling; for vexes at the cap of twelve Bound Vexes, sends the too-many notice at
+     * once and starts nothing; for fangs, scans for targets and schedules only the notice when there are none;
      * otherwise starts the cast (the prepare sound for fangs only, casting effect, timers).
      * Functional spec §2.2, §2.3, §2.6, §3.3, §5.3.
      *

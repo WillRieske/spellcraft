@@ -8,8 +8,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
 /**
- * Registers the entity renderers of Evoking II: the Bound Vex (a copy of vanilla's vex renderer and the armor layer, Evoking II
- * spec §3.1, Part 3 spec §6), the Mirror image and the villager ghost (Parts 6-7 spec §7.2, §9).
+ * Registers the entity renderers of Evoking II: the Bound Vex (a copy of vanilla's vex renderer and the armor layer,
+ * Evoking II spec §3.1, Part 3 spec §6), the Mirror image and the villager ghost (Parts 6-7 spec §7.2, §9).
  *
  * <p>Functional spec §8.11, §13.2, §16.3.
  */

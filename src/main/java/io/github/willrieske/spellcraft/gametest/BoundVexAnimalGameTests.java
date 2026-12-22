@@ -239,6 +239,8 @@ public final class BoundVexAnimalGameTests {
         vex.interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO);
         boolean leashed = vex.isLeashed();
         boolean leadKept = player.getMainHandItem().is(Items.LEAD);
+        vex.setAge(-24000);
+        boolean babyBeforeClick = vex.isBaby();
         GameTestSupport.hold(player, new ItemStack(Items.GOLDEN_DANDELION));
         vex.interact(player, InteractionHand.MAIN_HAND, Vec3.ZERO);
         boolean dandelionKept = player.getMainHandItem().is(Items.GOLDEN_DANDELION);
@@ -250,6 +252,7 @@ public final class BoundVexAnimalGameTests {
         helper.assertFalse(vex.isFood(new ItemStack(Items.BEEF)), "beef is no food");
         helper.assertFalse(leashed, "no lead");
         helper.assertTrue(leadKept, "the lead stays in hand");
+        helper.assertFalse(babyBeforeClick, "setup: a negative age makes no baby");
         helper.assertTrue(dandelionKept, "the dandelion stays in hand");
         helper.assertFalse(vex.isBaby(), "never a baby");
         helper.assertTrue(vex.isDeadOrDying(), "setup: the stranger's hit killed it");

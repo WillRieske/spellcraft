@@ -601,7 +601,7 @@ cast sound and a burst of purple particles. Mirror makes 13 images of the mob (a
 minutes). Ghostrail gives it 2 seconds to come through a wall at you (at most once every 30 seconds). The
 scroll is not used up.
 
-**15.3 The drop.** Killed by a player, or by a player's tamed animal or Bound Vex, the mob drops its scroll one time in two
+**15.3 The drop.** Killed by a player, or by a player's tamed animal (a Bound Vex included), the mob drops its scroll one time in two
 (Looting improves the odds).
 
 ## 16. Villager ghosts

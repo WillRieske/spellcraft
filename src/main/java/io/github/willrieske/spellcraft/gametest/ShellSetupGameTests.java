@@ -100,7 +100,7 @@ final class ShellSetupGameTests {
                 "a_shell_drops_nothing_and_gives_no_experience",
                 ShellSetupGameTests::aShellDropsNothingAndGivesNoExperience);
         // These two set the server difficulty, which is global, so each runs alone in a batch of its own (tests of
-        // one batch run side by side), as BoundVexGearGameTests.peacefulRemovalDropsGear does.
+        // one batch run side by side), as VexGameTests.vexesWorkOnPeaceful does.
         addAlone("peaceful_shell_despawn", "a_shell_never_despawns", ShellSetupGameTests::aShellNeverDespawns);
         addAlone(
                 "peaceful_shell_spawn",

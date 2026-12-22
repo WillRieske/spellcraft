@@ -140,7 +140,7 @@ one. The setters do nothing. The target goals stay the only thing that decides w
 - `VillagerGhosts` asks whether a villager's killer is an `Enemy`; unchanged, since vexes were already excluded.
 - `GolemMercy.onChangeTarget` stays: a golem a vex hits would still answer.
 - `BoundVexEvents.sparesWithoutOwner` and `BoundVex.huntable` keep their code. `huntable` never picked another
-  player's vex. `sparesWithoutOwner` now also spares one: an arrow in flight whose shooter's summoner has left no longer
+  player's vex. A Bound Vex made with `/summon` (no owner) used to be prey on patrol and no longer is. `sparesWithoutOwner` now also spares one: an arrow in flight whose shooter's summoner has left no longer
   hurts a stranger's vex, as it already spared every other non-monster.
 
 ## 3. The summoning sound
