@@ -173,3 +173,4 @@ c626117 Task 5: All 1174 required tests passed (at 842c22c)
 6f87a7b Task 1: ./gradlew test green, pitest 873/886
 ac2f2bf Task 2: ghostrail_* 37, free_spots_* 5 pass
 1a64df1 Task 3: shell_* 144 pass
+bf1f530 Task 4: morphing_* 24, shell_* 144 pass
