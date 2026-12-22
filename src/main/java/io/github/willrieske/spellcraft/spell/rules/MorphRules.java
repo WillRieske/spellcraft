@@ -1,10 +1,10 @@
 package io.github.willrieske.spellcraft.spell.rules;
 
 /**
- * The size numbers of a morph: how small a shell starts, how it grows to its true size, and where its hidden rider
- * sits. Pure: no Minecraft types.
+ * The numbers of a morph: how small a shell starts, how it grows to its true size, where its hidden rider sits, the
+ * health a player keeps across a change and the breath a rider shows. Pure: no Minecraft types.
  *
- * <p>Morph spec §6.3, §6.9, §14 (Rider, The change).
+ * <p>Morph spec §6.3, §6.7, §6.9, §6.18, §14 (Rider, The change).
  */
 public final class MorphRules {
     /** The smallest value Minecraft's scale attribute takes (Morph spec §10). */
@@ -13,7 +13,7 @@ public final class MorphRules {
     /** The largest value Minecraft's scale attribute takes (Morph spec §10). */
     public static final float MAX_SCALE = 16.0F;
 
-    /** The ticks a shell takes to slide from its start size to its true size. Morph spec §6.3. */
+    /** The ticks a shell takes to slide from its start size to its true size in a default change. Morph spec §6.3. */
     public static final int SLIDE_TICKS = 40;
 
     private MorphRules() {}
@@ -80,6 +80,62 @@ public final class MorphRules {
      */
     public static float riderSeatY(float shellEyeHeight, float shellSeatY, float riderEyeHeight) {
         return shellSeatY + riderEyeHeight - shellEyeHeight;
+    }
+
+    /**
+     * The health a player keeps when their full health changes: the same share of full, rounded down to a point (half
+     * a heart), at least one point and at most the new full health. Rounding down means changing shape back and forth
+     * never heals; only the one-point floor can lift health. Only for a living player: a dead one stays at 0. Morph
+     * spec §6.7.
+     *
+     * @param health the player's health now, above 0
+     * @param oldMax the player's full health now
+     * @param newMax the player's full health after the change
+     * @return the health to set, from 1 to {@code newMax}
+     * @throws IllegalArgumentException if a value is zero, negative, NaN or infinite
+     */
+    public static float carryHealth(float health, float oldMax, float newMax) {
+        if (!isPositiveAndFinite(health) || !isPositiveAndFinite(oldMax) || !isPositiveAndFinite(newMax)) {
+            throw new IllegalArgumentException(
+                    "health and full health must be positive, got " + health + " of " + oldMax + " to " + newMax);
+        }
+        double carried = Math.floor((double) health * newMax / oldMax);
+        return (float) Math.max(1.0, Math.min(newMax, carried));
+    }
+
+    /**
+     * The ticks of a change that slide the size: two thirds of it, at least one. The rest is the swirl. Morph spec
+     * §6.3.
+     *
+     * @param changeTicks the ticks the whole change takes, at least 1
+     * @return the ticks of the slide, at least 1
+     * @throws IllegalArgumentException if {@code changeTicks} is below 1
+     */
+    public static int slideTicks(int changeTicks) {
+        if (changeTicks < 1) {
+            throw new IllegalArgumentException("a change takes at least one tick, got " + changeTicks);
+        }
+        return Math.max(1, changeTicks * 2 / 3);
+    }
+
+    /**
+     * The breath a rider shows: the shell's air as a share of its full air, on the player's scale, rounded down. A
+     * tiny share shows 0. No air, or a shell with no full air, shows 0. Morph spec §6.18.
+     *
+     * @param air the shell's air now (may be below 0)
+     * @param maxAir the shell's full air
+     * @param playerMaxAir the player's full air, at least 1
+     * @return the air to show, from 0 to {@code playerMaxAir}
+     * @throws IllegalArgumentException if {@code playerMaxAir} is below 1
+     */
+    public static int breath(int air, int maxAir, int playerMaxAir) {
+        if (playerMaxAir < 1) {
+            throw new IllegalArgumentException("the player's full air must be at least 1, got " + playerMaxAir);
+        }
+        if (air <= 0 || maxAir <= 0) {
+            return 0;
+        }
+        return (int) Math.min(playerMaxAir, (long) air * playerMaxAir / maxAir);
     }
 
     /** True for a number above zero that is not infinite; false for zero, a negative and NaN. */

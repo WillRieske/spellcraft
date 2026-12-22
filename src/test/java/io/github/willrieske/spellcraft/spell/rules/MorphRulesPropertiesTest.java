@@ -125,4 +125,46 @@ class MorphRulesPropertiesTest {
             assertThat(shellSeat - seat + riderEye).isCloseTo(shellEye, within(1.0e-4F));
         }
     }
+
+    @Group
+    @SuppressWarnings("ClassCanBeStatic")
+    class CarryHealth {
+        /**
+         * For any whole-number health and full healths, carryHealth should answer a whole number from 1 to the new
+         * full health.
+         *
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float)}
+         */
+        @Property
+        void aWholeNumberInsideTheNewRange(
+                @ForAll @IntRange(min = 1, max = 1024) int oldMax,
+                @ForAll @IntRange(min = 1, max = 1024) int newMax,
+                @ForAll @IntRange(min = 1, max = 1024) int health) {
+            Assume.that(health <= oldMax);
+            // Act
+            float carried = MorphRules.carryHealth(health, oldMax, newMax);
+            // Assert
+            assertThat(carried).isEqualTo((float) Math.floor(carried)).isBetween(1.0F, (float) newMax);
+        }
+
+        /**
+         * For any health that the first change did not lift to 1, changing there and back should never answer more
+         * than the health the player began with.
+         *
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float)}
+         */
+        @Property
+        void thereAndBackNeverGains(
+                @ForAll @IntRange(min = 1, max = 1024) int a,
+                @ForAll @IntRange(min = 1, max = 1024) int b,
+                @ForAll @IntRange(min = 1, max = 1024) int health) {
+            Assume.that(health <= a);
+            Assume.that((double) health * b / a >= 1.0);
+            // Act
+            float there = MorphRules.carryHealth(health, a, b);
+            float back = MorphRules.carryHealth(there, b, a);
+            // Assert
+            assertThat(back).isLessThanOrEqualTo((float) health);
+        }
+    }
 }

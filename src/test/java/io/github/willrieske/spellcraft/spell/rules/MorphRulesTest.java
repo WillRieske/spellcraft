@@ -150,6 +150,143 @@ class MorphRulesTest {
     }
 
     @Nested
+    class CarryHealth {
+        /**
+         * When a player's full health changes, carryHealth should keep the same share of full, rounded down to a
+         * point, at least one point and at most the new full health.
+         *
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float)}
+         *
+         * <p>Morph spec §6.7.
+         */
+        @ParameterizedTest(name = "{0} of {1} becomes {3} of {2}")
+        @CsvSource({
+            "20, 20, 8, 8",
+            "10, 20, 8, 4",
+            "7, 20, 8, 2",
+            // 2.8 rounds down, 0.4 is lifted to 1
+            "1, 20, 8, 1",
+            "4, 8, 20, 10",
+            "300, 300, 20, 20",
+            "19, 20, 300, 285",
+            "0.5, 20, 20, 1",
+            // more than full (a modifier just went away) is held at full
+            "24, 20, 8, 8"
+        })
+        void theShareRoundedDownToAPoint(float health, float oldMax, float newMax, float expected) {
+            // Act
+            float carried = MorphRules.carryHealth(health, oldMax, newMax);
+            // Assert
+            assertThat(carried).isEqualTo(expected);
+        }
+
+        /**
+         * When health or either full health is zero, negative, NaN or infinite, carryHealth should refuse it: a dead
+         * player is not carried, and a NaN would reach the health attribute.
+         *
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float)}
+         *
+         * <p>Morph spec §6.7.
+         */
+        @ParameterizedTest(name = "carryHealth({0}, {1}, {2}) is refused")
+        @CsvSource({
+            "0, 20, 20",
+            "-1, 20, 20",
+            "NaN, 20, 20",
+            "1, 0, 20",
+            "1, 20, 0",
+            "1, Infinity, 20",
+            "1, 20, NaN",
+            "1, 20, Infinity",
+            "1, 20, -1"
+        })
+        void nonsenseIsRefused(float health, float oldMax, float newMax) {
+            // Act, Assert
+            assertThatThrownBy(() -> MorphRules.carryHealth(health, oldMax, newMax))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Nested
+    class SlideTicks {
+        /**
+         * When a change takes some ticks, slideTicks should answer two thirds of them, at least one.
+         *
+         * <p>Method under test: {@link MorphRules#slideTicks(int)}
+         *
+         * <p>Morph spec §6.3.
+         */
+        @ParameterizedTest(name = "a change of {0} ticks slides for {1}")
+        @CsvSource({"60, 40", "20, 13", "2, 1", "1, 1"})
+        void twoThirdsAndAtLeastOne(int changeTicks, int expected) {
+            // Act
+            int ticks = MorphRules.slideTicks(changeTicks);
+            // Assert
+            assertThat(ticks).isEqualTo(expected);
+        }
+
+        /**
+         * When a change takes zero or fewer ticks, slideTicks should refuse it.
+         *
+         * <p>Method under test: {@link MorphRules#slideTicks(int)}
+         *
+         * <p>Morph spec §6.3.
+         */
+        @ParameterizedTest(name = "a change of {0} ticks is refused")
+        @CsvSource({"0", "-1"})
+        void aChangeWithNoTicksIsRefused(int changeTicks) {
+            // Act, Assert
+            assertThatThrownBy(() -> MorphRules.slideTicks(changeTicks)).isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Nested
+    class Breath {
+        /**
+         * When a rider is in a shell, breath should answer the shell's air as a share of its full air, on the
+         * player's scale, from 0 to the player's full air. A tiny share shows 0.
+         *
+         * <p>Method under test: {@link MorphRules#breath(int, int, int)}
+         *
+         * <p>Morph spec §6.18.
+         */
+        @ParameterizedTest(name = "{0} of {1} air shows {3} of {2}")
+        @CsvSource({
+            "300, 300, 300, 300",
+            "0, 300, 300, 0",
+            "-20, 300, 300, 0",
+            "3000, 6000, 300, 150",
+            "150, 300, 300, 150",
+            "400, 300, 300, 300",
+            "10, 0, 300, 0",
+            "1, 6000, 300, 0",
+            // the smallest full air a player can have is still allowed
+            "300, 300, 1, 1"
+        })
+        void theShareOfTheShellsBreath(int air, int maxAir, int playerMaxAir, int expected) {
+            // Act
+            int shown = MorphRules.breath(air, maxAir, playerMaxAir);
+            // Assert
+            assertThat(shown).isEqualTo(expected);
+        }
+
+        /**
+         * When the player's full air is zero or less, breath should refuse it.
+         *
+         * <p>Method under test: {@link MorphRules#breath(int, int, int)}
+         *
+         * <p>Morph spec §6.18.
+         */
+        @ParameterizedTest(name = "breath({0}, {1}, {2}) is refused")
+        @CsvSource({"10, 300, 0", "10, 300, -1"})
+        void noFullAirIsRefused(int air, int maxAir, int playerMaxAir) {
+            // Act, Assert
+            assertThatThrownBy(() -> MorphRules.breath(air, maxAir, playerMaxAir))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Nested
     class Constants {
         /**
          * When the smallest scale is read, it should be Minecraft's scale attribute minimum, 0.0625.
