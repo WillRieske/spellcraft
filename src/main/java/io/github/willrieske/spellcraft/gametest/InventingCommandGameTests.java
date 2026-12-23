@@ -39,7 +39,9 @@ public final class InventingCommandGameTests {
         SpellcraftGameTests.add(
                 SHARED, "inventing_command_operator_refused", InventingCommandGameTests::operatorRefused);
         SpellcraftGameTests.add(
-                SHARED, "inventing_command_offered_to_operators", InventingCommandGameTests::offeredToOperators);
+                SHARED,
+                "inventing_command_offered_to_the_right_people",
+                InventingCommandGameTests::offeredToOperatorsAndTheHost);
         SpellcraftGameTests.add(SHARED, "inventing_command_rcon_refused", InventingCommandGameTests::rconRefused);
         SpellcraftGameTests.add(
                 SHARED, "inventing_command_function_refused", InventingCommandGameTests::functionRefused);
@@ -144,12 +146,12 @@ public final class InventingCommandGameTests {
     }
 
     /**
-     * When the game asks whether to offer the command, an operator should get it and an ordinary player who is not
-     * the host should not.
+     * When the game asks whether to offer the command, an operator, the host without cheats and the console
+     * should get it, and an ordinary player who is not the host should not.
      *
      * <p>Method under test: {@link InventionsCommand#isOffered}
      */
-    static void offeredToOperators(GameTestHelper helper) {
+    static void offeredToOperatorsAndTheHost(GameTestHelper helper) {
         // Arrange
         ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
         CommandSourceStack ordinary = player.createCommandSourceStack();
@@ -159,6 +161,13 @@ public final class InventingCommandGameTests {
         // Act & Assert
         helper.assertTrue(InventionsCommand.isOffered(ParseContext.of(operator)), "an operator is offered it");
         helper.assertFalse(InventionsCommand.isOffered(ParseContext.of(ordinary)), "a player is not offered it");
+        helper.assertTrue(
+                InventionsCommand.isOffered(ParseContext.of(ordinary), candidate -> candidate.equals(player)),
+                "the host is offered it without being an operator");
+        helper.assertTrue(
+                InventionsCommand.isOffered(
+                        ParseContext.of(helper.getLevel().getServer().createCommandSourceStack()), candidate -> false),
+                "the console is offered it");
         helper.succeed();
     }
 

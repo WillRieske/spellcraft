@@ -53,8 +53,8 @@ final class ShellDamageGameTests {
         add("a_starving_rider_is_hurt", ShellDamageGameTests::aStarvingRiderIsHurt);
         add("a_poisoned_rider_is_hurt", ShellDamageGameTests::aPoisonedRiderIsHurt);
         add("a_withered_rider_is_hurt", ShellDamageGameTests::aWitheredRiderIsHurt);
-        add("a_rider_with_freezing_is_hurt", ShellDamageGameTests::aRiderWithFreezingIsHurt);
-        add("a_rider_in_powder_snow_is_not_hurt", ShellDamageGameTests::aRiderInPowderSnowIsNotHurt);
+        add("a_rider_refuses_its_own_freeze_hit", ShellDamageGameTests::aRiderRefusesItsOwnFreezeHit);
+        add("leather_keeps_the_cold_from_a_rider", ShellDamageGameTests::leatherKeepsTheColdFromARider);
         add(
                 "the_riders_own_drowning_and_suffocation_are_refused",
                 ShellDamageGameTests::theRidersOwnDrowningAndSuffocationAreRefused);
@@ -311,14 +311,14 @@ final class ShellDamageGameTests {
     }
 
     /**
-     * When freezing damage hits a rider who has the Freezing effect (a Frostbite's hit on the shell gives it to the
-     * rider), the rider should lose the health, as from poison.
+     * When freezing damage hits the rider itself while it has the Freezing effect, should be refused: the shell shares
+     * the effect and stands in the same snow, and passes its own hit on, so the rider would otherwise be hurt twice.
      *
      * <p>Method under test: {@link Shells#onRiderHurt}
      *
      * <p>Morph spec §6.15, §14 (Health and damage).
      */
-    static void aRiderWithFreezingIsHurt(GameTestHelper helper) {
+    static void aRiderRefusesItsOwnFreezeHit(GameTestHelper helper) {
         // Arrange
         Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
         ServerPlayer rider = MorphTestSupport.rider(helper, shell);
@@ -329,31 +329,36 @@ final class ShellDamageGameTests {
                 helper.getLevel(), helper.getLevel().damageSources().freeze(), 1.5F);
 
         // Assert
-        helper.assertTrue(hurt, "the freezing hit landed");
-        helper.assertValueEqual(rider.getHealth(), 18.5F, "the rider's health");
+        helper.assertFalse(hurt, "the freezing hit is refused");
+        helper.assertValueEqual(rider.getHealth(), 20.0F, "the rider's health");
         helper.succeed();
     }
 
     /**
-     * When freezing damage hits a rider without the Freezing effect, it should be refused: it comes from powder snow
-     * around the rider's own small box, and the shell in the same snow freezes as its kind does and passes that on.
+     * When freezing damage hits a shell, should hurt the rider, and should hurt nobody while the rider wears leather
+     * boots, which keep any player from freezing.
      *
-     * <p>Method under test: {@link Shells#onRiderHurt}
+     * <p>Method under test: {@link Shells#onShellHurt}
      *
      * <p>Morph spec §6.15, §14 (Health and damage).
      */
-    static void aRiderInPowderSnowIsNotHurt(GameTestHelper helper) {
+    static void leatherKeepsTheColdFromARider(GameTestHelper helper) {
         // Arrange
         Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
         ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        DamageSource freeze = helper.getLevel().damageSources().freeze();
 
         // Act
-        boolean hurt = rider.hurtServer(
-                helper.getLevel(), helper.getLevel().damageSources().freeze(), 1.0F);
+        rider.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.LEATHER_BOOTS));
+        boolean hurtInLeather = shell.hurtServer(helper.getLevel(), freeze, 1.0F);
+        float healthInLeather = rider.getHealth();
+        rider.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+        shell.hurtServer(helper.getLevel(), freeze, 1.0F);
 
         // Assert
-        helper.assertFalse(hurt, "the freezing hit is refused");
-        helper.assertValueEqual(rider.getHealth(), 20.0F, "the rider's health");
+        helper.assertFalse(hurtInLeather, "the hit is refused in leather boots");
+        helper.assertValueEqual(healthInLeather, 20.0F, "the rider's health in leather boots");
+        helper.assertValueEqual(rider.getHealth(), 19.0F, "the rider's health without them");
         helper.succeed();
     }
 

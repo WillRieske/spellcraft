@@ -11,13 +11,11 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Potion effects between a shell and its rider, both ways: an effect given to the shell lands on the rider, the rider
@@ -40,14 +38,6 @@ public final class ShellEffects {
      * the event run on the server thread.
      */
     private static boolean sharing;
-
-    /**
-     * The shell that is ticking right now, else null: the heal a mob gives itself in its own tick (an allay's, every
-     * half second) is dropped, and a heal from outside is passed to the rider. Set in {@link #onShellTickStart},
-     * cleared in {@link #onShellTickEnd}. Server thread only: both handlers return on the client side, or an integrated
-     * server's client thread would clear it in the middle of the server's tick.
-     */
-    private static @Nullable LivingEntity ticking;
 
     private ShellEffects() {}
 
@@ -122,36 +112,9 @@ public final class ShellEffects {
     }
 
     /**
-     * Marks a shell with a rider as ticking, so {@link #onHeal} can tell what the shell heals itself. Runs last and not
-     * when the tick is canceled, the case where {@link #onShellTickEnd} would never follow. Server only.
-     *
-     * @param event the start of any entity's tick
-     */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onShellTickStart(EntityTickEvent.Pre event) {
-        if (!event.getEntity().level().isClientSide()
-                && event.getEntity() instanceof LivingEntity shell
-                && Shells.riderOf(shell) != null) {
-            ticking = shell;
-        }
-    }
-
-    /**
-     * Ends {@link #onShellTickStart}. Server only.
-     *
-     * @param event the end of any entity's tick
-     */
-    @SubscribeEvent
-    public static void onShellTickEnd(EntityTickEvent.Post event) {
-        if (!event.getEntity().level().isClientSide() && event.getEntity().equals(ticking)) {
-            ticking = null;
-        }
-    }
-
-    /**
-     * Healing given to a shell goes to its rider, except what the shell gives itself in its own tick (an allay heals
-     * every half second), which is dropped: it would make an allay shell close to unkillable, and the player heals as a
-     * player does. Morph spec §6.19.
+     * Healing given to a shell goes to its rider. What a mob heals itself (an allay, every half second) posts no event
+     * since 26.4 ({@code LivingEntity.healNaturally}), so it stays with the shell and the player heals as a player
+     * does. Morph spec §6.19.
      *
      * @param event a heal about to happen to any living entity
      */
@@ -160,9 +123,7 @@ public final class ShellEffects {
         if (!event.getEntity().level().isClientSide()
                 && Shells.riderOf(event.getEntity()) instanceof ServerPlayer rider) {
             event.setCanceled(true);
-            if (!event.getEntity().equals(ticking)) {
-                rider.heal(event.getAmount());
-            }
+            rider.heal(event.getAmount());
         }
     }
 

@@ -900,6 +900,7 @@ final class MorphEntryGameTests {
                 "DrownedConversionTime",
                 "FreezingTime",
                 "FrostbiteConversionTime",
+                "StrayConversionTime",
                 "Tame",
                 "Bred",
                 "Temper");

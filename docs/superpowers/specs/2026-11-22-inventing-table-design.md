@@ -1021,6 +1021,8 @@ source is the owner when it is one of:
   not been tested (§12);
 - the player whose UUID the server config gives as `bookOwner` (empty by default). A UUID and
   not a name, so a renamed account or a look-alike on an offline-mode server cannot claim it.
+  Since 26.4 the server config is a `SYNCED` file, which every client receives. Before step 1f, decide where
+  `bookOwner` goes; a `LOCAL` config file is not sent.
 
 The test looks at where the command came from, not at who it runs as. `/execute as <owner> run
 …` keeps the origin and swaps only the entity (`CommandSourceStack.java:159`), so an operator
@@ -1545,7 +1547,7 @@ New section "Inventing Table (part 1)" in `docs/playtest-checklist.md`:
   reads well and its Yes removes the page.
 - The challenge toast shows on the first invention.
 - In a single-player world with cheats off, `/inventions remove` is offered and works for the
-  host; a LAN guest is not offered it, and cannot join under the host's name.
+  host; a LAN guest who is not an operator is not offered it, and no guest can join under the host's name.
 
 ## 14. Docs to update
 

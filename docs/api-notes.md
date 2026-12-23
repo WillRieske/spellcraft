@@ -2253,8 +2253,8 @@ and §30 hold what Parts 1 and 2 found; what they say about Part 3 is corrected 
   `ShellEffects.onShellTickEnd`, `Shells.onDragonTick`, `ShellTargets.onHunterTick`; `MorphChange.onShellTick` at `LOW`. Only the first
   two can end a morph, and each starts with `Shells.riderOf(shell)`, which is empty once either has changed the rider back, so
   their order does not matter. The others read nothing the rest write.
-- **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1349** (2026-12-23, Part 3
-  built, 3 to 6 minutes by Gradle's clock, depending on the load; it was 1177 in 6 minutes 4 seconds before Part 3).
+- **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1353** (2026-12-23, on
+  26.4.1; 1349 on 26.3 with Part 3 built, 3 to 6 minutes by Gradle's clock, depending on the load; it was 1177 in 6 minutes 4 seconds before Part 3).
 
 ## 33. The port to Minecraft 26.4.1 / NeoForge 26.4.1.5-beta (2026-12-23)
 
@@ -2276,8 +2276,8 @@ compiler, `runData` and the GameTests. Replaces the facts of §1-§32 it contrad
   `graphics.partialTicks()`. GUI blits take a `GuiPipeline` (`GuiPipeline.TEXTURED`), not a `RenderPipeline`.
   `AbstractWidget.visible` is protected: use `setVisible`.
 - **Slots.** `Slot` takes a `Slot.Section` (keyboard and narrator groups). `AbstractContainerScreen.hoveredSlot` is gone:
-  `getHoveredSlot()` returns a `SlotWidget`. A slot can now be focused and clicked from the keyboard; our result slot
-  gives nothing that way, because only the mouse path of `InventingScreen` asks the server to invent.
+  `getHoveredSlot()` returns a `SlotWidget`. A slot can now be focused and clicked from the keyboard, which ends in
+  `slotClicked`; `InventingScreen` overrides it for the result slot.
 - **Enchanting table (replaces §15's tooltip lines).** The options are `EnchantmentOptionButton` widgets.
   `EnchantmentScreen.tickTooltipAndActiveState` gives each its name (`getClue(int)`) and tooltip
   (`getTooltip(int, Component)`) at `init` and every tick, so `EnchantmentScreenMixin` changes those two return values.
@@ -2294,12 +2294,15 @@ compiler, `runData` and the GameTests. Replaces the facts of §1-§32 it contrad
   `dismountsUnderFluid`.
 - **Block sounds.** `SoundType` is gone; `sound(…)` takes a key of `BlockSoundSets`.
 - **Events.** The login, logout, respawn, clone, tracking and dimension events return a `ServerPlayer` from `getEntity()`.
-- **Freezing.** `MobEffects.FREEZING` (a Frostbite's hit, a potion) fills the frozen ticks and deals `freeze` damage with no
-  attacker, the same type as powder snow. `ShellEffects` gives the effect to the rider like any other, so
-  `Shells.reachesARider` lets `freeze` through only while the rider has the effect; the rider's own powder snow stays
-  refused, because its shell freezes and passes that on.
+- **Freezing.** `MobEffects.FREEZING` (a Frostbite's hit, a potion) fills the frozen ticks, which slow the entity and deal
+  `freeze` damage with no attacker every 40 ticks (`LivingEntity.java:3290-3305`). It is in
+  `spellcraft:shared_with_shell`, so the shell freezes, slows and passes one hit on; the rider's own `freeze` hit stays
+  refused. `Shells.onShellHurt` asks the rider's `canFreeze`, so leather armor works.
+- **Self-healing.** Mobs and food heal with `LivingEntity.healNaturally` (`:1213`), which posts no `LivingHealEvent`;
+  `heal` still does. An allay's own heal therefore never reaches `ShellEffects.onHeal` (§32 says it did).
 - **Zombies in powder snow** turn into a Frostbite (`ConversionTracker`), which posts `LivingConversionEvent.Pre`, so a shell
-  stays what it is. Their save keys `FreezingTime` and `FrostbiteConversionTime` are on Morph's deny-list.
+  stays what it is. Their save keys `FreezingTime` and `FrostbiteConversionTime`, and a skeleton's
+  `StrayConversionTime`, are on Morph's deny-list.
 - **Sleep.** `ServerPlayer.startSleepInBed` now posts `CanPlayerSleepEvent` with vanilla's finished answer (26.3 had the class
   and never posted it from there). It says "not safe", not which monster, so `ShellRestMixin` stays.
 - **Packs.** Resource format 104, data format 129 (97.1 and 121 in 26.3). The mod ships no `pack.mcmeta`.

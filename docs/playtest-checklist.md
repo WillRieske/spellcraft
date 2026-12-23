@@ -334,7 +334,7 @@ Step 1a: the table, melee, tool and food.
 - [ ] `spellcraft/book-of-inventions.json` appears in the game folder after the first invention, and a second world
       on the same computer refuses the first world's names.
 - [ ] As the single-player host, once with cheats on and once with cheats off, `/inventions remove <name> confirm` is
-      offered and works; a second player on LAN, even an operator, is refused and is not offered it in tab completion,
+      offered and works; a second player on LAN is not offered it in tab completion (an operator is, and is told no),
       and cannot join under the host's name. (No GameTest server has a host.)
 - [ ] From the dedicated server console, `inventions remove "<name>" confirm` removes the page and operators are told.
 - [ ] As the single-player host, run a datapack function (or `/function`) containing `inventions remove <name> confirm`:
@@ -530,7 +530,8 @@ Survival world, Strength of Evoking on, three or more Bound Vexes out.
 - [ ] Enchanting table with paper and lapis: hover each of the three options. The tooltip says Scribe, the odds and the
   cost, in the right colors, and clicking one gives a scroll. With a sword instead of paper the tooltip is vanilla's.
 - [ ] Inventing Table: the three tabs show and hide their buttons and slots; hovering a slot highlights it and shows the
-  item's tooltip; a click and a Shift-click on the result invent; typing E in the name does not close the screen.
+  item's tooltip; a click and a Shift-click on the result invent; typing E in the name does not close the screen. With
+  the keyboard only (Tab and the arrow keys): Enter on the result invents, Shift+Enter too.
 - [ ] An invention in the hotbar, in the hand and on the ground draws its shape part, not a missing texture.
 - [ ] A Bound Vex, a Mirror image and a villager ghost draw as before: robe, armor, held items, see-through ghosts.
 - [ ] Cast with the arms up: the colored hand particles show, and no casting icon shows in the HUD or inventory.
@@ -538,7 +539,8 @@ Survival world, Strength of Evoking on, three or more Bound Vexes out.
   scroll bar and tooltips work. The confirm box shows the turning mob over the library.
 - [ ] Collect a mob: the big words fade in and out over the crosshair.
 - [ ] Upside-Down: the view rolls and the mouse and keys still match it.
-- [ ] Morph into a pig and let a Frostbite hit you: you get Freezing, slow down and lose hearts. Milk ends it.
+- [ ] Morph into a pig and let a Frostbite hit you: you get Freezing, the pig slows down and shakes,
+  and you lose hearts at a steady rate. Milk ends it. In leather boots you lose none.
 - [ ] As a zombie, stand in powder snow for 30 seconds: you stay a zombie.
 - [ ] Repeat the enchanting table, the Morph Library and one Bound Vex with the OpenGL renderer (Video Settings).
 

@@ -307,7 +307,7 @@ anything else (boats, minecarts, horses). Nothing takes the rider out except cha
 **6.15** The rider cannot be hurt, targeted, pushed or clicked on directly. Everything that would
 hit the player hits the shell, and the shell passes the hit to the player (§6.7): the player's
 armor protects and wears as usual, and a totem in the player's hand saves them as usual.
-Starvation and the damage of effects (poison, wither, freezing) still hurt the player directly; the
+Starvation and the damage of effects (poison, wither) still hurt the player directly; the
 player's own drowning and choking inside blocks do not, because the shell's breath decides
 (§6.18).
 
@@ -333,8 +333,9 @@ does. A shell of a land kind under water runs out of breath and drowns as the ki
 kind is immune to (an undead kind ignores poison and regeneration; a wither or wither skeleton
 ignores wither), and healing and harming work the other way round in an undead shell. An effect the new kind is immune to is also
 taken off the player when they morph (D3). An effect given to the shell lands on the player. Speed, slowness, jump
-boost, slow falling, levitation, water breathing, conduit power, dolphin's grace, invisibility and glowing on the
-player are copied to the shell, because only the shell moves, breathes and is seen (D9).
+boost, slow falling, levitation, water breathing, conduit power, dolphin's grace, invisibility, glowing and freezing on the
+player are copied to the shell, because only the shell moves, breathes and is seen (D9). A freezing shell slows down and
+passes one hit on; the player's own freezing damage is refused, and the player's leather armor keeps the cold out.
 
 **6.20** Other players can do to a shell what they could do to the mob by hand: dye, shear,
 milk, brush, wax or scrape it. They cannot leash, feed, breed, ride, trade with, bucket, name
@@ -533,7 +534,7 @@ attackers, lightning), item stores, equipment, health, effects, timers (`life_ti
 `Invulnerable`, `NoGravity`, `Silent`, `PersistenceRequired`, `CanPickUpLoot`), tags and
 attachments. A modded kind with no allow-list keeps all its data except a deny-list of these same
 vanilla keys (and the state keys of `TamableAnimal`, `Zombie` and `AbstractHorse`: `Sitting`, `CanBreakDoors`, the
-drowning timers, `Tame`, `Bred`, `Temper`), and its shell is normalized after creation (§14, Shell). Each entry stores the
+drowning and freezing timers, `Tame`, `Bred`, `Temper`), and its shell is normalized after creation (§14, Shell). Each entry stores the
 data version it was saved at and is upgraded through Minecraft's data fixers on load, then filtered by the same rules as
 when it was made.
 

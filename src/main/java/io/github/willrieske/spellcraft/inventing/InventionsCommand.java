@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import io.github.willrieske.spellcraft.Spellcraft;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.StringArgument;
@@ -71,9 +72,20 @@ public final class InventionsCommand {
      * @return true if the command exists for them
      */
     public static boolean isOffered(PermissionSetSupplier asker) {
+        return isOffered(asker, player -> player.level().getServer().isSingleplayerOwner(player.nameAndId()));
+    }
+
+    /**
+     * The offer test with the host decision passed in, for tests: a GameTest server never has a host.
+     *
+     * @param asker who is typing or running a command
+     * @param isHost whether a player is the host of a single-player or LAN world
+     * @return true if the command exists for them
+     */
+    public static boolean isOffered(PermissionSetSupplier asker, Predicate<ServerPlayer> isHost) {
         ServerPlayer player = asker.player();
         return asker.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
-                || (player != null && player.level().getServer().isSingleplayerOwner(player.nameAndId()));
+                || (player != null && isHost.test(player));
     }
 
     /** The book's names, quoted where a name needs it. */

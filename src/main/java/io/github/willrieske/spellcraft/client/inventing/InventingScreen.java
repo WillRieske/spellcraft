@@ -23,8 +23,10 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The Inventing Table's screen. It draws what the menu's data values say and sends clicks and the two typed fields;
@@ -256,10 +258,26 @@ public final class InventingScreen extends AbstractContainerScreen<InventingMenu
         if (hovered != null
                 && hovered.slot().index == InventingMenu.RESULT_SLOT
                 && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-            click(event.hasShiftDown() ? ButtonIds.Action.INVENT_SHIFT : ButtonIds.Action.INVENT, 0);
+            invent(event.hasShiftDown());
             return true;
         }
         return super.mouseClicked(event, doubleClick);
+    }
+
+    /** Enter or Space on the focused result slot, which vanilla sends here, invents as a left click does. */
+    @Override
+    protected void slotClicked(@Nullable SlotWidget slot, int slotId, int button, ContainerInput input) {
+        boolean pickUp = input == ContainerInput.PICKUP || input == ContainerInput.QUICK_MOVE;
+        if (slot != null && slot.slot().index == InventingMenu.RESULT_SLOT && pickUp && button == 0) {
+            invent(input == ContainerInput.QUICK_MOVE);
+        } else {
+            super.slotClicked(slot, slotId, button, input);
+        }
+    }
+
+    /** Asks the server to invent; {@code shift} sends the invention straight to the inventory. */
+    private void invent(boolean shift) {
+        click(shift ? ButtonIds.Action.INVENT_SHIFT : ButtonIds.Action.INVENT, 0);
     }
 
     /** Keeps the inventory key from closing the screen while a field is being typed in, as the anvil's screen does. */

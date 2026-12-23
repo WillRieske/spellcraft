@@ -17,8 +17,8 @@ import net.neoforged.neoforge.data.event.GatherDataEvent;
  */
 @EventBusSubscriber(modid = Spellcraft.MODID, value = Dist.CLIENT)
 public final class ClientMixinCheck {
-    /** The target of every Mixin in {@code spellcraft.client.mixins.json}. */
-    private static final List<String> TARGETS = List.of(
+    /** The target of every Mixin in {@code spellcraft.client.mixins.json}; {@code ClientMixinCheckTest} keeps it whole. */
+    static final List<String> TARGETS = List.of(
             "net.minecraft.client.MouseHandler",
             "net.minecraft.client.gui.screens.inventory.EnchantmentScreen",
             "net.minecraft.client.multiplayer.ClientPacketListener");

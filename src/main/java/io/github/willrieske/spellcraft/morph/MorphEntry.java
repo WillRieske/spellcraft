@@ -170,6 +170,7 @@ public record MorphEntry(EntityType<?> kind, CompoundTag appearance, String owne
             "DrownedConversionTime",
             "FreezingTime",
             "FrostbiteConversionTime",
+            "StrayConversionTime",
             "Tame",
             "Bred",
             "Temper");
