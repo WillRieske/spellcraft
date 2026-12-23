@@ -1636,8 +1636,8 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   passes `canUsePortal(false)`, and a riding player does not, so the credits never show; the shell is the entity inside
   the portal and `canTeleport` refuses it (2). In all three no teleport runs, so no travel event fires and the rider
   is not released: a morphed player who has not seen the credits stands in the End exit until Part 3's change-back.
-  Task 6 built `Shells.onTravel` (`EntityTravelToDimensionEvent`: the player, or the rider of the shell) and
-  `Shells.onTeleport` (`EntityTeleportEvent`, players only: `/tp`, pearls, chorus fruit; a shell's own teleport, such
+  Task 6 built `ShellTravel.onTravel` (`EntityTravelToDimensionEvent`: the player, or the rider of the shell) and
+  `ShellTravel.onTeleport` (`EntityTeleportEvent`, players only: `/tp`, pearls, chorus fruit; a shell's own teleport, such
   as an Enderman's, keeps its rider), both at lowest priority so a canceled event releases nobody. The limits above are
   findings for Will, not rules. A GameTest cannot drive a portal or the End; `shell_travel_*` posts the events by hand
   and runs the real `/tp` command and chorus fruit effect. `/tp` needs `%f`-formatted coordinates in the command text:
@@ -1649,12 +1649,12 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   `EntityTeleportEvent.ItemConsumption` only afterwards, so a release at that event leaves a rider whose spot was tested
   at 0.1 wide to grow to 0.6 by 1.8 there (inside blocks, in survival suffocation). The last event ahead of the test is
   `LivingEntityUseItemEvent.Tick`, posted from `LivingEntity.updateUsingItem` (`:3594-3601`) with the remaining ticks
-  (1 on the tick that finishes the item); `Shells.onItemUseTick` releases the rider then, only for a stack whose
+  (1 on the tick that finishes the item); `ShellTravel.onItemUseTick` releases the rider then, only for a stack whose
   `Consumable` carries a `TeleportRandomlyConsumeEffect`, so a half-eaten fruit keeps the morph. The release comes one step before the effect runs, so if no landing spot is
   found or a listener cancels the teleport, the morph has ended with no teleport. Not covered: a
   consumable with no eating time (`consumeSeconds` 0) is consumed at once by `Consumable.startConsuming`
   (`Consumable.java:62-75`) and posts no use event, and every other item that teleports a player
-  (`EntityTeleportEvent.ItemConsumption` from a modded item); for those `Shells.onTeleport` releases after the spot was
+  (`EntityTeleportEvent.ItemConsumption` from a modded item); for those `ShellTravel.onTeleport` releases after the spot was
   tested, as before. Pinned by `shell_travel_a_rider_is_full_size_when_chorus_fruit_tests_the_spot` (a one-block
   destination cannot be chosen: the destination is random, so the test reads the rider's size and vehicle when the
   `ItemConsumption` event is posted) and `shell_travel_a_half_eaten_chorus_fruit_keeps_the_rider_in`.

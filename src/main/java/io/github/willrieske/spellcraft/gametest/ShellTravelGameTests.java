@@ -2,7 +2,9 @@ package io.github.willrieske.spellcraft.gametest;
 
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
-import io.github.willrieske.spellcraft.morph.Shells;
+import io.github.willrieske.spellcraft.morph.MorphEntry;
+import io.github.willrieske.spellcraft.morph.ShellTravel;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -12,6 +14,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
@@ -24,6 +27,7 @@ import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
@@ -37,6 +41,7 @@ final class ShellTravelGameTests {
 
     /** Registers every test of this class; {@code SpellcraftGameTests} calls it once. */
     static void registerAll() {
+        add("leaves_smoke_and_keeps_the_share", ShellTravelGameTests::leavesSmokeAndKeepsTheShare);
         add("a_teleport_of_the_rider_releases_first", ShellTravelGameTests::aTeleportOfTheRiderReleasesFirst);
         add("the_tp_command_releases", ShellTravelGameTests::theTpCommandReleases);
         add(
@@ -68,7 +73,7 @@ final class ShellTravelGameTests {
      * ({@code ServerPlayer.teleport}), should first be out of the shell, with the shell gone, and then stand at the
      * target.
      *
-     * <p>Method under test: {@link Shells#onTravel}
+     * <p>Method under test: {@link ShellTravel#onTravel}
      *
      * <p>Morph spec §6.16.
      */
@@ -93,7 +98,7 @@ final class ShellTravelGameTests {
      * permission), should be out of the shell, with the shell gone, and then stand at the target. This shows vanilla
      * posts the command's event for a riding player, which the handler tests below cannot.
      *
-     * <p>Method under test: {@link Shells#onTeleport}, reached from {@code TeleportCommand}
+     * <p>Method under test: {@link ShellTravel#onTeleport}, reached from {@code TeleportCommand}
      *
      * <p>Morph spec §6.16.
      */
@@ -121,7 +126,7 @@ final class ShellTravelGameTests {
      * When the handler is given the event {@code /tp} posts before it moves its victim, for a rider, should let the
      * rider out of the shell. (This tests the handler; {@code theTpCommandReleases} shows vanilla posts the event.)
      *
-     * <p>Method under test: {@link Shells#onTeleport}
+     * <p>Method under test: {@link ShellTravel#onTeleport}
      *
      * <p>Morph spec §6.16.
      */
@@ -145,7 +150,7 @@ final class ShellTravelGameTests {
      * stop riding first (the mount rule refuses), then posts its event for the spot it found, which is the only thing
      * that sees chorus fruit ({@code ServerPlayer.teleport} is not called).
      *
-     * <p>Method under test: {@link Shells#onTeleport}, reached from {@code TeleportRandomlyConsumeEffect}
+     * <p>Method under test: {@link ShellTravel#onTeleport}, reached from {@code TeleportRandomlyConsumeEffect}
      *
      * <p>Morph spec §6.16.
      */
@@ -187,11 +192,11 @@ final class ShellTravelGameTests {
      * When a rider eats chorus fruit, should be out of the shell and at its full size before vanilla tests the spot it
      * lands on: that test ({@code LivingEntity.checkPositionAndTeleport}) uses the player's current box, so a rider
      * still 0.1 wide would be moved to a spot only a 0.1 box fits and then grow there. The test reads the rider when
-     * the event that comes right after the spot test is posted, ahead of {@link Shells#onTeleport}, which is too late.
+     * the event that comes right after the spot test is posted, ahead of {@link ShellTravel#onTeleport}, which is too late.
      * The destination is random, so the test checks the order, not a particular spot: the rider must already be out and
      * full size when the event comes.
      *
-     * <p>Method under test: {@link Shells#onItemUseTick}
+     * <p>Method under test: {@link ShellTravel#onItemUseTick}
      *
      * <p>Morph spec §6.16.
      */
@@ -236,7 +241,7 @@ final class ShellTravelGameTests {
      * When a rider has eaten only part of a chorus fruit, should still be in the shell: the release comes on the tick
      * that finishes the fruit, not when the rider starts to eat or while it chews.
      *
-     * <p>Method under test: {@link Shells#onItemUseTick}
+     * <p>Method under test: {@link ShellTravel#onItemUseTick}
      *
      * <p>Morph spec §6.16.
      */
@@ -263,7 +268,7 @@ final class ShellTravelGameTests {
      * When the handler is given the event chorus fruit posts for a spot it found, for a rider, should let the rider
      * out of the shell. (This tests the handler; {@code theChorusFruitEffectReleases} shows vanilla posts the event.)
      *
-     * <p>Method under test: {@link Shells#onTeleport}
+     * <p>Method under test: {@link ShellTravel#onTeleport}
      *
      * <p>Morph spec §6.16.
      */
@@ -286,7 +291,7 @@ final class ShellTravelGameTests {
      * the shell. (The pearl lands in {@code ThrownEnderpearl.java:107}, which posts this event and then calls
      * {@code player.teleport}; no pearl is thrown here.)
      *
-     * <p>Method under test: {@link Shells#onTeleport}
+     * <p>Method under test: {@link ShellTravel#onTeleport}
      *
      * <p>Morph spec §6.16.
      */
@@ -316,7 +321,7 @@ final class ShellTravelGameTests {
      * {@code canTeleport}; for a dragon or wither shell, a heart-bound Creaking, or any shell in the End's exit before
      * the credits, the portal never calls {@code teleport} (see the limits in the task's intro). Reported to Will.
      *
-     * <p>Method under test: {@link Shells#onTravel}
+     * <p>Method under test: {@link ShellTravel#onTravel}
      *
      * <p>Morph spec §6.16.
      */
@@ -342,7 +347,7 @@ final class ShellTravelGameTests {
      * When another handler cancels a rider's teleport, the rider should stay in the shell: nothing happened, so
      * nothing is changed back.
      *
-     * <p>Method under test: {@link Shells#onTeleport}
+     * <p>Method under test: {@link ShellTravel#onTeleport}
      *
      * <p>Morph spec §6.16.
      */
@@ -373,7 +378,7 @@ final class ShellTravelGameTests {
      * would carry the rider along ({@code Entity.teleportTo(x, y, z)} moves passengers). Only a player's own teleport
      * changes it back; a shell travelling on a portal or {@code /tp} reaches {@code onTravel} instead.
      *
-     * <p>Method under test: {@link Shells#onTeleport}
+     * <p>Method under test: {@link ShellTravel#onTeleport}
      *
      * <p>Morph spec §6.16.
      */
@@ -390,6 +395,45 @@ final class ShellTravelGameTests {
         helper.assertTrue(shell.equals(rider.getVehicle()), "the rider is still in the shell");
         helper.assertFalse(shell.isRemoved(), "the shell is still there");
         helper.succeed();
+    }
+
+    /**
+     * When a player morphed into an iron golem, at 50 of 100 health, is teleported 20 blocks away, should change back
+     * where they stood, leaving one smoke cloud there and none at the target, and arrive at the target with the same
+     * share of health: 10 of 20.
+     *
+     * <p>Method under test: {@link ShellTravel#onTeleport}
+     *
+     * <p>Morph Part 3 spec §7.
+     */
+    static void leavesSmokeAndKeepsTheShare(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MorphTestSupport.morpher(helper);
+        Mob plain = MorphTestSupport.plain(helper, EntityTypes.IRON_GOLEM);
+        MorphEntry golem = MorphEntry.of(plain);
+        plain.discard();
+        MorphTestSupport.morphed(helper, player, golem);
+        player.setHealth(player.getMaxHealth() / 2.0F);
+        helper.assertValueEqual(player.getMaxHealth(), 100.0F, "setup: the golem's health");
+        Vec3 from = player.position();
+        Vec3 target = helper.absoluteVec(MorphTestSupport.HANG.add(20.0, 0.0, 0.0));
+
+        // Act
+        player.teleport(new TeleportTransition(
+                helper.getLevel(), target, Vec3.ZERO, 0.0F, 0.0F, TeleportTransition.DO_NOTHING));
+
+        // Assert
+        helper.assertValueEqual(clouds(helper, from).size(), 1, "one smoke cloud at the place the player left");
+        helper.assertTrue(clouds(helper, target).isEmpty(), "no smoke at the target");
+        helper.assertTrue(player.position().distanceTo(target) < 0.01, "the player is at the target");
+        helper.assertValueEqual(player.getMaxHealth(), 20.0F, "the player's own health is back");
+        helper.assertValueEqual(player.getHealth(), 10.0F, "the share of health");
+        helper.succeed();
+    }
+
+    /** The smoke clouds within 4 blocks of {@code at}. */
+    private static List<AreaEffectCloud> clouds(GameTestHelper helper, Vec3 at) {
+        return helper.getLevel().getEntitiesOfClass(AreaEffectCloud.class, AABB.ofSize(at, 8.0, 8.0, 8.0));
     }
 
     private static Vec3 target(GameTestHelper helper) {
