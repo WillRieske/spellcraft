@@ -74,7 +74,7 @@ public final class MorphChange {
         int tick = change.ticks() + 1;
         if (tick <= slide) {
             resize(shell, MorphRules.slideScale(change.startScale(), tick, slide));
-            if (!MorphRoom.clear(level, shell)) {
+            if (!MorphRoom.clear(level, shell, rider)) {
                 rider.sendSystemMessage(
                         Component.translatable(NO_ROOM_KEY, shell.getType().getDescription()));
                 put(rider, state, change.at(tick, true));

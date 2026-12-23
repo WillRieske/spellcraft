@@ -19,7 +19,9 @@ import io.github.willrieske.spellcraft.morph.MorphState;
 import io.github.willrieske.spellcraft.morph.Morphing;
 import io.github.willrieske.spellcraft.morph.Shells;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -288,9 +290,16 @@ final class MorphingGameTests {
         Morphing.request(changing, Optional.of(COW));
 
         // Assert
-        for (ServerPlayer player : List.of(noEffect, spectator, lacking, unknown, forbidden, yourself, sleeper)) {
-            helper.assertFalse(isMorphed(player), "an ignored request changes nothing");
-        }
+        Map<String, ServerPlayer> ignored = new LinkedHashMap<>();
+        ignored.put("a player without Morphation", noEffect);
+        ignored.put("a spectator", spectator);
+        ignored.put("a kind that is not in the library", lacking);
+        ignored.put("an id that is no kind", unknown);
+        ignored.put("a kind that cannot be collected", forbidden);
+        ignored.put("Yourself from no shape", yourself);
+        ignored.put("a sleeper", sleeper);
+        ignored.forEach(
+                (what, player) -> helper.assertFalse(isMorphed(player), what + ": the request changes nothing"));
         helper.assertTrue(sameShell.equals(Shells.shellOf(same)), "the same kind keeps its shell");
         helper.assertTrue(changingShell.equals(Shells.shellOf(changing)), "a running change keeps its shell");
         helper.assertTrue(

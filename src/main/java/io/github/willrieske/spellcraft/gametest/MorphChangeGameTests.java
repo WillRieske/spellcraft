@@ -99,6 +99,8 @@ final class MorphChangeGameTests {
         FangGameTests.addPadded(
                 BORDER, "morph_change_reverses_at_the_border", BODY_TICKS, MorphChangeGameTests::reversesAtTheBorder);
         add("reverses_at_the_top_of_the_world", MorphChangeGameTests::reversesAtTheTopOfTheWorld);
+        add("reverses_at_the_bottom_of_the_world", MorphChangeGameTests::reversesAtTheBottomOfTheWorld);
+        add("reverses_for_an_adventure_mode_rider", MorphChangeGameTests::reversesForAnAdventureModeRider);
         add("a_reversal_returns_to_the_old_mob", MorphChangeGameTests::aReversalReturnsToTheOldMob);
         add(
                 "a_reversal_to_yourself_gives_back_the_effects",
@@ -646,6 +648,60 @@ final class MorphChangeGameTests {
                     helper.assertTrue(level.getBlockState(plate).is(Blocks.BEDROCK), "the bedrock is there");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * When the player stands three blocks under the bottom of the world (where no block is, so only the bound can
+     * refuse) and an iron golem grows, should the change run backward and the player be themself again.
+     *
+     * <p>Method under test: {@code MorphRoom.clear}
+     *
+     * <p>Morph Part 3 spec §6 (D5).
+     */
+    static void reversesAtTheBottomOfTheWorld(GameTestHelper helper) {
+        // Arrange
+        new Scene(helper);
+        ServerPlayer player = morpher(helper);
+        ServerLevel level = helper.getLevel();
+        Vec3 here = helper.absoluteVec(MorphTestSupport.HANG);
+        player.teleportTo(level, here.x, level.getMinY() - 3.0, here.z, Set.of(), 0.0F, 0.0F, false);
+        player.setHealth(10.0F);
+        GameTestSupport.drainChat(player);
+
+        // Act
+        start(helper, player, entry(helper, EntityTypes.IRON_GOLEM));
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(wait(0), () -> {
+                    helper.assertTrue(told(player, EntityTypes.IRON_GOLEM), "the player is told there is no room");
+                    assertThemself(helper, player, "after the reversal");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When an adventure mode player with empty hands turns into an iron golem in a room of dirt, should the change run
+     * backward and break no dirt: the rider may not break the blocks, so the shell may not either.
+     *
+     * <p>Method under test: {@code MorphRoom.clear}
+     *
+     * <p>Morph Part 3 spec §6 (D6).
+     */
+    static void reversesForAnAdventureModeRider(GameTestHelper helper) {
+        // Arrange
+        Scene scene = new Scene(helper);
+        ServerPlayer player = morpher(helper);
+        player.setGameMode(GameType.ADVENTURE);
+        scene.shaft(Blocks.DIRT, 2);
+        BlockPos low = new BlockPos(0, 7, 0);
+        BlockPos high = new BlockPos(2, 10, 2);
+
+        // Act and assert
+        reversal(
+                helper,
+                player,
+                () -> helper.assertValueEqual(scene.count(low, high, Blocks.DIRT), 34, "no dirt is gone"));
     }
 
     /**
