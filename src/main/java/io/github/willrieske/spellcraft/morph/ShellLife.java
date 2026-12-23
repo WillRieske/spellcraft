@@ -2,25 +2,66 @@ package io.github.willrieske.spellcraft.morph;
 
 import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.spell.rules.MorphRules;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.dolphin.Dolphin;
+import net.minecraft.world.level.block.AbstractBedBlock;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingBreatheEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 /**
- * What a rider shares of its shell's body: the breath it shows (the shell's own air, as a share of the player's), and
- * the speed at which it mines. Morph spec §6.18, §6.20; Morph Part 3 spec D9.
+ * What a rider shares of its shell's body: the breath it shows (the shell's own air, as a share of the player's), the
+ * speed at which it mines, and its bed (the shell lies down when the rider does and gets up with it). Morph spec §6.17,
+ * §6.18, §6.20; Morph Part 3 spec D9, D10.
  */
 @EventBusSubscriber(modid = Spellcraft.MODID)
 public final class ShellLife {
     /** Vanilla's full moisture of a dolphin ({@code Dolphin.TOTAL_MOISTNESS_LEVEL}, private). */
     private static final int DOLPHIN_MOISTURE = 2400;
 
+    /**
+     * The shells this class has put to bed, by id. Server side only, and never saved: a shell saved asleep is got up by
+     * the same rule at login. It tells "got up by itself" (a hit, a broken bed) from "never lay down".
+     */
+    private static final Set<UUID> LYING = ConcurrentHashMap.newKeySet();
+
     private ShellLife() {}
+
+    /**
+     * Forgets the shells put to bed when the server stops, so a single-player world opened again starts clean.
+     *
+     * @param event the stopped server
+     */
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        LYING.clear();
+    }
+
+    /**
+     * Forgets a rider's shell when the rider logs out: the shell is let go with it.
+     *
+     * @param event a player's logout
+     */
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        Mob shell = Shells.shellOf(event.getEntity());
+        if (shell != null) {
+            LYING.remove(shell.getUUID());
+        }
+    }
 
     /**
      * Leaves the air of a rider to {@link #breathe}: the rider is always told it can breathe and refills nothing, so
@@ -37,7 +78,8 @@ public final class ShellLife {
     }
 
     /**
-     * Shows a rider the breath of its shell, at the end of the rider's tick (the shell has ticked before it).
+     * Shows a rider the breath of its shell and lays the shell in the rider's bed (or gets it up), at the end of the
+     * rider's tick (the shell has ticked before it).
      *
      * @param event the end of any entity's tick
      */
@@ -47,6 +89,7 @@ public final class ShellLife {
             Mob shell = Shells.shellOf(rider);
             if (shell != null) {
                 breathe(rider, shell);
+                sleepTogether(rider, shell);
             }
         }
     }
@@ -75,5 +118,69 @@ public final class ShellLife {
         if (Shells.shellOf(event.getEntity()) != null) {
             event.setNewSpeed(event.getNewSpeed() * 5.0F);
         }
+    }
+
+    /**
+     * The rider decides: its shell lies down in the bed the rider sleeps in, and gets up when the rider wakes. A shell
+     * that got up by itself (a hit, a broken bed) is not put back; its rider's client is told where it stands. Morph spec
+     * §6.17.
+     */
+    private static void sleepTogether(ServerPlayer rider, Mob shell) {
+        // Not shell.isSleeping(): a fox answers that from a flag of its own that a bed never sets.
+        boolean inBed = shell.getSleepingPos().isPresent();
+        if (rider.isSleeping() == inBed) {
+            if (!inBed && LYING.remove(shell.getUUID())) {
+                Shells.tellRider(shell); // it got up by itself and moved
+            }
+            return;
+        }
+        if (rider.isSleeping()) {
+            rider.getSleepingPos().ifPresent(shell::startSleeping);
+            LYING.add(shell.getUUID());
+        } else {
+            shell.stopSleeping();
+            LYING.remove(shell.getUUID());
+        }
+        Shells.tellRider(shell);
+    }
+
+    /**
+     * Refuses a bed to the rider of a shell wider than a block at its true size, with "You are too big to sleep in a
+     * bed." Both sides, so the client does not guess. A zombified piglin has its own answer for whether it keeps a
+     * player from resting (only when angry at that player), which {@code ShellRestMixin} does not reach; a wide rider
+     * in the Nether is told "too big" and the bed does not explode; a baby horse is narrow enough. Morph spec §6.17.
+     *
+     * @param event a right click on a block
+     */
+    @SubscribeEvent
+    public static void onUseBed(PlayerInteractEvent.RightClickBlock event) {
+        Mob shell = Shells.shellOf(event.getEntity());
+        if (shell == null
+                || !(event.getLevel().getBlockState(event.getPos()).getBlock() instanceof AbstractBedBlock)
+                || shell.getBbWidth() / shell.getScale() <= 1.0F) {
+            return;
+        }
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.FAIL);
+        if (event.getEntity() instanceof ServerPlayer player && event.getHand() == InteractionHand.MAIN_HAND) {
+            player.sendOverlayMessage(Component.translatable("message.spellcraft.morph.too_big"));
+        }
+    }
+
+    /**
+     * Vanilla's test for a bed block within reach ({@code ServerPlayer.isReachableBedBlock}: 3 blocks east or west and
+     * north or south, 2 up or down, from the bottom center of the block), taken from the shell's feet. A rider's own
+     * position is its shell's eyes: an enderman's are over 2 blocks up, which vanilla calls too far away. Morph spec
+     * §6.17.
+     *
+     * @param feet the shell's feet
+     * @param bed a bed block
+     * @return whether the bed is within reach
+     */
+    public static boolean reachesBed(Vec3 feet, BlockPos bed) {
+        Vec3 center = Vec3.atBottomCenterOf(bed);
+        return Math.abs(feet.x() - center.x()) <= 3.0
+                && Math.abs(feet.y() - center.y()) <= 2.0
+                && Math.abs(feet.z() - center.z()) <= 3.0;
     }
 }

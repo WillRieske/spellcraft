@@ -251,12 +251,12 @@ final class ShellMountGameTests {
      * passenger: {@code startSleeping} calls {@code stopRiding()} and ignores the refusal
      * ({@code LivingEntity.java:3964-3966}).
      *
-     * <p>This pins what vanilla does so a later change is noticed. It is a finding reported to Will (Morph spec §6.14
-     * does not mention sleep), not a rule: Part 1 does not work around it.
+     * <p>This pins what vanilla does so a later change is noticed: Part 3 relies on it ({@code ShellLife} lies the
+     * shell down in the rider's bed, Morph spec §6.17), and a rider that left its shell here would sleep alone.
      *
      * <p>Method under test: {@link Shells#onMount}, reached from {@code LivingEntity.startSleeping}
      *
-     * <p>Morph spec §6.14.
+     * <p>Morph spec §6.14, §6.17.
      */
     static void aRiderThatStartsSleepingStaysInItsShell(GameTestHelper helper) {
         // Arrange

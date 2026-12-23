@@ -297,10 +297,10 @@ public final class Shells {
      * killed (an ender dragon under {@code /kill}) kills the rider it lets go (§7.6). Morph spec
      * §6.14, §14 (Dismount and mount rules).
      *
-     * <p>Sleep is not a rule here, and Part 1 does not work around it: {@code LivingEntity.startSleeping} calls
-     * {@code stopRiding()} and ignores the refusal, so a rider can start sleeping while it stays a passenger
-     * ({@code LivingEntity.java:3964-3966}, {@code ServerPlayer.java:1275-1328}). Morph spec §6.14 does not mention
-     * sleep; this is a finding reported to Will, pinned by {@code ShellMountGameTests}.
+     * <p>Sleep is not a rule here: {@code LivingEntity.startSleeping} calls {@code stopRiding()} and ignores the
+     * refusal, so a rider can start sleeping while it stays a passenger ({@code LivingEntity.java:3964-3966},
+     * {@code ServerPlayer.java:1275-1328}). {@link ShellLife} relies on it: the shell lies down in the rider's bed
+     * (Morph spec §6.17), pinned by {@code ShellMountGameTests}.
      *
      * @param event the mount or dismount about to happen
      */

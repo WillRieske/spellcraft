@@ -84,6 +84,7 @@
   "message.spellcraft.morph.swapped_unnamed": "Your %s is now this one.",
   "message.spellcraft.morph.cannot": "You cannot morph into %s here.",
   "message.spellcraft.morph.no_room": "Not enough room to morph into %s.",
+  "message.spellcraft.morph.too_big": "You are too big to sleep in a bed.",
   "effect.spellcraft.casting_fangs": "Casting Fangs",
   "effect.spellcraft.casting_vexes": "Casting Vexes",
   "effect.spellcraft.casting_scroll": "Casting Scroll",
