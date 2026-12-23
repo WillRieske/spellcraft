@@ -133,7 +133,7 @@ class MorphRulesPropertiesTest {
          * For any whole-number health and full healths, carryHealth should answer a whole number from 1 to the new
          * full health.
          *
-         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float)}
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float, float)}
          */
         @Property
         void aWholeNumberInsideTheNewRange(
@@ -142,16 +142,17 @@ class MorphRulesPropertiesTest {
                 @ForAll @IntRange(min = 1, max = 1024) int health) {
             Assume.that(health <= oldMax);
             // Act
-            float carried = MorphRules.carryHealth(health, oldMax, newMax);
+            float carried = MorphRules.carryHealth(health, 0.0F, oldMax, newMax).health();
             // Assert
             assertThat(carried).isEqualTo((float) Math.floor(carried)).isBetween(1.0F, (float) newMax);
         }
 
         /**
-         * For any health that the first change did not lift to 1, changing there and back should never answer more
-         * than the health the player began with.
+         * For any health and any two full healths, including the cases where the one-point floor lifts the first
+         * change, changing there and back (taking the lift off on the way back) should never answer more than the
+         * health the player began with.
          *
-         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float)}
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float, float)}
          */
         @Property
         void thereAndBackNeverGains(
@@ -159,12 +160,34 @@ class MorphRulesPropertiesTest {
                 @ForAll @IntRange(min = 1, max = 1024) int b,
                 @ForAll @IntRange(min = 1, max = 1024) int health) {
             Assume.that(health <= a);
-            Assume.that((double) health * b / a >= 1.0);
             // Act
-            float there = MorphRules.carryHealth(health, a, b);
-            float back = MorphRules.carryHealth(there, b, a);
+            MorphRules.Carried there = MorphRules.carryHealth(health, 0.0F, a, b);
+            MorphRules.Carried back = MorphRules.carryHealth(there.health(), there.lift(), b, a);
             // Assert
-            assertThat(back).isLessThanOrEqualTo((float) health);
+            assertThat(back.health()).isLessThanOrEqualTo((float) health);
+        }
+
+        /**
+         * For any health whose share the floor lifts to one point, changing there and back should answer the health
+         * the player began with, as the lift is given back.
+         *
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float, float)}
+         */
+        @Property
+        void aLiftedShareComesBackWhole(
+                @ForAll @IntRange(min = 1, max = 1024) int a,
+                @ForAll @IntRange(min = 1, max = 1024) int rawB,
+                @ForAll @IntRange(min = 1, max = 1024) int health) {
+            int room = (a - 1) / health;
+            Assume.that(room >= 1);
+            // The new full health is held under a / health, so that the share is below one point.
+            int b = 1 + (rawB - 1) % room;
+            // Act
+            MorphRules.Carried there = MorphRules.carryHealth(health, 0.0F, a, b);
+            MorphRules.Carried back = MorphRules.carryHealth(there.health(), there.lift(), b, a);
+            // Assert
+            assertThat(there.lift()).isGreaterThan(0.0F);
+            assertThat(back.health()).isEqualTo((float) health);
         }
     }
 }

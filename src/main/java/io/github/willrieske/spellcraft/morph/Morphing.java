@@ -1,9 +1,11 @@
 package io.github.willrieske.spellcraft.morph;
 
+import com.mojang.logging.LogUtils;
 import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.effect.ModEffects;
 import io.github.willrieske.spellcraft.evoking.FreeSpots;
 import io.github.willrieske.spellcraft.spell.rules.MorphRules;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -24,6 +26,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import org.slf4j.Logger;
 
 /**
  * Turning a player into a library mob and back: the request, the way in, the way out, the death of a morphed player and
@@ -38,6 +41,8 @@ public final class Morphing {
     /** How far, squared, the player may be from the shell's feet before it is moved back there. */
     private static final double FEET_TOLERANCE = 1.0E-4;
 
+    private static final Logger LOGGER = LogUtils.getLogger();
+
     private Morphing() {}
 
     /**
@@ -51,11 +56,9 @@ public final class Morphing {
      */
     public static void request(ServerPlayer player, Optional<Identifier> wanted) {
         Optional<MorphState> state = player.getExistingData(MorphAttachments.MORPH_STATE);
-        if (!player.isAlive()
-                || player.isSpectator()
-                || player.isSleeping()
-                || !player.hasEffect(ModEffects.MORPHATION)
-                || state.flatMap(MorphState::change).isPresent()) {
+        String refusal = refusalOf(player, state);
+        if (refusal != null) {
+            LOGGER.debug("Ignored a morph request from {}: {}", player.getName().getString(), refusal);
             return;
         }
         if (wanted.isEmpty()) {
@@ -64,20 +67,58 @@ public final class Morphing {
             }
             return;
         }
-        BuiltInRegistries.ENTITY_TYPE
-                .getOptional(wanted.get())
-                .filter(kind -> MorphKinds.isCollectable(kind)
-                        && state.map(MorphState::kind).filter(kind::equals).isEmpty())
-                .flatMap(
-                        kind -> player.getExistingData(MorphAttachments.LIBRARY).flatMap(library -> library.get(kind)))
-                .ifPresent(entry -> morph(player, entry));
+        Optional<EntityType<?>> kind = BuiltInRegistries.ENTITY_TYPE.getOptional(wanted.get());
+        if (kind.isEmpty() || !MorphKinds.isCollectable(kind.get())) {
+            LOGGER.debug(
+                    "Ignored a morph request from {}: {} is not a kind to morph into",
+                    player.getName().getString(),
+                    wanted.get());
+            return;
+        }
+        if (state.map(MorphState::kind).filter(kind.get()::equals).isPresent()) {
+            LOGGER.debug(
+                    "Ignored a morph request from {}: already a {}",
+                    player.getName().getString(),
+                    wanted.get());
+            return;
+        }
+        Optional<MorphEntry> entry =
+                player.getExistingData(MorphAttachments.LIBRARY).flatMap(library -> library.get(kind.get()));
+        if (entry.isEmpty()) {
+            LOGGER.debug(
+                    "Ignored a morph request from {}: {} is not in the library",
+                    player.getName().getString(),
+                    wanted.get());
+            return;
+        }
+        morph(player, entry.get());
+    }
+
+    /** Why a request from {@code player} is ignored whatever it asks for, or null if it is not. */
+    private static String refusalOf(ServerPlayer player, Optional<MorphState> state) {
+        if (!player.isAlive()) {
+            return "dead";
+        }
+        if (player.isSpectator()) {
+            return "a spectator";
+        }
+        if (player.isSleeping()) {
+            return "asleep";
+        }
+        if (!player.hasEffect(ModEffects.MORPHATION)) {
+            return "no Morphation";
+        }
+        return state.flatMap(MorphState::change).isPresent() ? "in the middle of a change" : null;
     }
 
     /**
      * Turns {@code player} into the mob of {@code entry}: builds it at its start size, puts the player in it at the
      * feet of the shape being left (the old shell is discarded), borrows its health and armor, drops the effects it is
-     * immune to and writes a morph state with a change at tick 0. If the mob cannot be built or placed nothing changes
-     * and the player is told. Morph Part 3 spec §5.
+     * immune to (the state keeps them, for a reversal) and writes a morph state with a change at tick 0. If the mob
+     * cannot be built, or the level refuses to place it, the player is told and returns false. A refusal before the
+     * old shell is released changes nothing. A refusal inside {@code Shells.enter}, after the old shell was released,
+     * leaves the player in no shell with the old state still written; the next check changes the player back (Morph
+     * Part 3 spec §11). Only a mod that cancels the join can cause the second. Morph Part 3 spec §5.
      *
      * @param player the morphing player
      * @param entry the mob to become
@@ -97,13 +138,21 @@ public final class Morphing {
         float start =
                 MorphRules.slideStartScale(leaving.getBbWidth(), leaving.getBbHeight(), full.width(), full.height());
         Shells.setScale(shell, start);
-        if (!become(player, shell, Shells.feetOf(player))) {
+        float lift = player.getExistingData(MorphAttachments.MORPH_STATE)
+                .map(MorphState::lift)
+                .orElse(0.0F);
+        Optional<Became> became = become(player, shell, Shells.feetOf(player), lift);
+        if (became.isEmpty()) {
             refuse(player, entry.kind());
             return false;
         }
         player.setData(
                 MorphAttachments.MORPH_STATE,
-                new MorphState(entry.kind(), Optional.of(new MorphState.Change(0, start, false, from))));
+                new MorphState(
+                        entry.kind(),
+                        Optional.of(new MorphState.Change(
+                                0, start, false, from, became.get().removed())),
+                        became.get().lift()));
         return true;
     }
 
@@ -111,6 +160,7 @@ public final class Morphing {
      * Builds the shape a reversed change goes back to: the mob of {@code entry}, at full size and with no change, at
      * the shell's feet if its whole box is free there, else at the nearest spot within 8 blocks where it is. If the mob
      * cannot be built, no spot is free or the level refuses it, the player becomes themself ({@link #end}, no smoke).
+     * The effects that the change took from the player are given back once the old shape is back.
      *
      * <p>Runs inside the old shell's own tick, and the old shell is discarded in it (as {@link #end} does). The level
      * then reads the old shell's passengers, and the release has already emptied them, so nothing asks the rider to
@@ -122,8 +172,10 @@ public final class Morphing {
      */
     public static void restore(ServerPlayer player, MorphEntry entry) {
         ServerLevel level = player.level();
+        Optional<MorphState> state = player.getExistingData(MorphAttachments.MORPH_STATE);
         Mob shell = entry.create(level);
         if (shell == null) {
+            LOGGER.warn("Could not rebuild {} for {}; the player becomes themself", entry.kind(), player.getName());
             end(player, false);
             return;
         }
@@ -134,12 +186,44 @@ public final class Morphing {
                 : FreeSpots.nearest(level, player, full, BlockPos.containing(here))
                         .map(Vec3::atBottomCenterOf)
                         .orElse(null);
-        if (feet == null || !become(player, shell, feet)) {
+        Optional<Became> became = feet == null
+                ? Optional.empty()
+                : become(player, shell, feet, state.map(MorphState::lift).orElse(0.0F));
+        if (became.isEmpty()) {
+            LOGGER.warn("Could not put {} back in {}; the player becomes themself", player.getName(), entry.kind());
             end(player, false);
             return;
         }
-        player.setData(MorphAttachments.MORPH_STATE, new MorphState(entry.kind(), Optional.empty()));
+        player.setData(
+                MorphAttachments.MORPH_STATE,
+                new MorphState(entry.kind(), Optional.empty(), became.get().lift()));
+        giveBack(
+                player,
+                state.flatMap(MorphState::change)
+                        .map(MorphState.Change::removed)
+                        .orElse(List.of()));
     }
+
+    /**
+     * Gives a player back the effects that a change took away, after a reversal ended in the old shape. A dead player
+     * gets none. Morph Part 3 spec §6 (The reversal).
+     *
+     * @param player the player
+     * @param removed the effects the change removed
+     */
+    static void giveBack(ServerPlayer player, List<MobEffectInstance> removed) {
+        if (player.isAlive()) {
+            removed.forEach(effect -> player.addEffect(new MobEffectInstance(effect)));
+        }
+    }
+
+    /**
+     * What a player brings out of {@link #become}.
+     *
+     * @param lift the lift of the new shape's health ({@link MorphState#lift})
+     * @param removed the effects removed because the new kind is immune to them
+     */
+    private record Became(float lift, List<MobEffectInstance> removed) {}
 
     /**
      * Puts the player in a built mob with its health, armor and immunities. The caller writes the morph state.
@@ -147,19 +231,22 @@ public final class Morphing {
      * @param player the player
      * @param shell the built mob, not yet in the level
      * @param feet where the shell stands
-     * @return true if the player is in the shell
+     * @param lift the lift of the shape the player leaves ({@link MorphState#lift}), 0 for the player themself
+     * @return what the player brings out, or empty if the level refused the shell
      */
-    static boolean become(ServerPlayer player, Mob shell, Vec3 feet) {
+    private static Optional<Became> become(ServerPlayer player, Mob shell, Vec3 feet, float lift) {
         if (!Shells.enter(player.level(), shell, player, feet)) {
-            return false;
+            return Optional.empty();
         }
-        MorphBody.wear(player, shell);
+        float newLift = MorphBody.wear(player, shell, lift);
+        List<MobEffectInstance> removed = new ArrayList<>();
         for (MobEffectInstance effect : List.copyOf(player.getActiveEffects())) {
             if (!canBeAffected(shell, effect)) {
+                removed.add(new MobEffectInstance(effect));
                 player.removeEffect(effect.getEffect());
             }
         }
-        return true;
+        return Optional.of(new Became(newLift, List.copyOf(removed)));
     }
 
     // CommonHooks.canMobEffectBeApplied would post Applicable for the shell, which ShellEffects hands to the rider
@@ -189,11 +276,11 @@ public final class Morphing {
     public static void end(ServerPlayer player, boolean smoke) {
         ServerLevel level = player.level();
         Vec3 feet = Shells.feetOf(player);
-        boolean wasMorphed = Shells.shellOf(player) != null
-                || player.getExistingData(MorphAttachments.MORPH_STATE).isPresent();
+        Optional<MorphState> state = player.getExistingData(MorphAttachments.MORPH_STATE);
+        boolean wasMorphed = Shells.shellOf(player) != null || state.isPresent();
         player.removeData(MorphAttachments.MORPH_STATE);
         Shells.release(player);
-        MorphBody.take(player);
+        MorphBody.take(player, state.map(MorphState::lift).orElse(0.0F));
         if (player.position().distanceToSqr(feet) > FEET_TOLERANCE) {
             // A shell that is already being removed (a killed dragon) was not released: the player still sits at seat
             // height, and its items would drop there.
@@ -262,15 +349,31 @@ public final class Morphing {
         }
         Optional<MorphState> state = player.getExistingData(MorphAttachments.MORPH_STATE);
         Mob shell = Shells.shellOf(player);
+        String name = player.getName().getString();
         if (state.isEmpty()) {
             if (shell != null || MorphBody.isWorn(player)) {
+                LOGGER.info(
+                        "Repairing {}: no morph state, but {}",
+                        name,
+                        shell != null ? "in a shell" : "wearing a borrowed body");
                 end(player, false);
             }
-        } else if (shell == null
-                || shell.isRemoved()
-                || !shell.getType().equals(state.get().kind())
-                || player.isSpectator()
-                || !player.hasEffect(ModEffects.MORPHATION)) {
+            return;
+        }
+        String reason = null;
+        if (shell == null) {
+            reason = "its shell is gone";
+        } else if (shell.isRemoved()) {
+            reason = "its shell was removed";
+        } else if (!shell.getType().equals(state.get().kind())) {
+            reason = "its shell is not a " + state.get().kind().getDescriptionId();
+        } else if (player.isSpectator()) {
+            reason = "it is a spectator";
+        } else if (!player.hasEffect(ModEffects.MORPHATION)) {
+            reason = "Morphation is gone";
+        }
+        if (reason != null) {
+            LOGGER.info("Changing {} back: {}", name, reason);
             changeBack(player);
         }
     }

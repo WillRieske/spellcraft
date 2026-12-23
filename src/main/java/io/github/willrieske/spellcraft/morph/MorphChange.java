@@ -61,12 +61,14 @@ public final class MorphChange {
         if (change.reversing()) {
             int tick = change.ticks() - 1;
             if (tick <= 0) {
-                change.from()
-                        .ifPresentOrElse(entry -> Morphing.restore(rider, entry), () -> Morphing.end(rider, false));
+                change.from().ifPresentOrElse(entry -> Morphing.restore(rider, entry), () -> {
+                    Morphing.end(rider, false);
+                    Morphing.giveBack(rider, change.removed());
+                });
                 return;
             }
             resize(shell, MorphRules.slideScale(change.startScale(), tick, slide));
-            put(rider, state, new MorphState.Change(tick, change.startScale(), true, change.from()));
+            put(rider, state, change.at(tick, true));
             return;
         }
         int tick = change.ticks() + 1;
@@ -75,7 +77,7 @@ public final class MorphChange {
             if (!MorphRoom.clear(level, shell)) {
                 rider.sendSystemMessage(
                         Component.translatable(NO_ROOM_KEY, shell.getType().getDescription()));
-                put(rider, state, new MorphState.Change(tick, change.startScale(), true, change.from()));
+                put(rider, state, change.at(tick, true));
                 return;
             }
         } else {
@@ -83,14 +85,14 @@ public final class MorphChange {
         }
         if (tick >= total) {
             Shells.clearScale(shell);
-            rider.setData(MorphAttachments.MORPH_STATE, new MorphState(state.kind(), Optional.empty()));
+            rider.setData(MorphAttachments.MORPH_STATE, new MorphState(state.kind(), Optional.empty(), state.lift()));
         } else {
-            put(rider, state, new MorphState.Change(tick, change.startScale(), false, change.from()));
+            put(rider, state, change.at(tick, false));
         }
     }
 
     private static void put(ServerPlayer rider, MorphState state, MorphState.Change change) {
-        rider.setData(MorphAttachments.MORPH_STATE, new MorphState(state.kind(), Optional.of(change)));
+        rider.setData(MorphAttachments.MORPH_STATE, new MorphState(state.kind(), Optional.of(change), state.lift()));
     }
 
     /**

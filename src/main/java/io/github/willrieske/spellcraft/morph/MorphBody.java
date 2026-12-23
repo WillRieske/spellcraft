@@ -28,8 +28,10 @@ public final class MorphBody {
      *
      * @param player the morphing player
      * @param shell the mob the player is in
+     * @param lift the lift of the shape the player leaves ({@link MorphState#lift}), 0 for the player themself
+     * @return the lift of the new shape, to save in the morph state
      */
-    public static void wear(ServerPlayer player, Mob shell) {
+    public static float wear(ServerPlayer player, Mob shell, float lift) {
         float oldMax = player.getMaxHealth();
         set(
                 player,
@@ -38,21 +40,22 @@ public final class MorphBody {
                 shell.getMaxHealth() - player.getAttributeBaseValue(Attributes.MAX_HEALTH));
         set(player, Attributes.ARMOR, ARMOR_ID, shell.getAttributeBaseValue(Attributes.ARMOR));
         set(player, Attributes.ARMOR_TOUGHNESS, ARMOR_ID, shell.getAttributeBaseValue(Attributes.ARMOR_TOUGHNESS));
-        keepShare(player, oldMax);
+        return keepShare(player, lift, oldMax);
     }
 
     /**
-     * Takes the borrowed health and armor away again, keeping the player's share of health. A dead player's health
-     * stays 0. Morph Part 3 spec §7.
+     * Takes the borrowed health and armor away again, keeping the player's share of health (and taking off the lift
+     * that the half-heart floor added). A dead player's health stays 0. Morph Part 3 spec §7.
      *
      * @param player the player to give back to themself
+     * @param lift the lift of the shape the player leaves ({@link MorphState#lift}), 0 when none or not known
      */
-    public static void take(ServerPlayer player) {
+    public static void take(ServerPlayer player, float lift) {
         float oldMax = player.getMaxHealth();
         remove(player, Attributes.MAX_HEALTH, HEALTH_ID);
         remove(player, Attributes.ARMOR, ARMOR_ID);
         remove(player, Attributes.ARMOR_TOUGHNESS, ARMOR_ID);
-        keepShare(player, oldMax);
+        keepShare(player, lift, oldMax);
     }
 
     /**
@@ -81,10 +84,15 @@ public final class MorphBody {
         }
     }
 
-    private static void keepShare(ServerPlayer player, float oldMax) {
+    /** Scales the health to the new full health and answers the lift the new health holds (0 for a dead player). */
+    private static float keepShare(ServerPlayer player, float lift, float oldMax) {
         // A dead player stays at 0: lifting it would bring it back to life with its items on the ground (P3 spec §7).
         if (player.getHealth() > 0.0F) {
-            player.setHealth(MorphRules.carryHealth(player.getHealth(), oldMax, player.getMaxHealth()));
+            MorphRules.Carried carried =
+                    MorphRules.carryHealth(player.getHealth(), lift, oldMax, player.getMaxHealth());
+            player.setHealth(carried.health());
+            return carried.lift();
         }
+        return 0.0F;
     }
 }

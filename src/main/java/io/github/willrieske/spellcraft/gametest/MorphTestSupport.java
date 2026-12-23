@@ -204,8 +204,8 @@ final class MorphTestSupport {
             Shells.clearScale(shell);
         }
         player.getExistingData(MorphAttachments.MORPH_STATE)
-                .ifPresent(state ->
-                        player.setData(MorphAttachments.MORPH_STATE, new MorphState(state.kind(), Optional.empty())));
+                .ifPresent(state -> player.setData(
+                        MorphAttachments.MORPH_STATE, new MorphState(state.kind(), Optional.empty(), state.lift())));
     }
 
     /**

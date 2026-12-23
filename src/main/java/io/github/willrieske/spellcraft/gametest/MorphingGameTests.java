@@ -49,6 +49,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -89,6 +90,15 @@ final class MorphingGameTests {
         add("requests_that_must_be_ignored", MorphingGameTests::requestsThatMustBeIgnored);
         add("a_forged_request_changes_nothing", MorphingGameTests::aForgedRequestChangesNothing);
         add("health_keeps_its_share", MorphingGameTests::healthKeepsItsShare);
+        add("a_size_one_slime_and_back_does_not_heal", MorphingGameTests::aSizeOneSlimeAndBackDoesNotHeal);
+        add("a_lift_survives_a_change_of_kind", MorphingGameTests::aLiftSurvivesAChangeOfKind);
+        add("healing_between_counts_after_a_lift", MorphingGameTests::healingBetweenCountsAfterALift);
+        add("a_state_saved_before_the_lift_loads", MorphingGameTests::aStateSavedBeforeTheLiftLoads);
+        add("a_saved_lift_and_removed_effects_survive", MorphingGameTests::aSavedLiftAndRemovedEffectsSurvive);
+        add("a_saved_kind_that_is_gone_is_repaired", MorphingGameTests::aSavedKindThatIsGoneIsRepaired);
+        add(
+                "a_saved_change_with_a_field_missing_is_repaired",
+                MorphingGameTests::aSavedChangeWithAFieldMissingIsRepaired);
         add("a_shell_gives_its_natural_armor", MorphingGameTests::aShellGivesItsNaturalArmor);
         add("an_immune_effect_goes", MorphingGameTests::anImmuneEffectGoes);
         add("mob_to_mob_replaces_the_shell", MorphingGameTests::mobToMobReplacesTheShell);
@@ -322,6 +332,238 @@ final class MorphingGameTests {
         helper.assertValueEqual(player.getMaxHealth(), 20.0F, "a player's full health again");
         helper.assertValueEqual(player.getHealth(), 10.0F, "half of a player's");
         helper.succeed();
+    }
+
+    /** An entry of a slime of size 1: full health 1 (Morph Part 3 spec §5; review finding Important 1). */
+    private static MorphEntry tinySlime(GameTestHelper helper) {
+        Slime slime = plain(helper, EntityTypes.SLIME);
+        slime.setSize(1, true);
+        return MorphEntry.of(slime);
+    }
+
+    /**
+     * When a player at 1 of 20 health turns into a size 1 slime (full health 1) and asks for Yourself, should be at 1
+     * of 20 again, not healed to 20 of 20.
+     *
+     * <p>Method under test: {@code MorphBody.wear} and {@code take}, through {@link Morphing#request}
+     *
+     * <p>Morph spec §6.7; Morph Part 3 spec §12.
+     */
+    static void aSizeOneSlimeAndBackDoesNotHeal(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        player.setHealth(1.0F);
+
+        // Act and assert: the slime
+        morphed(helper, player, tinySlime(helper));
+        helper.assertValueEqual(player.getMaxHealth(), 1.0F, "a size 1 slime's full health");
+        helper.assertValueEqual(player.getHealth(), 1.0F, "the one point the floor gives");
+        helper.assertTrue(
+                player.getExistingData(MorphAttachments.MORPH_STATE)
+                                .orElseThrow()
+                                .lift()
+                        > 0.0F,
+                "the state remembers what the floor added");
+
+        // Act and assert: back
+        Morphing.request(player, Optional.empty());
+        helper.assertValueEqual(player.getMaxHealth(), 20.0F, "a player's full health again");
+        helper.assertValueEqual(player.getHealth(), 1.0F, "no healing");
+        helper.succeed();
+    }
+
+    /**
+     * When a player at 1 of 20 turns into a size 1 slime, then a wolf (8), then asks for Yourself, should be at 1 of
+     * 8 in the wolf and at 1 of 20 at the end: the lift moves from kind to kind and is taken off at the end.
+     *
+     * <p>Method under test: {@link Morphing#morph}, {@link Morphing#changeBack}
+     *
+     * <p>Morph spec §6.7; Morph Part 3 spec §12.
+     */
+    static void aLiftSurvivesAChangeOfKind(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        player.setHealth(1.0F);
+        morphed(helper, player, tinySlime(helper));
+
+        // Act and assert: the wolf
+        morphed(helper, player, entry(helper, EntityTypes.WOLF, null));
+        helper.assertValueEqual(player.getMaxHealth(), 8.0F, "a wolf's full health");
+        helper.assertValueEqual(player.getHealth(), 1.0F, "still the one point");
+
+        // Act and assert: back
+        Morphing.request(player, Optional.empty());
+        helper.assertValueEqual(player.getHealth(), 1.0F, "no healing on the way back");
+        helper.succeed();
+    }
+
+    /**
+     * When a player at 1 of 20 turns into a wolf (8), is healed by 4 there and asks for Yourself, should be at 11 of
+     * 20: the heal counts for half a heart bar, and the point the floor gave does not.
+     *
+     * <p>Method under test: {@code MorphBody.take}
+     *
+     * <p>Morph spec §6.7; Morph Part 3 spec §12.
+     */
+    static void healingBetweenCountsAfterALift(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        player.setHealth(1.0F);
+        morphed(helper, player, entry(helper, EntityTypes.WOLF, null));
+        helper.assertValueEqual(player.getHealth(), 1.0F, "setup: the floor's point");
+
+        // Act
+        player.setHealth(5.0F);
+        Morphing.request(player, Optional.empty());
+
+        // Assert: (5 - 0.6) of 8 is 55 percent of 20
+        helper.assertValueEqual(player.getHealth(), 11.0F, "the heal counts");
+        helper.succeed();
+    }
+
+    /**
+     * When a state saved before the lift and the removed effects existed is loaded, should load with a lift of 0 and
+     * no removed effects, everything else kept.
+     *
+     * <p>Method under test: {@code MorphState.CODEC}
+     *
+     * <p>Morph Part 3 spec §4.
+     */
+    static void aStateSavedBeforeTheLiftLoads(GameTestHelper helper) {
+        // Arrange
+        CompoundTag change = new CompoundTag();
+        change.putInt("ticks", 7);
+        change.putFloat("start_scale", 0.5F);
+        change.putBoolean("reversing", true);
+        CompoundTag saved = new CompoundTag();
+        saved.putString("kind", "minecraft:wolf");
+        saved.put("change", change);
+
+        // Act
+        DataResult<MorphState> result = MorphState.CODEC.codec().parse(NbtOps.INSTANCE, (Tag) saved);
+
+        // Assert
+        MorphState state = result.result().orElse(null);
+        helper.assertTrue(state != null, "the state loads: " + result.error());
+        helper.assertValueEqual(state.lift(), 0.0F, "no lift");
+        MorphState.Change loaded = state.change().orElseThrow();
+        helper.assertTrue(loaded.removed().isEmpty(), "no removed effects");
+        helper.assertValueEqual(loaded.ticks(), 7, "its ticks are kept");
+        helper.succeed();
+    }
+
+    /**
+     * When a state with a lift and a change that removed Regeneration is saved and loaded, should come back equal.
+     *
+     * <p>Method under test: {@code MorphState.CODEC}
+     *
+     * <p>Morph Part 3 spec §4.
+     */
+    static void aSavedLiftAndRemovedEffectsSurvive(GameTestHelper helper) {
+        // Arrange
+        MorphState state = new MorphState(
+                EntityTypes.WOLF,
+                Optional.of(new MorphState.Change(
+                        3, 0.5F, true, Optional.empty(), List.of(new MobEffectInstance(MobEffects.REGENERATION, 600)))),
+                0.75F);
+
+        // Act
+        Tag saved = MorphState.CODEC.codec().encodeStart(NbtOps.INSTANCE, state).getOrThrow();
+        MorphState loaded =
+                MorphState.CODEC.codec().parse(NbtOps.INSTANCE, saved).getOrThrow();
+
+        // Assert
+        helper.assertValueEqual(loaded, state, "the state");
+        helper.succeed();
+    }
+
+    /**
+     * Saves {@code player}, lets {@code edit} change the saved morph state's tag, loads the result into a new player
+     * and returns it (discarded when the test ends).
+     */
+    private static ServerPlayer reloaded(GameTestHelper helper, ServerPlayer player, Consumer<CompoundTag> edit) {
+        TagValueOutput output = TagValueOutput.createWithContext(
+                ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        player.saveWithoutId(output);
+        CompoundTag tag = output.buildResult();
+        edit.accept(tag.getCompoundOrEmpty("neoforge:attachments").getCompoundOrEmpty("spellcraft:morph_state"));
+        ServerPlayer loaded = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        GameTestSupport.whenDone(helper, loaded::discard);
+        loaded.load(TagValueInput.create(
+                ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), tag));
+        return loaded;
+    }
+
+    /**
+     * When a player is saved while an iron golem at 80 of 100 health, and its saved kind names a mob that no longer
+     * exists, should load with no state; two ticks later the check should take the borrowed health away and leave the
+     * player at 16 of 20, the same share, in no shell.
+     *
+     * <p>Method under test: {@code MorphState.CODEC} and {@link Morphing#onPlayerTick}
+     *
+     * <p>Morph Part 3 spec §11 (the kind's mod is removed while morphed).
+     */
+    static void aSavedKindThatIsGoneIsRepaired(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        morphed(helper, player, entry(helper, EntityTypes.IRON_GOLEM, null));
+        player.setHealth(80.0F);
+
+        // Act
+        ServerPlayer loaded = reloaded(helper, player, state -> state.putString("kind", "spellcraft:no_such_mob"));
+
+        // Assert
+        helper.assertTrue(loaded.getExistingData(MorphAttachments.MORPH_STATE).isEmpty(), "the state did not load");
+        helper.assertTrue(MorphBody.isWorn(loaded), "setup: the borrowed health loaded");
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    helper.assertFalse(MorphBody.isWorn(loaded), "the borrowed health is gone");
+                    helper.assertValueEqual(loaded.getMaxHealth(), 20.0F, "a player's full health");
+                    helper.assertValueEqual(loaded.getHealth(), 16.0F, "the share is kept");
+                    helper.assertTrue(Shells.shellOf(loaded) == null, "in no shell");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a saved change lacks a required field, should load with the kind and no change (the optional {@code
+     * change} field drops an unreadable value, as {@code Optional} fields of this codec library do), and the check
+     * should then put a player whose shell is gone right as in {@link #aSavedKindThatIsGoneIsRepaired}.
+     *
+     * <p>Method under test: {@code MorphState.CODEC} and {@link Morphing#onPlayerTick}
+     *
+     * <p>Morph Part 3 spec §11.
+     */
+    static void aSavedChangeWithAFieldMissingIsRepaired(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        helper.assertTrue(Morphing.morph(player, entry(helper, EntityTypes.WOLF, null)), "setup: the change starts");
+        GameTestSupport.whenDone(
+                helper, () -> Optional.ofNullable(Shells.shellOf(player)).ifPresent(Entity::discard));
+
+        // Act
+        ServerPlayer loaded = reloaded(
+                helper, player, state -> state.getCompoundOrEmpty("change").remove("start_scale"));
+
+        // Assert
+        helper.assertTrue(
+                loaded.getExistingData(MorphAttachments.MORPH_STATE)
+                        .filter(state -> state.kind().equals(EntityTypes.WOLF)
+                                && state.change().isEmpty())
+                        .isPresent(),
+                "the state loads without its change");
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    helper.assertFalse(MorphBody.isWorn(loaded), "the borrowed health is gone");
+                    helper.assertValueEqual(loaded.getMaxHealth(), 20.0F, "a player's full health");
+                    helper.assertTrue(Shells.shellOf(loaded) == null, "in no shell");
+                })
+                .thenSucceed();
     }
 
     /**

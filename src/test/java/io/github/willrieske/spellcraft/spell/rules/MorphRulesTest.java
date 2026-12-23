@@ -155,7 +155,7 @@ class MorphRulesTest {
          * When a player's full health changes, carryHealth should keep the same share of full, rounded down to a
          * point, at least one point and at most the new full health.
          *
-         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float)}
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float, float)}
          *
          * <p>Morph spec §6.7.
          */
@@ -175,34 +175,83 @@ class MorphRulesTest {
         })
         void theShareRoundedDownToAPoint(float health, float oldMax, float newMax, float expected) {
             // Act
-            float carried = MorphRules.carryHealth(health, oldMax, newMax);
+            MorphRules.Carried carried = MorphRules.carryHealth(health, 0.0F, oldMax, newMax);
             // Assert
-            assertThat(carried).isEqualTo(expected);
+            assertThat(carried.health()).isEqualTo(expected);
         }
 
         /**
-         * When health or either full health is zero, negative, NaN or infinite, carryHealth should refuse it: a dead
-         * player is not carried, and a NaN would reach the health attribute.
+         * When the floor lifts a share to one point, carryHealth should answer the lift (the health given minus the
+         * exact share), and no lift when nothing was lifted.
          *
-         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float)}
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float, float)}
          *
          * <p>Morph spec §6.7.
          */
-        @ParameterizedTest(name = "carryHealth({0}, {1}, {2}) is refused")
+        @ParameterizedTest(name = "{0} of {1} to {2}: lift {3}")
         @CsvSource({
-            "0, 20, 20",
-            "-1, 20, 20",
-            "NaN, 20, 20",
-            "1, 0, 20",
-            "1, 20, 0",
-            "1, Infinity, 20",
-            "1, 20, NaN",
-            "1, 20, Infinity",
-            "1, 20, -1"
+            // 1 of 20 to a kind with 1: the exact share is 0.05
+            "1, 20, 1, 0.95",
+            // 1 of 20 to a kind with 4: the exact share is 0.2
+            "1, 20, 4, 0.8",
+            "20, 20, 4, 0",
+            "10, 20, 8, 0",
+            "7, 20, 8, 0"
         })
-        void nonsenseIsRefused(float health, float oldMax, float newMax) {
+        void theFloorReportsWhatItAdded(float health, float oldMax, float newMax, float lift) {
+            // Act
+            MorphRules.Carried carried = MorphRules.carryHealth(health, 0.0F, oldMax, newMax);
+            // Assert
+            assertThat(carried.lift()).isCloseTo(lift, within(1.0e-6F));
+        }
+
+        /**
+         * When a player at 1 of 20 becomes a kind with 1 or 4 full health and changes back, carryHealth should take
+         * the lift off first, so that the player is at 1 of 20 again and not at 20 of 20, and healing in between
+         * counts as it should.
+         *
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float, float)}
+         *
+         * <p>Morph spec §6.7.
+         */
+        @ParameterizedTest(name = "1 of 20 to {0}, healed by {1}: {2} of 20 on the way back")
+        @CsvSource({"1, 0, 1", "4, 0, 1", "4, 2, 11", "4, 3, 16"})
+        void aLiftedShareDoesNotHealOnTheWayBack(float shellMax, float healed, float back) {
+            // Arrange
+            MorphRules.Carried there = MorphRules.carryHealth(1.0F, 0.0F, 20.0F, shellMax);
+            float healthThere = Math.min(shellMax, there.health() + healed);
+            // Act
+            MorphRules.Carried again = MorphRules.carryHealth(healthThere, there.lift(), shellMax, 20.0F);
+            // Assert
+            assertThat(again.health()).isEqualTo(back);
+            assertThat(again.lift()).isZero();
+        }
+
+        /**
+         * When health or either full health is zero, negative, NaN or infinite, or the lift is negative or NaN,
+         * carryHealth should refuse it: a dead player is not carried, and a NaN would reach the health attribute.
+         *
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float, float)}
+         *
+         * <p>Morph spec §6.7.
+         */
+        @ParameterizedTest(name = "carryHealth({0}, {1}, {2}, lift {3}) is refused")
+        @CsvSource({
+            "0, 20, 20, 0",
+            "-1, 20, 20, 0",
+            "NaN, 20, 20, 0",
+            "1, 0, 20, 0",
+            "1, 20, 0, 0",
+            "1, Infinity, 20, 0",
+            "1, 20, NaN, 0",
+            "1, 20, Infinity, 0",
+            "1, 20, -1, 0",
+            "1, 20, 20, -0.5",
+            "1, 20, 20, NaN"
+        })
+        void nonsenseIsRefused(float health, float oldMax, float newMax, float lift) {
             // Act, Assert
-            assertThatThrownBy(() -> MorphRules.carryHealth(health, oldMax, newMax))
+            assertThatThrownBy(() -> MorphRules.carryHealth(health, lift, oldMax, newMax))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }

@@ -28,6 +28,8 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -98,6 +100,13 @@ final class MorphChangeGameTests {
                 BORDER, "morph_change_reverses_at_the_border", BODY_TICKS, MorphChangeGameTests::reversesAtTheBorder);
         add("reverses_at_the_top_of_the_world", MorphChangeGameTests::reversesAtTheTopOfTheWorld);
         add("a_reversal_returns_to_the_old_mob", MorphChangeGameTests::aReversalReturnsToTheOldMob);
+        add(
+                "a_reversal_to_yourself_gives_back_the_effects",
+                MorphChangeGameTests::aReversalToYourselfGivesBackTheEffects);
+        add(
+                "a_reversal_to_the_old_mob_gives_back_the_effects",
+                MorphChangeGameTests::aReversalToTheOldMobGivesBackTheEffects);
+        add("a_finished_change_does_not_give_the_effects_back", MorphChangeGameTests::aFinishedChangeDoesNotGiveBack);
         add(
                 "a_reversal_in_a_low_gap_finds_room_for_the_old_mob",
                 MorphChangeGameTests::aReversalInALowGapFindsRoomForTheOldMob);
@@ -680,6 +689,98 @@ final class MorphChangeGameTests {
                     assertFullSize(helper, shell, "the restored wolf");
                     helper.assertTrue(change(player).isEmpty(), "no change is running");
                     helper.assertValueEqual(player.getMaxHealth(), 8.0F, "the wolf's health");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a player with Regeneration turns into a zombie horse (undead: immune) in a room too small for it, should
+     * lose the Regeneration at the start, and be themself again with the Regeneration when the change ran backward.
+     *
+     * <p>Method under test: {@link MorphChange#onShellTick} (the end of a reversal)
+     *
+     * <p>Morph spec §6.7; Morph Part 3 spec §6 (The reversal).
+     */
+    static void aReversalToYourselfGivesBackTheEffects(GameTestHelper helper) {
+        // Arrange
+        Scene scene = new Scene(helper);
+        ServerPlayer player = morpher(helper);
+        scene.shaft(Blocks.BEDROCK, 2);
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 6000));
+
+        // Act
+        start(helper, player, entry(helper, EntityTypes.ZOMBIE_HORSE));
+
+        // Assert
+        helper.assertFalse(player.hasEffect(MobEffects.REGENERATION), "the horse is immune: the effect is gone");
+        helper.startSequence()
+                .thenExecuteAfter(wait(0), () -> {
+                    assertThemself(helper, player, "after the reversal");
+                    helper.assertTrue(player.hasEffect(MobEffects.REGENERATION), "the Regeneration is back");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a wolf with Regeneration turns into a zombie horse in a room too small for it, should be a wolf again and
+     * have the Regeneration back.
+     *
+     * <p>Method under test: {@link Morphing#restore}
+     *
+     * <p>Morph Part 3 spec §6 (The reversal).
+     */
+    static void aReversalToTheOldMobGivesBackTheEffects(GameTestHelper helper) {
+        // Arrange
+        Scene scene = new Scene(helper);
+        ServerPlayer player = morpher(helper);
+        morphed(helper, player, entry(helper, EntityTypes.WOLF));
+        scene.shaft(Blocks.BEDROCK, 2);
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 6000));
+
+        // Act
+        start(helper, player, entry(helper, EntityTypes.ZOMBIE_HORSE));
+
+        // Assert
+        helper.assertFalse(player.hasEffect(MobEffects.REGENERATION), "the horse is immune: the effect is gone");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(
+                        player.getExistingData(MorphAttachments.MORPH_STATE)
+                                .filter(state -> state.kind().equals(EntityTypes.WOLF))
+                                .isPresent(),
+                        "waiting for the reversal to end"))
+                .thenExecuteAfter(2, () -> {
+                    Mob shell = Shells.shellOf(player);
+                    helper.assertTrue(shell != null && shell.getType().equals(EntityTypes.WOLF), "a wolf again");
+                    helper.assertTrue(player.hasEffect(MobEffects.REGENERATION), "the Regeneration is back");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a player with Regeneration turns into a zombie horse in the open and the change finishes, should not have
+     * the Regeneration back: only a reversal gives effects back.
+     *
+     * <p>Method under test: {@link MorphChange#onShellTick}
+     *
+     * <p>Morph Part 3 spec §6.
+     */
+    static void aFinishedChangeDoesNotGiveBack(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = morpher(helper);
+        Scene scene = new Scene(helper);
+        scene.fill(new BlockPos(0, 7, 0), new BlockPos(2, 7, 2), Blocks.STONE);
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 6000));
+
+        // Act
+        Mob shell = start(helper, player, entry(helper, EntityTypes.ZOMBIE_HORSE));
+        GameTestSupport.whenDone(helper, shell::discard);
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(wait(0), () -> {
+                    helper.assertTrue(change(player).isEmpty(), "the change is done");
+                    helper.assertTrue(Shells.shellOf(player) != null, "the player is a horse");
+                    helper.assertFalse(player.hasEffect(MobEffects.REGENERATION), "the Regeneration stays gone");
                 })
                 .thenSucceed();
     }
