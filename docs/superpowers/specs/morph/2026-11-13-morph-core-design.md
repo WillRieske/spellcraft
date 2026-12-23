@@ -1,7 +1,7 @@
 # Spellcraft: Morph, piece 1 "Morph core" (design)
 
 **Date:** 2026-11-13
-**Status:** plan written (`2026-12-22-morph-part-3.md`); phase 4 plan not yet written
+**Status:** steps 1 to 3 implemented 2026-12-22 via `2026-11-18-morph-part-1.md`, `2026-12-20-morph-part-2.md` and `2026-12-22-morph-part-3.md`; playtest pending; step 4 plan not yet written
 <!-- child-plans: 2026-11-18-morph-part-1.md, 2026-12-20-morph-part-2.md, 2026-12-22-morph-part-3.md -->
 **Review:** Part A is waiting for Will's review
 **Target:** Minecraft Java 26.3, NeoForge 26.3.0.23-beta, Java 25, ModDevGradle
@@ -251,8 +251,8 @@ size at once.
 **6.5** While it grows, the shell first shifts to nearby open space if Minecraft finds some, as
 any growing mob does. Blocks still in its way break and drop as items, as if mined. A slime,
 magma cube or sulfur cube shell is shifted too, although Minecraft does not shift those kinds by
-itself. A vex passes through blocks and is not shifted, nor is a mob that grows past 4 blocks
-wide or tall: for those, the blocks in the way break straight away.
+itself, and so is a vex, although it passes through blocks (Morph Part 3 spec D7). A mob that
+grows past 4 blocks wide or tall is not shifted: for those, the blocks in the way break straight away.
 
 **6.6** The change runs backward, and the player returns to the shape they were in with the
 message "Not enough room to morph into Ender Dragon.", when the growing shell meets: a block
@@ -268,8 +268,9 @@ can lift health.) Food, regeneration, potions and golden apples heal as they do 
 starving hurts as it does for a player.
 
 **6.8** Hunger, food, experience, chat and the whole inventory keep working. The player can
-mine, build, eat and fight with held items. In piece 1 a morphed player's hits are a player's
-hits. The inventory key opens the player's own inventory, never the shell's (a horse or donkey
+mine, build, eat and fight with held items. Mining runs at a standing player's speed: Minecraft
+would mine a fifth as fast for anyone who is riding, and a morphed player is not slowed (water still slows them, as
+it does a player; Morph Part 3 spec D12). In piece 1 a morphed player's hits are a player's hits. The inventory key opens the player's own inventory, never the shell's (a horse or donkey
 shell has no saddlebag screen).
 
 **6.9** The camera sits at the shell's eyes. The third-person view shows the shell. In first person
@@ -283,8 +284,11 @@ name.
 player alone; mobs that hunt that kind hunt the player. What the kind does by nature still
 happens: a zombie shell burns in daylight, a fish shell out of water dries out, a chicken shell
 lays eggs, a dispenser with shears shears a sheep shell. An ender dragon shell is hurt only by
-players and explosions, as the dragon is. The player's own
-helpers (bound vexes, mirror images) and allies treat the shell as the player. Other players
+players and explosions, as the dragon is. A mob the player hits
+fights back, against the shell, since it cannot hunt the hidden player; a mob that was not provoked leaves the player
+alone (Morph Part 3 spec D8). The player's own
+helpers (bound vexes, mirror images) and allies treat the shell as the player, and for them a shell is its rider and
+nothing else: a villager shell of a stranger is not spared as a villager. Other players
 can hurt the shell exactly when they could hurt the player: the PvP setting and teams apply.
 
 **6.12** In piece 1 every shell is steered like a walking mob, with gravity, and steps up full
@@ -312,8 +316,9 @@ changes back first.
 
 **6.17** A morphed player can sleep in a bed when their shell is no wider than one block: a
 wither shell can, an iron golem or ender dragon shell cannot ("You are too big to sleep in a
-bed."). The shell lies in the bed with the player, and both wake together. A bed under water
-works the same.
+bed."). The shell lies in the bed with the player, and both wake together; a hit on the shell wakes the
+player. A bed under water works the same. A shell never counts as a monster near the bed, so a zombie shell can sleep
+and does not keep its neighbors awake (Morph Part 3 spec D10). A player who logs out in bed comes back awake.
 
 **6.18** The player's air bubbles show the shell's breath. A shell of a water kind in water stays
 at full breath, asleep or awake; out of water its breath runs out and it dries out as the kind
@@ -321,11 +326,17 @@ does. A shell of a land kind under water runs out of breath and drowns as the ki
 
 **6.19** Effects on the player follow the shell's kind: the player does not get an effect the
 kind is immune to (an undead kind ignores poison and regeneration; a wither or wither skeleton
-ignores wither), and healing and harming work the other way round in an undead shell.
+ignores wither), and healing and harming work the other way round in an undead shell. An effect the new kind is immune to is also
+taken off the player when they morph (D3). An effect given to the shell lands on the player. Speed, slowness, jump
+boost, slow falling, levitation, water breathing, conduit power, dolphin's grace, invisibility and glowing on the
+player are copied to the shell, because only the shell moves, breathes and is seen (D9).
 
 **6.20** Other players can do to a shell what they could do to the mob by hand: dye, shear,
 milk, brush, wax or scrape it. They cannot leash, feed, breed, ride, trade with, bucket, name
-or saddle it.
+or saddle it. Only these pairs work: shears on a sheep, snow golem, bogged or a modded kind that can be sheared; dye on
+a sheep; an empty bucket on a cow, mooshroom or goat; a bowl on a mooshroom; a brush on an armadillo; honeycomb or an
+axe on a copper golem. Shears on a mooshroom shell do nothing: shearing turns it into a cow, and a shell never changes
+kind (Morph Part 3 spec D11).
 
 **6.21** A copper golem shell tarnishes over time as the golem does. A fully oxidized shell
 never turns into a statue: it freezes in place, and the player cannot move it until they
@@ -529,8 +540,8 @@ payload may hold (§21, "Changed by the review of 2026-12-20").
 **Morph state (player attachment, serialized, not copied on death).** The kind the player is
 in; the extra slot stacks (two more wither helmets, the matching armor), which live only here;
 and, during a change, the **change record**: phase, ticks done, the kind changed from, the
-slide's start scale, and the old shell's saved data (a mob-to-mob change keeps the old shell as
-data, never as a second live entity).
+slide's start scale, and the entry of the old shape (a mob-to-mob change keeps the old shell as an entry taken when
+the change starts, never as a second live entity or the shell's full saved data; Morph Part 3 spec D1).
 
 **Shell marker (entity attachment on the shell, serialized, synced to every tracking client).**
 Only that the mob is a shell, plus display copies of the wither's two extra helmets. The rider
@@ -604,9 +615,9 @@ golem shell never turns into a statue (§6.21).
 **Dismount and mount rules.** `EntityMountEvent` is cancelled only in two cases: a dismount of
 a rider from its live (not removed) shell that `Morphing` did not start, and any mount by a
 morphed player onto something else (§6.14). Every vanilla path that must succeed is let
-through: removal of the shell, spectator mode, logout. `Shells.checkRider` runs each player
-tick: a morphed player whose vehicle is not their live shell is changed back at their spot
-(§17). Travel (§6.16) is caught before it starts: portals and the End exit through
+through: removal of the shell, spectator mode, logout. `Morphing`'s check runs at the end of each
+rider's shell's tick, and of each player's own tick when they are in no shell: a morphed player whose vehicle is not
+their live shell is changed back at their spot (§17; §22). Travel (§6.16) is caught before it starts: portals and the End exit through
 `EntityTravelToDimensionEvent`, `/tp`, pearls and chorus fruit through `EntityTeleportEvent`;
 each changes the player back, then lets the travel proceed. Step 1 confirms each event fires
 for a riding player.
@@ -615,13 +626,14 @@ for a riding player.
 the shell's eye height: `EntityEvent.Size` gives the rider dimensions whose eye height and
 vehicle attachment put the camera at the shell's eyes, on both sides (the client computes it
 from the synced morph state). Rider state is never saved as such: the scale and health
-modifiers are transient and re-applied on login from the morph state, and protection is checked
+health and armor modifiers are saved ones with fixed ids, so a login keeps them (D2), the shell's scale modifier is saved
+too, and protection is checked
 each time, not stored as the `Invulnerable` flag. All modifiers use fixed ids and
 add-or-replace.
 
-**Health and damage.** The player is the one with health. Morphing adds a transient
-`MAX_HEALTH` modifier to the player so their full health is the kind's, and sets health by
-`MorphRules.share`. Vanilla's health bar, regeneration, starvation and potions then work
+**Health and damage.** The player is the one with health. Morphing adds a saved
+`MAX_HEALTH` modifier (D2) to the player so their full health is the kind's, and sets health by
+`MorphRules.carryHealth`. Vanilla's health bar, regeneration, starvation and potions then work
 unchanged. A hit on the shell passes the kind's own immunities first (a blaze shell is fire
 proof), then is passed to the rider with the same damage source and the amount before armor,
 through a NeoForge damage event; the shell itself loses no health but still flinches. The
@@ -651,15 +663,16 @@ Morphation is re-granted (§12).
 **Change back.** Remove the rider, discard the shell, place the player (nearest free spot if
 needed), remove the health and armor modifiers keeping the share, return extra-slot items, spawn
 the smoke: a vanilla `AreaEffectCloud` at the spot with a smoke particle, a radius that hides a
-player, no effects, for 300 ticks.
+player, no effects, for `smokeSeconds` (15 seconds, 300 ticks, by default).
 
-**The change.** The change record in the morph state drives it. A transient scale modifier on the
-shell slides from the start scale to 1 over 40 ticks, then is set to exactly 1; 20 more ticks of
-particles follow. The start scale is the smaller of (old height / new height) and (old width /
+**The change.** The change record in the morph state drives it. A saved scale modifier on the
+shell slides from the start scale to 1 over the first two thirds of `changeSeconds` (40 ticks by default), then is set
+to exactly 1; the last third (20 ticks) is particles. The start scale is the smaller of (old height / new height) and (old width /
 new width), clamped to the SCALE range. Each tick, before growing, test the next box: any block in
 it is broken with drops (fluids are not blocks to break), unless it is unbreakable (negative
 destroy speed), outside the build limits or the world border, or mobs may not break it there
-(`EventHooks.canEntityGrief` and `CommonHooks.canEntityDestroy`). On such a block the change
+(`EventHooks.canEntityGrief` and `EventHooks.onEntityDestroyBlock`; not `CommonHooks.canEntityDestroy`, because a
+dragon or wither shell breaks what a player could, D6). On such a block the change
 reverses: for a morph from Yourself, the shell shrinks back and the player is restored; for a
 morph from another kind, the old shell is rebuilt from the record. A server stop mid-change
 resumes from the record. After each grow step, a slime, magma cube or sulfur cube shell calls
@@ -669,7 +682,8 @@ under vanilla's own conditions (`Entity.refreshDimensions`): on the server, when
 the new box is at most 4 wide and 4 tall, since `fudgePositionAfterSizeChange` checks none of them.
 
 **Config (server).** `morph` section: change time, freeze time, smoke time, rank limits, rare
-list, rank overrides, family tree rows, spawn notes. Lists are strings in the config file
+list, rank overrides, family tree rows, spawn notes. Built so far: `freezeSeconds`, `changeSeconds` (default 3, 1 to
+60) and `smokeSeconds` (default 15, 1 to 3600); the rest come with Part 5. Lists are strings in the config file
 (§5.8). The server config reaches clients through NeoForge's config sync, so the screens read the
 rank settings directly.
 
@@ -739,7 +753,7 @@ was not made for; a failure there goes back to Will before anything else is buil
    - the inventory key on a horse shell; a synced server config read in a screen on a dedicated
      server; `EntityInteract` on dragon parts; effect kept through respawn.
 2. (Built: Part 2 plan; §21.) Scroll, effect, library, collecting, freeze, celebration, `/givemorph`, the grid.
-3. Morphing, the change, block breaking, health and damage, death, changing back, smoke,
+3. (Built: Part 3 plan; §22.) Morphing, the change, block breaking, health and damage, death, changing back, smoke,
    travel; the rider hidden (§6.2), the own shell hidden in first person (§6.9), sleeping (§6.17), breath (§6.18), effects that follow the kind
    (§6.19), other players' clicks on a shell (§6.20), the copper golem's freeze (§6.21), the cube kinds' shift (§6.5).
 4. Gear: held items, armor on every kind, extra slots, the inventory screen.
@@ -754,7 +768,7 @@ was not made for; a failure there goes back to Will before anything else is buil
 | A kind's mod is removed | Its entries are kept as raw data but not shown or counted (§13); they return with the mod. |
 | A registered kind cannot be created from its entry (data changed) | The square shows the kind's spawn egg and morphing into it is refused with a message. The library still loads. |
 | Corrupt library data | The bad entry is kept raw with a logged warning; the rest load. Never fail a login or a respawn. |
-| Shell lost or removed while the player is morphed (killed by a command, chunk error) | `Shells.checkRider` finds a morphed player whose vehicle is not their live shell and changes them back by §7.2, at their current spot. |
+| Shell lost or removed while the player is morphed (killed by a command, chunk error) | `Morphing`'s check finds a morphed player whose vehicle is not their live shell and changes them back by §7.2, at their current spot. |
 | A shell with no rider (crash between steps, rider data lost) | It is discarded when it next joins a level or ticks. |
 | Server stops mid-change | On load the change resumes from the change record: finished at full size if there is room, else reversed. |
 | Config lists name unknown kinds | Ignored with a logged warning. |
@@ -954,7 +968,7 @@ Recorded for later steps:
 - Morphation through a death: remembered at the death, given back in Clone (§12).
 - Version: follows the commit types; 1.4.0 is next (§19).
 
-Still open: anything the playtest of `docs/playtest-checklist.md` ("Morph (Part 1: shells, with `/morphprobe`)") turns
+Still open: anything the playtest of `docs/playtest-checklist.md` ("Morph (Part 1: shells)", "Morph (Part 3: morphing)") turns
 up. If the playtest shows the dragon pulled back somewhere else than row 20 says, correct row 20 here and the checklist
 item together.
 
@@ -1011,7 +1025,7 @@ written: where a row here disagrees with it, the row is what was built. The fact
 
 ### Left for later parts
 
-- **Part 3 (morphing):** §4.10 (left-click and the "Are You Sure?" box; Part 2's left-click does nothing), the outline
+- **Part 3 (morphing; built, §22):** §4.10 (left-click and the "Are You Sure?" box; Part 2's left-click does nothing), the outline
   of §4.6 on a kind (Part 2 always outlines Yourself, because nobody can be morphed yet), §1.7's turning back, §2.11.
 - **Part 5 (info page):** §4.11 (right-click), §5, the rank item of §4.4.
 
@@ -1040,3 +1054,91 @@ written: where a row here disagrees with it, the row is what was built. The fact
 - **Docs:** `CLAUDE.md`'s packet rule now names the one clientbound payload, `MorphLibraryPayload`, beside the two
   client-to-server packets; §15's "library payload" row is built as written. The shell marker and just-acquired values go
   through NeoForge's attachment sync, as §15 allows (§30, "Attachment serializer" and "Clientbound payloads").
+
+## 22. Step 3 notes
+
+Build step 3 (§16) was built by `docs/superpowers/plans/2026-12-22-morph-part-3.md` from
+`2026-12-22-morph-part-3-design.md` ("the Part 3 spec"; a "D" number is one of its decisions). This section records the
+decisions, what the plan left for later parts, and where what was built differs from Part B, the Part 3 spec or the
+plan. Part B above is corrected where a numbered paragraph or a Part B sentence said something the code now does
+differently; elsewhere it is left as written, and a row here wins. The facts and their line numbers are in
+`docs/api-notes.md` §32. The full GameTest run ends with "All 1298 required tests passed" (2026-12-22, about 6
+minutes). Nothing here has been seen in a running game: the playtest list is `docs/playtest-checklist.md`, "Morph
+(Part 3: morphing)".
+
+### Decided in the Part 3 spec
+
+1. **D1.** The change record keeps the entry of the shape being left (`MorphEntry.of(oldShell)`), not the old shell's
+   full saved data. A wolf dyed while the player was in it comes back dyed; only timers are lost (§13, §6.4).
+2. **D2.** The health and armor modifiers are saved (permanent) modifiers with fixed ids, not transient ones, so a login
+   keeps them and a wither's 300 health is not clamped to 20 by the load. The shell's scale modifier is saved too (§14).
+3. **D3.** Effects the new kind is immune to are removed from the player when they morph, not only refused later
+   (§6.19).
+4. **D4.** The new shell stands where the old one stood, and a released rider is put at the shell's feet, so a chain of
+   morphs does not climb.
+5. **D5.** The change lasts `changeSeconds` (server config, `morph` section, default 3, 1 to 60): the first two thirds
+   slide the size, the last third is the swirl. The smoke lasts `smokeSeconds` (default 15, 1 to 3600) (§14).
+6. **D6.** Dragon and wither shells break what a player could break, not vanilla's lists for those two kinds (§6.6).
+7. **D7.** A vex shell is shifted like any other small mob (§6.5).
+8. **D8.** A mob the player hits fights back, against the shell; brain mobs and the grudges of piglins and wardens move
+   to the shell with it (§6.11, §6.15).
+9. **D9.** Speed, slowness, jump boost, slow falling, levitation, water breathing, conduit power, dolphin's grace,
+   invisibility and glowing are copied from the rider to the shell; the list is the effect tag
+   `spellcraft:shared_with_shell` (§6.19).
+10. **D10.** A shell never keeps players awake, so a zombie shell can sleep (§6.17).
+11. **D11.** A mooshroom shell cannot be sheared, because shearing turns it into a cow (§6.20).
+12. **D12.** A morphed player mines at a standing player's speed, not the fifth a passenger gets (§6.8).
+13. **D13.** Ghostrail while morphed still protects the player from hits but does not carry the shell through blocks.
+
+### Closed from step 1 (§20)
+
+- The four brain mobs (`Creaking`, `Warden`, `Hoglin`, `Zoglin`) and the piglins are settled after each of their own
+  ticks by `ShellTargets.onHunterTick`; the playtest no longer has to find out whether one of them attacks.
+- `Shells.checkRider` is `Morphing`'s per-tick check (§14, Dismount and mount rules). The ally rule of `Allies` and
+  `TrailFires` is built (§6.11, §19). `Shells.setScale` is a saved modifier, so nothing sets it again at a login (§20,
+  "Other findings"). Beds, hiding the rider and the cube kinds' shift are built as §16 step 3 says.
+- `/morphprobe` is deleted, with its GameTests. The real change back replaced the probe's stand-in.
+
+### Left for later parts
+
+- **Part 4 (gear):** held items and armor drawn on every kind, the extra slots, the inventory screen and key (§8, and
+  §6.8's horse inventory).
+- **Part 5 (info page):** §4.11, §5, the rank item of §4.4.
+- **Piece 2:** flying, swimming and the mobs' own attacks. The dragon keeps its stand-in flight; squid, glow squid and
+  shulker shells still cannot move. Whether the kinds with speed 0.7 need a cap is a playtest question.
+- **Accepted limits:** a mob that joins a fight only because a neighbor was hit (a second zombie) does not join; healing a
+  mob gives itself is dropped; a zombified piglin's own rest rule is not reached by `ShellRestMixin`, so a wide rider in
+  the Nether is told "too big" and the bed does not explode; a request made during a change is ignored without a word;
+  in the confirm box M does not close it (Escape and No do); the mount's hearts or the dismount line may flash for a
+  tick at a login, because the shell's marker arrives after its passenger; hidden model parts count when the confirm box
+  measures a mob (it can only make the picture a little smaller); a modded shearable that is not ready for shearing
+  runs its own click code.
+
+### As built, where it differs from Part B, the Part 3 spec or the plan
+
+- **Where a rider is checked.** The check of a rider runs on its shell's `EntityTickEvent.Post`, and the player's own only
+  when the player is in no shell: vanilla resets a rider's fall right after the rider's own tick, which would lose the
+  fall a release carries over. `MorphChange`'s step is at low priority on the same event, after the check, and only for a
+  shell that is live and whose rider's state names its kind.
+- **`Morphing.end`.** It moves the player to the shell's feet when the shell is already being removed (a killed
+  dragon was not released), and places the player only when there was a shell or a state.
+- **Piglins.** `onHunterTick` also settles piglins and piglin brutes (`ANGRY_AT`), as a fifth brain kind: the grudge moves
+  to the shell for the same time, whether or not the rider hit it (ruling of Task 7).
+- **Potions.** `magic` joins `spellcraft:reaches_a_rider`, and the rule also lets `indirect_magic` through when the
+  rider is both its causing and its direct entity (a drunk potion). Evoker fangs with no owner reach the rider once:
+  vanilla's damage cooldown drops the second hit.
+- **Sleep.** `ShellLife` keeps a set of shells it laid down, so a shell that got up by itself (a hit, a broken bed) is put
+  back while the rider still sleeps, and compares bed positions, so a shell follows its rider to another bed. Getting up
+  leaves the bed occupied when another entity sleeps in it. A sneaking rider with an item in a hand is not refused a
+  bed: vanilla places a block then.
+- **Clicks.** An empty bucket on a mooshroom shell is allowed: vanilla milks it (D11 is only about shears). A sneaking
+  player is refused whatever they hold, because vanilla would tie the animals they lead to the shell first.
+- **The box and its pictures.** The codec of `MorphRequest` is `StreamCodec<ByteBuf, MorphRequest>`. The confirm box
+  measures the mob's own model (`ModelExtents`, `MorphGrid.turnedFit`) instead of guessing from its bounding box: the
+  guess clipped a dolphin, a wolf, a pig, a ravager and a ghast. A click on a square whose kind cannot be looked up opens
+  nothing.
+- **`ShellMountMessageCheck`.** One class more than the Part 3 spec names: it makes `runData` apply the client Mixin
+  (§12), so "the client Mixin is first checked when a world is joined" is no longer true.
+- **Tests.** Several tests were written after the code and shown to bite by switching the handler off (the change, the
+  check, the effects, the hunters). A mock player's instant effects do not tick, so the splash test applies the effect
+  as the potion's loop does. Docs: `CLAUDE.md` names four packets and the five Mixins of Part 3.

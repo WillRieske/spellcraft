@@ -1,7 +1,7 @@
 # Spellcraft: Morph, Part 3 "morphing" (design)
 
 **Date:** 2026-12-22
-**Status:** plan written (`2026-12-22-morph-part-3.md`)
+**Status:** implemented 2026-12-22 via `2026-12-22-morph-part-3.md`; playtest pending
 **Target:** Minecraft Java 26.3, NeoForge 26.3.0.23-beta, Java 25, ModDevGradle
 **Amends:** [`2026-11-13-morph-core-design.md`](2026-11-13-morph-core-design.md) ("the core spec"). This is its build
 step 3 (§16), plus what its §20 and §21 left for "Part 3". A bare § number below is a paragraph of the core spec; "D7" is
@@ -78,14 +78,16 @@ Events are still used where the timing matters: death and travel.
 | `MorphBody` | `morph` | The player's borrowed health and natural armor (two attribute modifiers) |
 | `MorphSmoke` | `morph` | The swirl of the change and the 15-second cloud |
 | `ShellTravel` | `morph` | The travel handlers, moved out of `Shells` and changed to call `Morphing.changeBack` |
-| `ShellTargets` | `morph` | Which mobs may hunt a rider, and who fights the shell instead (moved out of `Shells`) |
+| `ShellTargets` | `morph` | Who hunts whom: which mobs may hunt a rider and who fights the shell instead (`onTarget`, `isProvoked`, `settle`, `dropAll`, and `onHunterTick` for the brain mobs), moved out of `Shells` |
 | `ShellEffects` | `morph` | Potion effects between shell and rider, both ways |
 | `ShellLife` | `morph` | Breath and sleep: what the rider and shell do together each tick |
 | `ShellClicks` | `morph` | What other players may do to a shell by hand (moved out of `Shells`) |
-| `Shells` (shrinks) | `morph` | Stays the mechanism: marker, steering, mounting, damage passing, size |
+| `Shells` (shrinks) | `morph` | Stays the mechanism: marker, steering, mounting (`enter`, `release`, `feetOf`), damage passing, size (`setScale`, `clearScale`, `tellRider`), the dragon's flight, and keeping a shell from despawning, dropping or converting. It knows nothing of `ShellTargets` beyond calling `dropAll` and `settle` |
 | `MorphRequest`, `MorphNetwork` | `morph` | The serverbound packet and its handler |
 | `ConfirmMorphScreen`, `MorphLibraryScreen` | `client.morph` | The "Are You Sure?" box and the clicks that open it |
 | `ShellHiding` | `client.morph` | Hides riders, and the viewer's own shell in first person |
+| `MountMessage`, `ShellMountMessageCheck` | `client.morph` | Holds the "Press Shift to dismount" line for one tick; makes `runData` load the client Mixin's target |
+| `ModelExtents`, `MobPictures` | `client.morph` | Measure and draw a mob's picture for the grid and the box; the turning picture is sized by the mob's own model (`MorphGrid.turnedFit`) |
 
 `Shells` knows nothing of `Morphing`: `Morphing` calls `Shells`, never the reverse. `MorphProbe` and its GameTests are deleted.
 
@@ -121,8 +123,8 @@ readable entry of it. (§6.1)
 
 1. Work out the old shape's width and height: the shell's box now, or the player's own box at that moment (a crawling
    player is 0.6 tall, so the shell starts no taller, §6.3).
-2. The mob is built from the entry and scaled to its start size, and only then `Shells.enter` puts it at the old shape's feet, so no client ever
-   sees it at full size first. The old shell is discarded once the new mob exists. The fall so far moves along (from
+2. `MorphEntry.create` builds the mob, `Shells.setScale` gives it its start size, and only then `Shells.enter` puts it at the old shape's feet, so no
+   client ever sees it at full size first. The old shell is discarded once the new mob exists. The fall so far moves along (from
    player to shell, shell to shell, and back in section 7), so a change of shape never cancels a fall.
 3. The player's health and armor modifiers are replaced and health is set by `carryHealth`.
 4. Effects the new kind is immune to are removed from the player (**D3**; §6.19 says only that they are not gained).
@@ -359,11 +361,14 @@ rider's own trail and a mad golem; Ghostrail (D13); mining speed.
 undo. `MorphTestSupport` gives such a rider both, so those tests keep testing the mechanism alone. The travel tests move to
 `ShellTravel`. `a_growing_slime_is_not_shifted` is replaced by one where a morphing slime is shifted (§20).
 
-**`runData`** proves only that `ShellHiding` and `MountMessage` load. The client Mixin is first checked when a world is joined.
+**`runData`** proves that `ShellHiding` and `MountMessage` load and, through `ShellMountMessageCheck`, that the client Mixin applies (its two
+targets exist: a target that moved fails the run). What the held line then does on screen is checked by the playtest.
 
 **Playtest (Will).** Everything seen or felt: the confirm box, the slide, the swirl, the smoke, hiding in first and third
 person and for a second player, the HUD, sleeping, breaking out of a house, whether the shell jumps back when it is
-shifted. The Part 1 checklist items that used `/morphprobe` are rewritten to use `/givemorph` and the library.
+shifted. The Part 1 checklist items that used `/morphprobe` are rewritten to use `/givemorph` and the library. The list is
+`docs/playtest-checklist.md`, "Morph (Part 3: morphing)". Two things only the playtest can prove: the drawing-state mark of section 9, and the
+confirm box's measuring of a mob's own model, which no test ran on a real renderer.
 
 ## 13. Delivery
 
@@ -372,9 +377,9 @@ shifted. The Part 1 checklist items that used `/morphprobe` are rewritten to use
   §6.5 for D7, §6.11 for D8, §6.17 for D10, §6.19 for D3 and D9, §6.20 for D11, §13, §14, §16 and a new §22 "Step 3 notes").
 - The version is not bumped here: releases bump it in their own commit, and the next one is 1.4.0 (§19).
 
-## 14. Read from the sources, not yet run
+## 14. Read from the sources, then run
 
-These are the claims a GameTest must prove early in the build, before code leans on them:
+These are the claims a GameTest had to prove early in the build, before code leaned on them. All three held (`docs/api-notes.md` §32):
 
 1. Refreshing a shell's size right after setting its scale takes effect in the same call.
 2. A shell put to sleep in its rider's bed stays there, and both wake together.
