@@ -230,6 +230,29 @@ class MorphRulesTest {
         }
 
         /**
+         * When a share lies a hair under a whole point, carryHealth should round it down, with no lift to take off: the
+         * float allowance belongs to a lift taken off and not to a plain share. With a lift of a few millionths, the
+         * allowance stays far smaller than that.
+         *
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float, float)}
+         *
+         * <p>Morph spec §6.7.
+         */
+        @ParameterizedTest(name = "{0} of {2} with lift {1} becomes {4} of {3}")
+        @CsvSource({
+            // 999.99988 of 1000 without a lift: rounded down
+            "0.99999994, 0, 1, 1000, 999",
+            // 2.999995 with a lift of 0.000005: rounded down, not up to 3
+            "3, 0.000005, 10, 10, 2"
+        })
+        void theAllowanceIsOnlyForFloatError(float health, float lift, float oldMax, float newMax, float expected) {
+            // Act
+            MorphRules.Carried carried = MorphRules.carryHealth(health, lift, oldMax, newMax);
+            // Assert
+            assertThat(carried.health()).isEqualTo(expected);
+        }
+
+        /**
          * When health or either full health is zero, negative, NaN or infinite, or the lift is negative or NaN,
          * carryHealth should refuse it: a dead player is not carried, and a NaN would reach the health attribute.
          *
