@@ -38,7 +38,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.entity.PartEntity;
 import net.neoforged.neoforge.event.entity.EntityEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
@@ -47,7 +46,6 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.MobDespawnEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.jspecify.annotations.Nullable;
 
@@ -675,20 +673,6 @@ public final class Shells {
     @SubscribeEvent
     public static void onConversion(LivingConversionEvent.Pre event) {
         if (isShell(event.getEntity())) {
-            event.setCanceled(true);
-        }
-    }
-
-    /**
-     * Nobody can use a shell as a mob: a click on it (or on a part of it) does nothing and passes, on both sides, so
-     * it cannot be leashed, fed, mounted, sheared, milked, dyed, named or traded with. Morph spec §14 (Shell).
-     *
-     * @param event a player's click on any entity
-     */
-    @SubscribeEvent
-    public static void onClick(PlayerInteractEvent.EntityInteract event) {
-        Entity target = event.getTarget() instanceof PartEntity<?> part ? part.getParent() : event.getTarget();
-        if (isShell(target)) {
             event.setCanceled(true);
         }
     }

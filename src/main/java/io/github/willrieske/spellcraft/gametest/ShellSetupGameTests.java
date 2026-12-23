@@ -6,6 +6,7 @@ import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARE
 
 import com.mojang.logging.LogUtils;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
+import io.github.willrieske.spellcraft.morph.ShellClicks;
 import io.github.willrieske.spellcraft.morph.Shells;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -485,26 +486,24 @@ final class ShellSetupGameTests {
     }
 
     /**
-     * When another player clicks a sheep shell with shears and a pig shell with a lead, nothing should happen and each
-     * click should pass; the same clicks shear a plain sheep and leash a plain pig.
+     * When another player clicks a pig shell with shears and then with a lead, nothing should happen and each click
+     * should pass; the same clicks shear a plain sheep and leash a plain pig.
      *
-     * <p>Method under test: {@link Shells#onClick}
+     * <p>Method under test: {@link ShellClicks#onClick}
      *
      * <p>Morph spec §14 (Shell: "cannot be leashed, bred, ridden by others").
      */
     static void clickingAShellDoesNothing(GameTestHelper helper) {
         // Arrange
-        Sheep shell = MorphTestSupport.shell(helper, EntityTypes.SHEEP);
-        MorphTestSupport.rider(helper, shell);
-        Sheep sheep = plain(helper, EntityTypes.SHEEP);
         Pig pigShell = MorphTestSupport.shell(helper, EntityTypes.PIG);
         MorphTestSupport.rider(helper, pigShell);
+        Sheep sheep = plain(helper, EntityTypes.SHEEP);
         Pig pig = plain(helper, EntityTypes.PIG);
         ServerPlayer other = player(helper); // within lead range of the plain pig
 
         // Act
         GameTestSupport.hold(other, new ItemStack(Items.SHEARS));
-        InteractionResult onShell = other.interactOn(shell, InteractionHand.MAIN_HAND, Vec3.ZERO);
+        InteractionResult shearsOnPigShell = other.interactOn(pigShell, InteractionHand.MAIN_HAND, Vec3.ZERO);
         other.interactOn(sheep, InteractionHand.MAIN_HAND, Vec3.ZERO);
         GameTestSupport.hold(other, new ItemStack(Items.LEAD));
         InteractionResult onPigShell = other.interactOn(pigShell, InteractionHand.MAIN_HAND, Vec3.ZERO);
@@ -512,8 +511,7 @@ final class ShellSetupGameTests {
 
         // Assert
         helper.assertTrue(sheep.isSheared(), "setup: the same click shears a plain sheep");
-        helper.assertFalse(shell.isSheared(), "the shell was not sheared");
-        helper.assertValueEqual(onShell, InteractionResult.PASS, "the click on the sheep shell");
+        helper.assertValueEqual(shearsOnPigShell, InteractionResult.PASS, "the shears on the pig shell");
         helper.assertTrue(pig.isLeashed(), "setup: the same click leashes a plain pig");
         helper.assertFalse(pigShell.isLeashed(), "the pig shell was not leashed");
         helper.assertValueEqual(onPigShell, InteractionResult.PASS, "the click on the pig shell");

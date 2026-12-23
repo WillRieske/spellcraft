@@ -136,6 +136,7 @@ public final class SpellcraftGameTests {
         ShellSizeGameTests.registerAll();
         ShellDragonGameTests.registerAll();
         ShellSurvivalGameTests.registerAll();
+        ShellClickGameTests.registerAll();
         MorphScrollGameTests.registerAll();
         MorphLibraryGameTests.registerAll();
         MorphFreezeGameTests.registerAll();

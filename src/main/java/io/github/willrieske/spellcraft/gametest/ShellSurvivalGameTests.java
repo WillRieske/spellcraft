@@ -4,7 +4,7 @@ import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARE
 
 import com.mojang.logging.LogUtils;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
-import io.github.willrieske.spellcraft.morph.Shells;
+import io.github.willrieske.spellcraft.morph.ShellClicks;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
@@ -299,7 +299,7 @@ final class ShellSurvivalGameTests {
      * {@code getEntityOrPart}). So this also shows what Part 2's collecting rule gets ("clicking any part of the ender
      * dragon counts as clicking the dragon").
      *
-     * <p>Method under test: {@link Shells#onClick}, its part branch
+     * <p>Method under test: {@link ShellClicks#onClick}, its part branch
      *
      * <p>Morph spec §2.2, §16 (step 1: "EntityInteract on dragon parts").
      */
