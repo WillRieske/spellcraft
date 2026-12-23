@@ -2,6 +2,8 @@ package io.github.willrieske.spellcraft.morph;
 
 import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.spell.rules.MorphRules;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
 import net.minecraft.resources.Identifier;
@@ -252,7 +254,9 @@ public final class Shells {
      * shell (it drops nothing: a discard is not a death). Vanilla's dismount would put the player on top of the mob;
      * the player is moved back with {@code teleportTo}, which tells the client, and keeps the fall the shell had. Does
      * nothing for a player who is in no shell, or whose shell is being removed (a removal already lets its rider go,
-     * and asking again inside that dismount would run it twice). Morph spec §7.2.
+     * and asking again inside that dismount would run it twice). The mobs that fight the shell for the rider are
+     * angry at the rider again ({@code ShellTargets.returnAll}), unless the rider is dead. Morph spec §7.2; Morph Part
+     * 3 spec D8.
      *
      * @param rider the player to let out
      */
@@ -273,6 +277,8 @@ public final class Shells {
         // Vanilla put the player on top of the mob; teleportTo tells the client, which setPos would not.
         rider.teleportTo(feet.x, feet.y, feet.z);
         rider.fallDistance = fall;
+        // The rider is out, so the target event no longer redirects a mob that is pointed at it.
+        ShellTargets.returnAll(shell, rider);
         shell.discard();
     }
 
@@ -401,7 +407,8 @@ public final class Shells {
      * it is in (the old shell is discarded), places the new one at {@code feet} facing the way the rider faces, with
      * the rider's fall, marks it (before it joins the level, so the marker reaches clients with the mob), sets it up,
      * makes the rider its owner where the kind can be owned, adds it to the level and mounts the rider by force. Mobs
-     * that were hunting the rider stop. Morph spec §6.2, §17.
+     * that were hunting the rider stop or, if the rider provoked them, hunt the shell; the fights of the shell the rider
+     * leaves go along to the new one. Morph spec §6.2, §17.
      *
      * @param level the rider's level
      * @param shell the built mob, not yet in the level
@@ -411,6 +418,8 @@ public final class Shells {
      *     mount refused it (the rider is then in no shell)
      */
     public static boolean enter(ServerLevel level, Mob shell, ServerPlayer rider, Vec3 feet) {
+        Mob old = shellOf(rider);
+        Set<UUID> handed = old != null ? ShellTargets.handedOver(old) : Set.of();
         release(rider);
         shell.snapTo(feet.x, feet.y, feet.z, rider.getYRot(), 0.0F);
         shell.fallDistance = rider.fallDistance;
@@ -425,7 +434,7 @@ public final class Shells {
             return false;
         }
         rider.refreshDimensions();
-        ShellTargets.dropAll(rider);
+        ShellTargets.dropAll(rider, handed);
         return true;
     }
 

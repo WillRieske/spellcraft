@@ -4,7 +4,10 @@ import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARE
 
 import io.github.willrieske.spellcraft.evoking.Dice;
 import io.github.willrieske.spellcraft.evoking.MirrorImage;
+import io.github.willrieske.spellcraft.morph.MorphEntry;
+import io.github.willrieske.spellcraft.morph.Morphing;
 import io.github.willrieske.spellcraft.morph.ShellTargets;
+import io.github.willrieske.spellcraft.morph.Shells;
 import io.github.willrieske.spellcraft.spell.Spells;
 import io.github.willrieske.spellcraft.spell.rules.MirrorRule;
 import io.github.willrieske.spellcraft.trailing.TrailFires;
@@ -46,6 +49,26 @@ final class ShellTargetGameTests {
         add("a_hit_hoglin_hunts_the_shell", ShellTargetGameTests::aHitHoglinHuntsTheShell);
         add("a_hit_piglin_hunts_the_shell", ShellTargetGameTests::aHitPiglinHuntsTheShell);
         add("a_hit_warden_hunts_the_shell", ShellTargetGameTests::aHitWardenHuntsTheShell);
+        add(
+                "a_hit_wolf_hunts_the_player_when_the_shell_goes",
+                ShellTargetGameTests::aHitWolfHuntsThePlayerWhenTheShellGoes);
+        add(
+                "a_hit_piglin_hunts_the_player_when_the_shell_goes",
+                ShellTargetGameTests::aHitPiglinHuntsThePlayerWhenTheShellGoes);
+        add(
+                "a_hit_warden_hunts_the_player_when_the_shell_goes",
+                ShellTargetGameTests::aHitWardenHuntsThePlayerWhenTheShellGoes);
+        add("a_hit_wolf_hunts_the_next_shell", ShellTargetGameTests::aHitWolfHuntsTheNextShell);
+        add("a_hit_piglin_hunts_the_next_shell", ShellTargetGameTests::aHitPiglinHuntsTheNextShell);
+        add("a_hit_warden_hunts_the_next_shell", ShellTargetGameTests::aHitWardenHuntsTheNextShell);
+        add("a_dead_rider_gets_no_grudges_back", ShellTargetGameTests::aDeadRiderGetsNoGrudgesBack);
+        add(
+                "a_mob_that_hunts_the_shell_alone_is_left_alone",
+                ShellTargetGameTests::aMobThatHuntsTheShellAloneIsLeftAlone);
+        add("a_mob_hit_before_the_morph_hunts_the_shell", ShellTargetGameTests::aMobHitBeforeTheMorphHuntsTheShell);
+        add(
+                "a_piglin_hit_before_the_morph_hunts_the_shell",
+                ShellTargetGameTests::aPiglinHitBeforeTheMorphHuntsTheShell);
         add("an_unprovoked_brain_mob_drops_the_rider", ShellTargetGameTests::anUnprovokedBrainMobDropsTheRider);
         add("an_unprovoked_creaking_drops_the_rider", ShellTargetGameTests::anUnprovokedCreakingDropsTheRider);
         FangGameTests.addPadded(
@@ -194,7 +217,7 @@ final class ShellTargetGameTests {
      * When the rider hits a piglin (one that cannot turn into a zombified piglin in the test level), should the
      * piglin's attack target be the shell, 5 and 20 ticks later.
      *
-     * <p>Method under test: {@link ShellTargets#settle}, through {@link ShellTargets#onHunterTick}
+     * <p>Method under test: {@code ShellTargets.settle}, through {@link ShellTargets#onHunterTick}
      *
      * <p>Morph spec §20; Morph Part 3 spec D8.
      */
@@ -213,7 +236,7 @@ final class ShellTargetGameTests {
      * When the rider hits a warden, should the warden's attack target be the shell, 5 and 20 ticks later: its anger
      * moves from the rider to the shell.
      *
-     * <p>Method under test: {@link ShellTargets#settle}, through {@link ShellTargets#onHunterTick}
+     * <p>Method under test: {@code ShellTargets.settle}, through {@link ShellTargets#onHunterTick}
      *
      * <p>Morph spec §20; Morph Part 3 spec D8.
      */
@@ -225,6 +248,290 @@ final class ShellTargetGameTests {
 
         // Act & Assert
         brainHunterHuntsTheShell(helper, warden, rider, shell[0]);
+    }
+
+    /** Whether {@code mob} hunts {@code who}: its own target or its brain's attack target. */
+    private static boolean hunts(Mob mob, LivingEntity who) {
+        return who.equals(mob.getTarget()) || who.equals(brainTarget(mob));
+    }
+
+    /**
+     * Hits {@code hunter} as the rider of a cow shell, waits until it hunts the shell, changes the rider back, and
+     * checks that the mob hunts the rider after 3 more ticks.
+     */
+    private static void goesBackToThePlayer(GameTestHelper helper, Mob hunter, ServerPlayer rider, Cow shell) {
+        hitLater(
+                helper,
+                hunter,
+                rider,
+                () -> helper.runAfterDelay(5, () -> {
+                    helper.assertTrue(hunts(hunter, shell), "setup: the mob hunts the shell");
+
+                    // Act
+                    Morphing.changeBack(rider);
+
+                    // Assert
+                    helper.runAfterDelay(3, () -> {
+                        helper.assertTrue(hunts(hunter, rider), "the mob hunts the player again");
+                        helper.succeed();
+                    });
+                }));
+    }
+
+    /**
+     * When the rider hits a wolf and changes back, should the wolf hunt the player: the fight does not end with the
+     * shell.
+     *
+     * <p>Method under test: {@code ShellTargets.returnAll}, through {@link Shells#release}
+     *
+     * <p>Morph Part 3 spec D8.
+     */
+    static void aHitWolfHuntsThePlayerWhenTheShellGoes(GameTestHelper helper) {
+        // Arrange
+        Cow[] shell = new Cow[1];
+        ServerPlayer rider = riderInCow(helper, shell);
+        Mob wolf = hunter(helper, EntityTypes.WOLF);
+
+        // Act and assert
+        goesBackToThePlayer(helper, wolf, rider, shell[0]);
+    }
+
+    /**
+     * When the rider hits a piglin and changes back, should the piglin's grudge and attack target be the player.
+     *
+     * <p>Method under test: {@code ShellTargets.returnAll}, through {@link Shells#release}
+     *
+     * <p>Morph Part 3 spec D8.
+     */
+    static void aHitPiglinHuntsThePlayerWhenTheShellGoes(GameTestHelper helper) {
+        // Arrange
+        Cow[] shell = new Cow[1];
+        ServerPlayer rider = riderInCow(helper, shell);
+        Piglin piglin = hunter(helper, EntityTypes.PIGLIN);
+        piglin.setImmuneToZombification(true);
+
+        // Act and assert
+        goesBackToThePlayer(helper, piglin, rider, shell[0]);
+    }
+
+    /**
+     * When the rider hits a warden and changes back, should the warden hunt the player.
+     *
+     * <p>Method under test: {@code ShellTargets.returnAll}, through {@link Shells#release}
+     *
+     * <p>Morph Part 3 spec D8.
+     */
+    static void aHitWardenHuntsThePlayerWhenTheShellGoes(GameTestHelper helper) {
+        // Arrange
+        Cow[] shell = new Cow[1];
+        ServerPlayer rider = riderInCow(helper, shell);
+        Mob warden = hunter(helper, EntityTypes.WARDEN);
+
+        // Act and assert
+        goesBackToThePlayer(helper, warden, rider, shell[0]);
+    }
+
+    /**
+     * Hits {@code hunter} as the rider of a cow shell, waits until it hunts the shell, turns the rider into a sheep,
+     * and checks that the mob hunts the new shell after 3 more ticks.
+     */
+    private static void goesToTheNextShell(GameTestHelper helper, Mob hunter, ServerPlayer rider, Cow shell) {
+        hitLater(
+                helper,
+                hunter,
+                rider,
+                () -> helper.runAfterDelay(5, () -> {
+                    helper.assertTrue(hunts(hunter, shell), "setup: the mob hunts the shell");
+
+                    // Act
+                    Mob sheep = MorphTestSupport.plain(helper, EntityTypes.SHEEP);
+                    MorphEntry entry = MorphEntry.of(sheep);
+                    sheep.discard();
+                    helper.assertTrue(Morphing.morph(rider, entry), "setup: the rider turns into a sheep");
+                    Mob next = Shells.shellOf(rider);
+                    GameTestSupport.whenDone(helper, next::discard);
+
+                    // Assert
+                    helper.runAfterDelay(3, () -> {
+                        helper.assertTrue(hunts(hunter, next), "the mob hunts the new shell");
+                        helper.assertFalse(hunts(hunter, rider), "and not the rider");
+                        helper.succeed();
+                    });
+                }));
+    }
+
+    /**
+     * When the rider hits a wolf and turns into another kind, should the wolf hunt the new shell.
+     *
+     * <p>Method under test: {@code ShellTargets.returnAll} and {@code ShellTargets.dropAll}, through
+     * {@link Shells#enter}
+     *
+     * <p>Morph Part 3 spec D8.
+     */
+    static void aHitWolfHuntsTheNextShell(GameTestHelper helper) {
+        // Arrange
+        Cow[] shell = new Cow[1];
+        ServerPlayer rider = riderInCow(helper, shell);
+        Mob wolf = hunter(helper, EntityTypes.WOLF);
+
+        // Act and assert
+        goesToTheNextShell(helper, wolf, rider, shell[0]);
+    }
+
+    /**
+     * When the rider hits a piglin and turns into another kind, should the piglin hunt the new shell.
+     *
+     * <p>Method under test: {@code ShellTargets.returnAll} and {@code ShellTargets.dropAll}, through
+     * {@link Shells#enter}
+     *
+     * <p>Morph Part 3 spec D8.
+     */
+    static void aHitPiglinHuntsTheNextShell(GameTestHelper helper) {
+        // Arrange
+        Cow[] shell = new Cow[1];
+        ServerPlayer rider = riderInCow(helper, shell);
+        Piglin piglin = hunter(helper, EntityTypes.PIGLIN);
+        piglin.setImmuneToZombification(true);
+
+        // Act and assert
+        goesToTheNextShell(helper, piglin, rider, shell[0]);
+    }
+
+    /**
+     * When the rider hits a warden and turns into another kind, should the warden hunt the new shell.
+     *
+     * <p>Method under test: {@code ShellTargets.returnAll} and {@code ShellTargets.dropAll}, through
+     * {@link Shells#enter}
+     *
+     * <p>Morph Part 3 spec D8.
+     */
+    static void aHitWardenHuntsTheNextShell(GameTestHelper helper) {
+        // Arrange
+        Cow[] shell = new Cow[1];
+        ServerPlayer rider = riderInCow(helper, shell);
+        Mob warden = hunter(helper, EntityTypes.WARDEN);
+
+        // Act and assert
+        goesToTheNextShell(helper, warden, rider, shell[0]);
+    }
+
+    /**
+     * When the rider hits a wolf and then dies, should the wolf not hunt the dead player.
+     *
+     * <p>Method under test: {@code ShellTargets.returnAll}, through {@link Shells#release}
+     *
+     * <p>Morph Part 3 spec D8, §7.
+     */
+    static void aDeadRiderGetsNoGrudgesBack(GameTestHelper helper) {
+        // Arrange
+        Cow[] shell = new Cow[1];
+        ServerPlayer rider = riderInCow(helper, shell);
+        Mob wolf = hunter(helper, EntityTypes.WOLF);
+
+        // Act
+        hitLater(
+                helper,
+                wolf,
+                rider,
+                () -> helper.runAfterDelay(5, () -> {
+                    helper.assertTrue(hunts(wolf, shell[0]), "setup: the wolf hunts the shell");
+                    rider.kill(helper.getLevel());
+
+                    // Assert
+                    helper.runAfterDelay(3, () -> {
+                        helper.assertFalse(hunts(wolf, rider), "the wolf does not hunt the dead player");
+                        helper.succeed();
+                    });
+                }));
+    }
+
+    /**
+     * When an iron golem hunts the shell on its own (the rider never hit it) and the rider changes back, should the
+     * golem not hunt the player.
+     *
+     * <p>Method under test: {@code ShellTargets.returnAll}, through {@link Shells#release}
+     *
+     * <p>Morph Part 3 spec D8.
+     */
+    static void aMobThatHuntsTheShellAloneIsLeftAlone(GameTestHelper helper) {
+        // Arrange
+        Cow[] shell = new Cow[1];
+        ServerPlayer rider = riderInCow(helper, shell);
+        Mob golem = hunter(helper, EntityTypes.IRON_GOLEM);
+        golem.setTarget(shell[0]);
+        helper.assertTrue(hunts(golem, shell[0]), "setup: the golem hunts the shell");
+
+        // Act
+        Morphing.changeBack(rider);
+
+        // Assert
+        helper.runAfterDelay(3, () -> {
+            helper.assertFalse(hunts(golem, rider), "the golem does not hunt the player");
+            helper.succeed();
+        });
+    }
+
+    /** Turns {@code player} (in no shell) into a cow and checks, after 3 ticks, that {@code hunter} hunts the shell. */
+    private static void huntsTheShellAfterTheMorph(GameTestHelper helper, Mob hunter, ServerPlayer player) {
+        hitLater(
+                helper,
+                hunter,
+                player,
+                () -> helper.runAfterDelay(3, () -> {
+                    helper.assertTrue(
+                            player.equals(hunter.getTarget()) || player.equals(brainTarget(hunter)),
+                            "setup: the mob hunts the player");
+
+                    // Act
+                    Mob cow = MorphTestSupport.plain(helper, EntityTypes.COW);
+                    MorphEntry entry = MorphEntry.of(cow);
+                    cow.discard();
+                    helper.assertTrue(Morphing.morph(player, entry), "setup: the player turns into a cow");
+                    Mob shell = Shells.shellOf(player);
+                    GameTestSupport.whenDone(helper, shell::discard);
+
+                    // Assert
+                    helper.runAfterDelay(3, () -> {
+                        helper.assertTrue(hunts(hunter, shell), "the mob hunts the shell");
+                        helper.assertFalse(hunts(hunter, player), "and not the player");
+                        helper.succeed();
+                    });
+                }));
+    }
+
+    /**
+     * When a player hits a wolf before morphing, should the wolf hunt the shell after the morph: the mob that is
+     * already hunting the player and was provoked is pointed at the shell, not dropped.
+     *
+     * <p>Method under test: {@code ShellTargets.dropAll}, through {@link Shells#enter}
+     *
+     * <p>Morph spec §6.15; Morph Part 3 spec D8.
+     */
+    static void aMobHitBeforeTheMorphHuntsTheShell(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MorphTestSupport.morpher(helper);
+        Mob wolf = hunter(helper, EntityTypes.WOLF);
+
+        // Act and assert
+        huntsTheShellAfterTheMorph(helper, wolf, player);
+    }
+
+    /**
+     * When a player hits a piglin before morphing, should the piglin's grudge and attack target be the shell after the
+     * morph.
+     *
+     * <p>Method under test: {@code ShellTargets.settle}, through {@link Shells#enter}
+     *
+     * <p>Morph spec §6.15; Morph Part 3 spec D8.
+     */
+    static void aPiglinHitBeforeTheMorphHuntsTheShell(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MorphTestSupport.morpher(helper);
+        Piglin piglin = hunter(helper, EntityTypes.PIGLIN);
+        piglin.setImmuneToZombification(true);
+
+        // Act and assert
+        huntsTheShellAfterTheMorph(helper, piglin, player);
     }
 
     /**

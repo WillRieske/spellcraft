@@ -1,8 +1,15 @@
 package io.github.willrieske.spellcraft.morph;
 
 import io.github.willrieske.spellcraft.Spellcraft;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.WeakHashMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityReference;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.ai.Brain;
@@ -34,6 +41,14 @@ public final class ShellTargets {
      */
     private static final double TARGET_SEARCH_RANGE = 100.0;
 
+    /**
+     * The mobs whose grudge was moved from a rider to its shell, by shell. The mobs are held by id, the shells weakly,
+     * so nothing is kept alive. Server thread only. A mob hunting a shell for its own reasons (an iron golem after a
+     * zombie shell) is not here, so it is not handed to the player when the shell goes. Lost with a restart: after one,
+     * a shell's grudges are not given back (Morph Part 3 spec D8).
+     */
+    private static final Map<Mob, Set<UUID>> HANDED = new WeakHashMap<>();
+
     private ShellTargets() {}
 
     /**
@@ -55,6 +70,7 @@ public final class ShellTargets {
                 return;
             }
             if (isProvoked(hunter, player) && !hunter.equals(shell)) {
+                hand(shell, hunter);
                 event.setNewAboutToBeSetTarget(shell);
             } else {
                 event.setCanceled(true);
@@ -70,7 +86,7 @@ public final class ShellTargets {
      * @param rider the player in a shell
      * @return true if the rider provoked the mob
      */
-    public static boolean isProvoked(Mob hunter, Player rider) {
+    static boolean isProvoked(Mob hunter, Player rider) {
         return rider.equals(hunter.getLastHurtByMob())
                 || (hunter instanceof NeutralMob neutral
                         && hunter.level() instanceof ServerLevel level
@@ -85,7 +101,15 @@ public final class ShellTargets {
      * @param hunter the mob
      * @param rider the player in a shell
      */
-    public static void settle(Mob hunter, Player rider) {
+    static void settle(Mob hunter, Player rider) {
+        settle(hunter, rider, false);
+    }
+
+    /**
+     * As {@link #settle(Mob, Player)}, but a mob in {@code provokedAnyway} counts as provoked: it was already fighting
+     * the rider's last shell, which a change into another kind replaced.
+     */
+    private static void settle(Mob hunter, Player rider, boolean provokedAnyway) {
         Mob shell = Shells.shellOf(rider);
         if (shell == null || shell.equals(hunter)) {
             return;
@@ -95,6 +119,7 @@ public final class ShellTargets {
                 && brain.hasMemoryValue(MemoryModuleType.ANGRY_AT)
                 && brain.isMemoryValue(MemoryModuleType.ANGRY_AT, rider.getUUID())) {
             long left = brain.getTimeUntilExpiry(MemoryModuleType.ANGRY_AT);
+            hand(shell, hunter);
             brain.setMemoryWithExpiry(MemoryModuleType.ANGRY_AT, shell.getUUID(), left);
             if (hunts(hunter, rider)) {
                 brain.setMemory(MemoryModuleType.ATTACK_TARGET, shell);
@@ -106,7 +131,10 @@ public final class ShellTargets {
         if (!hunts(hunter, rider) && !wardenGrudge) {
             return;
         }
-        boolean provoked = isProvoked(hunter, rider);
+        boolean provoked = provokedAnyway || isProvoked(hunter, rider);
+        if (provoked) {
+            hand(shell, hunter);
+        }
         if (hunter instanceof Warden warden) {
             warden.clearAnger(rider);
             if (provoked) {
@@ -134,12 +162,87 @@ public final class ShellTargets {
      * ({@link #onTarget}), so a mob that was already hunting would keep it. Morph spec §6.15.
      *
      * @param rider the player who is now in a shell
+     * @param handed the ids of the mobs that were fighting the shell the rider just left ({@link #handedOver}); they
+     *     count as provoked, so a change into another kind keeps the fight
      */
-    public static void dropAll(ServerPlayer rider) {
+    static void dropAll(ServerPlayer rider, Set<UUID> handed) {
         AABB reach = rider.getBoundingBox().inflate(TARGET_SEARCH_RANGE);
         for (Mob mob : rider.level().getEntitiesOfClass(Mob.class, reach, mob -> hunts(mob, rider))) {
-            settle(mob, rider);
+            settle(mob, rider, handed.contains(mob.getUUID()));
         }
+    }
+
+    /**
+     * The ids of the mobs whose grudge was moved to {@code shell} from its rider and who still carry it, for
+     * {@link Shells#enter} to hand to the next shell.
+     *
+     * @param shell the shell a rider is leaving
+     * @return a copy of the ids, empty if none
+     */
+    static Set<UUID> handedOver(Mob shell) {
+        return new HashSet<>(HANDED.getOrDefault(shell, Set.of()));
+    }
+
+    /**
+     * Gives the rider back the fights its shell was in, as the shell goes: every mob whose grudge was moved to the
+     * shell and that still hunts it, is angry at the rider again, so changing back does not end the fight. A
+     * neutral mob's persistent anger target, a piglin's {@code ANGRY_AT} and a warden's anger move back, and the target
+     * with them. Mobs that hunt the shell for their own reasons are left alone. A dead rider gets nothing. Call it
+     * after the rider is out of the shell and before the shell is discarded. Morph Part 3 spec D8.
+     *
+     * @param shell the shell the rider has left
+     * @param rider the player who was inside
+     */
+    static void returnAll(Mob shell, ServerPlayer rider) {
+        Set<UUID> handed = HANDED.remove(shell);
+        if (handed == null || !rider.isAlive() || !(shell.level() instanceof ServerLevel level)) {
+            return;
+        }
+        AABB reach = shell.getBoundingBox().inflate(TARGET_SEARCH_RANGE);
+        for (Mob mob : level.getEntitiesOfClass(Mob.class, reach, mob -> handed.contains(mob.getUUID()))) {
+            if (!mob.equals(shell) && fightsShell(mob, shell)) {
+                giveBack(mob, shell, rider);
+            }
+        }
+    }
+
+    /** Whether {@code mob} has {@code shell} as target, piglin grudge or warden anger. */
+    private static boolean fightsShell(Mob mob, Mob shell) {
+        Brain<?> brain = mob.getBrain();
+        return hunts(mob, shell)
+                || (mob instanceof AbstractPiglin && brain.isMemoryValue(MemoryModuleType.ANGRY_AT, shell.getUUID()))
+                || (mob instanceof Warden warden
+                        && warden.getEntityAngryAt().filter(shell::equals).isPresent());
+    }
+
+    /** Points the grudge of one handed-over mob back at {@code rider}, with the time vanilla gave it. */
+    private static void giveBack(Mob mob, Mob shell, ServerPlayer rider) {
+        Brain<?> brain = mob.getBrain();
+        if (mob instanceof AbstractPiglin && brain.isMemoryValue(MemoryModuleType.ANGRY_AT, shell.getUUID())) {
+            brain.setMemoryWithExpiry(
+                    MemoryModuleType.ANGRY_AT, rider.getUUID(), brain.getTimeUntilExpiry(MemoryModuleType.ANGRY_AT));
+        }
+        if (mob instanceof Warden warden) {
+            warden.clearAnger(shell);
+            warden.increaseAngerAt(rider, AngerLevel.ANGRY.getMinimumAnger() + 20, false);
+            warden.setAttackTarget(rider);
+        } else if (brain.hasMemoryValue(MemoryModuleType.ATTACK_TARGET)
+                && brain.isMemoryValue(MemoryModuleType.ATTACK_TARGET, shell)) {
+            brain.setMemoryWithExpiry(
+                    MemoryModuleType.ATTACK_TARGET, rider, brain.getTimeUntilExpiry(MemoryModuleType.ATTACK_TARGET));
+        } else if (hunts(mob, shell)) {
+            mob.setTarget(rider);
+        }
+        if (mob instanceof NeutralMob neutral
+                && neutral.getPersistentAngerTarget() != null
+                && neutral.getPersistentAngerTarget().matches(shell)) {
+            neutral.setPersistentAngerTarget(EntityReference.of(rider));
+        }
+    }
+
+    /** Remembers that {@code hunter}'s grudge was moved from the rider to {@code shell}. */
+    private static void hand(Mob shell, Mob hunter) {
+        HANDED.computeIfAbsent(shell, key -> new HashSet<>()).add(hunter.getUUID());
     }
 
     /**
@@ -190,7 +293,7 @@ public final class ShellTargets {
     }
 
     /** Whether {@code mob} has {@code player} as its target, in its own field or in its brain's attack target. */
-    private static boolean hunts(Mob mob, Player player) {
+    private static boolean hunts(Mob mob, LivingEntity player) {
         // Not getTarget(): a brain mob's override fetches a memory its brain may not have registered; so does
         // getMemory.
         return player.equals(mob.getTargetUnchecked())
