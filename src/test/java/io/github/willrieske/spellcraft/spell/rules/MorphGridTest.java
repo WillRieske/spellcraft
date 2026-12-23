@@ -5,8 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /** Morph spec §4.2, §4.3, §4.4, §4.6, §4.8, §4.9, §4.10. */
 class MorphGridTest {
@@ -407,8 +411,7 @@ class MorphGridTest {
         }
 
         /**
-         * When the click found no square (-1), should it not ask, even if the current shape is also -1 or owned is
-         * true.
+         * When the click found no square (-1), should it not ask, even if the square would be owned (true).
          *
          * <p>Method under test: {@link MorphGrid#asksToMorph}
          */
@@ -513,28 +516,29 @@ class MorphGridTest {
             assertThat(fit.scale()).isCloseTo(35.0F, within(1e-4F));
         }
 
+        /** The extents {@link MorphGrid#turnedFit} refuses, with the box each is asked with. */
+        static Stream<Arguments> badExtents() {
+            return Stream.of(
+                    Arguments.of(0.0F, 1.0F, 1.0F, 72),
+                    Arguments.of(-1.0F, 0.0F, 1.0F, 72),
+                    Arguments.of(1.0F, 2.0F, 1.0F, 72),
+                    Arguments.of(Float.NaN, 0.0F, 1.0F, 72),
+                    Arguments.of(1.0F, 0.0F, Float.POSITIVE_INFINITY, 72),
+                    Arguments.of(1.0F, Float.NEGATIVE_INFINITY, 1.0F, 72),
+                    Arguments.of(1.0F, 0.0F, 1.0F, 2));
+        }
+
         /**
          * When a mob's extents are all zero, negative, reversed, NaN or infinite, or the box leaves no room for the
          * margin, should the call be refused.
          *
          * <p>Method under test: {@link MorphGrid#turnedFit}
          */
-        @Test
-        void badExtentsAreRefused() {
+        @ParameterizedTest
+        @MethodSource("badExtents")
+        void badExtentsAreRefused(float radius, float lowest, float highest, int box) {
             // Arrange, Act & Assert
-            assertThatThrownBy(() -> MorphGrid.turnedFit(0.0F, 1.0F, 1.0F, 72))
-                    .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> MorphGrid.turnedFit(-1.0F, 0.0F, 1.0F, 72))
-                    .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> MorphGrid.turnedFit(1.0F, 2.0F, 1.0F, 72))
-                    .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> MorphGrid.turnedFit(Float.NaN, 0.0F, 1.0F, 72))
-                    .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> MorphGrid.turnedFit(1.0F, 0.0F, Float.POSITIVE_INFINITY, 72))
-                    .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> MorphGrid.turnedFit(1.0F, Float.NEGATIVE_INFINITY, 1.0F, 72))
-                    .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> MorphGrid.turnedFit(1.0F, 0.0F, 1.0F, 2))
+            assertThatThrownBy(() -> MorphGrid.turnedFit(radius, lowest, highest, box))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }

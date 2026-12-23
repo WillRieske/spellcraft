@@ -48,7 +48,7 @@ public final class MorphLibraryScreen extends Screen {
     private static final int OWNED = 0xFF4A7FD6;
     private static final int UNOWNED = 0xFF4A4A4A;
     private static final int OUTLINE = 0xFFFFD800;
-    private static final int LABEL = 0xFF404040;
+    private static final int LABEL = Panels.LABEL;
 
     private static final Identifier SCROLLER = Identifier.withDefaultNamespace("container/creative_inventory/scroller");
     private static final Identifier SCROLLER_DISABLED =
@@ -106,6 +106,16 @@ public final class MorphLibraryScreen extends Screen {
         if (rows() <= MorphGrid.VISIBLE_ROWS) {
             scroll = 0.0F;
         }
+    }
+
+    /**
+     * The screen row just below the grid's last row of squares.
+     *
+     * @param screenHeight the scaled height of the screen
+     * @return the grid's bottom edge, in pixels from the top of the screen
+     */
+    static int gridBottom(int screenHeight) {
+        return (screenHeight - HEIGHT) / 2 + GRID_Y + TRACK_HEIGHT;
     }
 
     /** Rows of the grid, Yourself included. */
@@ -203,15 +213,14 @@ public final class MorphLibraryScreen extends Screen {
             return;
         }
         if (index == 0) {
-            pictures.draw(graphics, minecraft.player, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, false, 0.0F, false);
+            pictures.draw(graphics, minecraft.player, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, false);
             return;
         }
         MorphGrid.Kind square = squares.get(index - 1);
         EntityType<?> kind = kindsById.get(square.id());
         LivingEntity mob = pictures.mob(minecraft.level, kind, square.owned());
         boolean drawn = mob != null
-                && pictures.draw(
-                        graphics, mob, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, !square.owned(), 0.0F, false);
+                && pictures.draw(graphics, mob, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, !square.owned());
         // A kind that cannot be built or drawn shows its spawn egg when owned (Morph spec §4.4); an unowned one stays
         // the plain dark square, so the egg's colors do not show what the player has not collected (§4.5).
         if (!drawn && square.owned()) {

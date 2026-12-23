@@ -25,7 +25,10 @@ final class ConfirmMorphScreen extends Screen {
     private static final int PICTURE = 72;
     private static final int PICTURE_TOP = 22;
     private static final float TURN_PER_TICK = 2.0F;
-    private static final int LABEL = 0xFF404040;
+    /** How far above the box's bottom edge the buttons' top edge lies; the panel keeps four pixels below them. */
+    private static final int BUTTONS_FROM_BOTTOM = 24;
+
+    private static final int LABEL = Panels.LABEL;
 
     private final @Nullable EntityType<?> kind;
     private final MobPictures pictures;
@@ -46,13 +49,24 @@ final class ConfirmMorphScreen extends Screen {
     @Override
     protected void init() {
         int left = (width - WIDTH) / 2;
-        int y = (height + HEIGHT) / 2 - 28;
+        int y = buttonsTop(height);
         addRenderableWidget(Button.builder(CommonComponents.GUI_YES, button -> accept())
                 .bounds(left + 10, y, 65, 20)
                 .build());
         addRenderableWidget(Button.builder(CommonComponents.GUI_NO, button -> onClose())
                 .bounds(left + 85, y, 65, 20)
                 .build());
+    }
+
+    /**
+     * The screen row of the buttons' top edge. It lies below the library's last row of squares at every screen
+     * height, so the second click of a double click on a bottom-row square cannot land on Yes or No.
+     *
+     * @param screenHeight the scaled height of the screen
+     * @return the top edge, in pixels from the top of the screen
+     */
+    static int buttonsTop(int screenHeight) {
+        return (screenHeight + HEIGHT) / 2 - BUTTONS_FROM_BOTTOM;
     }
 
     private void accept() {
@@ -93,8 +107,7 @@ final class ConfirmMorphScreen extends Screen {
             return;
         }
         LivingEntity mob = kind == null ? minecraft.player : pictures.mob(minecraft.level, kind, true);
-        boolean drawn =
-                mob != null && pictures.draw(graphics, mob, x0, y0, x0 + PICTURE, y0 + PICTURE, false, turn, true);
+        boolean drawn = mob != null && pictures.drawTurning(graphics, mob, x0, y0, x0 + PICTURE, y0 + PICTURE, turn);
         if (!drawn && kind != null) {
             SpawnEggItem.byId(kind)
                     .ifPresent(egg -> graphics.item(new ItemStack(egg), x0 + PICTURE / 2 - 8, y0 + PICTURE / 2 - 8));

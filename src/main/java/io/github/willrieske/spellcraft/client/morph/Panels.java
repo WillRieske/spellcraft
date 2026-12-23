@@ -4,6 +4,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** The gray panel of Morph's screens, in the creative inventory's style. Morph spec §4.1. */
 final class Panels {
+    /** The color of the text on a panel. */
+    static final int LABEL = 0xFF404040;
+
     private static final int PANEL = 0xFFC6C6C6;
     private static final int LIGHT_EDGE = 0xFFFFFFFF;
     private static final int DARK_EDGE = 0xFF555555;

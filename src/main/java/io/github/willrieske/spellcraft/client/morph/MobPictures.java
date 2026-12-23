@@ -44,8 +44,8 @@ final class MobPictures {
     private final Map<EntityType<?>, Optional<LivingEntity>> owned = new HashMap<>();
     private final Map<EntityType<?>, Optional<LivingEntity>> plain = new HashMap<>();
     private final Set<EntityType<?>> undrawable = new HashSet<>();
-    /** What each kind's model reaches, measured once; empty when nothing could be measured. */
-    private final Map<EntityType<?>, Optional<ModelExtents.Reach>> reaches = new HashMap<>();
+    /** What each kind's turning picture is sized by, worked out once; empty when nothing could be measured. */
+    private final Map<FitKey, Optional<MorphGrid.TurnedFit>> fits = new HashMap<>();
 
     private int version = -1;
 
@@ -64,7 +64,7 @@ final class MobPictures {
             owned.clear();
             plain.clear();
             undrawable.clear();
-            reaches.clear();
+            fits.clear();
             version = ClientMorphLibrary.version();
         }
         Map<EntityType<?>, Optional<LivingEntity>> cache = ownedLook ? owned : plain;
@@ -87,8 +87,9 @@ final class MobPictures {
     }
 
     /**
-     * Draws {@code mob} whole inside the box, shrunk to fit, lit or in solid black. A mob whose renderer throws
-     * is remembered (until a new library copy arrives) and not drawn again, so the caller can show its spawn egg.
+     * Draws {@code mob} whole inside the box, shrunk to fit, lit or in solid black, facing a little to the side as the
+     * grid shows it. A mob whose renderer throws is remembered (until a new library copy arrives) and not drawn again,
+     * so the caller can show its spawn egg.
      *
      * @param graphics the GUI
      * @param mob the mob
@@ -97,12 +98,31 @@ final class MobPictures {
      * @param x1 the box's right
      * @param y1 the box's bottom
      * @param dark true for a black shape
-     * @param turn degrees the whole picture is turned about its upright axis (0 in the grid; the confirm box turns it)
-     * @param turning whether the picture will be turned, so it is sized by what the mob's model measures to stay inside
-     *     the box at every angle (the grid passes false and keeps its size)
      * @return false when the mob could not be drawn (nothing was drawn)
      */
-    boolean draw(
+    boolean draw(GuiGraphicsExtractor graphics, LivingEntity mob, int x0, int y0, int x1, int y1, boolean dark) {
+        return drawBody(graphics, mob, x0, y0, x1, y1, dark, 0.0F, false);
+    }
+
+    /**
+     * Like {@link #draw}, lit, for a picture the confirm box turns: it is sized by what the mob's model measures, so
+     * it stays inside the box at every angle.
+     *
+     * @param graphics the GUI
+     * @param mob the mob
+     * @param x0 the box's left
+     * @param y0 the box's top
+     * @param x1 the box's right
+     * @param y1 the box's bottom
+     * @param turn degrees the whole picture is turned about its upright axis
+     * @return false when the mob could not be drawn (nothing was drawn)
+     */
+    boolean drawTurning(GuiGraphicsExtractor graphics, LivingEntity mob, int x0, int y0, int x1, int y1, float turn) {
+        return drawBody(graphics, mob, x0, y0, x1, y1, false, turn, true);
+    }
+
+    /** The body of {@link #draw} and {@link #drawTurning}; {@code turning} sizes the picture by the measured model. */
+    private boolean drawBody(
             GuiGraphicsExtractor graphics,
             LivingEntity mob,
             int x0,
@@ -179,27 +199,36 @@ final class MobPictures {
 
     /**
      * The scale and middle that keep the kind's model inside a box at every angle of a turn, from what the model
-     * measures (once per kind and library version, so the size is the same in every frame). Null when nothing could
-     * be measured, or the measuring threw: the caller then keeps the grid's fit, and the mob is still drawn.
+     * measures (once per kind, box size and library version, so the size is the same in every frame, and a kind that
+     * cannot be measured costs one log line, not one exception a frame). Null when nothing could be measured, or the
+     * measuring threw: the caller then keeps the grid's fit, and the mob is still drawn.
      */
     private MorphGrid.@Nullable TurnedFit turnedFit(EntityType<?> kind, EntityRenderState state, int box) {
-        ModelExtents.Reach reach = reaches.computeIfAbsent(kind, key -> {
-                    try {
-                        return Optional.ofNullable(
-                                ModelExtents.measure(Minecraft.getInstance().getEntityRenderDispatcher(), state));
-                    } catch (RuntimeException e) {
-                        LOGGER.warn("Morph Library: cannot measure {}; sizing its picture by its box", kind, e);
-                        return Optional.empty();
-                    }
-                })
+        return fits.computeIfAbsent(new FitKey(kind, box), key -> Optional.ofNullable(measureFit(kind, state, box)))
                 .orElse(null);
+    }
+
+    /** Measures {@code kind}'s model and sizes it for {@code box}, or logs why it could not and answers null. */
+    private static MorphGrid.@Nullable TurnedFit measureFit(EntityType<?> kind, EntityRenderState state, int box) {
+        ModelExtents.Reach reach;
+        try {
+            reach = ModelExtents.measure(Minecraft.getInstance().getEntityRenderDispatcher(), state);
+        } catch (RuntimeException e) {
+            LOGGER.warn("Morph Library: cannot measure {}; sizing its picture by its box", kind, e);
+            return null;
+        }
         if (reach == null) {
+            LOGGER.warn("Morph Library: {} submitted no model to measure; sizing its picture by its box", kind);
             return null;
         }
         try {
             return MorphGrid.turnedFit(reach.radius(), reach.lowest(), reach.highest(), box);
         } catch (IllegalArgumentException e) {
+            LOGGER.warn("Morph Library: {} measures {}, which no picture fits; sizing it by its box", kind, reach, e);
             return null;
         }
     }
+
+    /** One cached fit: the kind and the box it was sized for. */
+    private record FitKey(EntityType<?> kind, int box) {}
 }

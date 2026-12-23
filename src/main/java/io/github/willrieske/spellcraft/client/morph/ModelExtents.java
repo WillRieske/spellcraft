@@ -92,11 +92,15 @@ final class ModelExtents {
 
     /**
      * A collector that draws nothing and records every submitted model and model part. A proxy, because the interface
-     * has some thirty abstract methods and only two matter: every {@code submitModel} overload has the model, its state
-     * and the pose as its first three arguments, and every {@code submitModelPart} the part and the pose as its
-     * first two. The default overloads funnel into those two, so they are caught on their own and need no forwarding.
+     * has some thirty abstract methods and only two names matter: every {@code submitModel} overload has the model, its
+     * state and the pose as its first three arguments, and every {@code submitModelPart} the part and the pose as its
+     * first two. A proxy hands default methods to its handler too, and their bodies never run, so the handler matches
+     * every overload of those two names by name, the default ones included; a new default overload is caught only if
+     * it keeps the name and those leading arguments. Every other method (shadows, text, leashes, flames, custom
+     * geometry, {@code submitCrumblingOverlay}, {@code submitBlockModel}) is ignored on purpose. {@code order} answers
+     * the collector itself, so an ordered submit lands here too. Package-private for its tests.
      */
-    private SubmitNodeCollector collector() {
+    SubmitNodeCollector collector() {
         InvocationHandler handler = new InvocationHandler() {
             @Override
             @SuppressWarnings("ReferenceEquality") // proxy.equals would call this method again
