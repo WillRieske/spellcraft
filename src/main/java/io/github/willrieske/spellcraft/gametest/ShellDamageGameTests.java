@@ -193,7 +193,8 @@ final class ShellDamageGameTests {
 
     /**
      * When damage is aimed at the rider itself and not passed from its shell, the hit should be refused, and the same
-     * hit on a player in no shell should land.
+     * hit on a player in no shell should land. (Generic damage: {@code magic} reaches a rider since Task 8, Morph spec
+     * §6.19.)
      *
      * <p>Method under test: {@link Shells#onRiderHurt}
      *
@@ -209,9 +210,9 @@ final class ShellDamageGameTests {
 
         // Act
         boolean hurt = rider.hurtServer(
-                helper.getLevel(), helper.getLevel().damageSources().magic(), 5.0F);
+                helper.getLevel(), helper.getLevel().damageSources().generic(), 5.0F);
         boolean walkerHurt = walker.hurtServer(
-                helper.getLevel(), helper.getLevel().damageSources().magic(), 5.0F);
+                helper.getLevel(), helper.getLevel().damageSources().generic(), 5.0F);
 
         // Assert
         helper.assertFalse(hurt, "the rider cannot be hit directly");

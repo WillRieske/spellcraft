@@ -12,6 +12,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityAttachment;
 import net.minecraft.world.entity.EntityAttachments;
@@ -712,7 +713,7 @@ public final class Shells {
     /**
      * Refuses damage aimed at a rider itself. Only three kinds get through: a hit passed from its shell
      * ({@link #onShellHurt}), damage that bypasses invulnerability ({@code /kill}, the void), which kills the player
-     * the normal way, and starvation or poison or wither effect damage ({@link #reachesARider}). Runs first. Morph
+     * the normal way, and starvation, poison, wither effect or plain magic damage, or a potion the rider drinks ({@link #reachesARider}). Runs first. Morph
      * spec §6.15, §7.5.
      *
      * @param event a hit about to land on any living entity
@@ -723,7 +724,7 @@ public final class Shells {
                 && !player.equals(passingTo)
                 && shellOf(player) != null
                 && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)
-                && !reachesARider(event.getSource())) {
+                && !reachesARider(event.getSource(), player)) {
             event.setCanceled(true);
             if (event.getSource().getEntity() instanceof Mob attacker) {
                 ShellTargets.settle(attacker, player);
@@ -732,12 +733,17 @@ public final class Shells {
     }
 
     /**
-     * Whether {@code source} is damage that hurts a rider directly: a type in {@code spellcraft:reaches_a_rider} with
-     * no causing and no direct entity. The entity test matters: a hit with an attacker (evoker fangs, a splash potion
-     * of harming) also hits the shell, which passes it on, and would otherwise hit the rider twice.
+     * Whether {@code source} is damage that hurts {@code rider} directly: a type in {@code spellcraft:reaches_a_rider}
+     * with no causing and no direct entity, or {@code indirect_magic} whose causing and direct entity are both the rider
+     * (a potion the rider drinks). The entity test matters: a hit with another attacker (evoker fangs, a splash potion
+     * of harming) also hits the shell, which passes it on, and would otherwise hit the rider twice. Morph spec §6.19.
      */
-    private static boolean reachesARider(DamageSource source) {
-        return source.is(REACHES_A_RIDER) && source.getEntity() == null && source.getDirectEntity() == null;
+    private static boolean reachesARider(DamageSource source, Player rider) {
+        boolean bare = source.is(REACHES_A_RIDER) && source.getEntity() == null && source.getDirectEntity() == null;
+        boolean drunk = source.is(DamageTypes.INDIRECT_MAGIC)
+                && rider.equals(source.getEntity())
+                && rider.equals(source.getDirectEntity());
+        return bare || drunk;
     }
 
     /**
