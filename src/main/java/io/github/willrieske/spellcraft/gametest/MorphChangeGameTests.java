@@ -107,6 +107,8 @@ final class MorphChangeGameTests {
         add("the_dragon_is_full_size_at_once", MorphChangeGameTests::theDragonIsFullSizeAtOnce);
         add("a_change_survives_a_save", MorphChangeGameTests::aChangeSurvivesASave);
         add("a_death_during_the_change", MorphChangeGameTests::aDeathDuringTheChange);
+        add("losing_morphation_mid_change_stops_it", MorphChangeGameTests::losingMorphationMidChangeStopsIt);
+        add("a_death_during_a_reversal", MorphChangeGameTests::aDeathDuringAReversal);
     }
 
     /** Registers {@code body} as the padded test {@code morph_change_<name>}, in the shared batch. */
@@ -636,8 +638,9 @@ final class MorphChangeGameTests {
     /**
      * When a player who is a wolf named Rex turns into a ravager in a room of bedrock, should the change run backward
      * and build the wolf again: two ticks after the end the player still rides a wolf shell named Rex at full size with no
-     * change and 8 maximum health. The reversal runs inside the old shell's tick; the level asks that shell's
-     * passengers to get off afterward, and only {@code Shells.mustStay} keeps the rider in the new shell.
+     * change and 8 maximum health. The reversal runs inside the old shell's tick, and the old shell is
+     * discarded in it; the release has already emptied its passengers, so the level has nobody to ask to get off the
+     * new shell (as {@code Morphing.restore} says).
      *
      * <p>Method under test: {@link Morphing#restore}
      *
@@ -790,7 +793,7 @@ final class MorphChangeGameTests {
         Vec3 here = helper.absoluteVec(MorphTestSupport.HANG);
         Consumer<EntityJoinLevelEvent> refuse = event -> {
             if (event.getEntity().getType().equals(EntityTypes.IRON_GOLEM)
-                    && event.getEntity().position().distanceTo(here) < 2 * NEAR) {
+                    && event.getEntity().position().distanceTo(here) < NEAR) {
                 event.setCanceled(true);
             }
         };
@@ -917,6 +920,89 @@ final class MorphChangeGameTests {
                                     .isEmpty(),
                             "the new player is not morphed");
                     helper.assertTrue(respawned.hasEffect(ModEffects.MORPHATION), "Morphation is back");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When Morphation is removed five ticks into a change in a room of dirt, should the player be out of the shell with
+     * no state, the change take no later step (no "no room" message, no dirt broken) even after the time the golem would
+     * have reached the walls.
+     *
+     * <p>Method under test: {@link MorphChange#onShellTick}, after {@code Morphing.onShellTick}
+     *
+     * <p>Morph Part 3 spec §6, §7.
+     */
+    static void losingMorphationMidChangeStopsIt(GameTestHelper helper) {
+        // Arrange
+        Scene scene = new Scene(helper);
+        ServerPlayer player = morpher(helper);
+        scene.shaft(Blocks.DIRT, 2);
+        BlockPos low = new BlockPos(0, 7, 0);
+        BlockPos high = new BlockPos(2, 10, 2);
+        Mob shell = start(helper, player, entry(helper, EntityTypes.IRON_GOLEM));
+
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> {
+                    helper.assertTrue(change(player).isPresent(), "setup: the change is running");
+                    GameTestSupport.drainChat(player);
+
+                    // Act
+                    player.removeEffect(ModEffects.MORPHATION);
+                })
+                // Assert
+                .thenExecuteAfter(wait(0), () -> {
+                    helper.assertTrue(Shells.shellOf(player) == null, "the player is out of the shell");
+                    helper.assertTrue(shell.isRemoved(), "the shell is gone");
+                    helper.assertTrue(
+                            player.getExistingData(MorphAttachments.MORPH_STATE).isEmpty(), "the state is gone");
+                    helper.assertFalse(told(player, EntityTypes.IRON_GOLEM), "no 'no room' message");
+                    helper.assertValueEqual(scene.count(low, high, Blocks.DIRT), 34, "no dirt is broken");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a player dies while the change runs backward (no room), should the player stay dead at 0 health with the state
+     * and the shell gone, and not be revived by the end of the reversal.
+     *
+     * <p>Method under test: {@link Morphing#onDeath}, with {@link MorphChange#onShellTick}
+     *
+     * <p>Morph Part 3 spec §6, §7 (Death).
+     */
+    static void aDeathDuringAReversal(GameTestHelper helper) {
+        // Arrange
+        Scene scene = new Scene(helper);
+        ServerPlayer player = morpher(helper);
+        scene.shaft(Blocks.BEDROCK, 2);
+        Mob shell = start(helper, player, entry(helper, EntityTypes.IRON_GOLEM));
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(
+                        change(player).filter(MorphState.Change::reversing).isPresent(),
+                        "waiting for the reversal to start"))
+                .thenExecute(() -> {
+                    // Act
+                    ServerPlayer respawned = MorphTestSupport.killAndRespawn(helper, player);
+
+                    // Assert
+                    helper.assertTrue(player.isDeadOrDying(), "the player is dead");
+                    helper.assertValueEqual(player.getHealth(), 0.0F, "health stays 0");
+                    helper.assertTrue(
+                            player.getExistingData(MorphAttachments.MORPH_STATE).isEmpty(), "the state is gone");
+                    helper.assertTrue(shell.isRemoved(), "the shell is gone");
+                    helper.assertTrue(
+                            respawned
+                                    .getExistingData(MorphAttachments.MORPH_STATE)
+                                    .isEmpty(),
+                            "the new player is not morphed");
+                })
+                .thenExecuteAfter(wait(0), () -> {
+                    helper.assertTrue(player.isDeadOrDying(), "still dead after the reversal would have ended");
+                    helper.assertValueEqual(player.getHealth(), 0.0F, "health is still 0");
+                    helper.assertTrue(Shells.shellOf(player) == null, "no shell came back");
+                    helper.assertTrue(
+                            player.getExistingData(MorphAttachments.MORPH_STATE).isEmpty(), "no state came back");
                 })
                 .thenSucceed();
     }
