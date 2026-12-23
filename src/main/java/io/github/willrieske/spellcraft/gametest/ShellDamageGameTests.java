@@ -13,6 +13,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -52,6 +53,8 @@ final class ShellDamageGameTests {
         add("a_starving_rider_is_hurt", ShellDamageGameTests::aStarvingRiderIsHurt);
         add("a_poisoned_rider_is_hurt", ShellDamageGameTests::aPoisonedRiderIsHurt);
         add("a_withered_rider_is_hurt", ShellDamageGameTests::aWitheredRiderIsHurt);
+        add("a_rider_with_freezing_is_hurt", ShellDamageGameTests::aRiderWithFreezingIsHurt);
+        add("a_rider_in_powder_snow_is_not_hurt", ShellDamageGameTests::aRiderInPowderSnowIsNotHurt);
         add(
                 "the_riders_own_drowning_and_suffocation_are_refused",
                 ShellDamageGameTests::theRidersOwnDrowningAndSuffocationAreRefused);
@@ -304,6 +307,53 @@ final class ShellDamageGameTests {
 
         // Assert
         helper.assertValueEqual(rider.getHealth(), 19.0F, "the rider's health");
+        helper.succeed();
+    }
+
+    /**
+     * When freezing damage hits a rider who has the Freezing effect (a Frostbite's hit on the shell gives it to the
+     * rider), the rider should lose the health, as from poison.
+     *
+     * <p>Method under test: {@link Shells#onRiderHurt}
+     *
+     * <p>Morph spec §6.15, §14 (Health and damage).
+     */
+    static void aRiderWithFreezingIsHurt(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        rider.addEffect(new MobEffectInstance(MobEffects.FREEZING, 200));
+
+        // Act
+        boolean hurt = rider.hurtServer(
+                helper.getLevel(), helper.getLevel().damageSources().freeze(), 1.5F);
+
+        // Assert
+        helper.assertTrue(hurt, "the freezing hit landed");
+        helper.assertValueEqual(rider.getHealth(), 18.5F, "the rider's health");
+        helper.succeed();
+    }
+
+    /**
+     * When freezing damage hits a rider without the Freezing effect, it should be refused: it comes from powder snow
+     * around the rider's own small box, and the shell in the same snow freezes as its kind does and passes that on.
+     *
+     * <p>Method under test: {@link Shells#onRiderHurt}
+     *
+     * <p>Morph spec §6.15, §14 (Health and damage).
+     */
+    static void aRiderInPowderSnowIsNotHurt(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+
+        // Act
+        boolean hurt = rider.hurtServer(
+                helper.getLevel(), helper.getLevel().damageSources().freeze(), 1.0F);
+
+        // Assert
+        helper.assertFalse(hurt, "the freezing hit is refused");
+        helper.assertValueEqual(rider.getHealth(), 20.0F, "the rider's health");
         helper.succeed();
     }
 

@@ -973,7 +973,7 @@ public final class BoundVexGearGameTests {
      * When a vex holding an undamaged diamond sword hits a husk five times, should still hold one sword with a damage
      * value of 0, while a control sword that goes through the call that wears a weapon in vanilla (the player's attack
      * calls {@code ItemStack#postHurtEnemy}; {@code Mob.doHurtTarget} calls only {@code hurtEnemy}, which costs no
-     * durability in 26.3, so the restore is a guard) is worn by the same kind of hit.
+     * durability in 26.4, so the restore is a guard) is worn by the same kind of hit.
      *
      * <p>Method under test: {@code BoundVex#doHurtTarget}
      *

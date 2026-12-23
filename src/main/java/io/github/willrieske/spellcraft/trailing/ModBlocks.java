@@ -1,7 +1,7 @@
 package io.github.willrieske.spellcraft.trailing;
 
 import io.github.willrieske.spellcraft.Spellcraft;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
@@ -25,7 +25,7 @@ public final class ModBlocks {
                     .noCollision()
                     .instabreak()
                     .lightLevel(state -> LIGHT)
-                    .sound(SoundType.WOOL)
+                    .sound(BlockSoundSets.WOOL)
                     .pushReaction(PushReaction.POPPED)
                     .randomTicks()
                     .noLootTable());

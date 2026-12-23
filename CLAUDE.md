@@ -1,12 +1,12 @@
 # Spellcraft
 
-NeoForge mod: Minecraft 26.3, NeoForge 26.3.0.23-beta (pinned; beta), Java 25, ModDevGradle.
+NeoForge mod: Minecraft 26.4.1, NeoForge 26.4.1.5-beta (pinned; beta), Java 25, ModDevGradle.
 Spec: `docs/superpowers/specs/2026-09-28-upside-down-design.md`.
 Evoking: `docs/superpowers/specs/evoking/evoking-functional-spec.md` says what the spell does, in numbered
 paragraphs; the design specs beside it say how and why.
 Morph: `docs/superpowers/specs/morph/2026-11-13-morph-core-design.md` (Part A says what the spell does; §20 holds what build
 step 1 found, §21 step 2, §22 step 3). Code and tests cite it as `Morph spec §6.14`.
-Verified API facts: `docs/api-notes.md`. Read that before touching hooks, events or the Mixin.
+Verified API facts: `docs/api-notes.md` (§1-§32 were verified on 26.3 and their line numbers are 26.3's; §33 lists what 26.4 changed and wins). Read that before touching hooks, events or the Mixin.
 Methodology: `~/.claude/development-methodology.md`.
 
 ## Commands
@@ -20,10 +20,10 @@ Run from the repo root. In the Bash tool use `./gradlew`; in PowerShell use `.\g
 | `./gradlew spotlessApply` | Format (palantir-java-format) |
 | `./gradlew runGameTestServer` | GameTests (server rules and common Mixins); non-zero exit on failure. The task fails after 8 minutes (`build.gradle` `timeout`): a timeout most likely means a hung test (a test whose structure chunks never tick never starts and never times out). A full run took 3 to 6 minutes on 2026-12-23 (1349 tests), depending on the load; raise the limit if the suite outgrows it. On a loaded machine a run can pass and still hit the timeout, so read the log's "All N required tests passed" line before assuming a hung test. |
 | `./gradlew runGameTestServer "-PgameTests=spellcraft:bound_vex_gear_*"` | Only the GameTests whose ID matches the selector (wildcards allowed), for the inner loop while writing a test. A selector that matches nothing fails. Never a substitute for the full run: a name cannot tell which tests a change affects, and the gates run every test. |
-| `./gradlew runData` | Headless client-dist boot (loads client classes and config specs); the only automated check of client code, and it proves the `ArmPose` enum wiring (`EvokingArmPoseCheck`) and that the client Mixin `ShellMountMessageMixin` applies (`ShellMountMessageCheck` loads its target class); it never fires `RegisterRenderers`, so no renderer, layer, model or particle provider is constructed and no texture is resolved: a green `runData` is no proof of the renderers |
+| `./gradlew runData` | Headless client-dist boot (loads client classes and config specs); the only automated check of client code, and it proves the `ArmPose` enum wiring (`EvokingArmPoseCheck`) and that every client Mixin applies (`ClientMixinCheck` loads each target class) and that the renderers, particle providers, screens and item models register (since 26.4 they are entries of client registries, filled at startup); no renderer, layer or model is constructed and no texture is resolved: a green `runData` is no proof of how the renderers draw |
 | `./gradlew runClient` | Dev client, for the tester's playtest only. `/givemorph <player> <kind>` and the Morph Library put the player inside a shell |
 | `powershell -ExecutionPolicy Bypass -File scripts\Deploy-TestEnv.ps1` | Gate checks + GameTests, then launch the dev client (or keep a current one); asks before stopping a stale one. Skips the checks and GameTests when `src/`, the Gradle files, `.gitattributes`, the Evoking functional spec and the compiled classes are identical to the last passing run (`-Force` runs them anyway; use it after a change outside those, such as the JDK). `-CheckOnly`: status only (says whether the next run skips). Exit codes in the script header |
-| `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Deploy-ToMinecraft.ps1` | Build, then put `spellcraft-<mod_version>.jar` into the dev's real `%APPDATA%\.minecraft\mods`, replacing older Spellcraft jars; never launches. Refuses off `main` or with uncommitted changes (`-Force`), while Minecraft holds a jar, and when a probe shows its writes landing in the Claude app's private copy (run it from a normal PowerShell window). A failed install keeps the old jar. `-SkipBuild`, `-WhatIf`, `-ModsDir`; exit codes in the script header |
+| `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Deploy-ToMinecraft.ps1` | Build, then put `spellcraft-<mod_version>.jar` into the dev's real `%APPDATA%\.minecraft\mods`, replacing older Spellcraft jars; never launches. Refuses off `main` or with uncommitted changes (`-Force`), while Minecraft holds a jar, and when a probe shows its writes landing in the Claude app's private copy (run it from a normal PowerShell window). A failed install keeps the old jar. `-SkipBuild`, `-WhatIf`, `-ModsDir`; exit codes in the script header. A jar loads only on the exact Minecraft version it was built for, so give `-ModsDir` when the profile for this version has its own game folder |
 | `powershell -NoProfile -ExecutionPolicy Bypass -Command "Import-Module Pester -RequiredVersion 3.4.0; Invoke-Pester -Path scripts/tests -EnableExit"` | Deploy-script unit tests (Pester 3.4, pinned because a newer Pester on the module path rejects `-EnableExit`; also a pre-commit hook on Windows, skipped in CI) |
 | `./gradlew pitest` | Mutation testing of the pure core (on demand) |
 | `./gradlew test jacocoTestReport` | Coverage report (on demand) |
@@ -36,11 +36,11 @@ by hand in the background, never through the commit gate (300 s limit).
 
 ## Minecraft sources: read, don't guess
 
-NeoForge 26.3 is newer than most docs, so check every API against the real code:
+NeoForge 26.4 is newer than most docs, so check every API against the real code:
 
 ```bash
 MC_JAR="$(find build/moddev -name '*sources*.jar' | head -1)"
-NF_JAR="$(find ~/.gradle/caches -name 'neoforge-26.3.0.23-beta-sources.jar' | head -1)"
+NF_JAR="$(find ~/.gradle/caches -name 'neoforge-26.4.1.5-beta-sources.jar' | head -1)"
 mkdir -p build/mc-src build/nf-src
 unzip -q -o "$MC_JAR" -d build/mc-src
 unzip -q -o "$NF_JAR" -d build/nf-src
@@ -78,7 +78,7 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   only), also allowed by Morph spec §15.
   Morph Part 3 adds five Mixins and one packet, `MorphRequest` (client to server; `MorphNetwork`'s version is "2").
   Four are common: `ShellPotionsMixin` (`isInvertedHealAndHarm` and `isAffectedByPotions`: instant effects post no
-  event), `ShellRestMixin` (`Monster.isPreventingPlayerRest`: 26.3 never posts the sleep event), `ShellBedReachMixin`
+  event), `ShellRestMixin` (`Monster.isPreventingPlayerRest`: the sleep event says only that some monster is near), `ShellBedReachMixin`
   (`ServerPlayer.isReachableBedBlock`, private: it reads the rider's own height, which no event reaches) and
   `ShellHealthBarMixin` (`Entity.showVehicleHealth`: the food bar asks it, and canceling the hearts layer would not bring
   the food bar back). One is client: `ShellMountMessageMixin` (the "Press Shift to dismount" line and its narration in
@@ -102,7 +102,7 @@ Their `scripts/` directories were omitted, so script mentions in them are dangli
 
 ## Reference docs
 
-The NeoForge docs site is versioned 26.1, which is BEHIND our 26.3. Use these links for concepts and
+The NeoForge docs site is versioned 26.1, which is BEHIND our 26.4. Use these links for concepts and
 paradigms only. For exact signatures, the decompiled sources in `build/mc-src` and `build/nf-src` and
 `docs/api-notes.md` win.
 

@@ -17,6 +17,7 @@ import java.util.Map;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -191,9 +192,9 @@ public final class InventingScreen extends AbstractContainerScreen<InventingMenu
     private void showTab(int chosen) {
         tab = chosen;
         menu.partsShown = tab == TAB_PARTS;
-        kindButtons.values().forEach(button -> button.visible = tab == TAB_PARTS);
-        downButtons.forEach(button -> button.visible = tab == TAB_NUMBERS);
-        upButtons.forEach(button -> button.visible = tab == TAB_NUMBERS);
+        kindButtons.values().forEach(button -> button.setVisible(tab == TAB_PARTS));
+        downButtons.forEach(button -> button.setVisible(tab == TAB_NUMBERS));
+        upButtons.forEach(button -> button.setVisible(tab == TAB_NUMBERS));
         durability.setVisible(tab == TAB_SETTINGS);
     }
 
@@ -251,8 +252,9 @@ public final class InventingScreen extends AbstractContainerScreen<InventingMenu
     /** A left click on the result slot asks the server to invent; the slot itself gives nothing. */
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (hoveredSlot != null
-                && hoveredSlot.index == InventingMenu.RESULT_SLOT
+        SlotWidget hovered = getHoveredSlot();
+        if (hovered != null
+                && hovered.slot().index == InventingMenu.RESULT_SLOT
                 && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             click(event.hasShiftDown() ? ButtonIds.Action.INVENT_SHIFT : ButtonIds.Action.INVENT, 0);
             return true;
@@ -276,8 +278,8 @@ public final class InventingScreen extends AbstractContainerScreen<InventingMenu
 
     /** Draws the panel and a well behind each slot that is in view, after the world is dimmed. */
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractBackground(graphics, mouseX, mouseY, a);
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        super.extractBackground(graphics);
         graphics.fill(leftPos, topPos, leftPos + WIDTH, topPos + HEIGHT, PANEL);
         for (Slot slot : menu.slots) {
             if (slot.isActive()) {
@@ -289,7 +291,7 @@ public final class InventingScreen extends AbstractContainerScreen<InventingMenu
 
     /** Draws the cost, the tab's own text and the reason, relative to the panel; it draws no title. */
     @Override
-    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor graphics) {
         graphics.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, TEXT, false);
         if (menu.data(InventingMenu.DATA_FREE) == 1) {
             graphics.text(font, Component.translatable("gui.spellcraft.inventing.free"), 8, 6, TEXT, false);

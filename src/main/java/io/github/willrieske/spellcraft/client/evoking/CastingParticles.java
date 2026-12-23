@@ -6,18 +6,24 @@ import io.github.willrieske.spellcraft.particle.ModParticles;
 import io.github.willrieske.spellcraft.spell.rules.EvokerPose;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+import net.neoforged.neoforge.client.registries.DependentDeferredRegister;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What a casting entity looks like, apart from the arms (spec §7): nothing for the synced casting particles
@@ -59,20 +65,25 @@ public final class CastingParticles {
         }
     };
 
+    /** The particle providers, each under its particle type's own id (docs/api-notes.md §33). */
+    private static final DependentDeferredRegister.ParticleProviders PROVIDERS =
+            DependentDeferredRegister.createParticleProviders(Spellcraft.MODID);
+
+    static {
+        PROVIDERS.registerProvider(ModParticles.CASTING_FANGS, DrawsNothing::new);
+        PROVIDERS.registerProvider(ModParticles.CASTING_VEXES, DrawsNothing::new);
+        PROVIDERS.registerProvider(ModParticles.CASTING_SCROLL, DrawsNothing::new);
+    }
+
     private CastingParticles() {}
 
     /**
-     * Registers a provider for each casting particle type that returns null (not "no provider"), which
-     * {@code ParticleEngine.createParticle} tolerates (ParticleEngine.java:59-71). They only mark the state in the
-     * synced effect list, so vanilla's effect swirl and {@code /particle} draw nothing for these types.
+     * Adds the providers' register to the mod event bus.
      *
-     * @param event the mod-bus event
+     * @param modEventBus the mod event bus
      */
-    @SubscribeEvent
-    public static void onRegisterProviders(RegisterParticleProvidersEvent event) {
-        event.registerSpecial(ModParticles.CASTING_FANGS.get(), (options, level, x, y, z, xa, ya, za, random) -> null);
-        event.registerSpecial(ModParticles.CASTING_VEXES.get(), (options, level, x, y, z, xa, ya, za, random) -> null);
-        event.registerSpecial(ModParticles.CASTING_SCROLL.get(), (options, level, x, y, z, xa, ya, za, random) -> null);
+    public static void register(IEventBus modEventBus) {
+        PROVIDERS.register(modEventBus);
     }
 
     /**
@@ -123,5 +134,27 @@ public final class CastingParticles {
         double y = caster.getY() + EvokerPose.HAND_HEIGHT * size;
         level.addParticle(color, caster.getX() + hand.dx() * size, y, caster.getZ() + hand.dz() * size, 0, 0, 0);
         level.addParticle(color, caster.getX() - hand.dx() * size, y, caster.getZ() - hand.dz() * size, 0, 0, 0);
+    }
+
+    /**
+     * A provider that returns null (not "no provider"), which {@code ParticleEngine.createParticle} tolerates. The
+     * casting particle types only mark the state in the synced effect list, so vanilla's effect swirl and
+     * {@code /particle} draw nothing for them. A class, not a lambda: the registry refuses a value it already has,
+     * and a lambda that captures nothing is one shared object.
+     */
+    private static final class DrawsNothing implements ParticleProvider<SimpleParticleType> {
+        @Override
+        public @Nullable Particle createParticle(
+                SimpleParticleType options,
+                ClientLevel level,
+                double x,
+                double y,
+                double z,
+                double xAux,
+                double yAux,
+                double zAux,
+                RandomSource random) {
+            return null;
+        }
     }
 }

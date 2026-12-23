@@ -83,18 +83,18 @@ final class ConfirmMorphScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         // Never super.extractBackground: the library under this box has used the one blur a frame allows, and a second
         // one throws.
         Panels.draw(graphics, (width - WIDTH) / 2, (height - HEIGHT) / 2, WIDTH, HEIGHT);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         int top = (height - HEIGHT) / 2;
         graphics.centeredText(font, title, width / 2, top + 7, LABEL);
-        turn += a * TURN_PER_TICK;
+        turn += graphics.partialTicks() * TURN_PER_TICK;
         int x0 = width / 2 - PICTURE / 2;
         int y0 = top + PICTURE_TOP;
         drawPicture(graphics, x0, y0);

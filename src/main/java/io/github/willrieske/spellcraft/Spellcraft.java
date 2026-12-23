@@ -45,7 +45,7 @@ public final class Spellcraft {
         SpellcraftGameTests.TEST_FUNCTIONS.register(modEventBus);
         SpellcraftGameTests.ENVIRONMENT_TYPES.register(modEventBus);
         modEventBus.addListener(Spellcraft::addToCreativeTabs);
-        modContainer.registerConfig(ModConfig.Type.SERVER, ServerConfig.SPEC);
+        modContainer.registerConfig(ModConfig.Type.SYNCED, ServerConfig.SPEC);
         ScrollDraw.requireCandidates(Scribing.candidates());
     }
 

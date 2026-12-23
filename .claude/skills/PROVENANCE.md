@@ -6,7 +6,7 @@
 | minecraft-testing | same repo (`.claude/skills/minecraft-testing`) | dd57c5a97741cdc0eb5bb3a8f876581a4f09eeb0 | MIT (`LICENSE-minecraft-agent-skills`) |
 
 Reviewed line-by-line before install (2026-09-28). Only these 2 of the repo's skills are used.
-Where they disagree with `docs/api-notes.md` (verified 26.3 facts), the notes win.
+Where they disagree with `docs/api-notes.md` (verified 26.3 and 26.4.1 facts), the notes win.
 
 Each skill's `scripts/` directory was deliberately omitted (`check-build.sh` runs `./gradlew build`;
 `validate-test-layout.sh` scans project files; both judged out of scope for a least-privilege

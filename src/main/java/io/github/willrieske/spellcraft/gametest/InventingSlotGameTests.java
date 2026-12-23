@@ -93,9 +93,9 @@ public final class InventingSlotGameTests {
         /** Builds the menu; {@code showOnly} picks the slot under test: a {@link ShowOnlySlot} or an ordinary one. */
         SlotMenu(Inventory inventory, boolean showOnly) {
             super(null, 1);
-            addSlot(new Slot(new SimpleContainer(2), 0, 0, 0));
-            addSlot(new Slot(new SimpleContainer(2), 1, 0, 0));
-            addSlot(showOnly ? new ShowOnlySlot(shown, 0, 0, 0) : new Slot(shown, 0, 0, 0));
+            addSlot(new Slot(new SimpleContainer(2), 0, 0, 0, Slot.Section.INPUT));
+            addSlot(new Slot(new SimpleContainer(2), 1, 0, 0, Slot.Section.INPUT));
+            addSlot(showOnly ? new ShowOnlySlot(shown, 0, 0, 0) : new Slot(shown, 0, 0, 0, Slot.Section.RESULT));
             addStandardInventorySlots(inventory, 0, 0);
         }
 

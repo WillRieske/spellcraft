@@ -46,7 +46,7 @@ public final class InventionItemModel implements ItemModel {
             blank.update(output, item, resolver, displayContext, level, owner, seed);
             return;
         }
-        // Mirrors vanilla's bundle model; appendModelIdentityElement does nothing in 26.3
+        // Mirrors vanilla's bundle model; appendModelIdentityElement does nothing in 26.4
         // (ItemStackRenderState.java:73-74).
         output.appendModelIdentityElement(this);
         output.appendModelIdentityElement(description.body().shape());

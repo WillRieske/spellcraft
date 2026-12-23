@@ -10,7 +10,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 public final class TrailingAttachments {
     /** The register for Trailing's attachment types; {@code Spellcraft} adds it to the mod event bus. */
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
-            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, Spellcraft.MODID);
+            DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Spellcraft.MODID);
 
     /**
      * Every trail in the level: owners, flames and countdowns. Mutated in place. Every level reads it each tick, so

@@ -15,6 +15,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityAttachment;
 import net.minecraft.world.entity.EntityAttachments;
@@ -710,8 +711,8 @@ public final class Shells {
     /**
      * Refuses damage aimed at a rider itself. What gets through: a hit passed from its shell ({@link #onShellHurt});
      * damage that bypasses invulnerability ({@code /kill}, the void), which kills the player the normal way; and the
-     * bare damage types of {@code spellcraft:reaches_a_rider} (starvation, poison, wither effect, plain magic) or a
-     * potion the rider drinks ({@link #reachesARider}). Runs first. Morph spec §6.15, §7.5.
+     * bare damage types of {@code spellcraft:reaches_a_rider} (starvation, poison, wither effect, plain magic), a
+     * potion the rider drinks or the Freezing effect ({@link #reachesARider}). Runs first. Morph spec §6.15, §7.5.
      *
      * @param event a hit about to land on any living entity
      */
@@ -731,8 +732,8 @@ public final class Shells {
 
     /**
      * Whether {@code source} is damage that hurts {@code rider} directly: a type in {@code spellcraft:reaches_a_rider}
-     * with no causing and no direct entity, or {@code indirect_magic} whose causing and direct entity are both the
-     * rider (a potion the rider drinks). The entity test matters: a hit with another attacker (evoker fangs, a splash
+     * with no causing and no direct entity, {@code indirect_magic} whose causing and direct entity are both the
+     * rider (a potion the rider drinks), or {@code freeze} while the rider has the Freezing effect. The entity test matters: a hit with another attacker (evoker fangs, a splash
      * potion of harming) also hits the shell, which passes it on, and would otherwise hit the rider twice. Morph spec
      * §6.19.
      */
@@ -741,7 +742,9 @@ public final class Shells {
         boolean drunk = source.is(DamageTypes.INDIRECT_MAGIC)
                 && rider.equals(source.getEntity())
                 && rider.equals(source.getDirectEntity());
-        return bare || drunk;
+        // Powder snow deals the same type; there the shell freezes too and passes its own hit on.
+        boolean freezing = source.is(DamageTypes.FREEZE) && rider.hasEffect(MobEffects.FREEZING);
+        return bare || drunk || freezing;
     }
 
     /**

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
@@ -26,14 +26,14 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 @EventBusSubscriber(modid = Spellcraft.MODID)
 public final class SpellcraftGameTests {
     public static final DeferredRegister<Consumer<GameTestHelper>> TEST_FUNCTIONS =
-            DeferredRegister.create(BuiltInRegistries.TEST_FUNCTION, Spellcraft.MODID);
+            DeferredRegister.create(Registries.TEST_FUNCTION, Spellcraft.MODID);
 
     /**
      * The types of the test environments this mod defines. A definition whose type is not registered cannot be
      * encoded, and the test-environment registry is sent to every joining client.
      */
     public static final DeferredRegister<MapCodec<? extends TestEnvironmentDefinition<?>>> ENVIRONMENT_TYPES =
-            DeferredRegister.create(BuiltInRegistries.TEST_ENVIRONMENT_DEFINITION_TYPE, Spellcraft.MODID);
+            DeferredRegister.create(Registries.TEST_ENVIRONMENT_DEFINITION_TYPE, Spellcraft.MODID);
 
     static {
         ENVIRONMENT_TYPES.register("overworld_time", () -> OverworldTime.CODEC);
@@ -180,7 +180,7 @@ public final class SpellcraftGameTests {
         event.registerTest(
                 entry.function().getId(),
                 new FunctionGameTestInstance(
-                        entry.function().getKey(),
+                        entry.function().key(),
                         // Arguments, in order: environment, dimension, structure, maxTicks, setupTicks, required,
                         // rotation, manualOnly, maxAttempts, requiredSuccesses, skyAccess, padding (see TestData).
                         new TestData<>(

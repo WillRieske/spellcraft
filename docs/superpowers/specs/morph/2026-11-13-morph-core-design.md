@@ -307,7 +307,7 @@ anything else (boats, minecarts, horses). Nothing takes the rider out except cha
 **6.15** The rider cannot be hurt, targeted, pushed or clicked on directly. Everything that would
 hit the player hits the shell, and the shell passes the hit to the player (§6.7): the player's
 armor protects and wears as usual, and a totem in the player's hand saves them as usual.
-Starvation and the damage of effects (poison, wither) still hurt the player directly; the
+Starvation and the damage of effects (poison, wither, freezing) still hurt the player directly; the
 player's own drowning and choking inside blocks do not, because the shell's breath decides
 (§6.18).
 
@@ -1163,7 +1163,7 @@ minutes). Nothing here has been seen in a running game: the playtest list is `do
   measures the mob's own model (`ModelExtents`, `MorphGrid.turnedFit`) instead of guessing from its bounding box: the
   guess clipped a dolphin, a wolf, a pig, a ravager and a ghast. A click on a square whose kind cannot be looked up opens
   nothing.
-- **`ShellMountMessageCheck`.** One class more than the Part 3 spec names: it makes `runData` apply the client Mixin
+- **`ShellMountMessageCheck`** (`ClientMixinCheck` since the 26.4.1 port). One class more than the Part 3 spec names: it makes `runData` apply the client Mixin
   (§12), so "the client Mixin is first checked when a world is joined" is no longer true.
 - **Tests.** Several tests were written after the code and shown to bite by switching the handler off (the change, the
   check, the effects, the hunters). A mock player's instant effects do not tick, so the splash test applies the effect

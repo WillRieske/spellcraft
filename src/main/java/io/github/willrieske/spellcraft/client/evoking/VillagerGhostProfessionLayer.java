@@ -18,7 +18,6 @@ import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.npc.villager.VillagerData;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.npc.villager.VillagerType;
@@ -97,7 +96,7 @@ public final class VillagerGhostProfessionLayer extends RenderLayer<VillagerRend
         if (!profession.is(VillagerProfession.NONE)) {
             draw(model, identifier("profession", profession), poseStack, collector, lightCoords, state, 2);
             if (!profession.is(VillagerProfession.NITWIT)) {
-                Identifier level = LEVEL_LOCATIONS.get(Mth.clamp(data.level(), 1, LEVEL_LOCATIONS.size()));
+                Identifier level = LEVEL_LOCATIONS.get(Math.clamp(data.level(), 1, LEVEL_LOCATIONS.size()));
                 draw(model, identifier("profession_level", level), poseStack, collector, lightCoords, state, 3);
             }
         }

@@ -73,9 +73,7 @@ public final class MorphNetwork {
      */
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            sendLibrary(player);
-        }
+        sendLibrary(event.getEntity());
     }
 
     /**
@@ -85,9 +83,7 @@ public final class MorphNetwork {
      */
     @SubscribeEvent
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            sendLibrary(player);
-        }
+        sendLibrary(event.getEntity());
     }
 
     /**
@@ -97,8 +93,6 @@ public final class MorphNetwork {
      */
     @SubscribeEvent
     public static void onDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            sendLibrary(player);
-        }
+        sendLibrary(event.getEntity());
     }
 }

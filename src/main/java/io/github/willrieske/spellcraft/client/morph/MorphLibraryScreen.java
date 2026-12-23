@@ -10,11 +10,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -160,8 +160,8 @@ public final class MorphLibraryScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractBackground(graphics, mouseX, mouseY, a);
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        super.extractBackground(graphics);
         current = currentShape(); // once a frame: the squares and the outline read it
         Panels.draw(graphics, left, top, WIDTH, HEIGHT);
         graphics.fill(left + TRACK_X, top + GRID_Y, left + TRACK_X + TRACK_WIDTH, top + GRID_Y + TRACK_HEIGHT, TRACK);
@@ -184,8 +184,8 @@ public final class MorphLibraryScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.text(font, title, left + 8, top + 6, LABEL, false);
         int first = MorphGrid.firstRow(scroll, rows());
         for (int row = 0; row < MorphGrid.VISIBLE_ROWS; row++) {
@@ -198,7 +198,7 @@ public final class MorphLibraryScreen extends Screen {
         }
         boolean canScroll = rows() > MorphGrid.VISIBLE_ROWS;
         graphics.blitSprite(
-                RenderPipelines.GUI_TEXTURED,
+                GuiPipeline.TEXTURED,
                 canScroll ? SCROLLER : SCROLLER_DISABLED,
                 left + TRACK_X,
                 top + GRID_Y + (int) ((TRACK_HEIGHT - THUMB_HEIGHT) * scroll),
@@ -212,9 +212,9 @@ public final class MorphLibraryScreen extends Screen {
                 top + COUNT_Y,
                 LABEL,
                 false);
-        int hovered = squareAt(mouseX, mouseY);
+        int hovered = squareAt(graphics.mouseX(), graphics.mouseY());
         if (hovered >= 0) {
-            graphics.setTooltipForNextFrame(font, label(hovered), mouseX, mouseY);
+            graphics.setTooltipForNextFrame(font, label(hovered), graphics.mouseX(), graphics.mouseY());
         }
     }
 

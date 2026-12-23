@@ -553,7 +553,7 @@ public final class BoundVex extends TamableAnimal implements NeutralMob {
 
     /** A vex never grows up. Functional spec §5.2, §5.7. */
     @Override
-    protected boolean canBeABaby() {
+    public boolean canBeABaby() {
         return false;
     }
 
