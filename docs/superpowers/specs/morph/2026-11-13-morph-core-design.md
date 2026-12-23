@@ -1,7 +1,7 @@
 # Spellcraft: Morph, piece 1 "Morph core" (design)
 
 **Date:** 2026-11-13
-**Status:** steps 1 to 3 implemented 2026-12-22 via `2026-11-18-morph-part-1.md`, `2026-12-20-morph-part-2.md` and `2026-12-22-morph-part-3.md`; playtest pending; step 4 plan not yet written
+**Status:** plan written (`2026-12-22-morph-part-3.md`); phase 4 plan not yet written
 <!-- child-plans: 2026-11-18-morph-part-1.md, 2026-12-20-morph-part-2.md, 2026-12-22-morph-part-3.md -->
 **Review:** Part A is waiting for Will's review
 **Target:** Minecraft Java 26.3, NeoForge 26.3.0.23-beta, Java 25, ModDevGradle
