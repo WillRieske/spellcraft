@@ -44,6 +44,9 @@ final class MobPictures {
     private final Map<EntityType<?>, Optional<LivingEntity>> owned = new HashMap<>();
     private final Map<EntityType<?>, Optional<LivingEntity>> plain = new HashMap<>();
     private final Set<EntityType<?>> undrawable = new HashSet<>();
+    /** What each kind's model reaches, measured once; empty when nothing could be measured. */
+    private final Map<EntityType<?>, Optional<ModelExtents.Reach>> reaches = new HashMap<>();
+
     private int version = -1;
 
     /**
@@ -61,6 +64,7 @@ final class MobPictures {
             owned.clear();
             plain.clear();
             undrawable.clear();
+            reaches.clear();
             version = ClientMorphLibrary.version();
         }
         Map<EntityType<?>, Optional<LivingEntity>> cache = ownedLook ? owned : plain;
@@ -94,8 +98,8 @@ final class MobPictures {
      * @param y1 the box's bottom
      * @param dark true for a black shape
      * @param turn degrees the whole picture is turned about its upright axis (0 in the grid; the confirm box turns it)
-     * @param turning whether the picture will be turned, so it is sized to stay inside the box at every angle (the grid
-     *     passes false and keeps its size)
+     * @param turning whether the picture will be turned, so it is sized by what the mob's model measures to stay inside
+     *     the box at every angle (the grid passes false and keeps its size)
      * @return false when the mob could not be drawn (nothing was drawn)
      */
     boolean draw(
@@ -153,10 +157,17 @@ final class MobPictures {
         }
         float width = state.boundingBoxWidth > 0.0F ? state.boundingBoxWidth : 1.0F;
         float height = state.boundingBoxHeight > 0.0F ? state.boundingBoxHeight : 1.0F;
-        float scale =
-                turning ? MorphGrid.turnedScale(width, height, x1 - x0) : MorphGrid.fitScale(width, height, x1 - x0);
+        float scale = MorphGrid.fitScale(width, height, x1 - x0);
+        float centerY = height / 2.0F;
+        if (turning) {
+            MorphGrid.TurnedFit fit = turnedFit(mob.getType(), state, x1 - x0);
+            if (fit != null) {
+                scale = fit.scale();
+                centerY = fit.centerY();
+            }
+        }
         Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI).rotateY(turn * Mth.DEG_TO_RAD);
-        Vector3f translation = new Vector3f(0.0F, height / 2.0F, 0.0F);
+        Vector3f translation = new Vector3f(0.0F, centerY, 0.0F);
         if (dark) {
             graphics.submitPictureInPictureRenderState(new SilhouetteRenderState(new GuiEntityRenderState(
                     state, translation, rotation, null, x0, y0, x1, y1, scale, graphics.peekScissorStack())));
@@ -164,5 +175,31 @@ final class MobPictures {
             graphics.entity(state, scale, translation, rotation, null, x0, y0, x1, y1);
         }
         return true;
+    }
+
+    /**
+     * The scale and middle that keep the kind's model inside a box at every angle of a turn, from what the model
+     * measures (once per kind and library version, so the size is the same in every frame). Null when nothing could
+     * be measured, or the measuring threw: the caller then keeps the grid's fit, and the mob is still drawn.
+     */
+    private MorphGrid.@Nullable TurnedFit turnedFit(EntityType<?> kind, EntityRenderState state, int box) {
+        ModelExtents.Reach reach = reaches.computeIfAbsent(kind, key -> {
+                    try {
+                        return Optional.ofNullable(
+                                ModelExtents.measure(Minecraft.getInstance().getEntityRenderDispatcher(), state));
+                    } catch (RuntimeException e) {
+                        LOGGER.warn("Morph Library: cannot measure {}; sizing its picture by its box", kind, e);
+                        return Optional.empty();
+                    }
+                })
+                .orElse(null);
+        if (reach == null) {
+            return null;
+        }
+        try {
+            return MorphGrid.turnedFit(reach.radius(), reach.lowest(), reach.highest(), box);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }

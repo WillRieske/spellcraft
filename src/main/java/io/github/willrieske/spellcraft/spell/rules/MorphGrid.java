@@ -25,11 +25,8 @@ public final class MorphGrid {
             .thenComparing(Kind::name)
             .thenComparing(Kind::id);
 
-    /** How long a four-legged mob is taken to be, per block of its height. */
-    private static final float LENGTH_PER_HEIGHT = 1.5F;
-
-    /** The most a mob's length is taken to be, per block of its width. */
-    private static final float LENGTH_PER_WIDTH = 2.0F;
+    /** Pixels left empty on each side of a turning picture, so a tail or a wing that moves stays inside. */
+    private static final int TURN_MARGIN = 1;
 
     private MorphGrid() {}
 
@@ -207,28 +204,43 @@ public final class MorphGrid {
     }
 
     /**
-     * The drawing scale, in pixels a block, that keeps a mob inside a square {@code box} pixels wide at every angle of
-     * a turn about its upright axis. A mob's box is a square footprint, but a four-legged mob is longer than it is
-     * wide, so a mob turned side-on would be cut off. The length is estimated as {@code 1.5 * height}, at least the
-     * width and at most {@code 2 * width}: that covers a wolf (0.6 wide, 0.85 high, about 1.0 long), a horse (1.4,
-     * 1.6, about 1.8), a camel (1.7, 2.4, about 2.7), a panda, a polar bear and a hoglin, while a tall mob such as a
-     * zombie keeps its height as the deciding side (its length stays near its width). The footprint's farthest
-     * corner, {@code sqrt(width^2 + length^2)} across, is the widest the picture gets. For the ender dragon (16 by 8
-     * blocks; its model is a body 4 blocks long, wings about 8.5 blocks across and a neck and tail of a few more)
-     * this gives about 22.6 blocks, larger than the model needs. Morph spec §4.10.
+     * A turning picture's drawing scale and the height of its vertical middle.
      *
-     * @param width the mob's box width in blocks
-     * @param height the mob's box height in blocks
-     * @param box the picture's inner size in pixels
-     * @return pixels a block
-     * @throws IllegalArgumentException if a side is zero, negative, NaN or infinite
+     * @param scale pixels a block
+     * @param centerY the entity-frame height (up from the feet) that belongs at the middle of the box
      */
-    public static float turnedScale(float width, float height, int box) {
-        if (!(width > 0.0F) || !(height > 0.0F) || !Float.isFinite(width) || !Float.isFinite(height)) {
-            throw new IllegalArgumentException("sides must be positive, got " + width + "x" + height);
+    public record TurnedFit(float scale, float centerY) {}
+
+    /**
+     * Sizes a picture that turns about its upright axis from what its model measured. Twice the radius must fit the
+     * box's width and {@code highest - lowest} its height, less one pixel on each side; the
+     * vertical middle of the range, not half the bounding box, goes at the middle of the box. Morph spec §4.10.
+     *
+     * @param radius the largest horizontal distance of any point from the axis, in blocks
+     * @param lowest the lowest point, in blocks up from the feet (negative when the model hangs below them)
+     * @param highest the highest point, in blocks
+     * @param box the picture's inner size in pixels
+     * @return the scale and the middle
+     * @throws IllegalArgumentException if a number is NaN or infinite, the radius is negative, {@code highest} is below
+     *     {@code lowest}, the mob has no size at all, or the box leaves no room inside the margins
+     */
+    public static TurnedFit turnedFit(float radius, float lowest, float highest, int box) {
+        if (!Float.isFinite(radius) || !Float.isFinite(lowest) || !Float.isFinite(highest)) {
+            throw new IllegalArgumentException(
+                    "extents must be finite, got " + radius + ", " + lowest + ", " + highest);
         }
-        float length = Math.max(width, Math.min(LENGTH_PER_HEIGHT * height, LENGTH_PER_WIDTH * width));
-        float across = (float) Math.sqrt(width * width + length * length);
-        return box / Math.max(height, across);
+        float tall = highest - lowest;
+        if (radius < 0.0F || tall < 0.0F) {
+            throw new IllegalArgumentException("extents are reversed: " + radius + ", " + lowest + ", " + highest);
+        }
+        float largest = Math.max(2.0F * radius, tall);
+        if (!(largest > 0.0F)) {
+            throw new IllegalArgumentException("the mob has no size");
+        }
+        int room = box - 2 * TURN_MARGIN;
+        if (room <= 0) {
+            throw new IllegalArgumentException("no room in a box of " + box);
+        }
+        return new TurnedFit(room / largest, (lowest + highest) / 2.0F);
     }
 }

@@ -258,6 +258,9 @@ public final class MorphLibraryScreen extends Screen {
             if (MorphGrid.asksToMorph(index, currentShape(), owned) && minecraft != null) {
                 EntityType<?> kind =
                         index == 0 ? null : kindsById.get(squares.get(index - 1).id());
+                if (index > 0 && kind == null) {
+                    return super.mouseClicked(event, doubleClick); // an id this client does not know: nothing to ask
+                }
                 minecraft.gui.pushScreenLayer(new ConfirmMorphScreen(kind, pictures));
                 return true;
             }
