@@ -1,6 +1,7 @@
 package io.github.willrieske.spellcraft.evoking;
 
 import io.github.willrieske.spellcraft.Spellcraft;
+import io.github.willrieske.spellcraft.morph.Shells;
 import io.github.willrieske.spellcraft.spell.AllyAttachments;
 import io.github.willrieske.spellcraft.spell.rules.VexRing;
 import java.util.HashMap;
@@ -178,6 +179,10 @@ public final class BoundVexEvents {
      * That is before armor and before golem mercy's clamp ({@code LivingDamageEvent.Pre}, later in the pipeline), so
      * mercy still stops a golem at 25. What the crit shows waits for the hit to land ({@link #onDamagePost}).
      *
+     * <p>A shell with a rider is not tripled: {@code Shells.onShellHurt} passes the hit on to the rider, whose own
+     * event runs every handler again, so the rider's event triples it once and the shell's event passes it on plain
+     * (Morph spec §6.11).
+     *
      * <p>Functional spec §7.9, §10.9, §10.10.
      *
      * @param event the incoming-damage event, before armor and reductions
@@ -192,7 +197,7 @@ public final class BoundVexEvents {
             return;
         }
         backstop(event, vex);
-        if (!event.isCanceled() && isEndMelee(event.getSource())) {
+        if (!event.isCanceled() && isEndMelee(event.getSource()) && Shells.riderOf(event.getEntity()) == null) {
             event.setAmount(event.getAmount() * END_CRIT);
         }
     }

@@ -21,6 +21,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.phys.Vec3;
@@ -61,6 +62,13 @@ final class ShellTargetGameTests {
         add("a_hit_wolf_hunts_the_next_shell", ShellTargetGameTests::aHitWolfHuntsTheNextShell);
         add("a_hit_piglin_hunts_the_next_shell", ShellTargetGameTests::aHitPiglinHuntsTheNextShell);
         add("a_hit_warden_hunts_the_next_shell", ShellTargetGameTests::aHitWardenHuntsTheNextShell);
+        add(
+                "a_tamed_wolf_joins_its_owners_fight_with_the_rider",
+                ShellTargetGameTests::aTamedWolfAnswersTheRiderWhoHurtItsOwner);
+        add(
+                "a_tamed_wolf_joins_its_owner_hitting_the_shell",
+                ShellTargetGameTests::aTamedWolfJoinsItsOwnerHittingTheShell);
+        add("a_tamed_wolf_with_no_fight_ignores_the_rider", ShellTargetGameTests::aTamedWolfWithNoFightIgnoresTheRider);
         add("a_dead_rider_gets_no_grudges_back", ShellTargetGameTests::aDeadRiderGetsNoGrudgesBack);
         add(
                 "a_mob_that_hunts_the_shell_alone_is_left_alone",
@@ -153,6 +161,87 @@ final class ShellTargetGameTests {
                 });
             });
         });
+    }
+
+    /** A wolf tamed by a new player, no AI, hanging at the spot every test uses; the owner goes with the test. */
+    private static Wolf tamedWolf(GameTestHelper helper, ServerPlayer[] ownerOut) {
+        ServerPlayer owner = MorphTestSupport.player(helper);
+        GameTestSupport.whenDone(helper, owner::discard);
+        Wolf wolf = MorphTestSupport.plain(helper, EntityTypes.WOLF);
+        wolf.tame(owner);
+        ownerOut[0] = owner;
+        return wolf;
+    }
+
+    /**
+     * When the rider was the last to hurt the owner of a tamed wolf and the wolf is told to target the rider, should
+     * the wolf end up hunting the shell: the wolf joins its owner's fight, and the owner was provoked.
+     *
+     * <p>Method under test: {@link ShellTargets#isProvoked}
+     *
+     * <p>Morph Part 3 spec D8.
+     */
+    static void aTamedWolfAnswersTheRiderWhoHurtItsOwner(GameTestHelper helper) {
+        // Arrange
+        Cow[] shell = new Cow[1];
+        ServerPlayer rider = riderInCow(helper, shell);
+        ServerPlayer[] owner = new ServerPlayer[1];
+        Wolf wolf = tamedWolf(helper, owner);
+        owner[0].setLastHurtByMob(rider);
+
+        // Act
+        wolf.setTarget(rider);
+
+        // Assert
+        helper.assertTrue(shell[0].equals(wolf.getTarget()), "the wolf hunts the shell");
+        helper.succeed();
+    }
+
+    /**
+     * When the owner of a tamed wolf last hurt the rider's shell and the wolf is told to target the rider, should the
+     * wolf end up hunting the shell.
+     *
+     * <p>Method under test: {@link ShellTargets#isProvoked}
+     *
+     * <p>Morph Part 3 spec D8.
+     */
+    static void aTamedWolfJoinsItsOwnerHittingTheShell(GameTestHelper helper) {
+        // Arrange
+        Cow[] shell = new Cow[1];
+        ServerPlayer rider = riderInCow(helper, shell);
+        ServerPlayer[] owner = new ServerPlayer[1];
+        Wolf wolf = tamedWolf(helper, owner);
+        owner[0].setLastHurtMob(shell[0]);
+
+        // Act
+        wolf.setTarget(rider);
+
+        // Assert
+        helper.assertTrue(shell[0].equals(wolf.getTarget()), "the wolf hunts the shell");
+        helper.succeed();
+    }
+
+    /**
+     * When a tamed wolf's owner is in no fight with the rider and the wolf is told to target the rider, should the
+     * wolf end up with no target: the rider is still never a target nobody gave a reason for.
+     *
+     * <p>Method under test: {@link ShellTargets#isProvoked}
+     *
+     * <p>Morph spec §6.11, §6.15.
+     */
+    static void aTamedWolfWithNoFightIgnoresTheRider(GameTestHelper helper) {
+        // Arrange
+        Cow[] shell = new Cow[1];
+        ServerPlayer rider = riderInCow(helper, shell);
+        ServerPlayer[] owner = new ServerPlayer[1];
+        Wolf wolf = tamedWolf(helper, owner);
+
+        // Act
+        wolf.setTarget(rider);
+
+        // Assert
+        helper.assertTrue(wolf.getTarget() == null, "the wolf has no target");
+        helper.succeed();
     }
 
     /**

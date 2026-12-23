@@ -1,5 +1,6 @@
 package io.github.willrieske.spellcraft.evoking;
 
+import io.github.willrieske.spellcraft.morph.Shells;
 import io.github.willrieske.spellcraft.spell.Allies;
 import io.github.willrieske.spellcraft.spell.AllyAttachments;
 import io.github.willrieske.spellcraft.spell.rules.GuardArea;
@@ -709,15 +710,18 @@ public final class BoundVex extends TamableAnimal implements NeutralMob {
      * harm that player (with {@code pvp} off, two players' vexes leave each other alone; an offline summoner's mobs
      * follow the {@code pvp} rule alone), and nothing while the summoner is not in {@code level}
      * (offline or in another dimension). A courted vex is spared by every player's Bound Vexes, not only the
-     * claimant's, for at most the claim's lifetime (a claim older than the longest courtship counts as free). Public
-     * for its GameTests. Functional spec §4.7, §7.4, §9.2, §9.6, §9.7.
+     * claimant's, for at most the claim's lifetime (a claim older than the longest courtship counts as free). A shell
+     * with a rider is judged as its rider, a player ({@link Shells#riderOf}). Public for its GameTests. Functional
+     * spec §4.7, §4.9, §7.4, §9.2, §9.6, §9.7.
      *
      * @param level the level the vex is in
      * @param summoner the UUID in the vex's summoner mark
-     * @param target the candidate
+     * @param shellOrMob the candidate
      * @return whether the vex may take {@code target} as its target
      */
-    public static boolean isPrey(ServerLevel level, UUID summoner, LivingEntity target) {
+    public static boolean isPrey(ServerLevel level, UUID summoner, LivingEntity shellOrMob) {
+        Player rider = Shells.riderOf(shellOrMob);
+        LivingEntity target = rider != null ? rider : shellOrMob;
         if (!target.attackable()
                 || target instanceof ZombieVillager
                 || AllyAttachments.isBribed(target)
@@ -893,8 +897,9 @@ public final class BoundVex extends TamableAnimal implements NeutralMob {
      * ({@code Enemy}), no creeper (a creeper is fought only when it provoked, through the grudge goal, and the flee
      * goal handles a hissing one), and carrying no other player's summoner mark (another player's summons are treated
      * like that player, who is no {@code Enemy}: they are prey for the grudge goal under the PvP rule, so a vex answers
-     * a hit, but never a patrol or ally-fight target). {@link #takesTarget} is a separate test.
-     * Functional spec §4.7, §7.1, §7.3.
+     * a hit, but never a patrol or ally-fight target). A shell with a rider is that player, so it is no target of
+     * either, whatever kind of mob it is. {@link #takesTarget} is a separate test. Functional spec §4.7, §4.9, §7.1,
+     * §7.3.
      *
      * @param target the candidate
      * @return whether the patrol and ally goals may pick it
@@ -911,8 +916,9 @@ public final class BoundVex extends TamableAnimal implements NeutralMob {
      * @param target the candidate
      * @return whether the patrol and ally goals of that summoner's vexes may pick it
      */
-    static boolean huntable(@Nullable UUID summoner, LivingEntity target) {
+    public static boolean huntable(@Nullable UUID summoner, LivingEntity target) {
         return target instanceof Enemy
+                && Shells.riderOf(target) == null
                 && !(target instanceof Creeper)
                 && target.getExistingData(AllyAttachments.SUMMONER)
                         .filter(mark -> !mark.equals(summoner))

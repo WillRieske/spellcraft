@@ -12,6 +12,7 @@ import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.monster.Zoglin;
@@ -49,6 +50,9 @@ public final class ShellTargets {
      */
     private static final Map<Mob, Set<UUID>> HANDED = new WeakHashMap<>();
 
+    /** How long a fight counts as going on, in ticks: vanilla's pet goals look back as far ({@code getLastDamageSource(100)}). */
+    private static final int RECENT_FIGHT_TICKS = 100;
+
     private ShellTargets() {}
 
     /**
@@ -79,8 +83,11 @@ public final class ShellTargets {
     }
 
     /**
-     * Whether the rider gave {@code hunter} a reason to fight it: the rider was the last to hurt it, or it is a
-     * neutral mob that is angry at the rider. Morph Part 3 spec D8.
+     * Whether the rider gave {@code hunter} a reason to fight it: the rider was the last to hurt it, it is a neutral
+     * mob that is angry at the rider, or it is a pet whose owner the rider hurt last or whom the owner hurt last in a
+     * fight with the rider or its shell ({@code OwnerHurtByTargetGoal}, {@code OwnerHurtTargetGoal}: the pet joins its
+     * owner's fight, and the owner was provoked). A golem that defends a villager is not covered: its goal goes by
+     * village reputation, which the disguise hides, so it stays a documented limit. Morph Part 3 spec D8.
      *
      * @param hunter the mob that would hunt
      * @param rider the player in a shell
@@ -90,7 +97,22 @@ public final class ShellTargets {
         return rider.equals(hunter.getLastHurtByMob())
                 || (hunter instanceof NeutralMob neutral
                         && hunter.level() instanceof ServerLevel level
-                        && neutral.isAngryAt(rider, level));
+                        && neutral.isAngryAt(rider, level))
+                || (hunter instanceof OwnableEntity pet && fightsOwner(pet.getOwner(), rider));
+    }
+
+    /**
+     * Whether {@code owner} of a pet is in a fight with {@code rider}: the rider was the last to hurt the owner (within
+     * the last 100 ticks, as vanilla's goal asks), or the owner last hurt the rider or the rider's shell in that time.
+     */
+    private static boolean fightsOwner(@Nullable LivingEntity owner, Player rider) {
+        if (owner == null) {
+            return false;
+        }
+        LivingEntity hurt = owner.getLastHurtMob();
+        boolean hurtLately = owner.tickCount - owner.getLastHurtMobTimestamp() <= RECENT_FIGHT_TICKS;
+        return rider.equals(owner.getLastHurtByMob())
+                || (hurtLately && hurt != null && (rider.equals(hurt) || hurt.equals(Shells.shellOf(rider))));
     }
 
     /**

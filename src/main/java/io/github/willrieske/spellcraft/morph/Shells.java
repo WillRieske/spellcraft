@@ -100,8 +100,8 @@ public final class Shells {
     private static final float RIDER_EYE = 0.05F;
 
     /**
-     * The damage types that hurt a rider directly when they have no attacker: starvation, and poison and wither effect
-     * damage ({@code data/spellcraft/tags/damage_type/reaches_a_rider.json}). Its drowning and suffocation are not in
+     * The damage types that hurt a rider directly when they have no attacker: starvation, poison and wither effect
+     * damage, and plain magic ({@code data/spellcraft/tags/damage_type/reaches_a_rider.json}). Its drowning and suffocation are not in
      * it. Morph spec §6.15, §14 (Health and damage).
      */
     private static final TagKey<DamageType> REACHES_A_RIDER =
@@ -678,7 +678,9 @@ public final class Shells {
      * ticks: without that, vanilla's cooldown test in {@code LivingEntity.hurtServer} (a hit of at most
      * {@code lastHurt} inside the window is dropped) would see the shell's 0-damage hit and answer "not hurt", with no
      * flinch, to a second hit that the rider did take. Only the rider's own cooldown should count. Runs last, so it
-     * passes the amount other mods settled on. Morph spec §6.11, §6.15, §14 (Health and damage).
+     * passes the amount other mods settled on. The rider's own event then runs every handler once more with that
+     * amount, so a handler that changes the amount (another mod's, say) works on it twice for a hit on a shell. The
+     * mod's own Bound Vex End crit skips a shell with a rider for this reason. Morph spec §6.11, §6.15, §14 (Health and damage).
      *
      * @param event a hit about to land on any living entity
      */

@@ -9,6 +9,7 @@ import static io.github.willrieske.spellcraft.gametest.FangGameTests.FEET;
 import static io.github.willrieske.spellcraft.gametest.GameTestSupport.whenDone;
 
 import io.github.willrieske.spellcraft.evoking.BoundVex;
+import io.github.willrieske.spellcraft.morph.Shells;
 import java.util.Set;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -24,6 +25,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.monster.zombie.Husk;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -57,6 +59,7 @@ public final class BoundVexCritGameTests {
         padded(
                 "bound_vex_world_crit_on_a_player_under_the_pvp_rule",
                 BoundVexCritGameTests::critOnAPlayerUnderThePvpRule);
+        padded("bound_vex_world_crit_on_a_shell_is_tripled_once", BoundVexCritGameTests::critOnAShellIsTripledOnce);
         padded("bound_vex_world_no_crit_in_the_nether", BoundVexCritGameTests::noCritInTheNether);
         padded("bound_vex_world_crit_is_shown_on_a_landed_hit", BoundVexCritGameTests::critShownOnALandedHit);
         padded(
@@ -258,6 +261,71 @@ public final class BoundVexCritGameTests {
         // Assert
         helper.assertTrue(
                 Math.abs(loss - 3.0F * plain) < CRIT_TOLERANCE, "the End hit costs 3 x " + plain + ", not " + loss);
+        helper.succeed();
+    }
+
+    /**
+     * When a Bound Vex hits, in the End, a zombie shell with a player in it, should the rider lose three times what
+     * the same hit costs another such player in the Overworld, within 0.01 (not nine times: the shell's event passes
+     * the hit on and the rider's own event runs every handler again), and should the crit's sound and particles be
+     * shown once.
+     *
+     * <p>Method under test: {@code BoundVexEvents.onIncomingDamage}: no crit on a shell with a rider
+     *
+     * <p>Functional spec §10.10, §4.9.
+     */
+    static void critOnAShellIsTripledOnce(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = FangGameTests.caster(helper, 0.0F);
+        ServerPlayer overworldVictim = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        plainVictim(overworldVictim);
+        BoundVex overworldVex = BoundVexTestSupport.parked(helper, FEET.offset(0, 3, 4), player);
+        helper.assertTrue(helper.getLevel().isPvpAllowed(), "setup: pvp is on");
+        float plain = meleeLoss(overworldVex, overworldVictim);
+        helper.assertTrue(plain > 0.0F, "setup: the Overworld hit hurts (" + plain + ")");
+        ServerLevel end = BoundVexWorldTestSupport.room(helper, player, Level.END, 3, 4);
+        BoundVex vex = critVex(helper, end, player);
+        ServerPlayer rider = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        whenDone(helper, () -> MockPlayers.moveTo(helper, rider, FangGameTests.STAND));
+        Vec3 at = player.position().add(-2.0, 0.0, 0.0);
+        rider.teleportTo(end, at.x, at.y, at.z, Set.of(), 0.0F, 0.0F, false);
+        rider.hasChangedDimension(); // a mock player is never ticked, which would end the dimension change's immunity
+        plainVictim(rider);
+        Zombie shell = EntityTypes.ZOMBIE.create(end, EntitySpawnReason.COMMAND);
+        if (shell == null) {
+            throw helper.assertionException("could not create a zombie");
+        }
+        shell.snapTo(at.x, at.y, at.z, 0.0F, 0.0F);
+        shell.setNoAi(true);
+        shell.setNoGravity(true);
+        shell.setPersistenceRequired();
+        Shells.mark(shell);
+        end.addFreshEntity(shell);
+        whenDone(helper, shell::discard);
+        helper.assertTrue(rider.startRiding(shell, true, false), "setup: the player mounts the shell");
+        helper.assertTrue(rider.equals(Shells.riderOf(shell)), "setup: the shell has its rider");
+        helper.assertTrue(vex.isPrey(shell), "setup: the shell is prey (pvp is on)");
+        GameTestSupport.drainShown(player); // discard what arriving sent
+
+        // Act
+        float before = rider.getHealth();
+        vex.doHurtTarget(end, shell);
+        float loss = before - rider.getHealth();
+        GameTestSupport.Shown shown = GameTestSupport.drainShown(player);
+
+        // Assert
+        helper.assertTrue(
+                Math.abs(loss - 3.0F * plain) < CRIT_TOLERANCE, "the End hit costs 3 x " + plain + ", not " + loss);
+        helper.assertValueEqual(
+                shown.sounds().stream()
+                        .filter(SoundEvents.PLAYER_ATTACK_CRIT::equals)
+                        .count(),
+                1L,
+                "the crit sound is shown once");
+        helper.assertValueEqual(
+                shown.particles().stream().filter(ParticleTypes.CRIT::equals).count(),
+                1L,
+                "the crit particles are shown once");
         helper.succeed();
     }
 
