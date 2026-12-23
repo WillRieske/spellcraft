@@ -42,6 +42,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.FireworkExplosion;
 import net.minecraft.world.item.component.Fireworks;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -114,6 +115,9 @@ public final class BoundVexFireworkGameTests {
         });
     }
 
+    /** The environment of the test that turns the {@code pvp} game rule off (a global rule, so it runs alone). */
+    private static final String PVP_OFF = "bound_vex_firework_pvp_off";
+
     static void registerAll() {
         SpellcraftGameTests.add(
                 SHARED,
@@ -159,6 +163,10 @@ public final class BoundVexFireworkGameTests {
                 SHARED,
                 "bound_vex_firework_the_blast_hurts_the_rider_of_a_targeted_shell",
                 BoundVexFireworkGameTests::theBlastHurtsTheRiderOfATargetedShell);
+        SpellcraftGameTests.add(
+                PVP_OFF,
+                "bound_vex_firework_pvp_off_spares_a_targeted_shell_and_its_rider",
+                BoundVexFireworkGameTests::pvpOffSparesATargetedShellAndItsRider);
     }
 
     /**
@@ -611,6 +619,53 @@ public final class BoundVexFireworkGameTests {
         // Assert
         helper.assertTrue(rider.getHealth() < riderHealth, "the rider loses health from the blast aimed at its shell");
         helper.assertTrue(rider.getHealth() >= riderHealth - 4.0F, "the rider loses it once, not twice");
+        helper.succeed();
+    }
+
+    /**
+     * When pvp is off and the vex's target is the shell of another player, and a rocket of the vex bursts on the shell,
+     * should neither the shell nor its rider lose health; with pvp on, the same hit hurts the rider (proving the
+     * setup). The rule is restored when the test ends.
+     *
+     * <p>Method under test: {@code BoundVexEvents#sparesFromRocket}, through {@code BoundVexEvents#onIncomingDamage}
+     *
+     * <p>Mutates a global game rule, so it runs alone in the {@code bound_vex_firework_pvp_off} batch.
+     *
+     * <p>Functional spec §4.9, §8.14.
+     */
+    static void pvpOffSparesATargetedShellAndItsRider(GameTestHelper helper) {
+        // Arrange
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = summoner(helper);
+        BoundVex vex = noTargets(parked(helper, VEX_SPOT, player));
+        Zombie shell = MorphTestSupport.shell(helper, EntityTypes.ZOMBIE);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        FireworkRocketEntity rocket =
+                new FireworkRocketEntity(level, twoStarRocket(), vex, vex.getX(), vex.getY(), vex.getZ(), true);
+        GameRules rules = level.getGameRules();
+        boolean saved = rules.get(GameRules.PVP);
+        whenDone(helper, () -> rules.set(GameRules.PVP, saved, level.getServer()));
+        vex.setTarget(shell);
+        helper.assertTrue(shell.equals(vex.getTarget()), "setup: the shell is the target");
+        float shellHealth = shell.getHealth();
+        float riderHealth = rider.getHealth();
+
+        // Act
+        rules.set(GameRules.PVP, false, level.getServer());
+        shell.hurtServer(level, level.damageSources().fireworks(rocket, vex), 4.0F);
+
+        // Assert
+        helper.assertValueEqual(shell.getHealth(), shellHealth, "with pvp off, the shell is unhurt");
+        helper.assertValueEqual(rider.getHealth(), riderHealth, "with pvp off, the rider is unhurt");
+
+        // Act
+        rules.set(GameRules.PVP, true, level.getServer());
+        shell.setInvulnerableTime(0);
+        rider.setInvulnerableTime(0);
+        shell.hurtServer(level, level.damageSources().fireworks(rocket, vex), 4.0F);
+
+        // Assert
+        helper.assertTrue(rider.getHealth() < riderHealth, "setup: with pvp on, the same hit hurts the rider");
         helper.succeed();
     }
 }

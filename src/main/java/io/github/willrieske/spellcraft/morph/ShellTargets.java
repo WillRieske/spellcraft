@@ -52,8 +52,9 @@ public final class ShellTargets {
     private static final Map<Mob, Set<UUID>> HANDED = new WeakHashMap<>();
 
     /**
-     * How long a fight counts as going on, in ticks: vanilla's pet goals look back as far ({@code
-     * getLastDamageSource(100)}).
+     * How long a fight counts as going on, in ticks: vanilla's {@code OwnerHurtByTargetGoal} looks back as far (its
+     * memory, {@code getLastDamageSource(100)}). {@code OwnerHurtTargetGoal} only asks for a new hit, so the same span
+     * for the owner's hit on the rider is this class's own choice.
      */
     private static final int RECENT_FIGHT_TICKS = 100;
 
@@ -92,7 +93,8 @@ public final class ShellTargets {
      * hurt the owner last, or the owner last hurt the rider, within 100 ticks). A pet of the rider itself is never
      * provoked by its own owner. A golem that defends a village is not covered: its {@code DefendVillageTargetGoal}
      * picks the player by village reputation, this method knows nothing of the village, and {@link #onTarget} cancels
-     * that target because the rider did not provoke the golem itself. It stays a documented limit. Morph Part 3 spec D8.
+     * that target because the rider did not provoke the golem itself. It stays a documented limit. Morph Part 3 spec
+     * D8.
      *
      * @param hunter the mob that would hunt
      * @param rider the player in a shell
