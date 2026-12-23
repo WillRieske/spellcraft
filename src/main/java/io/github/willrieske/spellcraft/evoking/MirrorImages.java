@@ -57,7 +57,7 @@ public final class MirrorImages {
      * definition). A player in a shell counts from the shell's feet, not its own position, which is the shell's eyes. An image is never placed inside a block, so none takes wall damage on its first ticks. Images the
      * carrier still has are poofed first, so a recast in the tick after a removal never doubles the set.
      *
-     * <p>Functional spec §13.2.
+     * <p>Functional spec §4.9, §13.2.
      *
      * @param carrier whoever just got the Mirror effect
      */

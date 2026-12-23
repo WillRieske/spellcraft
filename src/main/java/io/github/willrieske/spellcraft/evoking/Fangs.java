@@ -127,7 +127,7 @@ public final class Fangs {
      * columns are the ones its bounding box covers ({@link FangFootprints#columns}) inside the square, the caster's
      * column excluded ({@link FangFootprints#inSquare}); each column with a floor in the window around the target's
      * feet is a spot, and a spot two targets share goes to the first (one fang per spot). A target over no floor, or
-     * whose spots are all taken, gets nothing. Functional spec §3.1, §3.3, §3.4.
+     * whose spots are all taken, gets nothing. The scan counts from the caster's shell's feet when it is in one. Functional spec §3.1, §3.3, §3.4, §4.9.
      */
     static Optional<Snapshot> snapshot(ServerLevel level, ServerPlayer caster) {
         BlockPos feet = BlockPos.containing(Shells.feetOf(caster)); // a rider's own position is its shell's eyes

@@ -183,7 +183,7 @@ public final class BoundVexEvents {
      * event runs every handler again, so the rider's event triples it once and the shell's event passes it on plain
      * (Morph spec §6.11).
      *
-     * <p>Functional spec §7.9, §10.9, §10.10.
+     * <p>Functional spec §4.9, §7.9, §10.9, §10.10.
      *
      * @param event the incoming-damage event, before armor and reductions
      */
