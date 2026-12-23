@@ -182,3 +182,4 @@ f8f898b Task 8: shell_effects_* 16, shell_damage_* 20, morphing_* 24 pass
 15e3b00 Task 9: shell_life_* 7, shell_steering_* 17 pass
 bd6f3e4 Task 10: shell_life_* 16, shell_mount_* 15 pass
 841755c Task 11: shell_clicks_* 13, shell_setup_* 28, shell_survival_* 10 pass
+8bd81d9 Task 12: test pass, pitest 884/898, morphing_* 25, runData pass
