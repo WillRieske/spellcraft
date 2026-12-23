@@ -10,6 +10,7 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
@@ -192,9 +193,9 @@ final class ShellTravelGameTests {
      * When a rider eats chorus fruit, should be out of the shell and at its full size before vanilla tests the spot it
      * lands on: that test ({@code LivingEntity.checkPositionAndTeleport}) uses the player's current box, so a rider
      * still 0.1 wide would be moved to a spot only a 0.1 box fits and then grow there. The test reads the rider when
-     * the event that comes right after the spot test is posted, ahead of {@link ShellTravel#onTeleport}, which is too late.
-     * The destination is random, so the test checks the order, not a particular spot: the rider must already be out and
-     * full size when the event comes.
+     * the event that comes right after the spot test is posted, ahead of {@link ShellTravel#onTeleport}, which is too
+     * late. The destination is random, so the test checks the order, not a particular spot: the rider must already be
+     * out and full size when the event comes.
      *
      * <p>Method under test: {@link ShellTravel#onItemUseTick}
      *
@@ -431,9 +432,13 @@ final class ShellTravelGameTests {
         helper.succeed();
     }
 
-    /** The smoke clouds within 4 blocks of {@code at}. */
+    /** The smoke clouds (effect clouds that lay campfire smoke, as a change back leaves) within 4 blocks of {@code at}. */
     private static List<AreaEffectCloud> clouds(GameTestHelper helper, Vec3 at) {
-        return helper.getLevel().getEntitiesOfClass(AreaEffectCloud.class, AABB.ofSize(at, 8.0, 8.0, 8.0));
+        return helper.getLevel()
+                .getEntitiesOfClass(
+                        AreaEffectCloud.class,
+                        AABB.ofSize(at, 8.0, 8.0, 8.0),
+                        cloud -> ParticleTypes.CAMPFIRE_COSY_SMOKE.equals(cloud.getParticle()));
     }
 
     private static Vec3 target(GameTestHelper helper) {

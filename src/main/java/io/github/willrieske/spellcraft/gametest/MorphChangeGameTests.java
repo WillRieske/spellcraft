@@ -51,6 +51,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDestroyBlockEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 /**
  * The three seconds of a change: the slide to the true size, the shift into open space, the blocks that break, and the
@@ -106,6 +107,9 @@ final class MorphChangeGameTests {
                 MorphChangeGameTests::aReversalThatCannotBeBuiltEndsAsYourself);
         add("the_dragon_is_full_size_at_once", MorphChangeGameTests::theDragonIsFullSizeAtOnce);
         add("a_change_survives_a_save", MorphChangeGameTests::aChangeSurvivesASave);
+        add(
+                "a_logout_in_the_middle_of_a_change_resumes_it",
+                MorphChangeGameTests::aLogoutInTheMiddleOfAChangeResumesIt);
         add("a_death_during_the_change", MorphChangeGameTests::aDeathDuringTheChange);
         add("losing_morphation_mid_change_stops_it", MorphChangeGameTests::losingMorphationMidChangeStopsIt);
         add("a_death_during_a_reversal", MorphChangeGameTests::aDeathDuringAReversal);
@@ -156,8 +160,8 @@ final class MorphChangeGameTests {
         }
 
         /**
-         * A solid 3-wide room of {@code wall} around the player's block with {@code height} blocks of air in it: from the
-         * floor under the player's block to the lid above the air.
+         * A solid 3-wide room of {@code wall} around the player's block with {@code height} blocks of air in it: from
+         * the floor under the player's block to the lid above the air.
          */
         void shaft(Block wall, int height) {
             fill(new BlockPos(0, 7, 0), new BlockPos(2, 8 + height, 2), wall);
@@ -291,8 +295,8 @@ final class MorphChangeGameTests {
     }
 
     /**
-     * When a player who is crawling (swimming pose, 0.6 high) morphs into an iron golem, should the shell's first height
-     * be at most 0.6: the start size follows the shape the player is in, not a standing player's.
+     * When a player who is crawling (swimming pose, 0.6 high) morphs into an iron golem, should the shell's first
+     * height be at most 0.6: the start size follows the shape the player is in, not a standing player's.
      *
      * <p>Method under test: {@link Morphing#morph}
      *
@@ -346,8 +350,8 @@ final class MorphChangeGameTests {
     }
 
     /**
-     * When an iron golem (1.4 by 2.7) grows in a one-block dirt shaft two high with a dirt lid, should every dirt block in
-     * its final box be broken, with at least one dirt item dropped there, and the change finish.
+     * When an iron golem (1.4 by 2.7) grows in a one-block dirt shaft two high with a dirt lid, should every dirt block
+     * in its final box be broken, with at least one dirt item dropped there, and the change finish.
      *
      * <p>Method under test: {@code MorphRoom.clear}, through {@link MorphChange#onShellTick}
      *
@@ -385,9 +389,9 @@ final class MorphChangeGameTests {
 
     /**
      * When a slime of size 2 grows beside a wall of bedrock, should the change finish at full size, not in the wall and
-     * away from it. Vanilla does not shift a growing cube mob ({@code AbstractCubeMob.refreshDimensions} puts its position
-     * back after every size change, so it would stay where it was and end inside the wall); the step calls the shift
-     * itself.
+     * away from it. Vanilla does not shift a growing cube mob ({@code AbstractCubeMob.refreshDimensions} puts its
+     * position back after every size change, so it would stay where it was and end inside the wall); the step calls the
+     * shift itself.
      *
      * <p>Method under test: {@link MorphChange#onShellTick}
      *
@@ -423,9 +427,9 @@ final class MorphChangeGameTests {
     }
 
     /**
-     * When a player who is a silverfish turns into a vex beside a wall of bedrock, should the vex be shifted off the wall
-     * as any other small mob is (D7): the change finishes at full size and the vex is not in the wall. The silverfish
-     * comes first so that the vex's start size is small and it has to grow.
+     * When a player who is a silverfish turns into a vex beside a wall of bedrock, should the vex be shifted off the
+     * wall as any other small mob is (D7): the change finishes at full size and the vex is not in the wall. The
+     * silverfish comes first so that the vex's start size is small and it has to grow.
      *
      * <p>Method under test: {@link MorphChange#onShellTick}
      *
@@ -483,8 +487,8 @@ final class MorphChangeGameTests {
     }
 
     /**
-     * When an iron golem grows in a room of bedrock, should the change run backward: the player is told there is no room
-     * and is themself again with the same share, no smoke and no block broken.
+     * When an iron golem grows in a room of bedrock, should the change run backward: the player is told there is no
+     * room and is themself again with the same share, no smoke and no block broken.
      *
      * <p>Method under test: {@code MorphRoom.clear}, through {@link MorphChange#onShellTick}
      *
@@ -534,8 +538,8 @@ final class MorphChangeGameTests {
     }
 
     /**
-     * When a mod cancels {@code LivingDestroyBlockEvent} for the blocks near the player and an iron golem grows in a room
-     * of dirt, should the change run backward and break no dirt. The listener acts only near this test.
+     * When a mod cancels {@code LivingDestroyBlockEvent} for the blocks near the player and an iron golem grows in a
+     * room of dirt, should the change run backward and break no dirt. The listener acts only near this test.
      *
      * <p>Method under test: {@code MorphRoom.clear}
      *
@@ -637,10 +641,10 @@ final class MorphChangeGameTests {
 
     /**
      * When a player who is a wolf named Rex turns into a ravager in a room of bedrock, should the change run backward
-     * and build the wolf again: two ticks after the end the player still rides a wolf shell named Rex at full size with no
-     * change and 8 maximum health. The reversal runs inside the old shell's tick, and the old shell is
-     * discarded in it; the release has already emptied its passengers, so the level has nobody to ask to get off the
-     * new shell (as {@code Morphing.restore} says).
+     * and build the wolf again: two ticks after the end the player still rides a wolf shell named Rex at full size with
+     * no change and 8 maximum health. The reversal runs inside the old shell's tick, and the old shell is discarded in
+     * it; the release has already emptied its passengers, so the level has nobody to ask to get off the new shell (as
+     * {@code Morphing.restore} says).
      *
      * <p>Method under test: {@link Morphing#restore}
      *
@@ -681,9 +685,10 @@ final class MorphChangeGameTests {
     }
 
     /**
-     * The room for the reversal tests of a low gap: a one-block gap in a solid 3 by 3 by 3 of bedrock around the player's
-     * block, and, when {@code closed}, bedrock on a lattice a block apart in every direction for 9 blocks around it, so
-     * that every box of an iron golem (it meets 3 blocks in each direction) within the search radius meets a block.
+     * The room for the reversal tests of a low gap: a one-block gap in a solid 3 by 3 by 3 of bedrock around the
+     * player's block, and, when {@code closed}, bedrock on a lattice a block apart in every direction for 9 blocks
+     * around it, so that every box of an iron golem (it meets 3 blocks in each direction) within the search radius
+     * meets a block.
      */
     private static void lowGap(Scene scene, boolean closed) {
         scene.fill(new BlockPos(0, 7, 0), new BlockPos(2, 9, 2), Blocks.BEDROCK);
@@ -716,8 +721,8 @@ final class MorphChangeGameTests {
     }
 
     /**
-     * When a player who was an iron golem is a bee in a one-block gap and the change has run backward to its end, should
-     * the golem be built at the nearest spot where its whole box is free of blocks, with the player in it.
+     * When a player who was an iron golem is a bee in a one-block gap and the change has run backward to its end,
+     * should the golem be built at the nearest spot where its whole box is free of blocks, with the player in it.
      *
      * <p>Method under test: {@link Morphing#restore}
      *
@@ -776,8 +781,8 @@ final class MorphChangeGameTests {
     }
 
     /**
-     * When the golem of the reversal cannot be built (a mod cancels its {@code EntityJoinLevelEvent}), should the player
-     * become themself: no shell, no state and no smoke.
+     * When the golem of the reversal cannot be built (a mod cancels its {@code EntityJoinLevelEvent}), should the
+     * player become themself: no shell, no state and no smoke.
      *
      * <p>Method under test: {@link Morphing#restore}
      *
@@ -809,8 +814,8 @@ final class MorphChangeGameTests {
     }
 
     /**
-     * When a player becomes an ender dragon (a shell that ignores scale) with a block of obsidian four blocks above, should
-     * the obsidian break on the first steps (D6: a dragon breaks what a player could break) and the change end.
+     * When a player becomes an ender dragon (a shell that ignores scale) with a block of obsidian four blocks above,
+     * should the obsidian break on the first steps (D6: a dragon breaks what a player could break) and the change end.
      *
      * <p>Method under test: {@code MorphRoom.clear}
      *
@@ -887,6 +892,69 @@ final class MorphChangeGameTests {
     }
 
     /**
+     * When a player logs out 20 ticks into a change (the player and the shell it rides are saved, and both are gone from
+     * the level) and logs in again (the saved player is loaded, the saved shell joins the level, and the player mounts
+     * it), should the change run on from the saved tick: the player is still in a shell of the same kind, the shell
+     * has not jumped to full size, the tick count goes on from 20, and the change ends at full size as an uninterrupted
+     * one does.
+     *
+     * <p>Method under test: {@link MorphChange#onShellTick}, through {@link MorphState#CODEC} and a login
+     *
+     * <p>Morph Part 3 spec §6 (a login during a change), D2.
+     */
+    static void aLogoutInTheMiddleOfAChangeResumesIt(GameTestHelper helper) {
+        // Arrange
+        new Scene(helper);
+        ServerPlayer player = morpher(helper);
+        Mob shell = start(helper, player, entry(helper, EntityTypes.IRON_GOLEM));
+        Mob[] back = new Mob[1];
+        ServerPlayer[] loaded = new ServerPlayer[1];
+        int[] savedTicks = new int[1];
+
+        helper.startSequence()
+                .thenExecuteAfter(20, () -> {
+                    savedTicks[0] = change(player).orElseThrow().ticks();
+                    helper.assertTrue(
+                            shell.getBbHeight() < shell.getType().getHeight() - SIZE_EPSILON,
+                            "setup: the shell is still small");
+                    TagValueOutput output = TagValueOutput.createWithContext(
+                            ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+                    player.saveWithoutId(output);
+                    back[0] = (Mob) GameTestSupport.reloaded(helper.getLevel(), shell);
+
+                    // Act: the logout, then the login
+                    NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerLoggedOutEvent(player));
+                    player.discard();
+                    shell.discard();
+                    loaded[0] = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+                    GameTestSupport.whenDone(helper, loaded[0]::discard);
+                    loaded[0].load(TagValueInput.create(
+                            ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), output.buildResult()));
+                    GameTestSupport.whenDone(helper, back[0]::discard);
+                    helper.getLevel().addFreshEntity(back[0]);
+                    helper.assertTrue(
+                            loaded[0].startRiding(back[0], true, false), "setup: the player mounts the shell");
+                })
+                .thenExecuteAfter(3, () -> {
+                    // Assert: the change runs on
+                    helper.assertTrue(back[0].equals(Shells.shellOf(loaded[0])), "the player is in the saved shell");
+                    helper.assertTrue(change(loaded[0]).isPresent(), "the change is still running");
+                    helper.assertTrue(
+                            change(loaded[0]).orElseThrow().ticks() > savedTicks[0],
+                            "the change went on from " + savedTicks[0] + ", at " + change(loaded[0]));
+                    helper.assertTrue(
+                            back[0].getBbHeight() < back[0].getType().getHeight() - SIZE_EPSILON,
+                            "the shell is not at full size yet, height " + back[0].getBbHeight());
+                })
+                .thenExecuteAfter(wait(0), () -> {
+                    helper.assertTrue(change(loaded[0]).isEmpty(), "the change ended");
+                    helper.assertTrue(back[0].equals(Shells.shellOf(loaded[0])), "the player is still the iron golem");
+                    assertFullSize(helper, back[0], "after the resumed change");
+                })
+                .thenSucceed();
+    }
+
+    /**
      * When a player is killed 20 ticks into a change, should it end as {@code Morphing.onDeath} ends any morph: the
      * state is gone, the shell is gone and the player is dead.
      *
@@ -926,8 +994,8 @@ final class MorphChangeGameTests {
 
     /**
      * When Morphation is removed five ticks into a change in a room of dirt, should the player be out of the shell with
-     * no state, the change take no later step (no "no room" message, no dirt broken) even after the time the golem would
-     * have reached the walls.
+     * no state, the change take no later step (no "no room" message, no dirt broken) even after the time the golem
+     * would have reached the walls.
      *
      * <p>Method under test: {@link MorphChange#onShellTick}, after {@code Morphing.onShellTick}
      *
@@ -963,8 +1031,8 @@ final class MorphChangeGameTests {
     }
 
     /**
-     * When a player dies while the change runs backward (no room), should the player stay dead at 0 health with the state
-     * and the shell gone, and not be revived by the end of the reversal.
+     * When a player dies while the change runs backward (no room), should the player stay dead at 0 health with the
+     * state and the shell gone, and not be revived by the end of the reversal.
      *
      * <p>Method under test: {@link Morphing#onDeath}, with {@link MorphChange#onShellTick}
      *

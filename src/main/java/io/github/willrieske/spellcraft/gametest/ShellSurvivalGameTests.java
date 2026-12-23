@@ -226,9 +226,9 @@ final class ShellSurvivalGameTests {
     }
 
     /**
-     * When the appearance of the heaviest kind (the most appearance details, a 50-letter name shown) is written 80 times as one
-     * list, the bytes should be far below the limit of one clientbound custom payload: under a quarter of it, so that
-     * Part 2's other entry fields have room. The measured numbers are logged for docs/api-notes.md §29.
+     * When the appearance of the heaviest kind (the most appearance details, a 50-letter name shown) is written 80
+     * times as one list, the bytes should be far below the limit of one clientbound custom payload: under a quarter of
+     * it, so that Part 2's other entry fields have room. The measured numbers are logged for docs/api-notes.md §29.
      *
      * <p>Method under test: {@link MorphEntry#of}, measured with {@code FriendlyByteBuf.writeNbt}
      *

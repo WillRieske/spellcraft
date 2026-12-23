@@ -75,10 +75,11 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
  */
 final class MorphingGameTests {
     private static final Identifier WOLF = EntityType.getKey(EntityTypes.WOLF);
-    /** How close to the test's players a mob must join for a test's listener to act on it. */
-    private static final double NEAR = 8.0;
 
     private static final Identifier COW = EntityType.getKey(EntityTypes.COW);
+
+    /** How close to the test's players a mob must join for a test's listener to act on it. */
+    private static final double NEAR = 8.0;
 
     private MorphingGameTests() {}
 
@@ -923,10 +924,10 @@ final class MorphingGameTests {
     }
 
     /**
-     * When a morphed player loses Morphation in mid-air, should be checked at the end of the shell's tick and not of its
-     * own tick as a rider (vanilla resets a rider's fall right after that event, so the fall would be lost), and then
-     * be out of the shell with the fall the shell had. The events are posted by hand: a mock player does not show the
-     * reset, so this pins the routing.
+     * When a morphed player loses Morphation in mid-air, should be checked at the end of the shell's tick and not of
+     * its own tick as a rider (vanilla resets a rider's fall right after that event, so the fall would be lost), and
+     * then be out of the shell with the fall the shell had. The events are posted by hand: a mock player does not show
+     * the reset, so this pins the routing.
      *
      * <p>Method under test: {@link Morphing#onShellTick}
      *

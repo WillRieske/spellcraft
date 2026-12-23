@@ -82,7 +82,10 @@ final class ShellTargetGameTests {
         return mob;
     }
 
-    /** Hits {@code hunter} for one as {@code rider} (a player's attack), after the hunter has aged {@link #SETTLE} ticks. */
+    /**
+     * Hits {@code hunter} for one as {@code rider} (a player's attack), after the hunter has aged {@link #SETTLE}
+     * ticks.
+     */
     private static void hitLater(GameTestHelper helper, Mob hunter, ServerPlayer rider, Runnable afterHit) {
         helper.runAfterDelay(SETTLE, () -> {
             hunter.hurtServer(
@@ -185,8 +188,8 @@ final class ShellTargetGameTests {
     }
 
     /**
-     * When the rider hits a piglin (one that cannot turn into a zombified piglin in the test level), should the piglin's
-     * attack target be the shell, 5 and 20 ticks later.
+     * When the rider hits a piglin (one that cannot turn into a zombified piglin in the test level), should the
+     * piglin's attack target be the shell, 5 and 20 ticks later.
      *
      * <p>Method under test: {@link ShellTargets#settle}, through {@link ShellTargets#onHunterTick}
      *

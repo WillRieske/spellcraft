@@ -25,6 +25,7 @@ import net.minecraft.world.entity.animal.equine.Horse;
 import net.minecraft.world.entity.animal.goat.Goat;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.entity.animal.golem.SnowGolem;
+import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.skeleton.Bogged;
@@ -36,7 +37,10 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** What another player may do to a shell by clicking it: shear, milk, dye, brush and wax, and nothing else (Morph spec §14). */
+/**
+ * What another player may do to a shell by clicking it: shear, milk, dye, brush and wax, and nothing else (Morph spec
+ * §14).
+ */
 final class ShellClickGameTests {
     private ShellClickGameTests() {}
 
@@ -58,6 +62,11 @@ final class ShellClickGameTests {
         add("snow_golem_is_sheared", ShellClickGameTests::snowGolemIsSheared);
         add("bogged_is_sheared", ShellClickGameTests::boggedIsSheared);
         add("clicks_that_do_nothing", ShellClickGameTests::clicksThatDoNothing);
+        add("shears_in_the_off_hand_shear", ShellClickGameTests::shearsInTheOffHandShear);
+        add("a_waxed_golem_takes_no_more_honeycomb", ShellClickGameTests::aWaxedGolemTakesNoMoreHoneycomb);
+        add(
+                "a_sneaking_player_does_not_tie_its_animals_to_the_shell",
+                ShellClickGameTests::aSneakingPlayerDoesNotTieItsAnimalsToTheShell);
         add("the_rider_cannot_use_its_own_shell", ShellClickGameTests::theRiderCannotUseItsOwnShell);
     }
 
@@ -333,7 +342,19 @@ final class ShellClickGameTests {
                         new ItemStack(Items.SHEARS),
                         m -> {},
                         true),
-                new Row("bucket on a cow while sneaking", EntityTypes.COW, new ItemStack(Items.BUCKET), m -> {}, true));
+                new Row("bucket on a cow while sneaking", EntityTypes.COW, new ItemStack(Items.BUCKET), m -> {}, true),
+                new Row(
+                        "shears on a baby sheep",
+                        EntityTypes.SHEEP,
+                        new ItemStack(Items.SHEARS),
+                        m -> ((Sheep) m).setAge(-24000),
+                        false),
+                new Row(
+                        "shears on a sheep already sheared",
+                        EntityTypes.SHEEP,
+                        new ItemStack(Items.SHEARS),
+                        m -> ((Sheep) m).setSheared(true),
+                        false));
 
         for (Row row : rows) {
             Mob shell = ridden(helper, row.type());
@@ -356,6 +377,79 @@ final class ShellClickGameTests {
             helper.assertTrue(shell.getPassengers().equals(List.of(rider)), label + ": nobody else rides the shell");
             shell.discard();
         }
+        helper.succeed();
+    }
+
+    /**
+     * When another player clicks a sheep shell with shears in the off hand (the main hand empty), should shear it: the
+     * item of the hand that clicked decides.
+     *
+     * <p>Method under test: {@link ShellClicks#onClick}
+     *
+     * <p>Morph spec §14 (Shell).
+     */
+    static void shearsInTheOffHandShear(GameTestHelper helper) {
+        // Arrange
+        Sheep shell = ridden(helper, EntityTypes.SHEEP);
+        ServerPlayer other = other(helper);
+        GameTestSupport.hold(other, ItemStack.EMPTY);
+        other.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHEARS));
+
+        // Act
+        other.interactOn(shell, InteractionHand.OFF_HAND, Vec3.ZERO);
+
+        // Assert
+        helper.assertTrue(shell.isSheared(), "the sheep shell was sheared from the off hand");
+        helper.succeed();
+    }
+
+    /**
+     * When another player clicks a copper golem shell that is already waxed with honeycomb, should change nothing and
+     * keep the honeycomb.
+     *
+     * <p>Method under test: {@link ShellClicks#onClick}
+     *
+     * <p>Morph spec §14 (Shell).
+     */
+    static void aWaxedGolemTakesNoMoreHoneycomb(GameTestHelper helper) {
+        // Arrange
+        CopperGolem shell = ridden(helper, EntityTypes.COPPER_GOLEM);
+        ServerPlayer other = other(helper);
+        click(other, shell, new ItemStack(Items.HONEYCOMB));
+        helper.assertValueEqual(saved(shell).getLongOr("next_weather_age", 0L), -2L, "setup: the golem is waxed");
+        CompoundTag before = saved(shell);
+
+        // Act
+        click(other, shell, new ItemStack(Items.HONEYCOMB));
+
+        // Assert
+        helper.assertTrue(before.equals(saved(shell)), "the shell is unchanged");
+        helper.assertValueEqual(other.getMainHandItem().getCount(), 1, "the honeycomb was kept");
+        helper.succeed();
+    }
+
+    /**
+     * When another player who leads a pig clicks a cow shell while sneaking, should not tie the pig to the shell (as
+     * vanilla would to any cow): the pig is still led by the player.
+     *
+     * <p>Method under test: {@link ShellClicks#onClick}
+     *
+     * <p>Morph spec §14 (Shell).
+     */
+    static void aSneakingPlayerDoesNotTieItsAnimalsToTheShell(GameTestHelper helper) {
+        // Arrange
+        Cow shell = ridden(helper, EntityTypes.COW);
+        ServerPlayer other = other(helper);
+        Pig pig = MorphTestSupport.plain(helper, EntityTypes.PIG);
+        pig.setLeashedTo(other, true);
+        other.setShiftKeyDown(true);
+
+        // Act
+        click(other, shell, ItemStack.EMPTY);
+
+        // Assert
+        helper.assertTrue(other.equals(pig.getLeashHolder()), "the pig is still led by the player");
+        helper.assertTrue(shell.getLeashHolder() == null, "the shell holds no lead");
         helper.succeed();
     }
 

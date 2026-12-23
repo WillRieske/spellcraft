@@ -9,6 +9,7 @@ import io.github.willrieske.spellcraft.spell.Spells;
 import io.github.willrieske.spellcraft.spell.rules.GhostrailDuration;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,18 +23,23 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Witch;
+import net.minecraft.world.entity.projectile.EvokerFangs;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownSplashPotion;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
+import org.jspecify.annotations.Nullable;
 
 /**
- * Potion effects between a shell and its rider, both ways (Morph spec Â§6.19, Morph Part 3 spec D9). Tests that need the
- * rider's real health use {@code MorphTestSupport.morphed}; the others a {@code MorphTestSupport.shell} with a
+ * Potion effects between a shell and its rider, both ways (Morph spec §6.19, Morph Part 3 spec D9). Tests that need
+ * the rider's real health use {@code MorphTestSupport.morphed}; the others a {@code MorphTestSupport.shell} with a
  * {@code rider}. A morphed player's morph ends without Morphation, so no test clears all effects.
  */
 final class ShellEffectGameTests {
@@ -48,6 +54,8 @@ final class ShellEffectGameTests {
                 ShellEffectGameTests::anEffectGivenToTheShellGoesToTheRider);
         add("an_undead_shell_refuses_poison", ShellEffectGameTests::anUndeadShellRefusesPoison);
         add("a_splash_lands_once", ShellEffectGameTests::aSplashLandsOnce);
+        add("a_thrown_splash_lands_once", ShellEffectGameTests::aThrownSplashLandsOnce);
+        add("ownerless_fangs_land_once", ShellEffectGameTests::ownerlessFangsLandOnce);
         add("a_lingering_cloud_lands_once", ShellEffectGameTests::aLingeringCloudLandsOnce);
         add("a_wither_shell_takes_no_effect", ShellEffectGameTests::aWitherShellTakesNoEffect);
         add("a_stronger_effect_replaces_the_copy", ShellEffectGameTests::aStrongerEffectReplacesTheCopy);
@@ -81,13 +89,30 @@ final class ShellEffectGameTests {
         return shell;
     }
 
-    /** A splash of {@code effect} (an instant one) on everything in reach, at full strength, as the potion loop does it. */
+    /**
+     * A splash of {@code effect} (an instant one) on everything in reach, at full strength, as the potion loop does it.
+     */
     private static void splash(GameTestHelper helper, Holder<MobEffect> effect, int amplifier, LivingEntity... hit) {
         for (LivingEntity entity : hit) {
             if (entity.isAffectedByPotions()) {
                 effect.value().applyInstantaneousEffect(helper.getLevel(), null, null, entity, amplifier, 1.0);
             }
         }
+    }
+
+    /**
+     * A real splash potion of {@code potion} bursting at {@code at}: the potion's own loop over everything near it,
+     * with the potion itself as the damage source's direct entity (and {@code thrower} as its owner, if there is one).
+     */
+    private static void thrownSplash(
+            GameTestHelper helper, Holder<Potion> potion, @Nullable LivingEntity thrower, Mob at) {
+        ItemStack stack = PotionContents.createItemStack(Items.SPLASH_POTION, potion);
+        ThrownSplashPotion thrown = thrower == null
+                ? new ThrownSplashPotion(helper.getLevel(), at.getX(), at.getY(), at.getZ(), stack)
+                : new ThrownSplashPotion(helper.getLevel(), thrower, stack);
+        thrown.setPos(at.position());
+        thrown.onHitAsPotion(
+                helper.getLevel(), stack, new BlockHitResult(at.position(), Direction.UP, at.blockPosition(), false));
     }
 
     /**
@@ -131,7 +156,7 @@ final class ShellEffectGameTests {
      *
      * <p>Method under test: {@link ShellEffects#onApplicable}
      *
-     * <p>Morph spec Â§6.19.
+     * <p>Morph spec §6.19.
      */
     static void anEffectGivenToTheShellGoesToTheRider(GameTestHelper helper) {
         // Arrange
@@ -152,7 +177,7 @@ final class ShellEffectGameTests {
      *
      * <p>Method under test: {@link ShellEffects#onApplicable}
      *
-     * <p>Morph spec Â§6.19.
+     * <p>Morph spec §6.19.
      */
     static void anUndeadShellRefusesPoison(GameTestHelper helper) {
         // Arrange
@@ -175,7 +200,7 @@ final class ShellEffectGameTests {
      *
      * <p>Method under test: {@link ShellEffects#onHeal}, and the potion answers of {@code ShellPotionsMixin}
      *
-     * <p>Morph spec Â§6.19.
+     * <p>Morph spec §6.19.
      */
     static void aSplashLandsOnce(GameTestHelper helper) {
         // Arrange
@@ -202,12 +227,84 @@ final class ShellEffectGameTests {
     }
 
     /**
+     * When a real splash potion (with the potion as the damage source's direct entity, which a real splash always has,
+     * thrown by a witch and also with no thrower) bursts on a cow shell and its rider (healing II on a rider at
+     * 1 of 10, then harming I on a rider at 10 of 10), should land once on the rider: 9, then 4.
+     *
+     * <p>Method under test: {@code Shells.onShellHurt}, {@code Shells.onRiderHurt}, {@link ShellEffects#onHeal}
+     *
+     * <p>Morph spec §6.19.
+     */
+    static void aThrownSplashLandsOnce(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer rider = MorphTestSupport.morpher(helper);
+        Mob shell = morphedInto(helper, rider, EntityTypes.COW);
+        Witch thrower = MorphTestSupport.plain(helper, EntityTypes.WITCH);
+        helper.assertValueEqual(rider.getMaxHealth(), 10.0F, "setup: the rider has the cow's health");
+        rider.setHealth(1.0F);
+
+        // Act
+        thrownSplash(helper, Potions.STRONG_HEALING, null, shell);
+
+        // Assert
+        helper.assertValueEqual(rider.getHealth(), 9.0F, "healing II lands once");
+
+        // Arrange
+        rider.setHealth(10.0F);
+
+        // Act
+        thrownSplash(helper, Potions.HARMING, null, shell);
+
+        // Assert
+        helper.assertValueEqual(rider.getHealth(), 4.0F, "harming I from a dispenser lands once");
+
+        // Arrange
+        rider.setHealth(10.0F);
+        rider.damageCooldownTime = 0; // the last hit's cooldown would drop a second hit of the same size
+        shell.damageCooldownTime = 0;
+
+        // Act
+        thrownSplash(helper, Potions.HARMING, thrower, shell);
+
+        // Assert
+        helper.assertValueEqual(rider.getHealth(), 4.0F, "harming I from a witch lands once");
+        helper.succeed();
+    }
+
+    /**
+     * When evoker fangs with no owner bite a cow shell and its rider (they deal plain {@code magic} damage to each,
+     * with no entity in the source), should the rider lose the 6 once, not twice.
+     *
+     * <p>Method under test: {@code Shells.onShellHurt}, {@code Shells.onRiderHurt}
+     *
+     * <p>Morph spec §6.15, §6.19.
+     */
+    static void ownerlessFangsLandOnce(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer rider = MorphTestSupport.morpher(helper);
+        Mob shell = morphedInto(helper, rider, EntityTypes.COW);
+        helper.assertValueEqual(rider.getMaxHealth(), 10.0F, "setup: the rider has the cow's health");
+        EvokerFangs fangs = new EvokerFangs(helper.getLevel(), shell.getX(), shell.getY(), shell.getZ(), 0.0F, 0, null);
+        GameTestSupport.whenDone(helper, fangs::discard);
+
+        // Act
+        helper.getLevel().addFreshEntity(fangs);
+
+        // Assert
+        helper.startSequence()
+                .thenIdle(12)
+                .thenExecute(
+                        () -> helper.assertValueEqual(rider.getHealth(), 4.0F, "the bite landed once on the rider"))
+                .thenSucceed();
+    }
+
+    /**
      * When a lingering cloud of poison hangs over a shell and its rider, should the rider get the poison once and the
      * shell none.
      *
      * <p>Method under test: {@link ShellEffects#onApplicable}, and the potion answers of {@code ShellPotionsMixin}
      *
-     * <p>Morph spec Â§6.19.
+     * <p>Morph spec §6.19.
      */
     static void aLingeringCloudLandsOnce(GameTestHelper helper) {
         // Arrange
@@ -247,7 +344,7 @@ final class ShellEffectGameTests {
      *
      * <p>Method under test: {@link ShellEffects#onApplicable}
      *
-     * <p>Morph spec Â§6.19.
+     * <p>Morph spec §6.19.
      */
     static void aWitherShellTakesNoEffect(GameTestHelper helper) {
         // Arrange
@@ -297,7 +394,7 @@ final class ShellEffectGameTests {
      *
      * <p>Method under test: {@link ShellEffects#inverted}
      *
-     * <p>Morph spec Â§6.19.
+     * <p>Morph spec §6.19.
      */
     static void anUndeadShellTurnsPotionsRound(GameTestHelper helper) {
         // Arrange
@@ -326,7 +423,7 @@ final class ShellEffectGameTests {
      *
      * <p>Method under test: {@code Shells.onRiderHurt}, and {@link ShellEffects#inverted}
      *
-     * <p>Morph spec Â§6.19.
+     * <p>Morph spec §6.19.
      */
     static void drinking(GameTestHelper helper, EntityType<? extends Mob> type, Holder<Potion> potion, float health) {
         // Arrange
@@ -350,7 +447,7 @@ final class ShellEffectGameTests {
      *
      * <p>Method under test: {@link ShellEffects#onHeal}
      *
-     * <p>Morph spec Â§6.19.
+     * <p>Morph spec §6.19.
      */
     static void anAllayHealsNobody(GameTestHelper helper) {
         // Arrange
@@ -396,8 +493,8 @@ final class ShellEffectGameTests {
     }
 
     /**
-     * When a rider has Ghostrail and its shell is hit, should nobody be hurt and the shell's {@code noPhysics} stay false
-     * (Morph Part 3 spec D13; passes before the code too).
+     * When a rider has Ghostrail and its shell is hit, should nobody be hurt and the shell's {@code noPhysics} stay
+     * false (Morph Part 3 spec D13; passes before the code too).
      *
      * <p>Method under test: {@code Shells.onShellHurt}
      *

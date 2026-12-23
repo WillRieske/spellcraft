@@ -468,7 +468,8 @@ final class ShellDragonGameTests {
      * hit of the same size by its own cooldown, whatever the dragon does. A player's hit afterwards proves the handler
      * is live, so the test cannot pass by the handler doing nothing.
      *
-     * <p>Method under test: vanilla's {@code EnderDragon.hurt}, which keeps a refused hit from {@link Shells#onShellHurt}
+     * <p>Method under test: vanilla's {@code EnderDragon.hurt}, which keeps a refused hit from {@link
+     * Shells#onShellHurt}
      *
      * <p>Morph spec §14 (Health and damage: "passes the kind's own immunities first").
      */
@@ -495,8 +496,8 @@ final class ShellDragonGameTests {
 
     /**
      * When an explosion hits the head of a dragon shell, the rider should lose health: explosions are the one kind of
-     * damage, besides a player's, that a dragon takes. (How much depends on the difficulty, and on Peaceful nothing would
-     * be lost; the GameTest world is on Normal, so the test only asks for a loss.)
+     * damage, besides a player's, that a dragon takes. (How much depends on the difficulty, and on Peaceful nothing
+     * would be lost; the GameTest world is on Normal, so the test only asks for a loss.)
      *
      * <p>Method under test: {@link Shells#onShellHurt}, reached from {@code EnderDragon.hurt}
      *
