@@ -379,7 +379,8 @@ Dev client (`./gradlew runClient`), a world with cheats on. Get the Scroll of Mo
 
 - [ ] The tester installs the new jar. From the repo root, in a normal PowerShell window, on
       `main` with nothing uncommitted and Minecraft closed, they run the command below. It builds, then copies the jar
-      whose name carries `mod_version` into `%APPDATA%\.minecraft\mods` and removes every other Spellcraft jar there
+      whose name carries `mod_version` into `%APPDATA%\.minecraft\instances\neoforge-<neo_version>\mods` (the game
+      folder of the profile for this NeoForge version) and removes every other Spellcraft jar there
       (other mods stay). They then launch the NeoForge 26.4.1 profile and cast each scroll once.
 
   ```powershell
