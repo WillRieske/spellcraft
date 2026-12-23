@@ -176,3 +176,4 @@ ac2f2bf Task 2: ghostrail_* 37, free_spots_* 5 pass
 bf1f530 Task 4: morphing_* 24, shell_* 144 pass
 e883a4a Task 5: morph_change_* 18, morph* 128, shell_size_* 10 pass
 58c510a Task 6: shell_travel_* 12 pass
+c360433 Task 5 fix: morph_change_* 20 pass
