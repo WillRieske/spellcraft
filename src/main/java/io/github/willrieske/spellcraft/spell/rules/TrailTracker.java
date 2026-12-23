@@ -4,9 +4,10 @@ import java.util.OptionalLong;
 
 /**
  * Decides which block a trailing player just left. One per player. Positions are packed longs (the plumbing uses
- * {@code BlockPos.asLong()}); "grounded" is supplied by the plumbing as
- * {@code onGround() && !isPassenger() && !isSpectator()}. A block counts as stood on if the player was grounded at
- * any point while on it, so a jump (airborne first, then off the block) still lights the take-off block.
+ * {@code BlockPos.asLong()}); "grounded" is supplied by the plumbing: the player stands on the ground, riding nothing
+ * and not spectating, or, for a rider in a shell, its shell stands on the ground and the rider is not spectating. A
+ * block counts as stood on if the player was grounded at any point while on it, so a jump (airborne first, then off
+ * the block) still lights the take-off block.
  */
 public final class TrailTracker {
     private boolean observed;

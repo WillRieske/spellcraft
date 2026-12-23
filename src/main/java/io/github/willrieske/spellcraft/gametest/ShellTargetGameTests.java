@@ -27,7 +27,9 @@ import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 /**
@@ -67,9 +69,8 @@ final class ShellTargetGameTests {
         add(
                 "a_tamed_wolf_joins_its_owners_fight_with_the_rider",
                 ShellTargetGameTests::aTamedWolfAnswersTheRiderWhoHurtItsOwner);
-        add(
-                "a_tamed_wolf_joins_its_owner_hitting_the_shell",
-                ShellTargetGameTests::aTamedWolfJoinsItsOwnerHittingTheShell);
+        add("a_tamed_wolf_answers_an_owner_the_rider_hurt", ShellTargetGameTests::aTamedWolfAnswersAnOwnerTheRiderHurt);
+        add("a_riders_own_wolf_is_never_provoked", ShellTargetGameTests::aRidersOwnWolfIsNeverProvoked);
         add("a_tamed_wolf_with_no_fight_ignores_the_rider", ShellTargetGameTests::aTamedWolfWithNoFightIgnoresTheRider);
         add("a_dead_rider_gets_no_grudges_back", ShellTargetGameTests::aDeadRiderGetsNoGrudgesBack);
         add(
@@ -206,26 +207,53 @@ final class ShellTargetGameTests {
     }
 
     /**
-     * When the owner of a tamed wolf last hurt the rider's shell and the wolf is told to target the rider, should the
-     * wolf end up hunting the shell.
+     * When the owner of a tamed wolf last hurt the rider and the wolf is told to target the rider, should the wolf end
+     * up hunting the shell: the owner's fight with the rider is the reason.
      *
      * <p>Method under test: {@link ShellTargets#isProvoked}
      *
      * <p>Morph Part 3 spec D8.
      */
-    static void aTamedWolfJoinsItsOwnerHittingTheShell(GameTestHelper helper) {
+    static void aTamedWolfAnswersAnOwnerTheRiderHurt(GameTestHelper helper) {
         // Arrange
         Cow[] shell = new Cow[1];
         ServerPlayer rider = riderInCow(helper, shell);
         ServerPlayer[] owner = new ServerPlayer[1];
         Wolf wolf = tamedWolf(helper, owner);
-        owner[0].setLastHurtMob(shell[0]);
+        owner[0].setLastHurtMob(rider);
 
         // Act
         wolf.setTarget(rider);
 
         // Assert
         helper.assertTrue(shell[0].equals(wolf.getTarget()), "the wolf hunts the shell");
+        helper.succeed();
+    }
+
+    /**
+     * When the rider hurt its own shell and a change of target to the rider is posted for the rider's own tamed wolf,
+     * should the event end canceled: an owner is never in a fight with itself. (The wolf's own {@code setTarget} never
+     * posts it, since a pet cannot attack its owner; the event is posted by hand to reach the rule.)
+     *
+     * <p>Method under test: {@link ShellTargets#isProvoked}
+     *
+     * <p>Morph Part 3 spec D8.
+     */
+    static void aRidersOwnWolfIsNeverProvoked(GameTestHelper helper) {
+        // Arrange
+        Cow[] shell = new Cow[1];
+        ServerPlayer rider = riderInCow(helper, shell);
+        Wolf wolf = MorphTestSupport.plain(helper, EntityTypes.WOLF);
+        wolf.tame(rider);
+        rider.setLastHurtMob(shell[0]);
+
+        // Act
+        LivingChangeTargetEvent event =
+                CommonHooks.onLivingChangeTarget(wolf, rider, LivingChangeTargetEvent.LivingTargetType.MOB_TARGET);
+
+        // Assert
+        helper.assertTrue(event.isCanceled(), "the wolf is not turned on its own rider");
+        helper.assertTrue(wolf.getTarget() == null, "the wolf has no target");
         helper.succeed();
     }
 

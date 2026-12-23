@@ -45,12 +45,16 @@ public final class ShellTargets {
     /**
      * The mobs whose grudge was moved from a rider to its shell, by shell. The mobs are held by id, the shells weakly,
      * so nothing is kept alive. Server thread only. A mob hunting a shell for its own reasons (an iron golem after a
-     * zombie shell) is not here, so it is not handed to the player when the shell goes. Lost with a restart, and with a logout and
-     * login of the player (the shell goes with the logout): after either, a shell's grudges are not given back (Morph Part 3 spec D8).
+     * zombie shell) is not here, so it is not handed to the player when the shell goes. Lost with a restart, and with a
+     * logout and login of the player (the shell goes with the logout): after either, a shell's grudges are not given
+     * back (Morph Part 3 spec D8).
      */
     private static final Map<Mob, Set<UUID>> HANDED = new WeakHashMap<>();
 
-    /** How long a fight counts as going on, in ticks: vanilla's pet goals look back as far ({@code getLastDamageSource(100)}). */
+    /**
+     * How long a fight counts as going on, in ticks: vanilla's pet goals look back as far ({@code
+     * getLastDamageSource(100)}).
+     */
     private static final int RECENT_FIGHT_TICKS = 100;
 
     private ShellTargets() {}
@@ -84,10 +88,11 @@ public final class ShellTargets {
 
     /**
      * Whether the rider gave {@code hunter} a reason to fight it: the rider was the last to hurt it, it is a neutral
-     * mob that is angry at the rider, or it is a pet whose owner the rider hurt last or whom the owner hurt last in a
-     * fight with the rider or its shell ({@code OwnerHurtByTargetGoal}, {@code OwnerHurtTargetGoal}: the pet joins its
-     * owner's fight, and the owner was provoked). A golem that defends a villager is not covered: its goal goes by
-     * village reputation, which the disguise hides, so it stays a documented limit. Morph Part 3 spec D8.
+     * mob that is angry at the rider, or it is a pet of another player who is in a fight with the rider (the rider
+     * hurt the owner last, or the owner last hurt the rider, within 100 ticks). A pet of the rider itself is never
+     * provoked by its own owner. A golem that defends a village is not covered: its {@code DefendVillageTargetGoal}
+     * picks the player by village reputation, this method knows nothing of the village, and {@link #onTarget} cancels
+     * that target because the rider did not provoke the golem itself. It stays a documented limit. Morph Part 3 spec D8.
      *
      * @param hunter the mob that would hunt
      * @param rider the player in a shell
@@ -102,17 +107,17 @@ public final class ShellTargets {
     }
 
     /**
-     * Whether {@code owner} of a pet is in a fight with {@code rider}: the rider was the last to hurt the owner (within
-     * the last 100 ticks, as vanilla's goal asks), or the owner last hurt the rider or the rider's shell in that time.
+     * Whether {@code owner} of a pet is in a fight with {@code rider}: never when the owner is the rider. Otherwise
+     * the rider was the last to hurt the owner (vanilla's {@code OwnerHurtByTargetGoal} looks back 100 ticks, and so
+     * does this), or the owner last hurt the rider in that time. A pet that joins an owner's attack on the shell
+     * ({@code OwnerHurtTargetGoal}) targets the shell itself, so it never asks about the rider.
      */
     private static boolean fightsOwner(@Nullable LivingEntity owner, Player rider) {
-        if (owner == null) {
+        if (owner == null || rider.equals(owner)) {
             return false;
         }
-        LivingEntity hurt = owner.getLastHurtMob();
         boolean hurtLately = owner.tickCount - owner.getLastHurtMobTimestamp() <= RECENT_FIGHT_TICKS;
-        return rider.equals(owner.getLastHurtByMob())
-                || (hurtLately && hurt != null && (rider.equals(hurt) || hurt.equals(Shells.shellOf(rider))));
+        return rider.equals(owner.getLastHurtByMob()) || (hurtLately && rider.equals(owner.getLastHurtMob()));
     }
 
     /**

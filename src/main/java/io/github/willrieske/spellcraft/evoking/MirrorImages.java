@@ -54,8 +54,9 @@ public final class MirrorImages {
      * Spawns {@link MirrorRule#IMAGES} images of {@code carrier} on its ring cells ({@link VexRing}, Chebyshev 2 to 3):
      * cells where the copied type's box is free first (standable ones before the rest), in a random order, then the
      * carrier's own spot for every image that is left (a tunnel has few free cells; the carrier's spot is free by
-     * definition). A player in a shell counts from the shell's feet, not its own position, which is the shell's eyes. An image is never placed inside a block, so none takes wall damage on its first ticks. Images the
-     * carrier still has are poofed first, so a recast in the tick after a removal never doubles the set.
+     * definition). A player in a shell counts from the shell's feet, not its own position, which is the shell's eyes.
+     * An image is never placed inside a block, so none takes wall damage on its first ticks. Images the carrier still
+     * has are poofed first, so a recast in the tick after a removal never doubles the set.
      *
      * <p>Functional spec §4.9, §13.2.
      *

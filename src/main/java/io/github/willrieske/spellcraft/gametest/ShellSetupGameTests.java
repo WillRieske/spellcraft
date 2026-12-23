@@ -153,7 +153,8 @@ final class ShellSetupGameTests {
     }
 
     /**
-     * A shell built by {@link MorphTestSupport#spawn} from {@code entry} with {@code rider} in it, discarded when the test ends.
+     * A shell built by {@link MorphTestSupport#spawn} from {@code entry} with {@code rider} in it, discarded when the
+     * test ends.
      */
     private static Mob shellFrom(GameTestHelper helper, MorphEntry entry, ServerPlayer rider) {
         Mob shell = MorphTestSupport.spawn(helper.getLevel(), entry, rider);
@@ -569,9 +570,10 @@ final class ShellSetupGameTests {
     }
 
     /**
-     * When a shell is spawned through {@link MorphTestSupport#spawn} from an entry of each registered kind that has attributes
-     * (the player excluded), each kind should build a shell that is marked and has the rider in it, except the kinds
-     * that are not mobs, which should be exactly the recorded list. The report is logged for docs/api-notes.md §29.
+     * When a shell is spawned through {@link MorphTestSupport#spawn} from an entry of each registered kind that has
+     * attributes (the player excluded), each kind should build a shell that is marked and has the rider in it, except
+     * the kinds that are not mobs, which should be exactly the recorded list. The report is logged for
+     * docs/api-notes.md §29.
      *
      * <p>Method under test: {@link MorphTestSupport#spawn}, for every kind
      *

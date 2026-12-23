@@ -101,8 +101,8 @@ public final class Shells {
 
     /**
      * The damage types that hurt a rider directly when they have no attacker: starvation, poison and wither effect
-     * damage, and plain magic ({@code data/spellcraft/tags/damage_type/reaches_a_rider.json}). Its drowning and suffocation are not in
-     * it. Morph spec §6.15, §14 (Health and damage).
+     * damage, and plain magic ({@code data/spellcraft/tags/damage_type/reaches_a_rider.json}). Its drowning and
+     * suffocation are not in it. Morph spec §6.15, §14 (Health and damage).
      */
     private static final TagKey<DamageType> REACHES_A_RIDER =
             TagKey.create(Registries.DAMAGE_TYPE, Spellcraft.id("reaches_a_rider"));
@@ -390,8 +390,8 @@ public final class Shells {
      * it is in (the old shell is discarded), places the new one at {@code feet} facing the way the rider faces, with
      * the rider's fall, marks it (before it joins the level, so the marker reaches clients with the mob), sets it up,
      * makes the rider its owner where the kind can be owned, adds it to the level and mounts the rider by force. Mobs
-     * that were hunting the rider stop or, if the rider provoked them, hunt the shell; the fights of the shell the rider
-     * leaves go along to the new one. Morph spec §6.2, §17.
+     * that were hunting the rider stop or, if the rider provoked them, hunt the shell; the fights of the shell the
+     * rider leaves go along to the new one. Morph spec §6.2, §17.
      *
      * @param level the rider's level
      * @param shell the built mob, not yet in the level
@@ -680,7 +680,8 @@ public final class Shells {
      * flinch, to a second hit that the rider did take. Only the rider's own cooldown should count. Runs last, so it
      * passes the amount other mods settled on. The rider's own event then runs every handler once more with that
      * amount, so a handler that changes the amount (another mod's, say) works on it twice for a hit on a shell. The
-     * mod's own Bound Vex End crit skips a shell with a rider for this reason. Morph spec §6.11, §6.15, §14 (Health and damage).
+     * mod's own Bound Vex End crit skips a shell with a rider for this reason. Morph spec §6.11, §6.15, §14 (Health and
+     * damage).
      *
      * @param event a hit about to land on any living entity
      */

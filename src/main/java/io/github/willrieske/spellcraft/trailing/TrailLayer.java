@@ -83,8 +83,8 @@ public final class TrailLayer {
      * the player's tracker is dropped. The previous block is lit only while its chunk is ready ({@code
      * TrailFires.isReady}; after a long teleport it may not be; no chunk is ever loaded, or waited on, to lay or put
      * out a flame, spec §4). A player in a shell stands where the shell does: grounded when the shell is, and the flame
-     * lies at the shell's feet; a kind that never touches the ground (a bat, a ghast) lays none. Public so GameTests can
-     * run a step without waiting for a tick.
+     * lies at the shell's feet; a kind that never touches the ground (a bat, a ghast) lays none. Public so GameTests
+     * can run a step without waiting for a tick.
      *
      * @param player the server-side player to track
      */

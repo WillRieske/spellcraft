@@ -97,7 +97,9 @@ public final class BoundVex extends TamableAnimal implements NeutralMob {
     private static final EntityDataAccessor<Boolean> CHARGING =
             SynchedEntityData.defineId(BoundVex.class, EntityDataSerializers.BOOLEAN);
 
-    /** The save tag of the bound origin: vanilla's vex tag, so vexes saved before the change of class load as before. */
+    /**
+     * The save tag of the bound origin: vanilla's vex tag, so vexes saved before the change of class load as before.
+     */
     private static final String BOUND_ORIGIN_TAG = "bound_pos";
 
     /** Ticks between ambient sounds: a vex's 80, not an animal's 120. */
@@ -763,11 +765,10 @@ public final class BoundVex extends TamableAnimal implements NeutralMob {
      * In this vex's level (a summoner's memory can name a mob it left behind in another dimension, whose raw
      * coordinates may line up), alive, attackable by this vex ({@code Mob.canAttack}: false for a creative or spectator
      * player, an invulnerable mob or a ghast, the targets {@code setTarget} would not hold), still prey, and,
-     * following,
-     * within {@link GuardArea#REACH} ({@link #withinReach}, whatever the vex holds), or, staying, inside the stay area
-     * ({@link #inGuardArea}, Part 3 spec §2.3). The alive clause is a cheap guard: {@code canAttack} already implies it
-     * for a living target ({@code LivingEntity.canBeSeenByAnyone}). {@link #keepsTarget} is the same test with a wider
-     * reach for ranged gear; it alone ends a fight. Functional spec §6.4, §7.5.
+     * following, within {@link GuardArea#REACH} ({@link #withinReach}, whatever the vex holds), or, staying, inside the
+     * stay area ({@link #inGuardArea}, Part 3 spec §2.3). The alive clause is a cheap guard: {@code canAttack} already
+     * implies it for a living target ({@code LivingEntity.canBeSeenByAnyone}). {@link #keepsTarget} is the same test
+     * with a wider reach for ranged gear; it alone ends a fight. Functional spec §6.4, §7.5.
      *
      * @param target the candidate, or null
      * @return whether a target goal may pick it

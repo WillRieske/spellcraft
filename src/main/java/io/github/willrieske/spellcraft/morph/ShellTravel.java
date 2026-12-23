@@ -119,8 +119,8 @@ public final class ShellTravel {
      * vanilla refuses ({@code Entity.canTeleport} says no while a passenger has not seen the credits). Server side
      * only; the dimension is tested first, so the rest costs nothing elsewhere. Its order against {@code
      * Morphing.onShellTick} and {@code MorphChange.onShellTick} does not matter: each starts by asking
-     * {@code Shells.riderOf}, which is empty once any of them has changed the rider back. Morph spec §6.16; Morph Part 3
-     * spec §7.
+     * {@code Shells.riderOf}, which is empty once any of them has changed the rider back. Morph spec §6.16; Morph Part
+     * 3 spec §7.
      *
      * @param event the end of any entity's tick
      */
@@ -153,7 +153,9 @@ public final class ShellTravel {
         return true;
     }
 
-    /** Whether the box of a standing {@code rider} at the feet of {@code shell} meets the shape of an End portal block. */
+    /**
+     * Whether the box of a standing {@code rider} at the feet of {@code shell} meets the shape of an End portal block.
+     */
     private static boolean touchesAnEndPortal(Mob shell, ServerPlayer rider) {
         AABB box = rider.getDimensions(Pose.STANDING).makeBoundingBox(shell.position());
         for (BlockPos pos : BlockPos.betweenClosed(

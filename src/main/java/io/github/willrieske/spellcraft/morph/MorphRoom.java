@@ -27,8 +27,8 @@ final class MorphRoom {
      * when a block cannot be broken (a negative destroy speed) and when a mod cancels {@code LivingDestroyBlockEvent}
      * for one of them. It also answers false when a block is one the rider may not break: spawn protection or the
      * world border ({@code ServerLevel.mayInteract}) or the rider's game mode ({@code Player.blockActionRestricted}:
-     * adventure and spectator). Vanilla's answers come first and the event last, so a mod is not asked about blocks that
-     * would stay anyway. Morph Part 3 spec §6 (D5, D6).
+     * adventure and spectator). Vanilla's answers come first and the event last, so a mod is not asked about blocks
+     * that would stay anyway. Morph Part 3 spec §6 (D5, D6).
      *
      * @param level the shell's level
      * @param shell the shell, at the size and place it now has

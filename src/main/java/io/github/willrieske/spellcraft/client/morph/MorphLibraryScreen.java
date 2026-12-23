@@ -74,7 +74,7 @@ public final class MorphLibraryScreen extends Screen {
     @Override
     protected void init() {
         left = (width - WIDTH) / 2;
-        top = (height - HEIGHT) / 2;
+        top = panelTop(height);
         EditBox box =
                 new EditBox(font, left + 82, top + 5, 88, 10, Component.translatable("gui.spellcraft.morph.search"));
         box.setMaxLength(50);
@@ -109,13 +109,24 @@ public final class MorphLibraryScreen extends Screen {
     }
 
     /**
+     * The screen row of the panel's top edge: the panel is centered. The screen's own layout ({@code init}) and
+     * {@link #gridBottom} both use it, so a test of the one guards the other.
+     *
+     * @param screenHeight the scaled height of the screen
+     * @return the panel's top edge, in pixels from the top of the screen
+     */
+    static int panelTop(int screenHeight) {
+        return (screenHeight - HEIGHT) / 2;
+    }
+
+    /**
      * The screen row just below the grid's last row of squares.
      *
      * @param screenHeight the scaled height of the screen
      * @return the grid's bottom edge, in pixels from the top of the screen
      */
     static int gridBottom(int screenHeight) {
-        return (screenHeight - HEIGHT) / 2 + GRID_Y + TRACK_HEIGHT;
+        return panelTop(screenHeight) + GRID_Y + TRACK_HEIGHT;
     }
 
     /** Rows of the grid, Yourself included. */

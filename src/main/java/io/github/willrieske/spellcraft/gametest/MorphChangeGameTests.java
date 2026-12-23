@@ -1069,10 +1069,10 @@ final class MorphChangeGameTests {
 
     /**
      * When a player logs out 20 ticks into a change (the player and the shell it rides are saved, and both are gone
-     * from the level) and logs in again (the saved player is loaded, the saved shell joins the level, and the player mounts
-     * it), should the change run on from the saved tick: the player is still in a shell of the same kind, the shell
-     * has not jumped to full size, the tick count goes on from 20, and the change ends at full size as an uninterrupted
-     * one does.
+     * from the level) and logs in again (the saved player is loaded, the saved shell joins the level, and the player
+     * mounts it), should the change run on from the saved tick: the player is still in a shell of the same kind, the
+     * shell has not jumped to full size, the tick count goes on from 20, and the change ends at full size as an
+     * uninterrupted one does.
      *
      * <p>Method under test: {@link MorphChange#onShellTick}, through {@link MorphState#CODEC} and a login
      *

@@ -22,6 +22,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Vex;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerExplosion;
@@ -225,8 +226,23 @@ public final class BoundVexEvents {
     private static boolean sparesFromRocket(
             DamageSource source, BoundVex vex, ServerPlayer owner, LivingEntity victim) {
         return source.getDirectEntity() instanceof FireworkRocketEntity
-                && !(vex.isPrey(victim)
-                        && (BoundVex.huntable(owner.getUUID(), victim) || victim.equals(vex.getTarget())));
+                && !(vex.isPrey(victim) && (BoundVex.huntable(owner.getUUID(), victim) || isTarget(vex, victim)));
+    }
+
+    /**
+     * Whether {@code victim} is the vex's current target, a shell and its rider counting as one: the vex targets a
+     * rider's shell, but the blast also reaches the rider, whose own event is the one that must not be spared.
+     * Functional spec §4.9.
+     */
+    private static boolean isTarget(BoundVex vex, LivingEntity victim) {
+        LivingEntity target = vex.getTarget();
+        return target != null && sameFoe(target).equals(sameFoe(victim));
+    }
+
+    /** {@code entity}'s rider if it is a shell with one, else {@code entity}. */
+    private static Entity sameFoe(Entity entity) {
+        Player rider = Shells.riderOf(entity);
+        return rider != null ? rider : entity;
     }
 
     /**

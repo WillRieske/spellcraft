@@ -36,6 +36,7 @@ import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.zombie.Husk;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -154,6 +155,10 @@ public final class BoundVexFireworkGameTests {
                 SHARED,
                 "bound_vex_firework_the_blast_hurts_the_target_only",
                 BoundVexFireworkGameTests::theBlastHurtsTheTargetOnly);
+        SpellcraftGameTests.add(
+                SHARED,
+                "bound_vex_firework_the_blast_hurts_the_rider_of_a_targeted_shell",
+                BoundVexFireworkGameTests::theBlastHurtsTheRiderOfATargetedShell);
     }
 
     /**
@@ -574,6 +579,38 @@ public final class BoundVexFireworkGameTests {
 
         // Assert
         helper.assertTrue(creeper.getHealth() < creeperHealth, "the creeper is hurt once it is the target");
+        helper.succeed();
+    }
+
+    /**
+     * When pvp is on and the vex's target is the shell of another player, and a rocket of the vex bursts on the shell
+     * (which passes the hit to the rider), should the rider lose health once: the blast hurts the target, and a shell
+     * and its rider are one foe.
+     *
+     * <p>Method under test: {@code BoundVexEvents#sparesFromRocket}, through {@code BoundVexEvents#onIncomingDamage}
+     *
+     * <p>Functional spec §4.9, §8.14.
+     */
+    static void theBlastHurtsTheRiderOfATargetedShell(GameTestHelper helper) {
+        // Arrange
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = summoner(helper);
+        BoundVex vex = noTargets(parked(helper, VEX_SPOT, player));
+        Zombie shell = MorphTestSupport.shell(helper, EntityTypes.ZOMBIE);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        FireworkRocketEntity rocket =
+                new FireworkRocketEntity(level, twoStarRocket(), vex, vex.getX(), vex.getY(), vex.getZ(), true);
+        vex.setTarget(shell);
+        helper.assertTrue(level.isPvpAllowed(), "setup: pvp is on");
+        helper.assertTrue(shell.equals(vex.getTarget()), "setup: the shell is the target");
+        float riderHealth = rider.getHealth();
+
+        // Act
+        shell.hurtServer(level, level.damageSources().fireworks(rocket, vex), 4.0F);
+
+        // Assert
+        helper.assertTrue(rider.getHealth() < riderHealth, "the rider loses health from the blast aimed at its shell");
+        helper.assertTrue(rider.getHealth() >= riderHealth - 4.0F, "the rider loses it once, not twice");
         helper.succeed();
     }
 }

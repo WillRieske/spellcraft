@@ -14,8 +14,9 @@ public final class MorphRules {
     public static final float MAX_SCALE = 16.0F;
 
     /**
-     * The float error of a saved lift (under 1, so under 6e-8), per point of the ratio of the new full health to the old:
-     * it is multiplied by that ratio when a lift is taken off, and stays far below the 1/1024 gap between real shares.
+     * The float error of a saved lift (under 1, so under 6e-8), per point of the ratio of the new full health to the
+     * old: it is multiplied by that ratio when a lift is taken off, and stays far below the 1/1024 gap between real
+     * shares.
      */
     private static final double LIFT_ALLOWANCE = 1.0E-7;
 
@@ -91,9 +92,9 @@ public final class MorphRules {
      * oldMax}, rounded down to a point (half a heart), at least one point and at most the new full health. Rounding
      * down means changing shape back and forth never heals. Only the one-point floor lifts health; the lift it gave
      * is returned, so that the next change takes it off before it scales (a 1 of 20 player who becomes a kind with
-     * 1 full health holds 1 of 1 and goes back to 1 of 20, not to 20 of 20). The lift is 0 whenever the share was not lifted. A tiny allowance for float error
-     * applies when a lift is taken off, so that the exact value of an earlier floor does not round down to one point
-     * less. Only for a living player: a dead one stays at 0. Morph spec §6.7.
+     * 1 full health holds 1 of 1 and goes back to 1 of 20, not to 20 of 20). The lift is 0 whenever the share was not
+     * lifted. A tiny allowance for float error applies when a lift is taken off, so that the exact value of an earlier
+     * floor does not round down to one point less. Only for a living player: a dead one stays at 0. Morph spec §6.7.
      *
      * @param health the player's health now, above 0
      * @param lift the lift the floor added to the health now, 0 or more (0 for a player the floor never lifted)

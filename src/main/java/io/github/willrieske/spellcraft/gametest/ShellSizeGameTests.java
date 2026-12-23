@@ -71,8 +71,8 @@ final class ShellSizeGameTests {
 
     /**
      * When a player rides a shell of this kind, the player should be tiny and its eyes should be at the height of the
-     * shell's eyes. For the wolf the shell is built by {@link MorphTestSupport#spawn} from {@code MorphEntry.of(...)} of a plain
-     * wolf, the production path, and the rider should be tiny at once, with no tick in between.
+     * shell's eyes. For the wolf the shell is built by {@link MorphTestSupport#spawn} from {@code MorphEntry.of(...)}
+     * of a plain wolf, the production path, and the rider should be tiny at once, with no tick in between.
      *
      * <p>Method under test: {@link Shells#onSize}, {@link Shells#onRiderTick} and {@link MorphTestSupport#spawn}
      *

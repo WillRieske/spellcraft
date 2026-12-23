@@ -38,8 +38,8 @@ final class ShellSpellGameTests {
      * take the shell for prey and as a target (as they take the player), but should a patrol or an ally's fight not
      * pick it ({@code huntable}): a hostile mob nobody provoked is hunted, a rider is not. A plain zombie is all three.
      *
-     * <p>Method under test: {@link BoundVex#isPrey(ServerLevel, java.util.UUID, net.minecraft.world.entity.LivingEntity)},
-     * {@link BoundVex#huntable}, {@link Fangs#isTarget}
+     * <p>Method under test: {@link BoundVex#isPrey(ServerLevel, java.util.UUID,
+     * net.minecraft.world.entity.LivingEntity)}, {@link BoundVex#huntable}, {@link Fangs#isTarget}
      *
      * <p>Functional spec §4.7, §4.9.
      */
@@ -66,8 +66,8 @@ final class ShellSpellGameTests {
      * fangs not take it as a target, as for the player; a plain zombie stays both. The rule is restored when the test
      * ends.
      *
-     * <p>Method under test: {@link BoundVex#isPrey(ServerLevel, java.util.UUID, net.minecraft.world.entity.LivingEntity)},
-     * {@link Fangs#isTarget}
+     * <p>Method under test: {@link BoundVex#isPrey(ServerLevel, java.util.UUID,
+     * net.minecraft.world.entity.LivingEntity)}, {@link Fangs#isTarget}
      *
      * <p>Mutates a global game rule, so it runs alone in the {@code shell_spell_pvp_off} batch.
      *

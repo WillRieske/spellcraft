@@ -376,9 +376,9 @@ final class ShellDragonGameTests {
     }
 
     /**
-     * When a dragon shell is built by MorphTestSupport.spawn for a real (client authoritative) player, it should have the no-AI
-     * flag and the no-gravity flag, its rider should control it, and it should stay where it was built: its phases
-     * never run.
+     * When a dragon shell is built by MorphTestSupport.spawn for a real (client authoritative) player, it should have
+     * the no-AI flag and the no-gravity flag, its rider should control it, and it should stay where it was built: its
+     * phases never run.
      *
      * <p>Method under test: {@link Shells#apply}, through {@link MorphTestSupport#spawn}
      *

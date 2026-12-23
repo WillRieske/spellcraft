@@ -393,7 +393,8 @@ public final class Morphing {
     /**
      * The check of a living server player: a player with no state is let out of any shell and loses any borrowed body
      * (no smoke); a player with a state changes back when its shell is gone, its kind is not the state's, the player is
-     * a spectator, Morphation is gone or the shell still has the slide's scale though the state has no change. Does not touch a dead player. Morph Part 3 spec §7.
+     * a spectator, Morphation is gone or the shell still has the slide's scale though the state has no change. Does not
+     * touch a dead player. Morph Part 3 spec §7.
      */
     private static void check(ServerPlayer player) {
         if (!player.isAlive()) {
