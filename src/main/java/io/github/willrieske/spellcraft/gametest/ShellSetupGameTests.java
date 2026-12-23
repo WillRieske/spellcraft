@@ -139,6 +139,7 @@ final class ShellSetupGameTests {
         add("a_scaled_shell_loads_at_its_scale", ShellSetupGameTests::aScaledShellLoadsAtItsScale);
         add("tell_rider_sends_the_shells_position", ShellSetupGameTests::tellRiderSendsTheShellsPosition);
         add("a_release_during_a_removal_is_harmless", ShellSetupGameTests::aReleaseDuringARemovalIsHarmless);
+        add("a_shell_shows_no_mount_hearts", ShellSetupGameTests::aShellShowsNoMountHearts);
     }
 
     /** Registers {@code body} as the padded test {@code shell_setup_<name>}, in the shared batch. */
@@ -1019,6 +1020,29 @@ final class ShellSetupGameTests {
         rider.refreshDimensions();
         helper.assertValueEqual(rider.getBbHeight(), 1.8F, "full size");
         helper.assertTrue(Shells.feetOf(rider).equals(rider.position()), "a player in no shell stands at its own feet");
+        helper.succeed();
+    }
+
+    /**
+     * When the mount's hearts are asked for, a wolf shell should answer no and a plain wolf yes: the food bar stays
+     * for the rider, and a real mount keeps its hearts.
+     *
+     * <p>Method under test: {@code ShellHealthBarMixin} on {@code Entity.showVehicleHealth}
+     *
+     * <p>Morph spec §6.2; Morph Part 3 spec §9 (HUD).
+     */
+    static void aShellShowsNoMountHearts(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        Wolf plainWolf = plain(helper, EntityTypes.WOLF);
+
+        // Act
+        boolean shellShows = shell.showVehicleHealth();
+        boolean plainShows = plainWolf.showVehicleHealth();
+
+        // Assert
+        helper.assertFalse(shellShows, "a shell shows no hearts");
+        helper.assertTrue(plainShows, "a plain wolf does");
         helper.succeed();
     }
 }
