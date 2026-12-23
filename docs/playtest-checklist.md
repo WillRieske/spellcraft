@@ -429,6 +429,8 @@ The "Are You Sure?" box:
 - [ ] Which way do the pictures spin, and is the turn slow and smooth? A zombie is the same size in the box as in the grid, and the grid's pictures themselves do not turn.
 - [ ] Click Yourself while morphed: the box says "Change back into yourself?" and shows a normal standing player (not tiny, not sitting, not crouching), and Yes changes you back.
 - [ ] The library screen and the inventory still show the mob pictures and your own doll.
+- [ ] Click the lowest pixel rows of a bottom-row square, then click the same spot again at once (a double-click): the box opens and the second click presses neither Yes nor No. Try it at two window heights (resize the window).
+- [ ] After opening the box for a wolf, a dolphin, a ghast and an ender dragon, search the game log (`logs/latest.log`) for "cannot measure": there is none for a common kind.
 
 The change:
 
@@ -438,19 +440,26 @@ The change:
 - [ ] From a mob to another mob (a wolf, then a cow): the wolf goes with no smoke, the cow starts no bigger than the wolf and slides to its size, your hearts keep their share, and a fall carries over.
 - [ ] Breaking out of a house: become an iron golem or a ravager in a one-block room of dirt or planks. The blocks around you break and drop as items.
 - [ ] The same in a room with a bedrock corner (or a barrier block), or with `/gamerule mobGriefing false`: the change runs backward, you are told "Not enough room to morph into Iron Golem.", and you are yourself again (or the old mob comes back, in the nearest free spot if you walked into a low gap meanwhile). Nothing was broken.
+- [ ] You may not break it: (a) `/gamemode adventure`, then become an iron golem in a one-block room of dirt: the change runs backward with "Not enough room to morph into Iron Golem." and the dirt stays. (b) On a dedicated server, as a player who is not an operator, standing just outside the spawn protection radius (`spawn-protection` in `server.properties`, default 16) with an ender dragon or iron golem in your library (give it as an operator, then `/deop` yourself): become it facing the protected blocks. The change runs backward and the protected blocks stay. Spawn protection has no automated test.
+- [ ] Effects come back: `/effect give @s minecraft:regeneration 600`, then become a zombie (undead kinds ignore regeneration, so it is taken off you). Pick Yourself: Regeneration is back (look at the effect icons, or the hearts' flash). Then do it in the room with the bedrock corner, so the change reverses: Regeneration is back there too. Last, drink milk while the change is still sliding and let it reverse: the effect does not come back.
+- [ ] `/difficulty peaceful`, then `/givemorph @s minecraft:zombie`, press M, click the zombie and say yes: nothing changes and the chat says "You cannot morph into Zombie here." On `/difficulty normal` it works.
+- [ ] Ride a horse (saddled; `/summon horse` and a saddle) and become a wolf: you get off the horse where vanilla would put you off it, and the wolf starts there. You are not stuck on the horse.
 - [ ] A small mob that grows beside a wall (a cow, a slime, a vex): does the shell hop aside into free space, and does it jump back or does your own view snap? Shifts are meant to happen without a visible pull.
 - [ ] A dolphin shell on land: does it hop? Is that fine or silly?
-- [ ] Change `changeSeconds` and `smokeSeconds` in the server config: the change and the smoke last that long.
+- [ ] Edit the world's `serverconfig/spellcraft-server.toml`, section `[morph]`: set `changeSeconds = 10` and `smokeSeconds = 30`, save, and reload the world (on a dedicated server, restart it). The change takes ten seconds (about the first seven slide, the rest swirl) and the smoke stays thirty. Put both back afterwards.
 - [ ] Log out in the middle of a change and back in: the change goes on from where it was, and the mob is never full size for a tick (or squeezed into a wall).
-- [ ] Log out and in as a wither (300 health, with `/givemorph`): your health is the same as before, above 20.
+- [ ] Log out and in as a wither (300 health, with `/givemorph`): your health is the same as before, above 20. The bar cannot show it, so run `/data get entity @s Health` before you log out and again after you log in: the two numbers match.
 
 Changing back:
 
 - [ ] Pick Yourself: thick smoke fills the spot, hides a player standing in it, and lasts 15 seconds; you can walk out of it. Does the smoke fill your height at the first moment, or does it show only at your feet?
 - [ ] Change back from a small shell in a one-block gap (a silverfish): you are put at the nearest free spot where you fit.
-- [ ] A portal, `/tp`, an ender pearl and chorus fruit each change you back first, with smoke at the old place, and then move you. A dragon or wither shell at a portal stays put (no event comes): pick Yourself.
+- [ ] A portal, `/tp`, an ender pearl and chorus fruit each change you back first, with smoke at the old place, and then move you. A dragon, wither or heart-bound Creaking shell at a portal stays put (no event comes): pick Yourself.
+- [ ] The End's exit before the credits (a new world's player has not seen them): `/execute in minecraft:the_end run tp @s 100 49 0`, which is the obsidian platform, then `/fill ~2 ~-1 ~ ~3 ~-1 ~1 minecraft:end_portal` for a patch of portal beside you, and walk a wolf shell onto it (the portal block has no floor, so you drop into it): you change back at once, in smoke, and the credits play for you (you stand in the portal yourself). After the credits, become the wolf again, return to the End the same way and walk onto the patch: you change back and arrive in the Overworld as a player. A dragon or wither shell on the patch changes nothing.
 - [ ] Die in a wolf shell (a hit, `/kill`, starvation): you die as yourself, the items drop where you stood, the shell drops nothing, and you respawn as yourself with full health, Morphation and your library.
-- [ ] Take Morphation off (`/effect clear @s spellcraft:morphation`) while morphed: you change back at once.
+- [ ] Take Morphation off (`/effect clear @s spellcraft:morph`; Morphation is only the effect's display name) while morphed: you change back at once.
+- [ ] While morphed, `/gamemode spectator`: you change back at once and fly as a spectator. `/gamemode survival` and become a mob again: it works.
+- [ ] Swap while morphed: become a wolf, then sneak and right-click another wolf that has a different name tag (as in the swap item of the Morph Library section). The chat says "Your Wolf is now ..." and your shell stays the same wolf, with no change and no smoke. Pick Yourself and become a wolf again: it is the new wolf (its name tag, its collar color).
 
 Hiding and the screen:
 
@@ -458,9 +467,9 @@ Hiding and the screen:
 - [ ] A second player, from their screen: your player model is gone and the mob shows, with the mob's name tag if it has one, not your name. In a mob that burns, the fire shows once, on the mob.
 - [ ] Become an ender dragon: no player model shows inside it, and the dragon hides in first person.
 - [ ] The smoke hides a player from a second player's screen too.
-- [ ] Becoming a mob: no "Press Shift to dismount" line and no narration. Ride a real horse and a boat: the line still shows (on a horse one tick late).
+- [ ] Becoming a mob: no "Press Shift to dismount" line and no narration. Ride a real horse and a boat: the line still shows (on a horse about two ticks late; the wait is two client ticks).
 - [ ] The mount's hearts never show above your food bar while you are a mob; on a real horse they do.
-- [ ] Log out morphed and in again: no dismount line for the shell and no hearts above the food bar. Is there a flash of either for a tick before they go (known and accepted: the shell's marker arrives after its passenger)?
+- [ ] Log out morphed and in again: no dismount line for the shell and no hearts above the food bar. Is there a flash of either before they go? The spec assumes the shell's marker arrives after its passenger, which nobody has seen; this item asks.
 - [ ] Join a world: no crash, and the held dismount line works (the injection is already checked by `runData`, so this asks only what you see).
 
 Speed:
@@ -470,13 +479,20 @@ Speed:
 Being the mob:
 
 - [ ] Hit a zombie, a skeleton, a wolf with your fist while you are a cow: it fights the cow, not you, and keeps at it. One you never touched leaves you alone.
-- [ ] The same with a hoglin, a zoglin, a piglin and (from far off) a warden: each fights the shell once you hit it, and none attacks you before you do. A piglin that was angry at you stays angry at the shell.
+- [ ] The same with `/summon minecraft:hoglin ~4 ~ ~`, `/summon minecraft:zoglin ~4 ~ ~`, `/summon minecraft:piglin ~4 ~ ~` and a warden (`/summon minecraft:warden ~30 ~ ~` on open ground; hit it with a bow from there): each fights the shell once you hit it, and none attacks you before you do. A piglin you hit before you became a mob (hit it as yourself, then become a cow) stays angry at the shell.
+- [ ] Grudges come back: as a cow, hit a wolf (`/summon minecraft:wolf ~4 ~ ~`), then pick Yourself: the wolf is still angry and comes for you. Repeat with a piglin and a warden. Repeat once more but pick another kind (a pig) instead of Yourself: the mob goes on hunting the new shell. After you die as a mob, the mobs you had hit do not come for the respawned you.
 - [ ] A second player hits your shell: your hearts go down (PvP on) and the shell flashes red.
-- [ ] In a zombie shell, drink a potion of healing: it hurts you; harming heals you. In a wolf shell the other way round. A splash potion thrown at your feet lands once. A potion of speed makes the wolf faster; water breathing stops a wolf shell drowning; poison in a skeleton shell does not start.
+- [ ] An angry mob that lost sight of you: in survival, `/summon minecraft:zombified_piglin ~6 ~ ~`, hit it, then run far enough that it stops chasing. While it is still angry (within about half a minute), morph into a pig next to it. It may charge the pig at once. Change back while it is still angry: it hunts you again.
+- [ ] Potions: `/give @s minecraft:potion[potion_contents={potion:"minecraft:healing"}]`, the same with `minecraft:harming`, `minecraft:swiftness`, `minecraft:water_breathing` and `minecraft:poison`, and `minecraft:splash_potion[...]` for the splash ones. In a zombie shell, drink healing: it hurts you; harming heals you. In a wolf shell the other way round. A splash potion thrown at your feet lands once. Swiftness makes the wolf faster; water breathing stops a wolf shell drowning (stand in water); poison in a skeleton shell does not start.
 - [ ] An allay shell does not heal you by itself; milk and food heal you as a player.
 - [ ] Breath: your bubbles show the shell's. A wolf under water runs out of air and drowns as the wolf does; a cod out of water dries out; a cod in water stays full; a dolphin out of water dries by its moisture.
 - [ ] Mining: with a pickaxe in a wolf shell you mine at a standing player's speed (not five times slower). Mining under water is still slow, like a player's, and not faster.
 - [ ] A second player clicks your shell: shears on a sheep, snow golem or bogged shell shear it; dye colors a sheep; an empty bucket milks a cow, mooshroom or goat; a bowl milks a mooshroom; a brush works on an armadillo; honeycomb and an axe work on a copper golem. Shears on a mooshroom shell do nothing. Feeding, leashing, naming, riding, saddling and trading do nothing.
+- [ ] Two players (Open to LAN + a second client), `/gamerule pvp true`: A becomes a zombie and hits B. B's tamed wolf (feed a wolf bones to tame it) fights A's shell, and B's Bound Vexes (B reads the Evoking scroll and presses V first) may fight it too. Then `/gamerule pvp false`: B's Bound Vexes and Fangs leave A's shell alone.
+- [ ] The End crit (Open to LAN + a second client): both players `/execute in minecraft:the_end run tp @s 100 49 0`; the second one becomes a zombie; the first has the Evoking scroll (`/give @s spellcraft:evoking_scroll`), casts Bound Vexes (V), and `/gamerule pvp true`. When a vex hits the zombie shell, the crit sound and sparks show once, and the second player loses one tripled hit (compare `/data get entity <name> Health` before and after), not nine times a hit.
+- [ ] Enderman shell with the Mirror scroll (`/give @s spellcraft:mirror_scroll`): the images stand on the floor around the shell, not in the air above it.
+- [ ] Trailing (`/give @s spellcraft:trailing_scroll`): as a cow or a zombie, walk: a flame trail lies behind the shell, at its feet. As a bat or a ghast: no flames.
+- [ ] Known limits, nothing to check: an iron golem that defends a village does not answer a morphed player who angered it; a morphed player gets no vex rescue and no void catch, and Ghostrail records no start spot for it; a dispenser can dress a shell with armor and the item is lost with the morph.
 - [ ] Your own bound vexes and mirror images treat your shell as you; a golem does not spare a villager shell of a stranger. Ghostrail while morphed still protects you from hits but does not carry the shell through blocks.
 
 Sleeping:

@@ -92,7 +92,7 @@ A NeoForge mod for Minecraft that adds spells cast from scrolls, and an Inventin
   click a mob of a kind you have to replace your saved one. Press **M** to open the Morph Library, a grid of every kind: the ones
   you have are shown on blue, the rest as black shapes. Operators can add a kind with `/givemorph <player> <kind>`.
   Click a mob you have and say yes to become it over three seconds (configurable): you sit hidden inside a real mob of
-  that kind and steer it, and your hearts are the mob's hearts. Blocks in its way break; if one cannot break, the change
+  that kind and steer it, and your hearts are the mob's hearts. Blocks in its way break, unless you could not break them yourself (spawn protection, adventure mode) or they never break; then the change
   runs backward and you are told there is not enough room. Click Yourself to change back, in a cloud of smoke. Armor and
   held items are not drawn on the mob yet, and flying, swimming and the mob's own attacks are still to come.
 

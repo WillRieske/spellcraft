@@ -2067,8 +2067,10 @@ and §30 hold what Parts 1 and 2 found; what they say about Part 3 is corrected 
   box a step tests is the box it set. The shift runs only on the server, after the first tick, without `noPhysics`, never
   for a player, when the box grew and is at most 4 wide and 4 tall. `AbstractCubeMob.refreshDimensions`
   (`monster/cubemob/AbstractCubeMob.java:158-164`) puts the mob back afterwards, so `MorphChange.resize`
-  (`MorphChange.java:101-112`) calls `fudgePositionAfterSizeChange(before)` again for a cube mob under the same
-  conditions (the method itself checks none of them).
+  (`MorphChange.java:102-114`) calls `fudgePositionAfterSizeChange(before)` again for a cube mob when it grew and the new
+  box is at most 4 wide and 4 tall (the method checks neither). The step runs on the server after the mob's first tick
+  (`firstTick` is cleared at `Entity.java:588`), cube mobs never set `noPhysics`, and a shell is no player, so vanilla's other
+  conditions hold.
 - **A vex is shifted (D7).** `Vex.tick` holds `noPhysics = true` only around `super.tick()` (`monster/Vex.java:73-79`).
   The step runs from the shell's `EntityTickEvent.Post`, after that tick, so the condition does not stop the shift. §29's
   "Size" paragraph describes the skip for a vex that grows inside its own tick; the step is not inside it.
@@ -2187,7 +2189,7 @@ and §30 hold what Parts 1 and 2 found; what they say about Part 3 is corrected 
   (`:1143-1177`) calls `Hud.setOverlayMessage(Component, boolean)` (`:1168`) and `GameNarrator.saySystemNow(Component)`
   (`:1169`) once each, when the local player was not mounted before (`:1149`). `ShellMountMessageMixin` wraps both calls,
   `require = 1`. Whether a shell's marker really arrives after its passengers at a login is read from the P3 spec, not
-  seen: the playtest asks.
+  seen: the playtest asks. `MountMessage` holds the two calls for two client ticks, counted by the class (`HOLD_TICKS`).
 - **Hiding (P3 spec §9).** `LevelExtractor.extractVisibleEntities` (`client/renderer/extract/LevelExtractor.java:268-296`)
   fills `LevelRenderState.entityRenderStates` (`client/renderer/state/level/LevelRenderState.java:16`) and leaves the
   camera's own entity out unless the camera is detached or the entity sleeps (`:282`). `ExtractLevelRenderStateEvent`
@@ -2217,5 +2219,37 @@ and §30 hold what Parts 1 and 2 found; what they say about Part 3 is corrected 
   restored, it passes. So the client Mixin's injection is checked without joining a world, which §30 and the P3 spec
   said it was not. What the held line then does on screen is still the playtest's. `runData` still fires no
   `RegisterRenderers`.
-- **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1298** (2026-12-22, Part 3
-  built, 6 minutes 6 seconds by Gradle's clock; it was 1177 in 6 minutes 4 seconds before Part 3).
+- **Blocks the rider may not break (P3 spec §6).** `ServerLevel.mayInteract(Entity, BlockPos)`
+  (`server/level/ServerLevel.java:906-908`) is vanilla's test for a player: spawn protection (`MinecraftServer.isUnderSpawnProtection`)
+  and the world border. `Player.blockActionRestricted(Level, BlockPos, GameType)` (`world/entity/player/Player.java:197`) refuses
+  adventure and spectator mode. `MorphRoom.mayBreak` asks both of the rider before `EventHooks.onEntityDestroyBlock`.
+  `MinecraftServer.isUnderSpawnProtection` (`server/MinecraftServer.java:1449`) answers false, and only `DedicatedServer`
+  overrides it, so a GameTest cannot see spawn protection; the playtest uses a dedicated server.
+- **The End exit (P3 spec §7).** `Entity.canTeleport` (`world/entity/Entity.java:3346-3353`) answers false for a vehicle with a
+  player passenger who has not seen the credits, when it goes from the End to the Overworld, and `teleportToPortalDestination`
+  (`:2740-2744`) then never calls `teleport`, so no travel event comes. `EndPortalBlock.entityInside`
+  (`world/level/block/EndPortalBlock.java:54-60`) shows the credits to a player inside the portal block in the End who has not
+  seen them, and sets "inside portal" for any other entity that `canUsePortal(false)`. `ShellTravel.leaveAtTheEndExit` changes the
+  rider back when the box of a standing player at the shell's feet meets an End portal block shape, so the player is inside the
+  portal themself. Not seen in a running game: the GameTests call it outside the End.
+- **Grudges, back and forth (P3 spec §8).** `NeutralMob.updatePersistentAnger` (`world/entity/NeutralMob.java:58-82`) replaces a mob's
+  persistent anger target when its target changes, so a wolf, bee, golem, enderman or zombified piglin hit by the rider and
+  redirected to the shell is then angry at the shell's id and forgets the player once the shell is discarded; `ShellTargets.returnAll`
+  hands it back first. A neutral mob with an anger target and no target is handed over too (`ShellTargets.angryAt`).
+  `DefendVillageTargetGoal` (`world/entity/ai/goal/target/DefendVillageTargetGoal.java`) picks a player with reputation of -100
+  or less with a nearby villager and sets it as the golem's target; `onTarget` cancels that, because `isProvoked` has no village
+  clause. That is the golem limit.
+- **Dispensers (a limit).** `EquipmentDispenseItemBehavior.dispenseEquipment` (`core/dispenser/EquipmentDispenseItemBehavior.java:20-37`)
+  puts armor, a saddle or a carpet on the first `LivingEntity` of the cell for which `canEquipWithDispenser` is true
+  (`LivingEntity.java:4075`, a final method). `ShellClicks` handles players only, so a shell takes the item. Read in source, not seen.
+- **A rider and a passenger's own mount.** A player on a horse, boat or similar gets `stopRiding()` before the shell is built,
+  which puts them at vanilla's dismount spot; `EntityMountEvent` can cancel it, and `Morphing.morph` then refuses.
+- **Saved states.** `MorphState`'s `change` is `optionalFieldOf`: a `change` that cannot be read does not fail the codec, the
+  state loads with no change (seen in a failing GameTest run). `Morphing.check` then finds a shell that still has the slide's
+  scale and changes the player back. `MorphEntryCodec` logs a dropped `from` at warn.
+- **Order of the shell's `EntityTickEvent.Post` handlers.** All at normal priority: `Morphing.onShellTick`, `ShellTravel.onShellTick`,
+  `ShellEffects.onShellTickEnd`, `Shells.onDragonTick`, `ShellTargets.onHunterTick`; `MorphChange.onShellTick` at `LOW`. Only the first
+  two can end a morph, and each starts with `Shells.riderOf(shell)`, which is empty once either has changed the rider back, so
+  their order does not matter. The others read nothing the rest write.
+- **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1349** (2026-12-23, Part 3
+  built, 3 to 6 minutes by Gradle's clock, depending on the load; it was 1177 in 6 minutes 4 seconds before Part 3).

@@ -258,13 +258,15 @@ grows past 4 blocks wide or tall is not shifted: for those, the blocks in the wa
 message "Not enough room to morph into Ender Dragon.", when the growing shell meets: a block
 that cannot be broken in survival (bedrock, barrier, end portal frame, command block), the world
 border, the top or bottom of the world, or any block at all where mobs may not break blocks
-(the mob griefing rule is off, or a mod forbids it there).
+(the mob griefing rule is off, or a mod forbids it there), or a block the player could not break themself (spawn
+protection, adventure mode).
 
 **6.7** While morphed, the player's full health is the kind's full health, and the normal health
 bar shows it. The player keeps their share through every change of shape: the new health is
 the share times the new full health, rounded down to a half heart and never less than half a
 heart. (Rounding down means changing shape back and forth never heals; only the half-heart floor
-can lift health.) Food, regeneration, potions and golden apples heal as they do for a player;
+can lift health.) The server remembers what the floor added and takes it off at the next change, so a player at 1 of 20
+who becomes a kind with 1 full health and back is at 1 of 20 again, not healed (Morph Part 3 spec §5). Food, regeneration, potions and golden apples heal as they do for a player;
 starving hurts as it does for a player.
 
 **6.8** Hunger, food, experience, chat and the whole inventory keep working. The player can
@@ -283,13 +285,15 @@ name.
 **6.11** The world treats the shell as the mob it is. Mobs that leave that kind alone leave the
 player alone; mobs that hunt that kind hunt the player. What the kind does by nature still
 happens: a zombie shell burns in daylight, a fish shell out of water dries out, a chicken shell
-lays eggs, a dispenser with shears shears a sheep shell. An ender dragon shell is hurt only by
+lays eggs, a dispenser with shears shears a sheep shell. A dispenser can also put armor, a saddle or a carpet on a shell, and the item
+is lost when the morph ends (a limit: the click rule of §6.20 is for players). An ender dragon shell is hurt only by
 players and explosions, as the dragon is. A mob the player hits
 fights back, against the shell, since it cannot hunt the hidden player; a mob that was not provoked leaves the player
-alone (Morph Part 3 spec D8). The player's own
+alone (Morph Part 3 spec D8). A pet joins when its owner is in a fight with the player. An iron golem that defends a
+villager does not: it goes by village reputation, and that stays a limit. The player's own
 helpers (bound vexes, mirror images) and allies treat the shell as the player, and for them a shell is its rider and
 nothing else: a villager shell of a stranger is not spared as a villager. Other players
-can hurt the shell exactly when they could hurt the player: the PvP setting and teams apply.
+can hurt the shell exactly when they could hurt the player: the PvP setting and teams apply, and their Bound Vexes and Fangs follow the same rule.
 
 **6.12** In piece 1 every shell is steered like a walking mob, with gravity, and steps up full
 blocks as a ridden horse does. Kinds that fly or swim get their own movement in piece 2.
@@ -310,9 +314,10 @@ player's own drowning and choking inside blocks do not, because the shell's brea
 **6.16** A player who logs out morphed logs back in morphed, in the same shell with the same
 health. Portals, the End's exit, `/tp`, ender pearls and chorus fruit change the player back
 first (§7.2, smoke included), then move them as vanilla does. A shell that Minecraft never lets
-through a portal (the ender dragon, the wither) stays where it is with the player inside, and no
-shell takes the End's exit before its player has seen the credits: to go through, the player
-changes back first.
+through a portal (the ender dragon, the wither, a Creaking bound to its heart) stays where it is with the player inside.
+The End's exit before the player has seen the credits works the other way: the shell cannot go through, so when it
+touches the exit portal the player is changed back (smoke included) and stands in the portal themself, and vanilla shows
+the credits. After the credits the shell goes through as any shell does.
 
 **6.17** A morphed player can sleep in a bed when their shell is no wider than one block: a
 wither shell can, an iron golem or ender dragon shell cannot ("You are too big to sleep in a
@@ -678,8 +683,9 @@ morph from another kind, the old shell is rebuilt from the record. A server stop
 resumes from the record. After each grow step, a slime, magma cube or sulfur cube shell calls
 `Entity.fudgePositionAfterSizeChange` itself with its box from before the step, because
 `AbstractCubeMob.refreshDimensions` puts the mob back after vanilla's shift (§6.5). It does so only
-under vanilla's own conditions (`Entity.refreshDimensions`): on the server, when the box grew and
-the new box is at most 4 wide and 4 tall, since `fudgePositionAfterSizeChange` checks none of them.
+when the box grew and the new box is at most 4 wide and 4 tall, since `fudgePositionAfterSizeChange` checks neither.
+Vanilla's other conditions (on the server, after the mob's first tick, no `noPhysics`, not a player) hold for a step that
+runs from the shell's tick (`Entity.refreshDimensions`).
 
 **Config (server).** `morph` section: change time, freeze time, smoke time, rank limits, rare
 list, rank overrides, family tree rows, spawn notes. Built so far: `freezeSeconds`, `changeSeconds` (default 3, 1 to
@@ -858,7 +864,7 @@ where a row here disagrees with it, the row is what was built. The facts and the
 | 10 | A morphed player cannot ride anything else (§6.14); `EntityMountEvent` is canceled only in two cases (§14) | A boat or a minecart can also pick up the mob; a forced mount (`/ride`) can put another player on a shell | A shell may not mount anything either, and nobody may mount a shell that already has a passenger (Task 5), which is how "ridden by others" (§14, Shell) holds for a forced mount |
 | 11 | GameTests check the marker's arrival and the owner-only payload (§16) | A GameTest's mock player has no NeoForge channel, so attachment sync and custom payloads are never sent to it | Answers both by source reading (Task 1) |
 | 12 | Mixin 1 targets `Mob` and each class that overrides `getControllingPassenger` (§14, Steering 1) | The five `Mob` overrides (`AbstractHorse`, `Pig`, `Strider`, `HappyGhast`, `AbstractNautilus`) each return their own rider or fall back to `super`, so `Mob`'s answer is reached for every shell | Targets `Mob` only (Task 3) |
-| 13 | Portals and the End's exit change the player back first, then move them (§6.16) | A riding player never uses a portal; its shell does, and only if the shell may: a dragon or wither shell never can (`canUsePortal` is false), and no shell can take the End's exit while its rider has not seen the credits (`Entity.canTeleport`). In those cases no travel event fires and the rider stays in | Records the limits (Task 6) and adds no rule. Decided: no rule; §6.16 says so |
+| 13 | Portals and the End's exit change the player back first, then move them (§6.16) | A riding player never uses a portal; its shell does, and only if the shell may: a dragon or wither shell never can (`canUsePortal` is false), and no shell can take the End's exit while its rider has not seen the credits (`Entity.canTeleport`). In those cases no travel event fires and the rider stays in | Records the limits (Task 6) and adds no rule. Decided: no rule; §6.16 said so. Changed by the branch review of Part 3: the End exit now changes a rider back (§22) |
 | 14 | Says nothing about beds (§6.14) | `LivingEntity.startSleeping` asks the rider to get off and ignores the refusal, so a rider can be asleep while still in its shell | Pins what vanilla does with a GameTest (Task 5) and adds no rule. Decided: §6.17, build step 3 |
 | 15 | Pearls, chorus fruit and `/tp` are caught through `EntityTeleportEvent` (§14) | The same event fires for an enderman's or a shulker's own teleport, which carries the rider along | Releases on `EntityTeleportEvent` only when the entity is a player; a shell's own travel is caught through `EntityTravelToDimensionEvent` (Task 6) |
 | 16 | A hit on the shell is passed to the rider and the shell takes none (§14, Health and damage) | A hit set to 0 still starts the shell's own 20-tick invulnerability, which then answers "not hurt", with no flinch, for a second hit the rider did take | Sets the shell's invulnerability ticks to 0 on a passed hit, so only the rider's own window counts (Task 8) |
@@ -1062,7 +1068,7 @@ Build step 3 (§16) was built by `docs/superpowers/plans/2026-12-22-morph-part-3
 decisions, what the plan left for later parts, and where what was built differs from Part B, the Part 3 spec or the
 plan. Part B above is corrected where a numbered paragraph or a Part B sentence said something the code now does
 differently; elsewhere it is left as written, and a row here wins. The facts and their line numbers are in
-`docs/api-notes.md` §32. The full GameTest run ends with "All 1298 required tests passed" (2026-12-22, about 6
+`docs/api-notes.md` §32. The full GameTest run ends with "All 1349 required tests passed" (2026-12-23, 3 to 6
 minutes). Nothing here has been seen in a running game: the playtest list is `docs/playtest-checklist.md`, "Morph
 (Part 3: morphing)".
 
@@ -1109,19 +1115,39 @@ minutes). Nothing here has been seen in a running game: the playtest list is `do
 - **Accepted limits:** a mob that joins a fight only because a neighbor was hit (a second zombie) does not join; healing a
   mob gives itself is dropped; a zombified piglin's own rest rule is not reached by `ShellRestMixin`, so a wide rider in
   the Nether is told "too big" and the bed does not explode; a request made during a change is ignored without a word;
-  in the confirm box M does not close it (Escape and No do); the mount's hearts or the dismount line may flash for a
-  tick at a login, because the shell's marker arrives after its passenger; hidden model parts count when the confirm box
+  in the confirm box M does not close it (Escape and No do); the mount's hearts or the dismount line may flash at a
+  login, if the shell's marker arrives after its passenger, as the Part 3 spec assumes (the playtest asks); hidden model parts count when the confirm box
   measures a mob (it can only make the picture a little smaller); a modded shearable that is not ready for shearing
   runs its own click code.
+- **Limits found by the branch review of Part 3** (left as they are; the Part 3 spec §8 and its "Limits of Part 3" say more):
+  an iron golem that defends a villager answers nothing to a rider who angered a village (`DefendVillageTargetGoal` picks the
+  player by village reputation, and `ShellTargets.onTarget` cancels it because `isProvoked` knows nothing of a village);
+  a rider gets no Bound Vex rescue, no void catch, and Ghostrail records no start spot for it (a design decision: a shell
+  cannot use them yet); a dispenser can dress a shell with armor, a saddle or a carpet and the item is lost with the morph
+  (§6.11); `/effect clear <effect>` in the middle of a change does not stop that effect from coming back at a reversal;
+  a restart or a logout in the middle of a fight loses the return of grudges; amount modifiers of other mods run twice on a
+  hit on a shell.
 
 ### As built, where it differs from Part B, the Part 3 spec or the plan
 
-- **Where a rider is checked.** The check of a rider runs on its shell's `EntityTickEvent.Post`, and the player's own only
-  when the player is in no shell: vanilla resets a rider's fall right after the rider's own tick, which would lose the
+- **Where a rider is checked.** The check of a rider runs on its shell's `EntityTickEvent.Post` (the Part 3 spec §7 says
+  so too), and the player's own only when the player is in no shell: vanilla resets a rider's fall right after the rider's own tick, which would lose the
   fall a release carries over. `MorphChange`'s step is at low priority on the same event, after the check, and only for a
   shell that is live and whose rider's state names its kind.
 - **`Morphing.end`.** It moves the player to the shell's feet when the shell is already being removed (a killed
   dragon was not released), and places the player only when there was a shell or a state.
+- **Health.** `carryHealth` takes and returns the lift of the one-point floor, which the morph state keeps (`lift`), so a
+  size 1 slime does not heal a player on the way back (§6.7; Part 3 spec §5). `MorphState.Change` also keeps the effects
+  it removed (`removed`), and every way out that leaves the player as themself gives them back (Part 3 spec §6).
+- **The room.** The rider's own right to break a block (`ServerLevel.mayInteract`, `Player.blockActionRestricted`) is asked
+  as well, and the test runs on every tick of the slide, also for a kind that ignores scale (Part 3 spec §6).
+- **The End exit.** No longer a limit: `ShellTravel.onShellTick` changes a rider back that has not seen the credits when
+  its shell touches an End portal block in the End (§6.16). The dragon, the wither and a heart-bound Creaking stay as
+  limits. A player on another mount gets off at vanilla's dismount spot when they morph.
+- **Grudges.** `ShellTargets.returnAll` gives a mob's grudge back to the player when the shell goes, and a pet joins its
+  owner's fight with the rider (Part 3 spec §8).
+- **Other spells.** For another player's Bound Vexes and Fangs a shell is its rider (Evoking functional spec §4.9); Mirror,
+  Fangs and Trailing work from a shell's feet, and a walking shell lays a trail (Trailing design, "Grounded").
 - **Piglins.** `onHunterTick` also settles piglins and piglin brutes (`ANGRY_AT`), as a fifth brain kind: the grudge moves
   to the shell for the same time, whether or not the rider hit it (ruling of Task 7).
 - **Potions.** `magic` joins `spellcraft:reaches_a_rider`, and the rule also lets `indirect_magic` through when the

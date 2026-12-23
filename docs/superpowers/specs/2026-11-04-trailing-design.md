@@ -36,7 +36,7 @@ fades trails and remembers who owns each flame.
 | **Ally** | Since 2026-11-06, what [`2026-11-06-evoking-i-design.md`](evoking/2026-11-06-evoking-i-design.md) §3 says (`Allies.isAllyOf`): vanilla's `Entity.isAlliedTo` (the same scoreboard team, a tamed animal whose owner is the player, an allay that likes the player), plus a mob the player summoned and any other `OwnableEntity` the player owns. |
 | **Fuse** | How a trail behaves: the oldest flame goes out first, the rest wait their turn. |
 | **Tracker** | The per-player record of where the player stood last tick and whether they were grounded there (`TrailTracker`). |
-| **Grounded** | On the ground, not riding, not a spectator: `onGround() && !isPassenger() && !isSpectator()`. |
+| **Grounded** | On the ground, not riding, not a spectator: `onGround() && !isPassenger() && !isSpectator()`. A rider inside a Morph shell is the exception: it counts as grounded when its shell is on the ground (and the player is no spectator), and the flame lies at the shell's feet (`TrailLayer`; Morph Part 3 spec §8). |
 | **Ledger** | The per-level record of every trail and which flame belongs to whom (`TrailFires`). |
 | **Pure core** | Code with no `net.minecraft`/NeoForge imports, unit-testable with plain JUnit (package `spell.rules`). |
 | **Level attachment** | NeoForge data stored on a world (`ServerLevel`) and saved with it. |
@@ -142,7 +142,7 @@ Consequences: the first tick after the effect starts lights nothing; jumping lig
 you jumped from even though you leave the ground a tick before you leave the block; nothing
 is lit for blocks only passed in the air; landing on a block and leaving it lights it;
 standing still lights nothing. "Grounded" is supplied by the plumbing as
-`onGround() && !isPassenger() && !isSpectator()`, so riding and spectating lay no trail.
+`onGround() && !isPassenger() && !isSpectator()`, so riding and spectating lay no trail. The exception is a rider inside a Morph shell: it is grounded when its shell is, and the flame lies in the cell the shell stands in. A kind that never touches the ground (a bat, a ghast) lays none.
 
 **`Trail`** is one player's fuse:
 
@@ -369,7 +369,7 @@ PNGs are stale).
 - You walk back through your trail unharmed; a zombie or cow in it burns; a tamed wolf does not.
 - Walk through an obsidian portal frame: no portal. Walk past TNT and wooden planks: nothing
   catches. Throw a water bottle at a flame: it goes out.
-- Riding, creative flight and spectator mode lay no flames.
+- Riding a pig or a horse, creative flight and spectator mode lay no flames. Inside a Morph shell a flame lies at the shell's feet while it walks, and none while a bat or a ghast flies (GameTests; how it looks is the Morph playtest's).
 - Through a nether portal: nothing on arrival, and nothing on the portal block itself (it is not replaceable, so `canLight` refuses it); the first ordinary block you step off in the new dimension lights.
 - Quit to title mid-trail and rejoin: the trail is still there and still fading.
 - Real profile: the jar Will copied into `.minecraft/mods` loads, and the spell works there.

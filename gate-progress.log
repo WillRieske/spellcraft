@@ -187,3 +187,9 @@ bd6f3e4 Task 10: shell_life_* 16, shell_mount_* 15 pass
 7ead9df Minors: test, 10 GameTest groups, pitest 897/911 pass
 2376a0b Follow-ups: test, shell_targets_* 11, shell_life_* 26, shell_travel_* 12, morph_change_* 21 pass
 ff622c9 Task 14: docs; full GameTests at 35be53a: 1298 pass in 6m06s
+54542f1 Review wave 1: test, 8 GameTest groups, pitest 913/929 pass
+3278ee4 Review wave 2: test, runData, 12 GameTest groups pass
+b30c9ad Wave 1 fix round: test, 8 GameTest groups pass
+d4c2095 Wave 2 fix round: test, runData, 4 GameTest groups, pitest 913/929 pass
+d4c2095 Final gate: build, runData, full GameTests 1348 pass in 3m07s
+160cefd pvp-off rocket test: bound_vex_firework_* 14, shell_spells_* 2 pass
