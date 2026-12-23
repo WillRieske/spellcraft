@@ -183,7 +183,7 @@ public final class Shells {
 
     /**
      * Whether {@code shell} is too stiff to be steered: a fully oxidized copper golem, which vanilla freezes in place
-     * as a statue. Its rider can look around but not move it. Morph spec §14 (Special kinds).
+     * as a statue. Its rider can look around but not move it. Morph spec §6.21, §14 (Special kinds).
      *
      * @param shell the shell
      * @return true for a copper golem whose weather state is oxidized
@@ -248,11 +248,11 @@ public final class Shells {
     }
 
     /**
-     * Takes {@code rider} out of its shell, puts the rider at the shell's feet at a player's size and discards the shell
-     * (it drops nothing: a discard is not a death). Vanilla's dismount would put the player on top of the mob; the
-     * player is moved back with {@code teleportTo}, which tells the client, and keeps the fall the shell had. Does
-     * nothing for a player who is in no shell, or whose shell is being removed (a removal already lets its rider go, and
-     * asking again inside that dismount would run it twice). Morph spec §7.2.
+     * Takes {@code rider} out of its shell, puts the rider at the shell's feet at a player's size and discards the
+     * shell (it drops nothing: a discard is not a death). Vanilla's dismount would put the player on top of the mob;
+     * the player is moved back with {@code teleportTo}, which tells the client, and keeps the fall the shell had. Does
+     * nothing for a player who is in no shell, or whose shell is being removed (a removal already lets its rider go,
+     * and asking again inside that dismount would run it twice). Morph spec §7.2.
      *
      * @param rider the player to let out
      */
@@ -291,9 +291,9 @@ public final class Shells {
      * The mount rules, on the server (the client follows the server's passenger packets; canceling there would only
      * desync it). Refused: a rider leaving its live shell, unless {@link #release} is doing it or vanilla must be let
      * through (the rider died, became a spectator or disconnected); a rider mounting anything else; anybody mounting a
-     * shell that already has a passenger; a shell mounting anything. A removed shell always lets go, and a shell removed as
-     * killed (an ender dragon under {@code /kill}) kills the rider it lets go (§7.6). Morph spec
-     * §6.14, §14 (Dismount and mount rules).
+     * shell that already has a passenger; a shell mounting anything. A removed shell always lets go, and a shell
+     * removed as killed (an ender dragon under {@code /kill}) kills the rider it lets go (§7.6). Morph spec §6.14, §14
+     * (Dismount and mount rules).
      *
      * <p>Sleep is not a rule here: {@code LivingEntity.startSleeping} calls {@code stopRiding()} and ignores the
      * refusal, so a rider can start sleeping while it stays a passenger ({@code LivingEntity.java:3964-3966},
@@ -557,9 +557,9 @@ public final class Shells {
      * shell loaded with its rider is rebuilt by vanilla with its kind's goals). Persistent, picks up no items, no
      * target, no goals. A ridden shell's goals and brain do not run anyway (docs/api-notes.md §29, Who simulates);
      * clearing the goals covers the moment before the rider is on. An ender dragon shell also gets the no-AI and
-     * no-gravity flags, and a ghast, phantom or allay shell the no-gravity flag (Morph spec §14, Special kinds). Morph spec §14
-     * (Shell). A shell of another mod's kind is also reset to a calm, healthy mob: no-AI off, full health, no fire,
-     * full air, not frozen, not invulnerable, no absorption (its entry keeps all but the deny-list).
+     * no-gravity flags, and a ghast, phantom or allay shell the no-gravity flag (Morph spec §14, Special kinds). Morph
+     * spec §14 (Shell). A shell of another mod's kind is also reset to a calm, healthy mob: no-AI off, full health, no
+     * fire, full air, not frozen, not invulnerable, no absorption (its entry keeps all but the deny-list).
      *
      * @param shell the mob
      */
@@ -713,10 +713,10 @@ public final class Shells {
     }
 
     /**
-     * Refuses damage aimed at a rider itself. Only three kinds get through: a hit passed from its shell
-     * ({@link #onShellHurt}), damage that bypasses invulnerability ({@code /kill}, the void), which kills the player
-     * the normal way, and starvation, poison, wither effect or plain magic damage, or a potion the rider drinks ({@link #reachesARider}). Runs first. Morph
-     * spec §6.15, §7.5.
+     * Refuses damage aimed at a rider itself. What gets through: a hit passed from its shell ({@link #onShellHurt});
+     * damage that bypasses invulnerability ({@code /kill}, the void), which kills the player the normal way; and the
+     * bare damage types of {@code spellcraft:reaches_a_rider} (starvation, poison, wither effect, plain magic) or a
+     * potion the rider drinks ({@link #reachesARider}). Runs first. Morph spec §6.15, §7.5.
      *
      * @param event a hit about to land on any living entity
      */
@@ -736,9 +736,10 @@ public final class Shells {
 
     /**
      * Whether {@code source} is damage that hurts {@code rider} directly: a type in {@code spellcraft:reaches_a_rider}
-     * with no causing and no direct entity, or {@code indirect_magic} whose causing and direct entity are both the rider
-     * (a potion the rider drinks). The entity test matters: a hit with another attacker (evoker fangs, a splash potion
-     * of harming) also hits the shell, which passes it on, and would otherwise hit the rider twice. Morph spec §6.19.
+     * with no causing and no direct entity, or {@code indirect_magic} whose causing and direct entity are both the
+     * rider (a potion the rider drinks). The entity test matters: a hit with another attacker (evoker fangs, a splash
+     * potion of harming) also hits the shell, which passes it on, and would otherwise hit the rider twice. Morph spec
+     * §6.19.
      */
     private static boolean reachesARider(DamageSource source, Player rider) {
         boolean bare = source.is(REACHES_A_RIDER) && source.getEntity() == null && source.getDirectEntity() == null;

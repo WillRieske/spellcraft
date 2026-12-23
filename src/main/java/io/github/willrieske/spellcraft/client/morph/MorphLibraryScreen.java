@@ -219,7 +219,9 @@ public final class MorphLibraryScreen extends Screen {
         }
     }
 
-    /** The label of a square: "Yourself"; "Wolf (Rex), 4 hearts" for an owned kind; "???" for the rest. Morph spec §4.9. */
+    /**
+     * The label of a square: "Yourself"; "Wolf (Rex), 4 hearts" for an owned kind; "???" for the rest. Morph spec §4.9.
+     */
     private Component label(int index) {
         if (index == 0) {
             return Component.translatable("gui.spellcraft.morph.yourself");

@@ -65,10 +65,8 @@ public final class FreeSpotsGameTests {
         // Arrange
         ServerPlayer player = plainPlayer(helper);
         ServerLevel level = helper.getLevel();
-        Vec3 feet = new Vec3(
-                helper.absoluteVec(FangGameTests.STAND).x,
-                level.getMinY() - 0.5,
-                helper.absoluteVec(FangGameTests.STAND).z);
+        Vec3 stand = helper.absoluteVec(FangGameTests.STAND);
+        Vec3 feet = new Vec3(stand.x, level.getMinY() - 0.5, stand.z);
         // Act
         boolean fits = FreeSpots.fits(level, player, EntityDimensions.fixed(WIDTH, TALL), feet);
         // Assert
@@ -87,10 +85,10 @@ public final class FreeSpotsGameTests {
         // Arrange
         ServerPlayer player = plainPlayer(helper);
         ServerLevel level = helper.getLevel();
-        Vec3 feet = new Vec3(
-                helper.absoluteVec(FangGameTests.STAND).x,
-                level.getMaxY() + 1 - 1.0,
-                helper.absoluteVec(FangGameTests.STAND).z);
+        Vec3 stand = helper.absoluteVec(FangGameTests.STAND);
+        // The feet stand on the bottom of the top row of blocks (getMaxY is that row's index), so a TALL box sticks out
+        // over the top edge of the world, which is getMaxY() + 1.
+        Vec3 feet = new Vec3(stand.x, level.getMaxY(), stand.z);
         // Act
         boolean fits = FreeSpots.fits(level, player, EntityDimensions.fixed(WIDTH, TALL), feet);
         // Assert

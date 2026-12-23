@@ -500,7 +500,8 @@ class MorphGridTest {
         }
 
         /**
-         * When a mob is as large as the ender dragon (16 by 8), should the footprint's corner, about 22.6 blocks, decide.
+         * When a mob is as large as the ender dragon (16 by 8), should the footprint's corner, about 22.6 blocks,
+         * decide.
          *
          * <p>Method under test: {@link MorphGrid#turnedScale}
          */

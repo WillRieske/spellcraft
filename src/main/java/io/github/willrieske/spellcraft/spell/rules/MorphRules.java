@@ -115,7 +115,7 @@ public final class MorphRules {
         if (changeTicks < 1) {
             throw new IllegalArgumentException("a change takes at least one tick, got " + changeTicks);
         }
-        return Math.max(1, changeTicks * 2 / 3);
+        return (int) Math.max(1L, changeTicks * 2L / 3L); // long: twice a huge int overflows an int
     }
 
     /**

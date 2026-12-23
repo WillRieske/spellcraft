@@ -40,7 +40,8 @@ public final class MountMessage {
     }
 
     /**
-     * Runs the held calls whose vehicle is no shell, is not removed and still carries the player, then forgets them all.
+     * Runs the held calls whose vehicle is no shell, is not removed and still carries the player, then forgets them
+     * all.
      *
      * @param event the end of a client tick
      */

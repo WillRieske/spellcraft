@@ -16,13 +16,13 @@ import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * The one ally rule every spell uses (Evoking I spec §3, Evoking II §2.3): what vanilla calls an ally (the player itself,
- * the same team, a tamed animal whose owner is the player, an allay that likes the player), plus the mobs the player
- * summoned ({@link AllyAttachments#SUMMONER}), any other {@code OwnableEntity} the player owns (vanilla's {@code Vex}
- * has an owner but never reports it through {@code isAlliedTo}), every villager and wandering trader, every zombie
- * villager a Bound Vex is curing ({@link AllyAttachments#CURE}, Evoking II Parts 4-5 spec §2.1), and every iron
- * golem that is not mad at the player (on a client level a golem counts as not mad; the spells call this on the
- * server). A shell, the mob a morphed player rides hidden inside, is its rider and nothing else (Morph Part 3 spec D8).
+ * The one ally rule every spell uses (Evoking I spec §3, Evoking II §2.3): what vanilla calls an ally (the player
+ * itself, the same team, a tamed animal whose owner is the player, an allay that likes the player), plus the mobs the
+ * player summoned ({@link AllyAttachments#SUMMONER}), any other {@code OwnableEntity} the player owns (vanilla's {@code
+ * Vex} has an owner but never reports it through {@code isAlliedTo}), every villager and wandering trader, every zombie
+ * villager a Bound Vex is curing ({@link AllyAttachments#CURE}, Evoking II Parts 4-5 spec §2.1), and every iron golem
+ * that is not mad at the player (on a client level a golem counts as not mad; the spells call this on the server). A
+ * shell, the mob a morphed player rides hidden inside, is its rider and nothing else (Morph Part 3 spec D8).
  *
  * <p>Functional spec §4.1, §4.3, §4.4, §4.9, §13.5, §16.1.
  */
@@ -52,8 +52,8 @@ public final class Allies {
     /**
      * Whether {@code golem} is mad at {@code owner}: the owner is its target, or its persistent anger names the owner
      * ({@code NeutralMob.isAngryAt}, docs/api-notes.md §20). While it is, the owner's spells and summons may fight it;
-     * the Trailing flame is the exception ({@code TrailFires.isSpared}). A golem after the owner's shell counts as mad at the
-     * owner. Functional spec §4.3, §4.9.
+     * the Trailing flame is the exception ({@code TrailFires.isSpared}). A golem after the owner's shell counts as mad
+     * at the owner. Functional spec §4.3, §4.9.
      *
      * @param golem the golem
      * @param owner the player

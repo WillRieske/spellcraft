@@ -23,11 +23,11 @@ public final class ShellTravel {
     private ShellTravel() {}
 
     /**
-     * Changes a morphed player back before it, or its shell, travels. {@code ServerPlayer.teleport} posts this event for every
-     * teleport, in the same dimension too ({@code /tp}, ender pearls, portals), and {@code Entity.teleport} posts it
-     * for a shell that stands in a portal (a riding player cannot use one). The changed-back player then travels as
-     * vanilla moves any player; a shell is discarded when its player changes back, so it does not travel. Runs last, and not for an
-     * event another mod canceled. Morph spec §6.16; Morph Part 3 spec §7.
+     * Changes a morphed player back before it, or its shell, travels. {@code ServerPlayer.teleport} posts this event
+     * for every teleport, in the same dimension too ({@code /tp}, ender pearls, portals), and {@code Entity.teleport}
+     * posts it for a shell that stands in a portal (a riding player cannot use one). The changed-back player then
+     * travels as vanilla moves any player; a shell is discarded when its player changes back, so it does not travel.
+     * Runs last, and not for an event another mod canceled. Morph spec §6.16; Morph Part 3 spec §7.
      *
      * <p>Limits, reported to Will, with no rule added in Part 1: a portal reaches this event only if the shell passes
      * {@code canUsePortal(false)} and {@code canTeleport}. Dragon and wither shells never do
@@ -79,7 +79,8 @@ public final class ShellTravel {
      * fires only on the tick that finishes the item (a duration of 1 or less), so a half-eaten fruit does not end the
      * morph. The release comes one step before the teleport effect runs, so if no landing spot is found or a listener
      * cancels the teleport, the morph has ended with no teleport. A consumable with no eating time never posts it
-     * (docs/api-notes.md §29, Chorus fruit); {@link #onTeleport} stays as the fallback for that and for every other item that teleports. Morph spec §6.16; Morph Part 3 spec §7.
+     * (docs/api-notes.md §29, Chorus fruit); {@link #onTeleport} stays as the fallback for that and for every other
+     * item that teleports. Morph spec §6.16; Morph Part 3 spec §7.
      *
      * @param event a tick of a living entity's use of an item
      */

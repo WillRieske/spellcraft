@@ -108,8 +108,8 @@ public final class Morphing {
     }
 
     /**
-     * Builds the shape a reversed change goes back to: the mob of {@code entry}, at full size and with no change, at the
-     * shell's feet if its whole box is free there, else at the nearest spot within 8 blocks where it is. If the mob
+     * Builds the shape a reversed change goes back to: the mob of {@code entry}, at full size and with no change, at
+     * the shell's feet if its whole box is free there, else at the nearest spot within 8 blocks where it is. If the mob
      * cannot be built, no spot is free or the level refuses it, the player becomes themself ({@link #end}, no smoke).
      *
      * <p>Runs inside the old shell's own tick, and the old shell is discarded in it (as {@link #end} does). The level
@@ -276,8 +276,8 @@ public final class Morphing {
     }
 
     /**
-     * A morphed player's death: the shell goes, the player stands at its feet (so the items drop there) and the state is
-     * cleared. Health is not touched. Lowest priority, so a death another mod cancels is not seen. Morph Part 3 spec
+     * A morphed player's death: the shell goes, the player stands at its feet (so the items drop there) and the state
+     * is cleared. Health is not touched. Lowest priority, so a death another mod cancels is not seen. Morph Part 3 spec
      * §7.
      *
      * @param event any living entity's death

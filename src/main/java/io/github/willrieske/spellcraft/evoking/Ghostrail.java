@@ -132,8 +132,9 @@ public final class Ghostrail {
 
     /**
      * When the carrier's box collides with blocks: the nearest standable spot its box fits on within
-     * {@link FreeSpots#SEARCH_RADIUS} blocks, else the nearest free spot that holds no liquid or fire, else the spot the effect
-     * began at if that is still free, else it stays (and suffocates as vanilla would; accepted, a playtest note).
+     * {@link FreeSpots#SEARCH_RADIUS} blocks, else the nearest free spot that holds no liquid or fire, else the spot
+     * the effect began at if that is still free, else it stays (and suffocates as vanilla would; accepted, a playtest
+     * note).
      *
      * <p>Functional spec §14.6.
      */

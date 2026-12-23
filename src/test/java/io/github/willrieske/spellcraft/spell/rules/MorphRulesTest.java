@@ -226,6 +226,23 @@ class MorphRulesTest {
         }
 
         /**
+         * When a change takes an absurd number of ticks, slideTicks should still answer two thirds of them: doubling
+         * the largest int must not wrap around to a negative or tiny slide.
+         *
+         * <p>Method under test: {@link MorphRules#slideTicks(int)}
+         *
+         * <p>Morph spec §6.3.
+         */
+        @ParameterizedTest(name = "a change of {0} ticks slides for {1}")
+        @CsvSource({"2147483647, 1431655764", "1610612736, 1073741824"})
+        void aHugeChangeDoesNotOverflow(int changeTicks, int expected) {
+            // Act
+            int ticks = MorphRules.slideTicks(changeTicks);
+            // Assert
+            assertThat(ticks).isEqualTo(expected);
+        }
+
+        /**
          * When a change takes zero or fewer ticks, slideTicks should refuse it.
          *
          * <p>Method under test: {@link MorphRules#slideTicks(int)}

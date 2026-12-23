@@ -36,7 +36,9 @@ public final class ShellClicks {
      *
      * @param shell a shell
      * @param stack the item in the clicker's hand
-     * @return true for the pairs that leave the shell as it is but for what the item does to it
+     * @return true for the pairs that leave the shell as it is but for what the item does to it. A modded shearable
+     *     that is not ready to shear passes the click to its own click code, which this class does not know and may do
+     *     more than shear
      */
     public static boolean allows(Mob shell, ItemStack stack) {
         if (stack.canPerformAction(ItemAbilities.SHEARS_HARVEST)) {

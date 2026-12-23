@@ -8,7 +8,8 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * A shell shows no mount hearts: the rider's food bar asks the vehicle whether to show its health, and answering no
- * brings the food bar back. Mixin because canceling the hearts layer would not bring the food bar back. {@code require = 1}.
+ * brings the food bar back. Mixin because canceling the hearts layer would not bring the food bar back. {@code require
+ * = 1}.
  *
  * <p>Morph Part 3 spec §9 (HUD).
  */

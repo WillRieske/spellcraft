@@ -43,8 +43,8 @@ public final class ShellEffects {
 
     /**
      * The shell that is ticking right now, else null: the heal a mob gives itself in its own tick (an allay's, every
-     * half second) is dropped, and a heal from outside is passed to the rider. Set in {@link #onShellTickStart}, cleared
-     * in {@link #onShellTickEnd}. Server thread only: both handlers return on the client side, or an integrated
+     * half second) is dropped, and a heal from outside is passed to the rider. Set in {@link #onShellTickStart},
+     * cleared in {@link #onShellTickEnd}. Server thread only: both handlers return on the client side, or an integrated
      * server's client thread would clear it in the middle of the server's tick.
      */
     private static @Nullable LivingEntity ticking;
@@ -60,9 +60,8 @@ public final class ShellEffects {
      * @param event an effect about to be applied to any living entity
      */
     @SubscribeEvent
-    @SuppressWarnings(
-            "deprecation") // CommonHooks.canMobEffectBeApplied would post Applicable for the shell, which ShellEffects
-    // hands to the rider
+    // CommonHooks.canMobEffectBeApplied would post Applicable for the shell, which ShellEffects hands to the rider
+    @SuppressWarnings("deprecation")
     public static void onApplicable(MobEffectEvent.Applicable event) {
         LivingEntity entity = event.getEntity();
         if (entity.level().isClientSide() || sharing) {
@@ -186,8 +185,8 @@ public final class ShellEffects {
     }
 
     /**
-     * Whether {@code entity} is a player in a shell: a splash or a lingering cloud reaches only the shell, never both, so
-     * nothing counts twice. Called by {@code ShellPotionsMixin}.
+     * Whether {@code entity} is a player in a shell: a splash or a lingering cloud reaches only the shell, never both,
+     * so nothing counts twice. Called by {@code ShellPotionsMixin}.
      *
      * @param entity any living entity
      * @return true for a rider

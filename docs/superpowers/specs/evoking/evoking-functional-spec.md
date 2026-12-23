@@ -184,8 +184,8 @@ A bed or a respawn anchor that blows up names nobody as its cause, so it still h
 Your wolves and other pets have no such protection from you: that is Minecraft's own rule.
 
 **4.9 A morphed player's shell.** For ally purposes a shell (the mob a morphed player rides hidden inside) is its rider
-and nothing else: it is an ally exactly when its rider is one, and never because of the kind of mob it is. Your own
-shell is always spared. An iron golem that is after your shell is mad at you (4.3). A stranger's villager shell or
+and nothing else: it is an ally exactly when its rider is one, and never because of the kind of mob it is. A shell
+with no rider is nobody's ally. Your own shell is always spared. An iron golem that is after your shell is mad at you (4.3). A stranger's villager shell or
 iron golem shell is judged by its rider, so it is no ally just for being a villager or a golem, and the Trailing flame
 burns a stranger's golem shell.
 
