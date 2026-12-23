@@ -203,14 +203,15 @@ public final class MorphLibraryScreen extends Screen {
             return;
         }
         if (index == 0) {
-            pictures.draw(graphics, minecraft.player, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, false, 0.0F);
+            pictures.draw(graphics, minecraft.player, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, false, 0.0F, false);
             return;
         }
         MorphGrid.Kind square = squares.get(index - 1);
         EntityType<?> kind = kindsById.get(square.id());
         LivingEntity mob = pictures.mob(minecraft.level, kind, square.owned());
         boolean drawn = mob != null
-                && pictures.draw(graphics, mob, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, !square.owned(), 0.0F);
+                && pictures.draw(
+                        graphics, mob, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, !square.owned(), 0.0F, false);
         // A kind that cannot be built or drawn shows its spawn egg when owned (Morph spec §4.4); an unowned one stays
         // the plain dark square, so the egg's colors do not show what the player has not collected (§4.5).
         if (!drawn && square.owned()) {

@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -93,10 +94,20 @@ final class MobPictures {
      * @param y1 the box's bottom
      * @param dark true for a black shape
      * @param turn degrees the whole picture is turned about its upright axis (0 in the grid; the confirm box turns it)
+     * @param turning whether the picture will be turned, so it is sized to stay inside the box at every angle (the grid
+     *     passes false and keeps its size)
      * @return false when the mob could not be drawn (nothing was drawn)
      */
     boolean draw(
-            GuiGraphicsExtractor graphics, LivingEntity mob, int x0, int y0, int x1, int y1, boolean dark, float turn) {
+            GuiGraphicsExtractor graphics,
+            LivingEntity mob,
+            int x0,
+            int y0,
+            int x1,
+            int y1,
+            boolean dark,
+            float turn,
+            boolean turning) {
         if (undrawable.contains(mob.getType())) {
             return false;
         }
@@ -130,10 +141,20 @@ final class MobPictures {
             humanoid.boundingBoxHeight = standing.height();
             humanoid.pose = Pose.STANDING;
             humanoid.isPassenger = false;
+            humanoid.isCrouching = false;
+            humanoid.isVisuallySwimming = false;
+            humanoid.swimAmount = 0.0F;
+            humanoid.isFallFlying = false;
+            humanoid.isAutoSpinAttack = false;
+            humanoid.isUpsideDown = false;
+            if (humanoid instanceof AvatarRenderState avatar) {
+                avatar.fallFlyingTimeInTicks = 0.0F;
+            }
         }
         float width = state.boundingBoxWidth > 0.0F ? state.boundingBoxWidth : 1.0F;
         float height = state.boundingBoxHeight > 0.0F ? state.boundingBoxHeight : 1.0F;
-        float scale = MorphGrid.fitScale(width, height, x1 - x0);
+        float scale =
+                turning ? MorphGrid.turnedScale(width, height, x1 - x0) : MorphGrid.fitScale(width, height, x1 - x0);
         Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI).rotateY(turn * Mth.DEG_TO_RAD);
         Vector3f translation = new Vector3f(0.0F, height / 2.0F, 0.0F);
         if (dark) {

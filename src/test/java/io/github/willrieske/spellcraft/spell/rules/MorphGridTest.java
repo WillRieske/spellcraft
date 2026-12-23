@@ -2,6 +2,7 @@ package io.github.willrieske.spellcraft.spell.rules;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 import java.util.List;
 import org.junit.jupiter.api.Nested;
@@ -432,6 +433,104 @@ class MorphGridTest {
 
             // Assert
             assertThat(asks).isTrue();
+        }
+    }
+
+    /** Tests for {@link MorphGrid#turnedScale}. */
+    @Nested
+    class TurnedScale {
+        /**
+         * When a mob is a long, low quadruped (a wolf), should the scale leave room for its length: smaller than the
+         * grid's fit, and the farthest corner of its footprint inside the box.
+         *
+         * <p>Method under test: {@link MorphGrid#turnedScale}
+         */
+        @Test
+        void aWolfLeavesRoomForItsLength() {
+            // Arrange & Act
+            float scale = MorphGrid.turnedScale(0.6F, 0.85F, 72);
+
+            // Assert: length min(1.275, 1.2) = 1.2, across sqrt(0.36 + 1.44)
+            assertThat(scale).isCloseTo(72 / (float) Math.sqrt(0.36 + 1.2 * 1.2), within(0.001F));
+            assertThat(scale).isLessThan(MorphGrid.fitScale(0.6F, 0.85F, 72));
+        }
+
+        /**
+         * When a mob is tall and thin (a zombie), should its height decide, exactly as in the grid, so it does not
+         * shrink for a length it does not have.
+         *
+         * <p>Method under test: {@link MorphGrid#turnedScale}
+         */
+        @Test
+        void aTallMobKeepsTheGridFit() {
+            // Arrange & Act
+            float scale = MorphGrid.turnedScale(0.6F, 1.95F, 72);
+
+            // Assert
+            assertThat(scale).isEqualTo(MorphGrid.fitScale(0.6F, 1.95F, 72));
+        }
+
+        /**
+         * When a mob is wide and low (a turtle), should its length be at least its width, so the scale is not larger
+         * than the width alone allows.
+         *
+         * <p>Method under test: {@link MorphGrid#turnedScale}
+         */
+        @Test
+        void aLowWideMobIsAtLeastAsLongAsItIsWide() {
+            // Arrange & Act
+            float scale = MorphGrid.turnedScale(1.2F, 0.4F, 72);
+
+            // Assert: length 1.2 (0.6 is below the width), across sqrt(2 * 1.44)
+            assertThat(scale).isCloseTo(72 / (float) Math.sqrt(2 * 1.44), within(0.001F));
+        }
+
+        /**
+         * When a mob is very tall compared with its width, should the length stop at twice the width.
+         *
+         * <p>Method under test: {@link MorphGrid#turnedScale}
+         */
+        @Test
+        void theLengthStopsAtTwiceTheWidth() {
+            // Arrange & Act
+            float scale = MorphGrid.turnedScale(1.0F, 1.9F, 72);
+
+            // Assert: 1.5 * 1.9 = 2.85 is capped at 2.0; across sqrt(1 + 4) = 2.236 beats the height 1.9
+            assertThat(scale).isCloseTo(72 / (float) Math.sqrt(5), within(0.001F));
+        }
+
+        /**
+         * When a mob is as large as the ender dragon (16 by 8), should the footprint's corner, about 22.6 blocks, decide.
+         *
+         * <p>Method under test: {@link MorphGrid#turnedScale}
+         */
+        @Test
+        void theDragonFitsItsFootprintCorner() {
+            // Arrange & Act
+            float scale = MorphGrid.turnedScale(16.0F, 8.0F, 72);
+
+            // Assert: length max(16, min(12, 32)) = 16; across sqrt(256 + 256)
+            assertThat(scale).isCloseTo(72 / (float) Math.sqrt(512), within(0.001F));
+        }
+
+        /**
+         * When a side is zero, negative, NaN or infinite, should the call be refused.
+         *
+         * <p>Method under test: {@link MorphGrid#turnedScale}
+         */
+        @Test
+        void badSidesAreRefused() {
+            // Arrange, Act & Assert
+            assertThatThrownBy(() -> MorphGrid.turnedScale(0.0F, 1.0F, 72))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> MorphGrid.turnedScale(1.0F, 0.0F, 72))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> MorphGrid.turnedScale(1.0F, -1.0F, 72))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> MorphGrid.turnedScale(Float.NaN, 1.0F, 72))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> MorphGrid.turnedScale(1.0F, Float.POSITIVE_INFINITY, 72))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
     }
 }

@@ -25,6 +25,12 @@ public final class MorphGrid {
             .thenComparing(Kind::name)
             .thenComparing(Kind::id);
 
+    /** How long a four-legged mob is taken to be, per block of its height. */
+    private static final float LENGTH_PER_HEIGHT = 1.5F;
+
+    /** The most a mob's length is taken to be, per block of its width. */
+    private static final float LENGTH_PER_WIDTH = 2.0F;
+
     private MorphGrid() {}
 
     /**
@@ -198,5 +204,31 @@ public final class MorphGrid {
      */
     public static boolean asksToMorph(int index, int current, boolean owned) {
         return index >= 0 && owned && index != current;
+    }
+
+    /**
+     * The drawing scale, in pixels a block, that keeps a mob inside a square {@code box} pixels wide at every angle of
+     * a turn about its upright axis. A mob's box is a square footprint, but a four-legged mob is longer than it is
+     * wide, so a mob turned side-on would be cut off. The length is estimated as {@code 1.5 * height}, at least the
+     * width and at most {@code 2 * width}: that covers a wolf (0.6 wide, 0.85 high, about 1.0 long), a horse (1.4,
+     * 1.6, about 1.8), a camel (1.7, 2.4, about 2.7), a panda, a polar bear and a hoglin, while a tall mob such as a
+     * zombie keeps its height as the deciding side (its length stays near its width). The footprint's farthest
+     * corner, {@code sqrt(width^2 + length^2)} across, is the widest the picture gets. For the ender dragon (16 by 8
+     * blocks; its model is a body 4 blocks long, wings about 8.5 blocks across and a neck and tail of a few more)
+     * this gives about 22.6 blocks, larger than the model needs. Morph spec §4.10.
+     *
+     * @param width the mob's box width in blocks
+     * @param height the mob's box height in blocks
+     * @param box the picture's inner size in pixels
+     * @return pixels a block
+     * @throws IllegalArgumentException if a side is zero, negative, NaN or infinite
+     */
+    public static float turnedScale(float width, float height, int box) {
+        if (!(width > 0.0F) || !(height > 0.0F) || !Float.isFinite(width) || !Float.isFinite(height)) {
+            throw new IllegalArgumentException("sides must be positive, got " + width + "x" + height);
+        }
+        float length = Math.max(width, Math.min(LENGTH_PER_HEIGHT * height, LENGTH_PER_WIDTH * width));
+        float across = (float) Math.sqrt(width * width + length * length);
+        return box / Math.max(height, across);
     }
 }
