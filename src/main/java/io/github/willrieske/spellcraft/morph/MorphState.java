@@ -17,9 +17,16 @@ import net.minecraft.world.entity.EntityType;
  * @param change the change in progress, or empty when the player has finished changing
  * @param lift the health that the half-heart floor added when the player took this shape, in points of this shape, or 0
  *     (Morph spec §6.7). The next change of shape takes it off before it scales the health. A state saved before the
- *     field existed loads with 0.
+ *     field existed loads with 0, and so does a saved value that is negative, not a number or infinite.
  */
 public record MorphState(EntityType<?> kind, Optional<Change> change, float lift) {
+    /** Reads a lift that is negative, not a number or infinite as 0. */
+    public MorphState {
+        if (!(lift > 0.0F) || !Float.isFinite(lift)) {
+            lift = 0.0F;
+        }
+    }
+
     /**
      * A state whose health the floor did not lift.
      *
@@ -57,6 +64,16 @@ public record MorphState(EntityType<?> kind, Optional<Change> change, float lift
          */
         public Change(int ticks, float startScale, boolean reversing, Optional<MorphEntry> from) {
             this(ticks, startScale, reversing, from, List.of());
+        }
+
+        /**
+         * The same change with other removed effects.
+         *
+         * @param kept the effects the change removed and that a reversal still gives back
+         * @return the change, with the same start, ticks, direction and old shape
+         */
+        Change withRemoved(List<MobEffectInstance> kept) {
+            return new Change(ticks, startScale, reversing, from, kept);
         }
 
         /**

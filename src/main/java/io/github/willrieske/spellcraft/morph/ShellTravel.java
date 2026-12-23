@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect;
@@ -44,7 +45,8 @@ public final class ShellTravel {
      * ({@code EnderDragon.java:879-881}, {@code WitherBoss.java:558-560}) and a heart-bound Creaking does not
      * ({@code Creaking.java:351}): no event fires and the rider stays in. The End's exit is no limit: it never
      * reaches this event for a rider who has not seen the credits ({@code EndPortalBlock.java:54-60},
-     * {@code Entity.java:2740-2744}, {@code Entity.java:3346-3353}), so {@link #onShellTick} changes that rider back.
+     * {@code Entity.java:2740-2744}, {@code Entity.java:3346-3353}), so {@link #onShellTick} changes that rider back,
+     * unless the shell is a kind that cannot use a portal at all.
      *
      * @param event the travel about to happen
      */
@@ -134,24 +136,26 @@ public final class ShellTravel {
     }
 
     /**
-     * Changes {@code rider} back, with smoke, if it has not seen the credits and {@code shell}'s box meets an End
-     * portal block. Public so a GameTest can drive it outside the End; {@link #onShellTick} calls it in the End only.
+     * Changes {@code rider} back, with smoke, if it has not seen the credits, the shell can use a portal at all
+     * ({@code canUsePortal(false)}: a dragon, a wither and a heart-bound creaking cannot) and the box of a standing
+     * player at the shell's feet meets an End portal block: where the player would stand in the portal themself.
+     * Public so a GameTest can drive it outside the End; {@link #onShellTick} calls it in the End only.
      *
      * @param shell the shell the rider is in
      * @param rider the rider
      * @return true if the rider was changed back
      */
     public static boolean leaveAtTheEndExit(Mob shell, ServerPlayer rider) {
-        if (rider.seenCredits || !touchesAnEndPortal(shell)) {
+        if (rider.seenCredits || !shell.canUsePortal(false) || !touchesAnEndPortal(shell, rider)) {
             return false;
         }
         Morphing.changeBack(rider);
         return true;
     }
 
-    /** Whether the box of {@code shell} meets the shape of an End portal block. */
-    private static boolean touchesAnEndPortal(Mob shell) {
-        AABB box = shell.getBoundingBox();
+    /** Whether the box of a standing {@code rider} at the feet of {@code shell} meets the shape of an End portal block. */
+    private static boolean touchesAnEndPortal(Mob shell, ServerPlayer rider) {
+        AABB box = rider.getDimensions(Pose.STANDING).makeBoundingBox(shell.position());
         for (BlockPos pos : BlockPos.betweenClosed(
                 BlockPos.containing(box.getMinPosition()), BlockPos.containing(box.getMaxPosition()))) {
             BlockState state = shell.level().getBlockState(pos);

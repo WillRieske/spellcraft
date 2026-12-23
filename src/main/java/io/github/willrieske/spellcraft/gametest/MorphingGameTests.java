@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -70,6 +71,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 
 /**
@@ -101,7 +103,12 @@ final class MorphingGameTests {
         add(
                 "a_saved_change_with_a_field_missing_is_repaired",
                 MorphingGameTests::aSavedChangeWithAFieldMissingIsRepaired);
+        add("a_bad_saved_lift_reads_as_zero", MorphingGameTests::aBadSavedLiftReadsAsZero);
+        add(
+                "a_saved_change_that_was_lost_beside_a_scaled_shell_changes_back",
+                MorphingGameTests::aLostChangeBesideAScaledShellChangesBack);
         add("a_player_on_a_horse_morphs", MorphingGameTests::aPlayerOnAHorseMorphs);
+        add("a_mount_that_will_not_let_go_refuses_the_morph", MorphingGameTests::aMountThatWillNotLetGoRefusesTheMorph);
         add("a_shell_gives_its_natural_armor", MorphingGameTests::aShellGivesItsNaturalArmor);
         add("an_immune_effect_goes", MorphingGameTests::anImmuneEffectGoes);
         add("mob_to_mob_replaces_the_shell", MorphingGameTests::mobToMobReplacesTheShell);
@@ -1269,6 +1276,120 @@ final class MorphingGameTests {
                         .anyMatch(message -> message.getContents() instanceof TranslatableContents contents
                                 && contents.getKey().equals(Morphing.CANNOT_KEY)),
                 "the player is told it cannot");
+        helper.succeed();
+    }
+
+    /**
+     * When a state is loaded whose saved lift is negative, not a number or infinite, should read the lift as 0, the
+     * kind kept.
+     *
+     * <p>Method under test: {@code MorphState.CODEC}
+     *
+     * <p>Morph Part 3 spec §4.
+     */
+    static void aBadSavedLiftReadsAsZero(GameTestHelper helper) {
+        // Arrange
+        float[] bad = {-3.0F, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY};
+
+        for (float lift : bad) {
+            CompoundTag saved = new CompoundTag();
+            saved.putString("kind", "minecraft:wolf");
+            saved.putFloat("lift", lift);
+
+            // Act
+            DataResult<MorphState> result = MorphState.CODEC.codec().parse(NbtOps.INSTANCE, (Tag) saved);
+
+            // Assert
+            MorphState state = result.result().orElse(null);
+            helper.assertTrue(state != null, "the state loads with a lift of " + lift + ": " + result.error());
+            helper.assertValueEqual(state.lift(), 0.0F, "a lift of " + lift + " reads as 0");
+        }
+        helper.succeed();
+    }
+
+    /**
+     * When a player is in the middle of a change, its saved change cannot be read (a field is missing), and the state
+     * that loads from it (the kind, no change) is given to the player whose live shell still carries the slide's
+     * scale, should the tick check change the player back: the shell is gone, the player is themself, in no shell.
+     *
+     * <p>Method under test: {@link Morphing#onShellTick}
+     *
+     * <p>Morph Part 3 spec §11.
+     */
+    static void aLostChangeBesideAScaledShellChangesBack(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        helper.assertTrue(Morphing.morph(player, entry(helper, EntityTypes.WOLF, null)), "setup: the change starts");
+        Mob shell = Shells.shellOf(player);
+        GameTestSupport.whenDone(helper, () -> Optional.ofNullable(shell).ifPresent(Entity::discard));
+        helper.assertTrue(Shells.hasScale(shell), "setup: the shell carries the slide's scale");
+        ServerPlayer loaded = reloaded(
+                helper, player, state -> state.getCompoundOrEmpty("change").remove("start_scale"));
+        MorphState lost = loaded.getExistingData(MorphAttachments.MORPH_STATE).orElseThrow();
+
+        // Act
+        player.setData(MorphAttachments.MORPH_STATE, lost);
+
+        // Assert
+        helper.assertTrue(lost.change().isEmpty(), "setup: the state loads without its change");
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(shell.isRemoved(), "the shell is gone");
+                    helper.assertTrue(Shells.shellOf(player) == null, "in no shell");
+                    helper.assertTrue(
+                            player.getExistingData(MorphAttachments.MORPH_STATE).isEmpty(), "no state");
+                    helper.assertFalse(MorphBody.isWorn(player), "the borrowed health is gone");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a player rides a horse that will not let go (a mod cancels the dismount) and asks to morph into a cow,
+     * should be refused: the player is still on the horse, in no shell and with no state, and no cow shell is left.
+     *
+     * <p>Method under test: {@link Morphing#morph}
+     *
+     * <p>Morph Part 3 spec §5.
+     */
+    static void aMountThatWillNotLetGoRefusesTheMorph(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        Mob horse = MorphTestSupport.plain(helper, EntityTypes.HORSE);
+        helper.assertTrue(player.startRiding(horse, true, false), "setup: the player mounts the horse");
+        AtomicBoolean holding = new AtomicBoolean(true);
+        Consumer<EntityMountEvent> hold = event -> {
+            if (holding.get()
+                    && event.isDismounting()
+                    && event.getEntityMounting().equals(player)) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, EntityMountEvent.class, hold);
+        GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(hold));
+        GameTestSupport.whenDone(helper, () -> holding.set(false));
+        GameTestSupport.drainChat(player);
+
+        // Act
+        boolean accepted = Morphing.morph(player, entry(helper, EntityTypes.COW, null));
+
+        // Assert
+        helper.assertFalse(accepted, "the morph is refused");
+        helper.assertTrue(horse.equals(player.getVehicle()), "the player is still on the horse");
+        helper.assertTrue(Shells.shellOf(player) == null, "in no shell");
+        helper.assertFalse(isMorphed(player), "no state");
+        helper.assertTrue(
+                GameTestSupport.drainChat(player).stream()
+                        .anyMatch(message -> message.getContents() instanceof TranslatableContents contents
+                                && contents.getKey().equals(Morphing.CANNOT_KEY)),
+                "the player is told it cannot");
+        helper.assertTrue(
+                helper.getLevel()
+                        .getEntitiesOfClass(
+                                Cow.class, AABB.ofSize(player.position(), 16.0, 16.0, 16.0), Shells::isShell)
+                        .isEmpty(),
+                "no cow shell is left in the level");
         helper.succeed();
     }
 }

@@ -61,10 +61,9 @@ public final class MorphChange {
         if (change.reversing()) {
             int tick = change.ticks() - 1;
             if (tick <= 0) {
-                change.from().ifPresentOrElse(entry -> Morphing.restore(rider, entry), () -> {
-                    Morphing.end(rider, false);
-                    Morphing.giveBack(rider, change.removed());
-                });
+                // Morphing.end gives back the removed effects when the old shape is yourself
+                change.from()
+                        .ifPresentOrElse(entry -> Morphing.restore(rider, entry), () -> Morphing.end(rider, false));
                 return;
             }
             resize(shell, MorphRules.slideScale(change.startScale(), tick, slide));

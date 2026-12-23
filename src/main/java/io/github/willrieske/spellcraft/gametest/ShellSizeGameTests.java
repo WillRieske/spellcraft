@@ -185,7 +185,6 @@ final class ShellSizeGameTests {
     static void aScaleIsSeenAtOnce(GameTestHelper helper) {
         // Arrange
         Cow shell = MorphTestSupport.shell(helper, EntityTypes.COW);
-        MorphTestSupport.rider(helper, shell);
         float height = shell.getBbHeight();
 
         // Act
@@ -211,6 +210,7 @@ final class ShellSizeGameTests {
         Ravager shell = MorphTestSupport.shell(helper, EntityTypes.RAVAGER);
         ServerPlayer rider = MorphTestSupport.rider(helper, shell);
         float width = shell.getType().getDimensions().width();
+        MorphTestSupport.adoptChanging(rider, shell);
 
         // Act
         Shells.setScale(shell, 0.25F);
@@ -244,7 +244,6 @@ final class ShellSizeGameTests {
     static void anOutOfRangeScaleIsClampedByVanilla(GameTestHelper helper) {
         // Arrange
         Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
-        MorphTestSupport.rider(helper, shell);
 
         // Act
         Shells.setScale(shell, 100.0F);
@@ -271,7 +270,7 @@ final class ShellSizeGameTests {
         Cow shell = MorphTestSupport.shell(helper, EntityTypes.COW);
         Vec3 beside = helper.absoluteVec(new Vec3(1.8, MorphTestSupport.HANG.y, 1.5));
         shell.setPos(beside);
-        MorphTestSupport.rider(helper, shell);
+        MorphTestSupport.adoptChanging(MorphTestSupport.rider(helper, shell), shell);
         Shells.setScale(shell, 0.25F);
 
         helper.startSequence()
@@ -303,7 +302,6 @@ final class ShellSizeGameTests {
     static void theSlideEndsAtExactlyFullSize(GameTestHelper helper) {
         // Arrange
         Ravager shell = MorphTestSupport.shell(helper, EntityTypes.RAVAGER);
-        MorphTestSupport.rider(helper, shell);
         EntityDimensions full = shell.getType().getDimensions();
         float start = MorphRules.slideStartScale(0.6F, 1.8F, full.width(), full.height());
         int[] tick = {0};

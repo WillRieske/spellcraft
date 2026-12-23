@@ -23,6 +23,9 @@ import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
@@ -38,7 +41,9 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.cubemob.Slime;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.consume_effects.ClearAllStatusEffectsConsumeEffect;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -124,6 +129,20 @@ final class MorphChangeGameTests {
         add("a_death_during_the_change", MorphChangeGameTests::aDeathDuringTheChange);
         add("losing_morphation_mid_change_stops_it", MorphChangeGameTests::losingMorphationMidChangeStopsIt);
         add("a_death_during_a_reversal", MorphChangeGameTests::aDeathDuringAReversal);
+        add(
+                "a_reversal_keeps_a_weaker_effect_hidden_under_a_stronger_one",
+                MorphChangeGameTests::aReversalKeepsAWeakerEffectHiddenUnderAStrongerOne);
+        add("milk_during_a_change_cures_the_effects_it_removed", MorphChangeGameTests::milkCuresTheRemovedEffects);
+        add(
+                "changing_back_during_a_reversal_gives_back_the_effects",
+                MorphChangeGameTests::changingBackDuringAReversalGivesBackTheEffects);
+        add(
+                "changing_back_during_a_change_gives_back_the_effects",
+                MorphChangeGameTests::changingBackDuringAChangeGivesBackTheEffects);
+        add(
+                "a_reversal_that_cannot_be_built_gives_back_the_effects",
+                MorphChangeGameTests::aReversalThatCannotBeBuiltGivesBackTheEffects);
+        add("a_death_during_a_change_gives_nothing_back", MorphChangeGameTests::aDeathDuringAChangeGivesNothingBack);
     }
 
     /** Registers {@code body} as the padded test {@code morph_change_<name>}, in the shared batch. */
@@ -1228,6 +1247,214 @@ final class MorphChangeGameTests {
                     helper.assertTrue(Shells.shellOf(player) == null, "no shell came back");
                     helper.assertTrue(
                             player.getExistingData(MorphAttachments.MORPH_STATE).isEmpty(), "no state came back");
+                })
+                .thenSucceed();
+    }
+
+    /** Asserts the player is themself again after a change back by hand (which leaves smoke): no state, no shell. */
+    private static void assertOutOfTheShell(GameTestHelper helper, ServerPlayer player) {
+        helper.assertTrue(player.getExistingData(MorphAttachments.MORPH_STATE).isEmpty(), "no morph state");
+        helper.assertTrue(Shells.shellOf(player) == null, "in no shell");
+        helper.assertFalse(MorphBody.isWorn(player), "no borrowed health");
+    }
+
+    /** Whether the player's Regeneration carries a weaker Regeneration under it, as the save of the effect shows. */
+    private static boolean hidesAnEffect(ServerPlayer player) {
+        MobEffectInstance regeneration = player.getEffect(MobEffects.REGENERATION);
+        Tag saved = MobEffectInstance.CODEC
+                .encodeStart(NbtOps.INSTANCE, regeneration)
+                .getOrThrow();
+        return saved instanceof CompoundTag tag && tag.get("hidden_effect") != null;
+    }
+
+    /**
+     * When a player with Regeneration I for 90 seconds under Regeneration II for 5 seconds turns into a zombie horse
+     * (undead: immune) in a room too small for it, should have both effects back after the reversal: the stronger one
+     * with the weaker one still hidden under it.
+     *
+     * <p>Method under test: {@link Morphing#end}, through {@link MorphChange#onShellTick}
+     *
+     * <p>Morph spec §6.7; Morph Part 3 spec §6 (The reversal).
+     */
+    static void aReversalKeepsAWeakerEffectHiddenUnderAStrongerOne(GameTestHelper helper) {
+        // Arrange
+        Scene scene = new Scene(helper);
+        ServerPlayer player = morpher(helper);
+        scene.shaft(Blocks.BEDROCK, 2);
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 1800, 0));
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1));
+        helper.assertTrue(hidesAnEffect(player), "setup: the weaker effect is hidden under the stronger");
+
+        // Act
+        start(helper, player, entry(helper, EntityTypes.ZOMBIE_HORSE));
+
+        // Assert
+        helper.assertFalse(player.hasEffect(MobEffects.REGENERATION), "the horse is immune: the effects are gone");
+        helper.startSequence()
+                .thenExecuteAfter(wait(0), () -> {
+                    assertThemself(helper, player, "after the reversal");
+                    helper.assertTrue(player.hasEffect(MobEffects.REGENERATION), "the Regeneration is back");
+                    helper.assertValueEqual(
+                            player.getEffect(MobEffects.REGENERATION).getAmplifier(), 1, "the stronger one shows");
+                    helper.assertTrue(hidesAnEffect(player), "the weaker one is still under it");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a player drinks milk while turning into a zombie horse (which took the Regeneration away), should not have
+     * the Regeneration back when the change runs backward: milk cured it. Morphation stays.
+     *
+     * <p>Method under test: {@code Cures.removeAllCurable}, through the milk consume effect
+     *
+     * <p>Morph spec §6.7; Morph Part 3 spec §6 (The reversal).
+     */
+    static void milkCuresTheRemovedEffects(GameTestHelper helper) {
+        // Arrange
+        Scene scene = new Scene(helper);
+        ServerPlayer player = morpher(helper);
+        scene.shaft(Blocks.BEDROCK, 2);
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 6000));
+        start(helper, player, entry(helper, EntityTypes.ZOMBIE_HORSE));
+        helper.assertFalse(player.hasEffect(MobEffects.REGENERATION), "setup: the horse took the effect");
+
+        // Act
+        ClearAllStatusEffectsConsumeEffect.INSTANCE.apply(helper.getLevel(), new ItemStack(Items.MILK_BUCKET), player);
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(wait(0), () -> {
+                    assertThemself(helper, player, "after the reversal");
+                    helper.assertFalse(player.hasEffect(MobEffects.REGENERATION), "the cured effect stays cured");
+                    helper.assertTrue(player.hasEffect(ModEffects.MORPHATION), "Morphation is spared");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a player changes back by hand while the change runs backward (no room), should be themself with the
+     * Regeneration the change took away.
+     *
+     * <p>Method under test: {@link Morphing#end}
+     *
+     * <p>Morph spec §6.7; Morph Part 3 spec §6 (The reversal).
+     */
+    static void changingBackDuringAReversalGivesBackTheEffects(GameTestHelper helper) {
+        // Arrange
+        Scene scene = new Scene(helper);
+        ServerPlayer player = morpher(helper);
+        scene.shaft(Blocks.BEDROCK, 2);
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 6000));
+        start(helper, player, entry(helper, EntityTypes.ZOMBIE_HORSE));
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(
+                        change(player).filter(MorphState.Change::reversing).isPresent(),
+                        "waiting for the reversal to start"))
+                .thenExecute(() -> {
+                    helper.assertFalse(player.hasEffect(MobEffects.REGENERATION), "setup: the effect is away");
+
+                    // Act
+                    Morphing.changeBack(player);
+
+                    // Assert
+                    assertOutOfTheShell(helper, player);
+                    helper.assertTrue(player.hasEffect(MobEffects.REGENERATION), "the Regeneration is back");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a player changes back five ticks into a change that took the Regeneration away, should be themself with the
+     * Regeneration.
+     *
+     * <p>Method under test: {@link Morphing#end}
+     *
+     * <p>Morph spec §6.7; Morph Part 3 spec §6.
+     */
+    static void changingBackDuringAChangeGivesBackTheEffects(GameTestHelper helper) {
+        // Arrange
+        new Scene(helper);
+        ServerPlayer player = morpher(helper);
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 6000));
+        start(helper, player, entry(helper, EntityTypes.ZOMBIE_HORSE));
+
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> {
+                    helper.assertTrue(change(player).isPresent(), "setup: the change is running");
+                    helper.assertFalse(player.hasEffect(MobEffects.REGENERATION), "setup: the effect is away");
+
+                    // Act
+                    Morphing.changeBack(player);
+
+                    // Assert
+                    assertOutOfTheShell(helper, player);
+                    helper.assertTrue(player.hasEffect(MobEffects.REGENERATION), "the Regeneration is back");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When the wolf of a reversal cannot be built (a mod cancels its {@code EntityJoinLevelEvent}) after the wolf
+     * turned into a zombie horse and took a Regeneration away, should the player be themself with the Regeneration.
+     *
+     * <p>Method under test: {@link Morphing#restore}
+     *
+     * <p>Morph Part 3 spec §6 (The reversal).
+     */
+    static void aReversalThatCannotBeBuiltGivesBackTheEffects(GameTestHelper helper) {
+        // Arrange
+        Scene scene = new Scene(helper);
+        ServerPlayer player = morpher(helper);
+        morphed(helper, player, entry(helper, EntityTypes.WOLF));
+        scene.shaft(Blocks.BEDROCK, 2);
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 6000));
+        Vec3 here = helper.absoluteVec(MorphTestSupport.HANG);
+        Consumer<EntityJoinLevelEvent> refuse = event -> {
+            if (event.getEntity().getType().equals(EntityTypes.WOLF)
+                    && event.getEntity().position().distanceTo(here) < NEAR) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, EntityJoinLevelEvent.class, refuse);
+        GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(refuse));
+
+        // Act
+        start(helper, player, entry(helper, EntityTypes.ZOMBIE_HORSE));
+
+        // Assert
+        helper.assertFalse(player.hasEffect(MobEffects.REGENERATION), "the horse is immune: the effect is gone");
+        helper.startSequence()
+                .thenExecuteAfter(wait(0), () -> {
+                    assertThemself(helper, player, "after the reversal");
+                    helper.assertTrue(player.hasEffect(MobEffects.REGENERATION), "the Regeneration is back");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a player is killed five ticks into a change that took the Regeneration away, should the dead player not
+     * have the Regeneration given back.
+     *
+     * <p>Method under test: {@link Morphing#onDeath}
+     *
+     * <p>Morph Part 3 spec §7 (Death).
+     */
+    static void aDeathDuringAChangeGivesNothingBack(GameTestHelper helper) {
+        // Arrange
+        new Scene(helper);
+        ServerPlayer player = morpher(helper);
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 6000));
+        start(helper, player, entry(helper, EntityTypes.ZOMBIE_HORSE));
+
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> {
+                    // Act
+                    MorphTestSupport.killAndRespawn(helper, player);
+
+                    // Assert
+                    helper.assertTrue(player.isDeadOrDying(), "the player is dead");
+                    helper.assertFalse(player.hasEffect(MobEffects.REGENERATION), "nothing is given back to the dead");
                 })
                 .thenSucceed();
     }

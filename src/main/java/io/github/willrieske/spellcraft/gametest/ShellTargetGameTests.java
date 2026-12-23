@@ -15,6 +15,7 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
@@ -24,6 +25,7 @@ import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
@@ -77,6 +79,12 @@ final class ShellTargetGameTests {
         add(
                 "a_piglin_hit_before_the_morph_hunts_the_shell",
                 ShellTargetGameTests::aPiglinHitBeforeTheMorphHuntsTheShell);
+        add(
+                "an_angry_neutral_mob_with_no_target_is_handed_to_the_shell",
+                ShellTargetGameTests::anAngryNeutralMobWithNoTargetIsHandedToTheShell);
+        add(
+                "an_angry_neutral_mob_with_no_target_is_handed_back",
+                ShellTargetGameTests::anAngryNeutralMobWithNoTargetIsHandedBack);
         add("an_unprovoked_brain_mob_drops_the_rider", ShellTargetGameTests::anUnprovokedBrainMobDropsTheRider);
         add("an_unprovoked_creaking_drops_the_rider", ShellTargetGameTests::anUnprovokedCreakingDropsTheRider);
         FangGameTests.addPadded(
@@ -621,6 +629,70 @@ final class ShellTargetGameTests {
 
         // Act and assert
         huntsTheShellAfterTheMorph(helper, piglin, player);
+    }
+
+    /**
+     * When a zombified piglin is angry at the rider but has no target (its anger is only the persistent anger target),
+     * and the player turns into a cow, should its anger be at the shell, not the player, at once.
+     *
+     * <p>Method under test: {@code ShellTargets.dropAll}, through {@link Shells#enter}
+     *
+     * <p>Morph spec §6.15; Morph Part 3 spec D8.
+     */
+    static void anAngryNeutralMobWithNoTargetIsHandedToTheShell(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MorphTestSupport.morpher(helper);
+        ZombifiedPiglin piglin = hunter(helper, EntityTypes.ZOMBIFIED_PIGLIN);
+        piglin.setPersistentAngerTarget(EntityReference.of(player));
+        piglin.startPersistentAngerTimer();
+        helper.assertTrue(piglin.getTarget() == null, "setup: the piglin has no target");
+
+        // Act
+        Mob cow = MorphTestSupport.plain(helper, EntityTypes.COW);
+        MorphEntry entry = MorphEntry.of(cow);
+        cow.discard();
+        helper.assertTrue(Morphing.morph(player, entry), "setup: the player turns into a cow");
+        Mob shell = Shells.shellOf(player);
+        GameTestSupport.whenDone(helper, shell::discard);
+
+        // Assert
+        EntityReference<LivingEntity> anger = piglin.getPersistentAngerTarget();
+        helper.assertTrue(anger != null && anger.matches(shell), "the piglin is angry at the shell");
+        helper.succeed();
+    }
+
+    /**
+     * When the rider hits a zombified piglin, the piglin's target is then cleared (its anger at the shell stays), and
+     * the rider changes back, should the piglin be angry at the player: the fight does not end with the shell.
+     *
+     * <p>Method under test: {@code ShellTargets.returnAll}, through {@link Shells#release}
+     *
+     * <p>Morph Part 3 spec D8.
+     */
+    static void anAngryNeutralMobWithNoTargetIsHandedBack(GameTestHelper helper) {
+        // Arrange
+        Cow[] shell = new Cow[1];
+        ServerPlayer rider = riderInCow(helper, shell);
+        ZombifiedPiglin piglin = hunter(helper, EntityTypes.ZOMBIFIED_PIGLIN);
+
+        hitLater(
+                helper,
+                piglin,
+                rider,
+                () -> helper.runAfterDelay(5, () -> {
+                    helper.assertTrue(hunts(piglin, shell[0]), "setup: the piglin hunts the shell");
+                    piglin.setTarget(null);
+                    piglin.setPersistentAngerTarget(EntityReference.of(shell[0]));
+                    piglin.startPersistentAngerTimer();
+
+                    // Act
+                    Morphing.changeBack(rider);
+
+                    // Assert
+                    EntityReference<LivingEntity> anger = piglin.getPersistentAngerTarget();
+                    helper.assertTrue(anger != null && anger.matches(rider), "the piglin is angry at the player again");
+                    helper.succeed();
+                }));
     }
 
     /**

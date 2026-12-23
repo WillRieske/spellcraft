@@ -833,6 +833,17 @@ public final class Shells {
     }
 
     /**
+     * Whether the shell still carries the slide's scale modifier ({@link #setScale}): a change is not finished.
+     *
+     * @param shell the shell
+     * @return true if the modifier is on the shell
+     */
+    public static boolean hasScale(Mob shell) {
+        AttributeInstance instance = shell.getAttribute(Attributes.SCALE);
+        return instance != null && instance.getModifier(SCALE_ID) != null;
+    }
+
+    /**
      * Sends the rider's client the shell's position, after the server moved or resized the shell: the client owns the
      * shell's movement and would otherwise keep its old place. Does nothing for a shell with no player in it.
      *

@@ -19,8 +19,11 @@ import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.animal.wolf.Wolf;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.monster.Enderman;
+import net.minecraft.world.entity.monster.Ravager;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -64,6 +67,12 @@ final class ShellTravelGameTests {
                 "the_end_exit_spares_a_rider_who_saw_the_credits",
                 ShellTravelGameTests::theEndExitSparesARiderWhoSawTheCredits);
         add("away_from_the_end_exit_the_rider_stays_in", ShellTravelGameTests::awayFromTheEndExitTheRiderStaysIn);
+        add(
+                "a_wide_shell_beside_the_end_exit_keeps_the_rider_in",
+                ShellTravelGameTests::aWideShellBesideTheEndExitKeepsTheRiderIn);
+        add(
+                "a_shell_that_cannot_use_a_portal_keeps_the_rider_in",
+                ShellTravelGameTests::aShellThatCannotUseAPortalKeepsTheRiderIn);
         add(
                 "an_enderman_shells_own_teleport_keeps_the_rider_in",
                 ShellTravelGameTests::anEndermanShellsOwnTeleportKeepsTheRiderIn);
@@ -524,6 +533,61 @@ final class ShellTravelGameTests {
         BlockPos beside = BlockPos.containing(MorphTestSupport.HANG).east(3);
         helper.setBlock(beside, Blocks.END_PORTAL);
         GameTestSupport.whenDone(helper, () -> helper.setBlock(beside, Blocks.AIR));
+
+        // Act
+        boolean left = ShellTravel.leaveAtTheEndExit(shell, rider);
+
+        // Assert
+        helper.assertFalse(left, "the rider stays in");
+        helper.assertTrue(rider.getVehicle() != null && !shell.isRemoved(), "the shell is still there");
+        helper.succeed();
+    }
+
+    /**
+     * When a rider who has not seen the credits has a ravager shell whose box reaches into an End portal block that the
+     * standing player's box at the shell's feet does not reach, should stay in: the player would not be in the portal.
+     *
+     * <p>Method under test: {@link ShellTravel#leaveAtTheEndExit}
+     *
+     * <p>Morph Part 3 spec §7.
+     */
+    static void aWideShellBesideTheEndExitKeepsTheRiderIn(GameTestHelper helper) {
+        // Arrange
+        Ravager shell = MorphTestSupport.shell(helper, EntityTypes.RAVAGER);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        BlockPos beside = BlockPos.containing(MorphTestSupport.HANG).east();
+        helper.setBlock(beside, Blocks.END_PORTAL);
+        GameTestSupport.whenDone(helper, () -> helper.setBlock(beside, Blocks.AIR));
+        AABB playerBox = rider.getDimensions(Pose.STANDING).makeBoundingBox(shell.position());
+        AABB portalBox = new AABB(helper.absolutePos(beside));
+        helper.assertTrue(shell.getBoundingBox().intersects(portalBox), "setup: the shell's box reaches the portal");
+        helper.assertFalse(playerBox.intersects(portalBox), "setup: a standing player's box does not");
+
+        // Act
+        boolean left = ShellTravel.leaveAtTheEndExit(shell, rider);
+
+        // Assert
+        helper.assertFalse(left, "the rider stays in");
+        helper.assertTrue(rider.getVehicle() != null && !shell.isRemoved(), "the shell is still there");
+        helper.succeed();
+    }
+
+    /**
+     * When a rider who has not seen the credits has a wither shell (vanilla never lets a wither use a portal) in an End
+     * portal block, should stay in.
+     *
+     * <p>Method under test: {@link ShellTravel#leaveAtTheEndExit}
+     *
+     * <p>Morph Part 3 spec §7.
+     */
+    static void aShellThatCannotUseAPortalKeepsTheRiderIn(GameTestHelper helper) {
+        // Arrange
+        WitherBoss shell = MorphTestSupport.shell(helper, EntityTypes.WITHER);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        BlockPos portal = BlockPos.containing(MorphTestSupport.HANG);
+        helper.setBlock(portal, Blocks.END_PORTAL);
+        GameTestSupport.whenDone(helper, () -> helper.setBlock(portal, Blocks.AIR));
+        helper.assertFalse(shell.canUsePortal(false), "setup: a wither cannot use a portal");
 
         // Act
         boolean left = ShellTravel.leaveAtTheEndExit(shell, rider);

@@ -2,6 +2,7 @@ package io.github.willrieske.spellcraft.morph;
 
 import com.mojang.logging.LogUtils;
 import io.github.willrieske.spellcraft.Spellcraft;
+import io.github.willrieske.spellcraft.effect.CureImmune;
 import io.github.willrieske.spellcraft.effect.ModEffects;
 import io.github.willrieske.spellcraft.evoking.FreeSpots;
 import io.github.willrieske.spellcraft.spell.rules.MorphRules;
@@ -115,11 +116,13 @@ public final class Morphing {
      * Turns {@code player} into the mob of {@code entry}: builds it at its start size, puts the player in it at the
      * feet of the shape being left (the old shell is discarded), borrows its health and armor, drops the effects it is
      * immune to (the state keeps them, for a reversal) and writes a morph state with a change at tick 0. If the mob
-     * cannot be built, or the level refuses to place it, the player is told and returns false. A refusal before the
-     * old shell is released changes nothing. A refusal inside {@code Shells.enter}, after the old shell was released,
+     * cannot be built, the level refuses to place it, or the player's mount will not let go, the player is told and
+     * returns false. A refusal before the old shell is released changes nothing, except that a player who rides
+     * another mount (a horse, a boat) has already got off it: the dismount is the first thing done, once the mob is
+     * built, at vanilla's dismount spot. A refusal inside {@code Shells.enter}, after the old shell was released,
      * leaves the player in no shell with the old state still written; the next check changes the player back (Morph
-     * Part 3 spec §11). Only a mod that cancels the join can cause the second. A player who rides another mount (a
-     * horse, a boat) gets off it first, at vanilla's dismount spot, once the mob is built. Morph Part 3 spec §5.
+     * Part 3 spec §11). Only a mod that cancels the join can cause the second. A mod that cancels the dismount
+     * ({@code EntityMountEvent}) leaves the player on the mount, and the morph is refused. Morph Part 3 spec §5.
      *
      * @param player the morphing player
      * @param entry the mob to become
@@ -137,6 +140,11 @@ public final class Morphing {
             // A player on a horse, boat or the like gets off first, at vanilla's own dismount spot: the shell then
             // starts there and not at the seat's height (Entity.startRiding would leave the mount at the seat).
             player.stopRiding();
+            if (player.isPassenger()) {
+                // Another mod refused the dismount: the player is still on the mount, and a shell cannot start there.
+                refuse(player, entry.kind());
+                return false;
+            }
         }
         Optional<MorphEntry> from = Optional.ofNullable(old).map(MorphEntry::of);
         LivingEntity leaving = old != null ? old : player;
@@ -166,7 +174,8 @@ public final class Morphing {
      * Builds the shape a reversed change goes back to: the mob of {@code entry}, at full size and with no change, at
      * the shell's feet if its whole box is free there, else at the nearest spot within 8 blocks where it is. If the mob
      * cannot be built, no spot is free or the level refuses it, the player becomes themself ({@link #end}, no smoke).
-     * The effects that the change took from the player are given back once the old shape is back.
+     * The effects that the change took from the player are given back once the old shape is back (or, if the player
+     * becomes themself, by {@link #end}).
      *
      * <p>Runs inside the old shell's own tick, and the old shell is discarded in it (as {@link #end} does). The level
      * then reads the old shell's passengers, and the release has already emptied them, so nothing asks the rider to
@@ -211,15 +220,45 @@ public final class Morphing {
     }
 
     /**
-     * Gives a player back the effects that a change took away, after a reversal ended in the old shape. A dead player
-     * gets none. Morph Part 3 spec §6 (The reversal).
+     * Gives a player back the effects that a change took away, after the change ended in the old shape or the player
+     * became themself. A dead player gets none. The instances themselves are given back, not copies: a copy would drop
+     * the weaker effect that a stronger one of the same kind hides ({@code MobEffectInstance.hiddenEffect}). Morph
+     * Part 3 spec §6 (The reversal).
      *
      * @param player the player
      * @param removed the effects the change removed
      */
-    static void giveBack(ServerPlayer player, List<MobEffectInstance> removed) {
+    private static void giveBack(ServerPlayer player, List<MobEffectInstance> removed) {
         if (player.isAlive()) {
-            removed.forEach(effect -> player.addEffect(new MobEffectInstance(effect)));
+            removed.forEach(player::addEffect);
+        }
+    }
+
+    /**
+     * Forgets the curable effects that the running change took from a player, because a cure (milk, a totem) cleared
+     * the player's effects: the reversal would otherwise give a cured effect back. Effects that are {@link CureImmune}
+     * are kept. Does nothing for a player with no change running. Limit: {@code /effect clear <effect>} does not pass
+     * the cures' one place ({@code Cures}), so it is not seen: an effect the player no longer has posts no removal
+     * event, and a reversal gives it back. Morph Part 3 spec §6 (The reversal).
+     *
+     * @param player the player who was cured
+     */
+    public static void forgetCured(ServerPlayer player) {
+        Optional<MorphState> state = player.getExistingData(MorphAttachments.MORPH_STATE);
+        Optional<MorphState.Change> change = state.flatMap(MorphState::change);
+        if (change.isEmpty()) {
+            return;
+        }
+        List<MobEffectInstance> kept = change.get().removed().stream()
+                .filter(effect -> effect.getEffect().value() instanceof CureImmune)
+                .toList();
+        if (kept.size() != change.get().removed().size()) {
+            player.setData(
+                    MorphAttachments.MORPH_STATE,
+                    new MorphState(
+                            state.get().kind(),
+                            Optional.of(change.get().withRemoved(kept)),
+                            state.get().lift()));
         }
     }
 
@@ -248,7 +287,7 @@ public final class Morphing {
         List<MobEffectInstance> removed = new ArrayList<>();
         for (MobEffectInstance effect : List.copyOf(player.getActiveEffects())) {
             if (!canBeAffected(shell, effect)) {
-                removed.add(new MobEffectInstance(effect));
+                removed.add(effect);
                 player.removeEffect(effect.getEffect());
             }
         }
@@ -273,8 +312,10 @@ public final class Morphing {
 
     /**
      * Ends the morph: clears the state, frees the rider, discards the shell, gives back the player's own health and
-     * armor (keeping the share; a dead player stays at 0), and puts a living player where a standing player fits. With
-     * {@code smoke} it leaves the smoke cloud at the shell's feet. Morph Part 3 spec §7.
+     * armor (keeping the share; a dead player stays at 0), and puts a living player where a standing player fits. A
+     * living player whose change was still running (going forward or back) gets back the effects the change took
+     * away; a dead player gets none. With {@code smoke} it leaves the smoke cloud at the shell's feet. Morph Part 3
+     * spec §6 (The reversal), §7.
      *
      * @param player the morphed player
      * @param smoke whether to leave smoke
@@ -295,6 +336,11 @@ public final class Morphing {
         if (wasMorphed && player.isAlive()) {
             place(player, feet);
         }
+        giveBack(
+                player,
+                state.flatMap(MorphState::change)
+                        .map(MorphState.Change::removed)
+                        .orElse(List.of()));
         if (smoke) {
             MorphSmoke.cloud(level, feet);
         }
@@ -347,7 +393,7 @@ public final class Morphing {
     /**
      * The check of a living server player: a player with no state is let out of any shell and loses any borrowed body
      * (no smoke); a player with a state changes back when its shell is gone, its kind is not the state's, the player is
-     * a spectator or Morphation is gone. Does not touch a dead player. Morph Part 3 spec §7.
+     * a spectator, Morphation is gone or the shell still has the slide's scale though the state has no change. Does not touch a dead player. Morph Part 3 spec §7.
      */
     private static void check(ServerPlayer player) {
         if (!player.isAlive()) {
@@ -377,6 +423,10 @@ public final class Morphing {
             reason = "it is a spectator";
         } else if (!player.hasEffect(ModEffects.MORPHATION)) {
             reason = "Morphation is gone";
+        } else if (state.get().change().isEmpty() && Shells.hasScale(shell)) {
+            // A change that cannot be read loads as no change; the shell would keep its start size for good. Not
+            // clearScale: that would jump to full size with no room test.
+            reason = "its change was lost";
         }
         if (reason != null) {
             LOGGER.info("Changing {} back: {}", name, reason);

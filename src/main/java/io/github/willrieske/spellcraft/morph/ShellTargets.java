@@ -45,8 +45,8 @@ public final class ShellTargets {
     /**
      * The mobs whose grudge was moved from a rider to its shell, by shell. The mobs are held by id, the shells weakly,
      * so nothing is kept alive. Server thread only. A mob hunting a shell for its own reasons (an iron golem after a
-     * zombie shell) is not here, so it is not handed to the player when the shell goes. Lost with a restart: after one,
-     * a shell's grudges are not given back (Morph Part 3 spec D8).
+     * zombie shell) is not here, so it is not handed to the player when the shell goes. Lost with a restart, and with a logout and
+     * login of the player (the shell goes with the logout): after either, a shell's grudges are not given back (Morph Part 3 spec D8).
      */
     private static final Map<Mob, Set<UUID>> HANDED = new WeakHashMap<>();
 
@@ -150,12 +150,16 @@ public final class ShellTargets {
         }
         boolean wardenGrudge = hunter instanceof Warden warden
                 && warden.getEntityAngryAt().filter(rider::equals).isPresent();
-        if (!hunts(hunter, rider) && !wardenGrudge) {
+        if (!hunts(hunter, rider) && !wardenGrudge && !angryAt(hunter, rider)) {
             return;
         }
         boolean provoked = provokedAnyway || isProvoked(hunter, rider);
         if (provoked) {
             hand(shell, hunter);
+        }
+        if (provoked && hunter instanceof NeutralMob neutral && angryAt(hunter, rider)) {
+            // A neutral mob angry at the rider with no target: its anger moves to the shell, as a target would
+            neutral.setPersistentAngerTarget(EntityReference.of(shell));
         }
         if (hunter instanceof Warden warden) {
             warden.clearAnger(rider);
@@ -189,7 +193,8 @@ public final class ShellTargets {
      */
     static void dropAll(ServerPlayer rider, Set<UUID> handed) {
         AABB reach = rider.getBoundingBox().inflate(TARGET_SEARCH_RANGE);
-        for (Mob mob : rider.level().getEntitiesOfClass(Mob.class, reach, mob -> hunts(mob, rider))) {
+        for (Mob mob :
+                rider.level().getEntitiesOfClass(Mob.class, reach, mob -> hunts(mob, rider) || angryAt(mob, rider))) {
             settle(mob, rider, handed.contains(mob.getUUID()));
         }
     }
@@ -228,10 +233,11 @@ public final class ShellTargets {
         }
     }
 
-    /** Whether {@code mob} has {@code shell} as target, piglin grudge or warden anger. */
+    /** Whether {@code mob} has {@code shell} as target, neutral anger, piglin grudge or warden anger. */
     private static boolean fightsShell(Mob mob, Mob shell) {
         Brain<?> brain = mob.getBrain();
         return hunts(mob, shell)
+                || angryAt(mob, shell)
                 || (mob instanceof AbstractPiglin && brain.isMemoryValue(MemoryModuleType.ANGRY_AT, shell.getUUID()))
                 || (mob instanceof Warden warden
                         && warden.getEntityAngryAt().filter(shell::equals).isPresent());
@@ -312,6 +318,15 @@ public final class ShellTargets {
             return player;
         }
         return null;
+    }
+
+    /** Whether {@code mob} is a neutral mob whose persistent anger target is {@code who}, with or without a target. */
+    private static boolean angryAt(Mob mob, LivingEntity who) {
+        if (!(mob instanceof NeutralMob neutral)) {
+            return false;
+        }
+        EntityReference<LivingEntity> target = neutral.getPersistentAngerTarget();
+        return target != null && target.matches(who);
     }
 
     /** Whether {@code mob} has {@code player} as its target, in its own field or in its brain's attack target. */

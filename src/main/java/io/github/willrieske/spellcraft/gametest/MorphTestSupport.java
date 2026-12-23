@@ -1,5 +1,6 @@
 package io.github.willrieske.spellcraft.gametest;
 
+import io.github.willrieske.spellcraft.config.ServerConfig;
 import io.github.willrieske.spellcraft.morph.MorphAttachments;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
 import io.github.willrieske.spellcraft.morph.MorphState;
@@ -7,6 +8,7 @@ import io.github.willrieske.spellcraft.morph.Morphing;
 import io.github.willrieske.spellcraft.morph.Shells;
 import io.github.willrieske.spellcraft.spell.Spell;
 import io.github.willrieske.spellcraft.spell.Spells;
+import io.github.willrieske.spellcraft.spell.rules.MorphRules;
 import java.util.Optional;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
@@ -170,6 +172,23 @@ final class MorphTestSupport {
     static void adopt(ServerPlayer player, Mob shell) {
         Spells.cast(player, Spells.MORPH, Spell.INFINITE.getAsInt());
         player.setData(MorphAttachments.MORPH_STATE, new MorphState(shell.getType(), Optional.empty()));
+    }
+
+    /**
+     * Like {@link #adopt}, but the state has a change running that is already past its slide: a tick check that wants
+     * a change finds one, and {@code MorphChange} does not touch the shell's scale. For a test that sets a scale by
+     * hand on a shell whose rider is in the room; without a change in the state the check changes such a rider back.
+     *
+     * @param player the rider
+     * @param shell the shell it rides
+     */
+    static void adoptChanging(ServerPlayer player, Mob shell) {
+        adopt(player, shell);
+        int slide = MorphRules.slideTicks(ServerConfig.morphChangeTicks());
+        player.setData(
+                MorphAttachments.MORPH_STATE,
+                new MorphState(
+                        shell.getType(), Optional.of(new MorphState.Change(slide, 1.0F, false, Optional.empty()))));
     }
 
     /**
