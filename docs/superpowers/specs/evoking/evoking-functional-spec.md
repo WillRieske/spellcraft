@@ -152,14 +152,15 @@ Each target is chased once per cast; a chase fang never chases again.
 **4.1 Who is an ally.** Your allies are: you; players and mobs on your scoreboard team; animals you tamed;
 allays that like you; mobs you summoned (your Bound Vexes, your Mirror images); any other mob you own;
 villagers; wandering traders; iron golems that are not mad at you (4.3); and, for every player, a zombie
-villager that a vex is curing (9.4).
+villager that a vex is curing (9.4). A morphed player's shell counts as its rider, not as the mob it looks
+like (4.9).
 
 **4.2 What being an ally means.** Your fangs do not target or bite allies, your vexes never fight them,
 and the flame of Strength of Trailing does not burn them (while you, the flame's owner, are online). The
-Trailing flame never lights any iron golem, mad or not.
+Trailing flame never lights any iron golem, mad or not, except one that is a stranger's shell (4.9).
 
 **4.3 A mad golem.** An iron golem that is targeting you or angry at you is not your ally while that
-lasts: your fangs, vexes and wolves may fight it.
+lasts: your fangs, vexes and wolves may fight it. A golem that is after your own shell counts as after you (4.9).
 
 **4.4 Mercy.** A hit from a player's side can never take an iron golem below 25 health. A player's side is
 a player (sword hits included), a player's fangs, a tamed wolf, or any mob a player summoned. Other damage
@@ -181,6 +182,12 @@ sword, spear, arrows, thrown potions, TNT, End crystals or fireworks. They are n
 poisoned or angered either. The same goes for a teammate's hits. Other players can still hurt them when PvP allows.
 A bed or a respawn anchor that blows up names nobody as its cause, so it still hurts them, and so does lightning.
 Your wolves and other pets have no such protection from you: that is Minecraft's own rule.
+
+**4.9 A morphed player's shell.** For ally purposes a shell (the mob a morphed player rides hidden inside) is its rider
+and nothing else: it is an ally exactly when its rider is one, and never because of the kind of mob it is. Your own
+shell is always spared. An iron golem that is after your shell is mad at you (4.3). A stranger's villager shell or
+iron golem shell is judged by its rider, so it is no ally just for being a villager or a golem, and the Trailing flame
+burns a stranger's golem shell.
 
 ## 5. Summoning Bound Vexes (V)
 

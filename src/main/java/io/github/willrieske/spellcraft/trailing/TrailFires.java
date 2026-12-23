@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.willrieske.spellcraft.config.ServerConfig;
+import io.github.willrieske.spellcraft.morph.Shells;
 import io.github.willrieske.spellcraft.spell.Allies;
 import io.github.willrieske.spellcraft.spell.rules.Trail;
 import java.util.ArrayList;
@@ -379,7 +380,9 @@ public final class TrailFires {
      * <p>The owner lookup is skipped when {@link Allies#mayHaveAllies} is false; why that is safe is documented
      * there. An iron golem is always spared once the flame has an owner (Evoking II §2.3).
      *
-     * <p>Functional spec §4.2.
+     * <p>A shell is spared when its rider is (Functional spec §4.9), whatever kind of mob it is.
+     *
+     * <p>Functional spec §4.2, §4.9.
      *
      * @param level the level the flame is in
      * @param pos the flame's position
@@ -393,6 +396,12 @@ public final class TrailFires {
         }
         if (owner.equals(entity.getUUID())) {
             return true;
+        }
+        if (Shells.isShell(entity)) {
+            // A shell is its rider (Functional spec §4.9): its own rider's flame spares it; a stranger's golem shell
+            // is judged by its rider, not as a golem.
+            Player ownerPlayer = level.getPlayerByUUID(owner);
+            return ownerPlayer != null && Allies.isAllyOf(ownerPlayer, entity);
         }
         // Every iron golem, mad or not (Evoking II §2.3): fire damage carries no attacker, so golem
         // mercy could not tell this flame's burn from lava. Only an owned flame spares it; a /setblock flame burns

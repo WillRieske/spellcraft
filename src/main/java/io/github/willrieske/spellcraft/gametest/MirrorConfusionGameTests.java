@@ -27,7 +27,7 @@ public final class MirrorConfusionGameTests {
     private MirrorConfusionGameTests() {}
 
     /** The dice environment of the Mirror tests: one batch, since the confusion die is global. */
-    private static final String DICE = "mirror_dice";
+    static final String DICE = "mirror_dice";
 
     static void registerAll() {
         FangGameTests.addPadded(

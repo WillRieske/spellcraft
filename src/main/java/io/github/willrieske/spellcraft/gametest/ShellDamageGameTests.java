@@ -2,6 +2,7 @@ package io.github.willrieske.spellcraft.gametest;
 
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
+import io.github.willrieske.spellcraft.morph.ShellTargets;
 import io.github.willrieske.spellcraft.morph.Shells;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
@@ -412,7 +413,7 @@ final class ShellDamageGameTests {
      * When a goal-based mob is told to target a rider, it should refuse and keep no target; told to target the shell,
      * it should take it: the world hunts the shell as the mob it is, never the hidden player.
      *
-     * <p>Method under test: {@link Shells#onTarget}
+     * <p>Method under test: {@link ShellTargets#onTarget}
      *
      * <p>Morph spec §6.11, §6.15.
      */

@@ -1,0 +1,209 @@
+package io.github.willrieske.spellcraft.morph;
+
+import io.github.willrieske.spellcraft.Spellcraft;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.ai.Brain;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.monster.Zoglin;
+import net.minecraft.world.entity.monster.creaking.Creaking;
+import net.minecraft.world.entity.monster.hoglin.Hoglin;
+import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
+import net.minecraft.world.entity.monster.warden.AngerLevel;
+import net.minecraft.world.entity.monster.warden.Warden;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Who hunts whom around a shell: a mob a morphed player hits fights the shell, never the hidden player; a mob that
+ * has no reason to hunt the rider is told to stop. Morph spec §6.11, §6.15; Morph Part 3 spec D8.
+ */
+@EventBusSubscriber(modid = Spellcraft.MODID)
+public final class ShellTargets {
+    /**
+     * How far from a player a mob can already be hunting it: the largest follow range of any vanilla mob, the Ghast's
+     * 100 blocks ({@code Ghast.java:119}). The search box of {@link #dropAll} reaches this far each way.
+     */
+    private static final double TARGET_SEARCH_RANGE = 100.0;
+
+    private ShellTargets() {}
+
+    /**
+     * A mob about to take a rider as its target gets the shell if the rider provoked it, else is refused. A rider is
+     * never a goal-based mob's target, nor the target of a brain mob that goes through {@code StartAttacking}.
+     * Canceling keeps the mob's old target (docs/api-notes.md §26), so {@link Shells#enter} and
+     * {@link Shells#onRiderHurt} settle a target the rider already had. Not covered: {@code Creaking}, {@code Warden},
+     * {@code HoglinAi} and {@code Zoglin} write the {@code ATTACK_TARGET} brain memory themselves and bypass this
+     * event ({@link #onHunterTick}). Runs after Mirror's own redirect, so a mirror image still draws an attacker off.
+     * Morph spec §6.11, §6.15; Morph Part 3 spec D8.
+     *
+     * @param event a mob about to change its target
+     */
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void onTarget(LivingChangeTargetEvent event) {
+        if (event.getNewAboutToBeSetTarget() instanceof Player player && event.getEntity() instanceof Mob hunter) {
+            Mob shell = Shells.shellOf(player);
+            if (shell == null) {
+                return;
+            }
+            if (isProvoked(hunter, player) && !hunter.equals(shell)) {
+                event.setNewAboutToBeSetTarget(shell);
+            } else {
+                event.setCanceled(true);
+            }
+        }
+    }
+
+    /**
+     * Whether the rider gave {@code hunter} a reason to fight it: the rider was the last to hurt it, or it is a
+     * neutral mob that is angry at the rider. Morph Part 3 spec D8.
+     *
+     * @param hunter the mob that would hunt
+     * @param rider the player in a shell
+     * @return true if the rider provoked the mob
+     */
+    public static boolean isProvoked(Mob hunter, Player rider) {
+        return rider.equals(hunter.getLastHurtByMob())
+                || (hunter instanceof NeutralMob neutral
+                        && hunter.level() instanceof ServerLevel level
+                        && neutral.isAngryAt(rider, level));
+    }
+
+    /**
+     * Points a mob that hunts the rider at the shell when provoked, else makes it stop. Moves grudges along: a piglin's
+     * {@code ANGRY_AT} memory and a warden's anger are handed to the shell, for the same time, because both re-check
+     * their grudge and would forget the shell at once. Morph spec §6.15; Morph Part 3 spec D8.
+     *
+     * @param hunter the mob
+     * @param rider the player in a shell
+     */
+    public static void settle(Mob hunter, Player rider) {
+        Mob shell = Shells.shellOf(rider);
+        if (shell == null || shell.equals(hunter)) {
+            return;
+        }
+        Brain<?> brain = hunter.getBrain();
+        if (hunter instanceof AbstractPiglin
+                && brain.hasMemoryValue(MemoryModuleType.ANGRY_AT)
+                && brain.isMemoryValue(MemoryModuleType.ANGRY_AT, rider.getUUID())) {
+            long left = brain.getTimeUntilExpiry(MemoryModuleType.ANGRY_AT);
+            brain.setMemoryWithExpiry(MemoryModuleType.ANGRY_AT, shell.getUUID(), left);
+            if (hunts(hunter, rider)) {
+                brain.setMemory(MemoryModuleType.ATTACK_TARGET, shell);
+            }
+            return;
+        }
+        boolean wardenGrudge = hunter instanceof Warden warden
+                && warden.getEntityAngryAt().filter(rider::equals).isPresent();
+        if (!hunts(hunter, rider) && !wardenGrudge) {
+            return;
+        }
+        boolean provoked = isProvoked(hunter, rider);
+        if (hunter instanceof Warden warden) {
+            warden.clearAnger(rider);
+            if (provoked) {
+                // What Warden.hurtServer adds for a hit.
+                warden.increaseAngerAt(shell, AngerLevel.ANGRY.getMinimumAnger() + 20, false);
+            }
+        }
+        if (!provoked) {
+            dropTarget(hunter);
+        } else if (hunter instanceof Warden warden) {
+            warden.setAttackTarget(shell);
+        } else if (brain.hasMemoryValue(MemoryModuleType.ATTACK_TARGET)
+                && brain.isMemoryValue(MemoryModuleType.ATTACK_TARGET, rider)) {
+            // With the time vanilla gave it: a hoglin and a zoglin forget a target after 200 ticks.
+            brain.setMemoryWithExpiry(
+                    MemoryModuleType.ATTACK_TARGET, shell, brain.getTimeUntilExpiry(MemoryModuleType.ATTACK_TARGET));
+        } else {
+            hunter.setTarget(shell);
+        }
+    }
+
+    /**
+     * Settles every mob that is hunting {@code rider}, so none keeps walking up to hit a player that refuses every
+     * hit: a provoked one is pointed at the shell, the rest stop. A canceled change of target keeps the old target
+     * ({@link #onTarget}), so a mob that was already hunting would keep it. Morph spec §6.15.
+     *
+     * @param rider the player who is now in a shell
+     */
+    public static void dropAll(ServerPlayer rider) {
+        AABB reach = rider.getBoundingBox().inflate(TARGET_SEARCH_RANGE);
+        for (Mob mob : rider.level().getEntitiesOfClass(Mob.class, reach, mob -> hunts(mob, rider))) {
+            settle(mob, rider);
+        }
+    }
+
+    /**
+     * After each of its own ticks, settles a brain mob that has a rider as its target or grudge: {@code Creaking},
+     * {@code Warden}, {@code Hoglin}, {@code Zoglin} and the piglins write their targets past
+     * {@link LivingChangeTargetEvent}. Morph spec §20; Morph Part 3 spec D8.
+     *
+     * @param event the end of any entity's tick
+     */
+    @SubscribeEvent
+    public static void onHunterTick(EntityTickEvent.Post event) {
+        if (event.getEntity() instanceof Mob mob
+                && mob.level() instanceof ServerLevel level
+                && (mob instanceof Creaking
+                        || mob instanceof Warden
+                        || mob instanceof Hoglin
+                        || mob instanceof Zoglin
+                        || mob instanceof AbstractPiglin)) {
+            Player rider = riderHunted(mob, level);
+            if (rider != null) {
+                settle(mob, rider);
+            }
+        }
+    }
+
+    /** The rider {@code mob} has as attack target, piglin grudge or warden anger, else null. */
+    private static @Nullable Player riderHunted(Mob mob, ServerLevel level) {
+        Brain<?> brain = mob.getBrain();
+        if (brain.hasMemoryValue(MemoryModuleType.ATTACK_TARGET)
+                && brain.getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null) instanceof Player player
+                && Shells.shellOf(player) != null) {
+            return player;
+        }
+        if (mob instanceof AbstractPiglin && brain.hasMemoryValue(MemoryModuleType.ANGRY_AT)) {
+            Player angryAt = brain.getMemory(MemoryModuleType.ANGRY_AT)
+                    .map(level::getPlayerByUUID)
+                    .orElse(null);
+            if (angryAt != null && Shells.shellOf(angryAt) != null) {
+                return angryAt;
+            }
+        }
+        if (mob instanceof Warden warden
+                && warden.getEntityAngryAt().orElse(null) instanceof Player player
+                && Shells.shellOf(player) != null) {
+            return player;
+        }
+        return null;
+    }
+
+    /** Whether {@code mob} has {@code player} as its target, in its own field or in its brain's attack target. */
+    private static boolean hunts(Mob mob, Player player) {
+        // Not getTarget(): a brain mob's override fetches a memory its brain may not have registered; so does
+        // getMemory.
+        return player.equals(mob.getTargetUnchecked())
+                || (mob.getBrain().hasMemoryValue(MemoryModuleType.ATTACK_TARGET)
+                        && mob.getBrain()
+                                .getMemory(MemoryModuleType.ATTACK_TARGET)
+                                .filter(player::equals)
+                                .isPresent());
+    }
+
+    /** Clears {@code mob}'s target, in its own field and in its brain's attack target. */
+    private static void dropTarget(Mob mob) {
+        mob.setTarget(null);
+        mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
+    }
+}
