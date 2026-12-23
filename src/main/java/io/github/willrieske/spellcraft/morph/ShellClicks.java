@@ -20,7 +20,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.IShearable;
 import net.neoforged.neoforge.common.ItemAbilities;
-import net.neoforged.neoforge.entity.PartEntity;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
@@ -74,7 +73,7 @@ public final class ShellClicks {
      */
     @SubscribeEvent
     public static void onClick(PlayerInteractEvent.EntityInteract event) {
-        Entity target = event.getTarget() instanceof PartEntity<?> part ? part.getParent() : event.getTarget();
+        Entity target = Collecting.resolve(event.getTarget());
         if (!Shells.isShell(target)) {
             return;
         }

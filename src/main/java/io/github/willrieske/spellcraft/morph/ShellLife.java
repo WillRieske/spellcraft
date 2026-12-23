@@ -32,7 +32,7 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 /**
  * What a rider shares of its shell's body: the breath it shows (the shell's own air, as a share of the player's), the
  * speed at which it mines, and its bed (the shell lies down when the rider does and gets up with it). Morph spec §6.17,
- * §6.18, §6.8; Morph Part 3 spec D9, D10.
+ * §6.18, §6.8; Morph Part 3 spec D12, D10.
  */
 @EventBusSubscriber(modid = Spellcraft.MODID)
 public final class ShellLife {
@@ -65,19 +65,6 @@ public final class ShellLife {
      */
     public static boolean isLying(Mob shell) {
         return LYING.contains(shell.getUUID());
-    }
-
-    /**
-     * Forgets a rider's shell when the rider logs out: the shell is let go with it.
-     *
-     * @param event a player's logout
-     */
-    @SubscribeEvent
-    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        Mob shell = Shells.shellOf(event.getEntity());
-        if (shell != null) {
-            LYING.remove(shell.getUUID());
-        }
     }
 
     /**
@@ -227,6 +214,9 @@ public final class ShellLife {
     @SubscribeEvent
     public static void onUseBed(PlayerInteractEvent.RightClickBlock event) {
         Mob shell = Shells.shellOf(event.getEntity());
+        if (shell == null) {
+            return;
+        }
         Player rider = event.getEntity();
         // As ServerPlayerGameMode:440, with its doesSneakBypassUse clause: an item that bypasses a sneaking use does so
         // in both hands.
@@ -235,8 +225,7 @@ public final class ShellLife {
                         || !rider.getOffhandItem().isEmpty())
                 && !(rider.getMainHandItem().doesSneakBypassUse(event.getLevel(), event.getPos(), rider)
                         && rider.getOffhandItem().doesSneakBypassUse(event.getLevel(), event.getPos(), rider));
-        if (shell == null
-                || placesABlock
+        if (placesABlock
                 || !(event.getLevel().getBlockState(event.getPos()).getBlock() instanceof AbstractBedBlock)
                 || shell.getBbWidth() / shell.getScale() <= 1.0F) {
             return;

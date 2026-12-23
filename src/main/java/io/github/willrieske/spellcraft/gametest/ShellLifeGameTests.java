@@ -42,7 +42,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingBreatheEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /** A rider's breath follows its shell, a morphed player mines at full speed, an oxidized golem is not steered. */
@@ -82,7 +81,6 @@ final class ShellLifeGameTests {
                 "a_shell_getting_up_leaves_the_bed_to_another_sleeper",
                 ShellLifeGameTests::aShellGettingUpLeavesTheBedToAnotherSleeper);
         addNight("a_removed_shell_is_forgotten", ShellLifeGameTests::aRemovedShellIsForgotten);
-        addNight("a_logout_clears_the_shell", ShellLifeGameTests::aLogoutClearsTheShell);
         addNight(
                 "a_morph_that_ends_asleep_leaves_the_sleeper",
                 ShellLifeGameTests::aMorphThatEndsAsleepLeavesTheSleeper);
@@ -857,34 +855,6 @@ final class ShellLifeGameTests {
 
                     // Assert
                     helper.assertFalse(ShellLife.isLying(shell), "the removed shell is forgotten");
-                })
-                .thenSucceed();
-    }
-
-    /**
-     * When the rider of a shell that lies in a bed logs out, should the shell no longer be remembered as lying.
-     *
-     * <p>Method under test: {@link ShellLife#onLogout}
-     *
-     * <p>Morph Part 3 spec §8 (Sleep).
-     */
-    static void aLogoutClearsTheShell(GameTestHelper helper) {
-        // Arrange
-        Mob shell = MorphTestSupport.shell(helper, EntityTypes.ZOMBIE);
-        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
-        BlockPos head = helper.absolutePos(bed(helper, 2));
-        helper.assertTrue(rider.startSleeping(head), "setup: the bed takes a sleeper");
-
-        helper.startSequence()
-                .thenIdle(3)
-                .thenExecute(() -> {
-                    helper.assertTrue(ShellLife.isLying(shell), "setup: the shell was put to bed");
-
-                    // Act
-                    NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerLoggedOutEvent(rider));
-
-                    // Assert
-                    helper.assertFalse(ShellLife.isLying(shell), "the shell is no longer remembered as lying");
                 })
                 .thenSucceed();
     }

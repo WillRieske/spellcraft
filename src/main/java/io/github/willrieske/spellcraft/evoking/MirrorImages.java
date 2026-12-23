@@ -2,6 +2,7 @@ package io.github.willrieske.spellcraft.evoking;
 
 import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.effect.ModEffects;
+import io.github.willrieske.spellcraft.morph.Shells;
 import io.github.willrieske.spellcraft.spell.rules.MirrorRule;
 import io.github.willrieske.spellcraft.spell.rules.VexRing;
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import java.util.Random;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
@@ -52,7 +54,7 @@ public final class MirrorImages {
      * Spawns {@link MirrorRule#IMAGES} images of {@code carrier} on its ring cells ({@link VexRing}, Chebyshev 2 to 3):
      * cells where the copied type's box is free first (standable ones before the rest), in a random order, then the
      * carrier's own spot for every image that is left (a tunnel has few free cells; the carrier's spot is free by
-     * definition). An image is never placed inside a block, so none takes wall damage on its first ticks. Images the
+     * definition). A player in a shell counts from the shell's feet, not its own position, which is the shell's eyes. An image is never placed inside a block, so none takes wall damage on its first ticks. Images the
      * carrier still has are poofed first, so a recast in the tick after a removal never doubles the set.
      *
      * <p>Functional spec §13.2.
@@ -64,7 +66,9 @@ public final class MirrorImages {
             return;
         }
         poofAll(carrier);
-        BlockPos feet = carrier.blockPosition();
+        // A rider's own position is its shell's eyes: the images start from the shell's feet (Morph spec §6.11).
+        Vec3 origin = carrier instanceof ServerPlayer player ? Shells.feetOf(player) : carrier.position();
+        BlockPos feet = BlockPos.containing(origin);
         EntityDimensions size = carrier.getType().getDimensions();
         List<BlockPos> cells = new ArrayList<>();
         for (int i = 0; i < VexRing.COUNT; i++) {
@@ -84,7 +88,7 @@ public final class MirrorImages {
                 return;
             }
             image.bind(carrier);
-            Vec3 spot = i < ordered.size() ? Vec3.atBottomCenterOf(ordered.get(i)) : carrier.position();
+            Vec3 spot = i < ordered.size() ? Vec3.atBottomCenterOf(ordered.get(i)) : origin;
             image.snapTo(spot.x, spot.y, spot.z, carrier.getYRot(), 0.0F);
             level.addFreshEntity(image);
         }
