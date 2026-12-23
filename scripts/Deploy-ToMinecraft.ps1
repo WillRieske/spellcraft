@@ -16,8 +16,9 @@
     a Spellcraft jar, or an old jar could not be removed; 4 the jar could not be copied into place or
     did not match; 5 an unexpected error (printed).
 .PARAMETER ModsDir
-    The mods folder. Default: %APPDATA%\.minecraft\mods (the official launcher). A relative path is
-    taken from the folder you run the script in.
+    The mods folder. Default: %APPDATA%\.minecraft\instances\neoforge-<neo_version>\mods, the game folder of
+    the launcher profile for the NeoForge version in gradle.properties. A relative path is taken from the
+    folder you run the script in.
 .PARAMETER SkipBuild
     Deploy the jar already in build\libs without building. It may be older than the sources.
 .PARAMETER Force
@@ -31,7 +32,7 @@
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    [string] $ModsDir = (Join-Path $env:APPDATA '.minecraft\mods'),
+    [string] $ModsDir,
     [switch] $SkipBuild,
     [switch] $Force
 )
@@ -42,14 +43,18 @@ Set-StrictMode -Version 2.0
 # failures are caught by $LASTEXITCODE instead.
 Import-Module (Join-Path $PSScriptRoot 'DeployToMinecraft.psm1') -Force -ErrorAction Stop
 
-# Before Set-Location below, so a relative -ModsDir means the caller's folder.
-$ModsDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ModsDir)
-
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..') -ErrorAction Stop).Path
 if (-not (Test-Path -LiteralPath (Join-Path $repoRoot 'gradlew.bat') -PathType Leaf)) {
     Write-Host "gradlew.bat not found in $repoRoot; is this script inside the spellcraft repo?"
     exit 1
 }
+if (-not $ModsDir) { $ModsDir = Get-DefaultModsDir -RepoRoot $repoRoot -AppData $env:APPDATA }
+if (-not $ModsDir) {
+    Write-Host "No 'neo_version=<value>' line in $(Join-Path $repoRoot 'gradle.properties'). Give -ModsDir."
+    exit 1
+}
+# Before Set-Location, so a relative -ModsDir means the caller's folder.
+$ModsDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ModsDir)
 Set-Location -LiteralPath $repoRoot
 
 # Out-Host keeps Gradle's output on screen and out of the returned value, which is only the exit code.

@@ -10,6 +10,27 @@ $script:SpellcraftJarPattern = '^spellcraft-[0-9][0-9A-Za-z.+-]*\.jar$'
 
 <#
 .SYNOPSIS
+    One value from gradle.properties.
+.PARAMETER RepoRoot
+    The repo root.
+.PARAMETER Name
+    The property's name.
+.OUTPUTS
+    [string], or $null when the file or a '<name>=<value>' line is missing.
+#>
+function Get-GradleProperty {
+    param([Parameter(Mandatory)][string] $RepoRoot, [Parameter(Mandatory)][string] $Name)
+    $path = Join-Path $RepoRoot 'gradle.properties'
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $null }
+    $pattern = '^\s*' + [regex]::Escape($Name) + '\s*=\s*(\S+)\s*$'
+    foreach ($line in [System.IO.File]::ReadAllLines($path)) {
+        if ($line -match $pattern) { return $Matches[1] }
+    }
+    $null
+}
+
+<#
+.SYNOPSIS
     The mod version from gradle.properties.
 .PARAMETER RepoRoot
     The repo root.
@@ -18,12 +39,28 @@ $script:SpellcraftJarPattern = '^spellcraft-[0-9][0-9A-Za-z.+-]*\.jar$'
 #>
 function Get-ModVersion {
     param([Parameter(Mandatory)][string] $RepoRoot)
-    $path = Join-Path $RepoRoot 'gradle.properties'
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $null }
-    foreach ($line in [System.IO.File]::ReadAllLines($path)) {
-        if ($line -match '^\s*mod_version\s*=\s*(\S+)\s*$') { return $Matches[1] }
-    }
-    $null
+    Get-GradleProperty -RepoRoot $RepoRoot -Name 'mod_version'
+}
+
+<#
+.SYNOPSIS
+    The mods folder of the launcher profile for the NeoForge version this checkout builds against.
+.DESCRIPTION
+    Each NeoForge version has its own game folder, .minecraft\instances\neoforge-<neo_version>, because
+    a jar loads only on the exact Minecraft version it was built for. After a NeoForge bump the new folder
+    does not exist until its profile is set up, so a deploy stops instead of reaching an older profile.
+.PARAMETER RepoRoot
+    The repo root.
+.PARAMETER AppData
+    The roaming application data folder that holds .minecraft.
+.OUTPUTS
+    [string], or $null when gradle.properties has no 'neo_version=<value>' line.
+#>
+function Get-DefaultModsDir {
+    param([Parameter(Mandatory)][string] $RepoRoot, [Parameter(Mandatory)][string] $AppData)
+    $neo = Get-GradleProperty -RepoRoot $RepoRoot -Name 'neo_version'
+    if (-not $neo) { return $null }
+    Join-Path $AppData ".minecraft\instances\neoforge-$neo\mods"
 }
 
 <#
@@ -308,4 +345,4 @@ function Invoke-MinecraftDeploy {
     0
 }
 
-Export-ModuleMember -Function Get-ModVersion, Get-CheckoutProblem, Select-OldSpellcraftJars, Test-FileLocked, Test-WriteRedirected, Install-JarFile, Invoke-MinecraftDeploy
+Export-ModuleMember -Function Get-ModVersion, Get-DefaultModsDir, Get-CheckoutProblem, Select-OldSpellcraftJars, Test-FileLocked, Test-WriteRedirected, Install-JarFile, Invoke-MinecraftDeploy

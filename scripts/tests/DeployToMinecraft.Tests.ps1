@@ -75,6 +75,18 @@ Describe 'Get-ModVersion' {
     }
 }
 
+Describe 'Get-DefaultModsDir' {
+    It 'names the game folder after the NeoForge version' {
+        $repo = New-Dir (Join-Path $TestDrive 'neo')
+        Set-File (Join-Path $repo 'gradle.properties') "#neo_version=1.0`nneo_version=26.4.1.5-beta`n"
+        Get-DefaultModsDir -RepoRoot $repo -AppData 'C:\roaming' |
+            Should Be 'C:\roaming\.minecraft\instances\neoforge-26.4.1.5-beta\mods'
+    }
+    It 'returns null when gradle.properties names no NeoForge version' {
+        Get-DefaultModsDir -RepoRoot (New-FakeRepo 'no-neo' -NoJar) -AppData 'C:\roaming' | Should BeNullOrEmpty
+    }
+}
+
 Describe 'Get-CheckoutProblem' {
     It 'returns null on a clean main' {
         Get-CheckoutProblem -RepoRoot (New-GitRepo 'clean') | Should BeNullOrEmpty
@@ -371,6 +383,18 @@ Describe 'Deploy-ToMinecraft.ps1 (the real script; changes nothing)' {
         finally { Pop-Location }
         $LASTEXITCODE | Should Be 1
         $expected = 'No mods folder at ' + (Join-Path $cwd 'nope') + '.'
+        ($out -join "`n") | Should Match ([regex]::Escape($expected))
+    }
+    It 'defaults to the game folder of the NeoForge version in gradle.properties' {
+        $script = Join-Path $PSScriptRoot '..\Deploy-ToMinecraft.ps1'
+        $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+        $appData = $env:APPDATA
+        $env:APPDATA = New-Dir (Join-Path $TestDrive 'roaming')
+        try {
+            $expected = "No mods folder at $(Get-DefaultModsDir -RepoRoot $repo -AppData $env:APPDATA)."
+            $out = @(powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -SkipBuild -Force 2>&1)
+        } finally { $env:APPDATA = $appData }
+        $LASTEXITCODE | Should Be 1
         ($out -join "`n") | Should Match ([regex]::Escape($expected))
     }
 }
