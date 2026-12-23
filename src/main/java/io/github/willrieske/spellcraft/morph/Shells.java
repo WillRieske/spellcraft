@@ -26,12 +26,14 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.entity.boss.enderdragon.DragonFlightHistory;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
 import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.WeatheringCopper;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -173,11 +175,23 @@ public final class Shells {
      * are the keys; on the server they are 0 for a real player, and the server does not move the shell anyway
      * (docs/api-notes.md §29, Who simulates). Morph spec §6.12.
      *
+     * @param shell the shell
      * @param rider the player in the shell
-     * @return the input vector for {@code LivingEntity.travel}
+     * @return the input vector for {@code LivingEntity.travel}; zero for a {@linkplain #isSolid solid} shell
      */
-    public static Vec3 riddenInput(Player rider) {
-        return new Vec3(rider.xxa, 0.0, rider.zza);
+    public static Vec3 riddenInput(LivingEntity shell, Player rider) {
+        return isSolid(shell) ? Vec3.ZERO : new Vec3(rider.xxa, 0.0, rider.zza);
+    }
+
+    /**
+     * Whether {@code shell} is too stiff to be steered: a fully oxidized copper golem, which vanilla freezes in place
+     * as a statue. Its rider can look around but not move it. Morph spec §14 (Special kinds).
+     *
+     * @param shell the shell
+     * @return true for a copper golem whose weather state is oxidized
+     */
+    public static boolean isSolid(LivingEntity shell) {
+        return shell instanceof CopperGolem golem && golem.getWeatherState() == WeatheringCopper.WeatherState.OXIDIZED;
     }
 
     /**
@@ -188,6 +202,10 @@ public final class Shells {
      * @param rider the player in it
      */
     public static void turnToRider(LivingEntity shell, Player rider) {
+        if (isSolid(shell)) {
+            shell.setJumping(false);
+            return;
+        }
         shell.setYRot(rider.getYRot());
         shell.setXRot(rider.getXRot() * 0.5F);
         shell.yRotO = shell.getYRot();
