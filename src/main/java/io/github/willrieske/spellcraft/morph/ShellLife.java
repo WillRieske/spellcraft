@@ -14,6 +14,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.dolphin.Dolphin;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.AbstractBedBlock;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -170,7 +171,9 @@ public final class ShellLife {
             getUp(shell, rider);
         }
         if (riderBed.isPresent()) {
-            shell.startSleeping(riderBed.get());
+            if (!shell.startSleeping(riderBed.get())) {
+                return; // the bed gives no height: try again at the next tick, tell nobody, keep nothing
+            }
             LYING.add(shell.getUUID());
         } else {
             LYING.remove(shell.getUUID());
@@ -224,9 +227,14 @@ public final class ShellLife {
     @SubscribeEvent
     public static void onUseBed(PlayerInteractEvent.RightClickBlock event) {
         Mob shell = Shells.shellOf(event.getEntity());
-        boolean placesABlock = event.getEntity().isSecondaryUseActive()
-                && (!event.getEntity().getMainHandItem().isEmpty()
-                        || !event.getEntity().getOffhandItem().isEmpty()); // as ServerPlayerGameMode:440
+        Player rider = event.getEntity();
+        // As ServerPlayerGameMode:440, with its doesSneakBypassUse clause: an item that bypasses a sneaking use does so
+        // in both hands.
+        boolean placesABlock = rider.isSecondaryUseActive()
+                && (!rider.getMainHandItem().isEmpty()
+                        || !rider.getOffhandItem().isEmpty())
+                && !(rider.getMainHandItem().doesSneakBypassUse(event.getLevel(), event.getPos(), rider)
+                        && rider.getOffhandItem().doesSneakBypassUse(event.getLevel(), event.getPos(), rider));
         if (shell == null
                 || placesABlock
                 || !(event.getLevel().getBlockState(event.getPos()).getBlock() instanceof AbstractBedBlock)

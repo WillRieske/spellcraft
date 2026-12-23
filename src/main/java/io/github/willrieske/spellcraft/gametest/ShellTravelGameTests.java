@@ -432,7 +432,9 @@ final class ShellTravelGameTests {
         helper.succeed();
     }
 
-    /** The smoke clouds (effect clouds that lay campfire smoke, as a change back leaves) within 4 blocks of {@code at}. */
+    /**
+     * The smoke clouds (effect clouds that lay campfire smoke, as a change back leaves) within 4 blocks of {@code at}.
+     */
     private static List<AreaEffectCloud> clouds(GameTestHelper helper, Vec3 at) {
         return helper.getLevel()
                 .getEntitiesOfClass(

@@ -21,6 +21,8 @@ import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 /**
  * Who hunts whom around a shell (Morph spec §6.11, §6.15; Morph Part 3 spec D8), and a shell as its rider for the ally
@@ -45,6 +47,7 @@ final class ShellTargetGameTests {
         add("a_hit_piglin_hunts_the_shell", ShellTargetGameTests::aHitPiglinHuntsTheShell);
         add("a_hit_warden_hunts_the_shell", ShellTargetGameTests::aHitWardenHuntsTheShell);
         add("an_unprovoked_brain_mob_drops_the_rider", ShellTargetGameTests::anUnprovokedBrainMobDropsTheRider);
+        add("an_unprovoked_creaking_drops_the_rider", ShellTargetGameTests::anUnprovokedCreakingDropsTheRider);
         FangGameTests.addPadded(
                 MirrorConfusionGameTests.DICE,
                 "shell_targets_mirror_images_still_draw_attackers",
@@ -247,6 +250,31 @@ final class ShellTargetGameTests {
             helper.assertFalse(rider.equals(brainTarget(zoglin)), "the rider is no longer its target");
             helper.succeed();
         });
+    }
+
+    /**
+     * When a creaking nobody provoked has the rider written into its attack target by hand and its tick ends, should
+     * the rider be gone from the target at once. The creaking's own brain would drop the target within two ticks, so
+     * the test posts the event itself and does not wait.
+     *
+     * <p>Method under test: {@link ShellTargets#onHunterTick}
+     *
+     * <p>Morph spec §20; Morph Part 3 spec D8.
+     */
+    static void anUnprovokedCreakingDropsTheRider(GameTestHelper helper) {
+        // Arrange
+        Cow[] shell = new Cow[1];
+        ServerPlayer rider = riderInCow(helper, shell);
+        Mob creaking = hunter(helper, EntityTypes.CREAKING);
+        creaking.getBrain().setMemory(MemoryModuleType.ATTACK_TARGET, rider);
+        helper.assertTrue(rider.equals(brainTarget(creaking)), "setup: the rider is written in");
+
+        // Act
+        NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(creaking));
+
+        // Assert
+        helper.assertFalse(rider.equals(brainTarget(creaking)), "the rider is no longer its target");
+        helper.succeed();
     }
 
     /** Casts Mirror on {@code rider}, then hits a wolf with the roll scripted; checks in the callback. */

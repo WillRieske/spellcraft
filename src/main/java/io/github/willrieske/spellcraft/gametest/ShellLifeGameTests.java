@@ -36,6 +36,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.WeatheringCopper;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -420,10 +421,9 @@ final class ShellLifeGameTests {
     }
 
     /**
-     * When the mining speed of a rider arrives at the handler already cut to a fifth for being under water and a fifth
-     * for being a passenger (0.04 for a speed of 1), should leave the fifth for the water: the handler gives back 0.2,
-     * not the 1 it started from. The same event for a player in no shell is left at 0.04. (A mock rider's tiny box is
-     * never found in water by vanilla's fluid check, so the test posts the event the vanilla code would.)
+     * When a rider in a shell under water is asked how fast it breaks stone (after its own tick, which is what finds it
+     * in the water), should answer a fifth of what a player on dry ground gets: the fifth for the water stays, and the
+     * fifth for being a passenger is given back.
      *
      * <p>Method under test: {@link ShellLife#onBreakSpeed}
      *
@@ -431,26 +431,26 @@ final class ShellLifeGameTests {
      */
     static void theUnderwaterPenaltyStaysForARider(GameTestHelper helper) {
         // Arrange
-        Mob shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        flood(helper);
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        shell.setPos(helper.absoluteVec(MorphTestSupport.HANG));
         ServerPlayer rider = MorphTestSupport.rider(helper, shell);
-        ServerPlayer walker = MorphTestSupport.player(helper);
+        ServerPlayer walker = MockPlayers.inLevel(helper, GameType.SURVIVAL);
         GameTestSupport.whenDone(helper, walker::discard);
-        PlayerEvent.BreakSpeed riders =
-                new PlayerEvent.BreakSpeed(rider, Blocks.STONE.defaultBlockState(), 0.04F, null);
-        PlayerEvent.BreakSpeed walkers =
-                new PlayerEvent.BreakSpeed(walker, Blocks.STONE.defaultBlockState(), 0.04F, null);
+        walker.setOnGround(true);
+        BlockState stone = Blocks.STONE.defaultBlockState();
 
-        // Act
-        NeoForge.EVENT_BUS.post(riders);
-        NeoForge.EVENT_BUS.post(walkers);
+        // Act: only ServerPlayer.doTick() runs baseTick, which finds the rider's eyes in the water
+        rider.doTick();
+        rider.doTick();
+        float submerged = rider.getDestroySpeed(stone, null);
+        float dry = walker.getDestroySpeed(stone, null);
 
         // Assert
+        helper.assertTrue(rider.isUnderWater(), "setup: the rider's eyes are in the water");
         helper.assertTrue(
-                Math.abs(riders.getNewSpeed() - 0.2F) < 1.0e-6,
-                "the rider's speed is 0.2, got " + riders.getNewSpeed());
-        helper.assertTrue(
-                Math.abs(walkers.getNewSpeed() - 0.04F) < 1.0e-6,
-                "a player in no shell is left at 0.04, got " + walkers.getNewSpeed());
+                Math.abs(submerged - dry * 0.2F) < 1.0e-6,
+                "the rider mines at a fifth of " + dry + " under water, got " + submerged);
         helper.succeed();
     }
 
