@@ -9,12 +9,14 @@ import io.github.willrieske.spellcraft.spell.Spell;
 import io.github.willrieske.spellcraft.spell.Spells;
 import java.util.Optional;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /** Shells and riders for the Morph GameTests. */
 final class MorphTestSupport {
@@ -77,6 +79,23 @@ final class MorphTestSupport {
         T mob = plain(helper, type);
         mob.setNoAi(false);
         return mob;
+    }
+
+    /**
+     * Builds a shell from {@code entry} and puts {@code rider} in it, at the feet of the shell the rider is in or else
+     * of the rider ({@link Shells#feetOf}), with no scale: the unscaled way in that tests use, where production
+     * goes through {@link Shells#enter} after {@code Morphing} has sized the shell. If the kind cannot be created here,
+     * the answer is null and nothing else changes: a rider already in a shell keeps it. Otherwise it is
+     * {@link Shells#enter}: null, with no new shell left in the level, if the level or the mount refuses.
+     *
+     * @param level the rider's level
+     * @param entry the appearance to build
+     * @param rider the player who will be inside
+     * @return the shell with the rider in it, or null
+     */
+    static @Nullable Mob spawn(ServerLevel level, MorphEntry entry, ServerPlayer rider) {
+        Mob shell = entry.create(level);
+        return shell != null && Shells.enter(level, shell, rider, Shells.feetOf(rider)) ? shell : null;
     }
 
     /**

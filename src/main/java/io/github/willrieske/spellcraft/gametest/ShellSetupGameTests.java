@@ -60,7 +60,7 @@ import org.slf4j.Logger;
 
 /**
  * Building a shell from a mob's appearance, setting it up, and saving it with its rider (Morph spec §2.3, §6.2, §14).
- * The shells here come from {@code MorphTestSupport.shell} or {@code Shells.spawn} of a mob made with {@code
+ * The shells here come from {@code MorphTestSupport.shell} or {@code MorphTestSupport.spawn} of a mob made with {@code
  * MorphTestSupport.plain}, which have the no-AI and no-gravity flags that a production shell does not have, so nothing
  * in these tests sees what a shell's own AI does.
  */
@@ -153,10 +153,10 @@ final class ShellSetupGameTests {
     }
 
     /**
-     * A shell built by {@link Shells#spawn} from {@code entry} with {@code rider} in it, discarded when the test ends.
+     * A shell built by {@link MorphTestSupport#spawn} from {@code entry} with {@code rider} in it, discarded when the test ends.
      */
     private static Mob shellFrom(GameTestHelper helper, MorphEntry entry, ServerPlayer rider) {
-        Mob shell = Shells.spawn(helper.getLevel(), entry, rider);
+        Mob shell = MorphTestSupport.spawn(helper.getLevel(), entry, rider);
         if (shell == null) {
             throw helper.assertionException("setup: the shell was built");
         }
@@ -165,7 +165,7 @@ final class ShellSetupGameTests {
         return shell;
     }
 
-    /** A wolf shell built by {@link Shells#spawn} with {@code rider} in it, discarded when the test ends. */
+    /** A wolf shell built by {@link MorphTestSupport#spawn} with {@code rider} in it, discarded when the test ends. */
     private static Mob wolfShell(GameTestHelper helper, ServerPlayer rider) {
         return shellFrom(helper, MorphEntry.of(plain(helper, EntityTypes.WOLF)), rider);
     }
@@ -182,7 +182,7 @@ final class ShellSetupGameTests {
      * When a shell is spawned for a player from a wolf's entry, the player should be in it and steer it, and the shell
      * should be marked, persistent, without goals, tame to that player and facing the way the player faced.
      *
-     * <p>Method under test: {@link Shells#spawn} and {@link Shells#apply}
+     * <p>Method under test: {@link MorphTestSupport#spawn} and {@link Shells#apply}
      *
      * <p>Morph spec §2.3, §6.2, §14 (Shell).
      */
@@ -359,7 +359,7 @@ final class ShellSetupGameTests {
      * When two riders each get a shell from one wolf's entry, next to the collected wolf, all three should be in the
      * level under three different UUIDs, both shells should be marked, and each rider should be in its own shell.
      *
-     * <p>Method under test: {@link Shells#spawn}
+     * <p>Method under test: {@link MorphTestSupport#spawn}
      *
      * <p>Morph spec §16 ("two shells of one kind next to the collected mob").
      */
@@ -429,7 +429,7 @@ final class ShellSetupGameTests {
      * When the server is on Peaceful and a shell is spawned from a zombie's entry, no shell should be built, nothing
      * should be left in the level near the rider, and the rider should ride nothing.
      *
-     * <p>Method under test: {@link Shells#spawn}
+     * <p>Method under test: {@link MorphTestSupport#spawn}
      *
      * <p>Sets the server difficulty, which is global, so it runs alone in the {@code peaceful_shell_spawn} batch; the
      * difficulty is restored through {@code whenDone}.
@@ -444,7 +444,7 @@ final class ShellSetupGameTests {
         peaceful(helper);
 
         // Act
-        Mob shell = Shells.spawn(level, entry, rider);
+        Mob shell = MorphTestSupport.spawn(level, entry, rider);
 
         // Assert
         helper.assertTrue(shell == null, "no shell is built for a monster on Peaceful");
@@ -547,7 +547,7 @@ final class ShellSetupGameTests {
     /**
      * When a shell is spawned from a horse's entry, the horse should be tame to its rider.
      *
-     * <p>Method under test: {@link Shells#spawn}
+     * <p>Method under test: {@link MorphTestSupport#spawn}
      *
      * <p>Morph spec §2.3.
      */
@@ -569,11 +569,11 @@ final class ShellSetupGameTests {
     }
 
     /**
-     * When a shell is spawned through {@link Shells#spawn} from an entry of each registered kind that has attributes
+     * When a shell is spawned through {@link MorphTestSupport#spawn} from an entry of each registered kind that has attributes
      * (the player excluded), each kind should build a shell that is marked and has the rider in it, except the kinds
      * that are not mobs, which should be exactly the recorded list. The report is logged for docs/api-notes.md §29.
      *
-     * <p>Method under test: {@link Shells#spawn}, for every kind
+     * <p>Method under test: {@link MorphTestSupport#spawn}, for every kind
      *
      * <p>Morph spec §16 (step 1: "every registered living kind builds a shell that steers").
      */
@@ -591,7 +591,7 @@ final class ShellSetupGameTests {
         // Act
         for (EntityType<?> type : kinds) {
             String id = EntityType.getKey(type).toString();
-            Mob shell = Shells.spawn(helper.getLevel(), new MorphEntry(type, new CompoundTag()), rider);
+            Mob shell = MorphTestSupport.spawn(helper.getLevel(), new MorphEntry(type, new CompoundTag()), rider);
             if (shell == null) {
                 notBuilt.add(id);
                 continue;
@@ -619,7 +619,7 @@ final class ShellSetupGameTests {
      * rider that refuses every hit. A mob that hunts someone else keeps its target, and the shell is not made their
      * target.
      *
-     * <p>Method under test: {@link Shells#spawn}
+     * <p>Method under test: {@link MorphTestSupport#spawn}
      *
      * <p>Morph spec §6.11, §6.15.
      */
@@ -659,7 +659,7 @@ final class ShellSetupGameTests {
      * <p>Sets the server difficulty, which is global, so it runs alone in the {@code peaceful_shell_swap} batch; the
      * difficulty is restored through {@code whenDone}.
      *
-     * <p>Method under test: {@link Shells#spawn}
+     * <p>Method under test: {@link MorphTestSupport#spawn}
      *
      * <p>Morph spec §6.2, §17.
      */
@@ -671,7 +671,7 @@ final class ShellSetupGameTests {
         peaceful(helper);
 
         // Act
-        Mob refused = Shells.spawn(helper.getLevel(), zombie, rider);
+        Mob refused = MorphTestSupport.spawn(helper.getLevel(), zombie, rider);
 
         // Assert
         helper.assertTrue(refused == null, "no shell is built for a monster on Peaceful");
@@ -684,7 +684,7 @@ final class ShellSetupGameTests {
      * When the level refuses the new shell ({@code EntityJoinLevelEvent} canceled for a marked mob), should answer
      * null, leave no shell in the level and leave the rider riding nothing.
      *
-     * <p>Method under test: {@link Shells#spawn}
+     * <p>Method under test: {@link MorphTestSupport#spawn}
      *
      * <p>Morph spec §6.2.
      */
@@ -701,7 +701,7 @@ final class ShellSetupGameTests {
         GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(refuse));
 
         // Act
-        Mob shell = Shells.spawn(helper.getLevel(), entry, rider);
+        Mob shell = MorphTestSupport.spawn(helper.getLevel(), entry, rider);
 
         // Assert
         helper.assertTrue(shell == null, "no shell is answered");
@@ -718,7 +718,7 @@ final class ShellSetupGameTests {
      * When something refuses the rider's mount ({@code EntityMountEvent} canceled for a shell), should answer null,
      * discard the shell it had added and leave the rider riding nothing.
      *
-     * <p>Method under test: {@link Shells#spawn}
+     * <p>Method under test: {@link MorphTestSupport#spawn}
      *
      * <p>Morph spec §6.2.
      */
@@ -735,7 +735,7 @@ final class ShellSetupGameTests {
         GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(refuse));
 
         // Act
-        Mob shell = Shells.spawn(helper.getLevel(), entry, rider);
+        Mob shell = MorphTestSupport.spawn(helper.getLevel(), entry, rider);
 
         // Assert
         helper.assertTrue(shell == null, "no shell is answered");
@@ -754,7 +754,7 @@ final class ShellSetupGameTests {
      * steering; it exists because a dedicated server with {@code allow-flight=false} kicks a player whose vehicle
      * floats for 80 ticks unless the vehicle has it.
      *
-     * <p>Method under test: {@link Shells#apply}, through {@link Shells#spawn} and {@link Shells#onJoin}
+     * <p>Method under test: {@link Shells#apply}, through {@link MorphTestSupport#spawn} and {@link Shells#onJoin}
      *
      * <p>Morph spec §14 (Special kinds); docs/api-notes.md §29, Floating vehicles.
      */
@@ -881,7 +881,7 @@ final class ShellSetupGameTests {
     /**
      * When a rider in an iron golem shell is spawned into a wolf, the wolf should stand where the golem stood.
      *
-     * <p>Method under test: {@link Shells#spawn}
+     * <p>Method under test: {@link MorphTestSupport#spawn}
      *
      * <p>Morph spec §6.2, §7.2.
      */
@@ -903,7 +903,7 @@ final class ShellSetupGameTests {
      * When a player who has fallen 5 blocks becomes a wolf shell, the wolf should have fallen 5; when the wolf has
      * fallen 7 and the rider is released, the player should have fallen 7.
      *
-     * <p>Method under test: {@link Shells#spawn} and {@link Shells#release}
+     * <p>Method under test: {@link MorphTestSupport#spawn} and {@link Shells#release}
      *
      * <p>Morph spec §7.2.
      */

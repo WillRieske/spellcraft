@@ -118,7 +118,8 @@ public final class Morphing {
      * cannot be built, or the level refuses to place it, the player is told and returns false. A refusal before the
      * old shell is released changes nothing. A refusal inside {@code Shells.enter}, after the old shell was released,
      * leaves the player in no shell with the old state still written; the next check changes the player back (Morph
-     * Part 3 spec §11). Only a mod that cancels the join can cause the second. Morph Part 3 spec §5.
+     * Part 3 spec §11). Only a mod that cancels the join can cause the second. A player who rides another mount (a
+     * horse, a boat) gets off it first, at vanilla's dismount spot, once the mob is built. Morph Part 3 spec §5.
      *
      * @param player the morphing player
      * @param entry the mob to become
@@ -131,6 +132,11 @@ public final class Morphing {
         if (shell == null) {
             refuse(player, entry.kind());
             return false;
+        }
+        if (old == null && player.isPassenger()) {
+            // A player on a horse, boat or the like gets off first, at vanilla's own dismount spot: the shell then
+            // starts there and not at the seat's height (Entity.startRiding would leave the mount at the seat).
+            player.stopRiding();
         }
         Optional<MorphEntry> from = Optional.ofNullable(old).map(MorphEntry::of);
         LivingEntity leaving = old != null ? old : player;

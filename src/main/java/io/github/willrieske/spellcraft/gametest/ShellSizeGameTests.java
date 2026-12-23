@@ -23,6 +23,9 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 /** The rider's size and seat, and the shell's scale (Morph spec §6.3, §6.5, §6.9, §14 Rider). */
 final class ShellSizeGameTests {
+    /** The slide of a default change (60 ticks). */
+    private static final int SLIDE_TICKS = MorphRules.slideTicks(60);
+
     private ShellSizeGameTests() {}
 
     /** Registers every test of this class; {@code SpellcraftGameTests} calls it once. */
@@ -68,10 +71,10 @@ final class ShellSizeGameTests {
 
     /**
      * When a player rides a shell of this kind, the player should be tiny and its eyes should be at the height of the
-     * shell's eyes. For the wolf the shell is built by {@link Shells#spawn} from {@code MorphEntry.of(...)} of a plain
+     * shell's eyes. For the wolf the shell is built by {@link MorphTestSupport#spawn} from {@code MorphEntry.of(...)} of a plain
      * wolf, the production path, and the rider should be tiny at once, with no tick in between.
      *
-     * <p>Method under test: {@link Shells#onSize}, {@link Shells#onRiderTick} and {@link Shells#spawn}
+     * <p>Method under test: {@link Shells#onSize}, {@link Shells#onRiderTick} and {@link MorphTestSupport#spawn}
      *
      * <p>Morph spec §6.9.
      */
@@ -90,7 +93,7 @@ final class ShellSizeGameTests {
             MockPlayers.moveTo(helper, rider, MorphTestSupport.HANG);
 
             // Act
-            shell = Shells.spawn(helper.getLevel(), MorphEntry.of(plain), rider);
+            shell = MorphTestSupport.spawn(helper.getLevel(), MorphEntry.of(plain), rider);
             if (shell == null) {
                 throw helper.assertionException("setup: the shell was built");
             }
@@ -308,9 +311,9 @@ final class ShellSizeGameTests {
         // Act
         BoundVexTestSupport.everyTick(helper, () -> {
             int now = tick[0]++;
-            if (now < MorphRules.SLIDE_TICKS) {
-                Shells.setScale(shell, MorphRules.slideScale(start, now, MorphRules.SLIDE_TICKS));
-            } else if (now == MorphRules.SLIDE_TICKS) {
+            if (now < SLIDE_TICKS) {
+                Shells.setScale(shell, MorphRules.slideScale(start, now, SLIDE_TICKS));
+            } else if (now == SLIDE_TICKS) {
                 Shells.clearScale(shell);
             }
         });
@@ -318,11 +321,11 @@ final class ShellSizeGameTests {
         // Assert
         helper.startSequence()
                 .thenExecuteAfter(
-                        MorphRules.SLIDE_TICKS / 2,
+                        SLIDE_TICKS / 2,
                         () -> helper.assertTrue(
                                 shell.getScale() > start && shell.getScale() < 1.0F,
                                 "partly grown, scale " + shell.getScale()))
-                .thenExecuteAfter(MorphRules.SLIDE_TICKS / 2 + 4, () -> {
+                .thenExecuteAfter(SLIDE_TICKS / 2 + 4, () -> {
                     helper.assertValueEqual(shell.getScale(), 1.0F, "the scale at the end");
                     helper.assertValueEqual(shell.getBbHeight(), full.height(), "the height at the end");
                 })

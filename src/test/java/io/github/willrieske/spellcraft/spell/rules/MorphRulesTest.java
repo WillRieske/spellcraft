@@ -11,6 +11,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /** Morph spec §6.3, §14 (Rider, The change). */
 class MorphRulesTest {
+    /** The slide of a default change (60 ticks): what {@code MorphRules.slideTicks(60)} gives. */
+    private static final int SLIDE_TICKS = MorphRules.slideTicks(60);
+
     @Nested
     class SlideStartScale {
         /**
@@ -100,8 +103,7 @@ class MorphRulesTest {
         @ParameterizedTest(name = "start {0} ends at exactly 1")
         @CsvSource({"2.65", "1.97", "0.3"})
         void endsAtExactlyOne(float start) {
-            assertThat(MorphRules.slideScale(start, MorphRules.SLIDE_TICKS, MorphRules.SLIDE_TICKS))
-                    .isEqualTo(1.0F);
+            assertThat(MorphRules.slideScale(start, SLIDE_TICKS, SLIDE_TICKS)).isEqualTo(1.0F);
         }
 
         /**
@@ -122,7 +124,7 @@ class MorphRulesTest {
         @ParameterizedTest(name = "start {0} is refused")
         @CsvSource({"NaN", "Infinity", "-Infinity"})
         void rejectsAStartThatIsNotFinite(float start) {
-            assertThatThrownBy(() -> MorphRules.slideScale(start, 0, MorphRules.SLIDE_TICKS))
+            assertThatThrownBy(() -> MorphRules.slideScale(start, 0, SLIDE_TICKS))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }
@@ -372,16 +374,6 @@ class MorphRulesTest {
         @Test
         void maxScaleIsTheAttributeMaximum() {
             assertThat(MorphRules.MAX_SCALE).isEqualTo(16.0F);
-        }
-
-        /**
-         * When the slide length is read, it should be the spec's 40 ticks.
-         *
-         * <p>Field under test: {@link MorphRules#SLIDE_TICKS}
-         */
-        @Test
-        void slideLastsFortyTicks() {
-            assertThat(MorphRules.SLIDE_TICKS).isEqualTo(40);
         }
     }
 }

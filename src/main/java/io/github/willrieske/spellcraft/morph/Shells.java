@@ -386,23 +386,6 @@ public final class Shells {
     }
 
     /**
-     * Builds a shell from {@code entry} and puts {@code rider} in it, at the feet of the shell the rider is in or else
-     * of the rider ({@link #feetOf}), with no scale: this is the unscaled way in that tests use, and production goes
-     * through {@link #enter}. If the kind cannot be created here, the answer is null and nothing else changes: a rider
-     * already in a shell keeps it. Otherwise it is {@link #enter}: null, with no new shell left in the level, if the
-     * level or the mount refuses. Morph spec §6.2, §17.
-     *
-     * @param level the rider's level
-     * @param entry the appearance to build
-     * @param rider the player who will be inside
-     * @return the shell with the rider in it, or null
-     */
-    public static @Nullable Mob spawn(ServerLevel level, MorphEntry entry, ServerPlayer rider) {
-        Mob shell = entry.create(level);
-        return shell != null && enter(level, shell, rider, feetOf(rider)) ? shell : null;
-    }
-
-    /**
      * Puts {@code rider} in {@code shell}, a built mob that is not in the level yet: lets the rider out of any shell
      * it is in (the old shell is discarded), places the new one at {@code feet} facing the way the rider faces, with
      * the rider's fall, marks it (before it joins the level, so the marker reaches clients with the mob), sets it up,
@@ -795,8 +778,12 @@ public final class Shells {
     /**
      * Keeps a rider's size current, on both sides: each tick while it is in a shell (the shell's eyes move while it
      * grows), and after it left one for as long as its box is narrower than the size vanilla gives it (it is still tiny
-     * then). The check compares with the exact vanilla size, so a player whose own scale attribute makes it small is
-     * not refreshed every tick. Vanilla only works a player's size out again when its pose changes. Morph spec §6.9.
+     * then). The check compares with {@code getDimensions(pose)}, which includes the player's scale attribute, so a
+     * player whose own scale attribute makes it small is not refreshed every tick. It does not include a smaller size
+     * that another mod sets in {@code EntityEvent.Size}: such a player stays narrower than {@code getDimensions}
+     * reports, so it is refreshed (and the size event posted) on every tick, whether or not it was ever in a shell. The
+     * cost is one refresh per tick for that player, and nothing is wrong with the size. Not seen with a real mod.
+     * Vanilla only works a player's size out again when its pose changes. Morph spec §6.9.
      *
      * @param event the end of any entity's tick
      */

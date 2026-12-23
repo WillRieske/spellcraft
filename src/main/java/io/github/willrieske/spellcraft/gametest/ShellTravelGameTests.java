@@ -59,6 +59,11 @@ final class ShellTravelGameTests {
                 "a_shell_that_would_travel_stays_and_releases",
                 ShellTravelGameTests::aShellThatWouldTravelStaysAndReleases);
         add("a_cancelled_teleport_keeps_the_rider_in", ShellTravelGameTests::aCancelledTeleportKeepsTheRiderIn);
+        add("the_end_exit_changes_a_rider_back", ShellTravelGameTests::theEndExitChangesARiderBack);
+        add(
+                "the_end_exit_spares_a_rider_who_saw_the_credits",
+                ShellTravelGameTests::theEndExitSparesARiderWhoSawTheCredits);
+        add("away_from_the_end_exit_the_rider_stays_in", ShellTravelGameTests::awayFromTheEndExitTheRiderStaysIn);
         add(
                 "an_enderman_shells_own_teleport_keeps_the_rider_in",
                 ShellTravelGameTests::anEndermanShellsOwnTeleportKeepsTheRiderIn);
@@ -445,6 +450,88 @@ final class ShellTravelGameTests {
 
     private static Vec3 target(GameTestHelper helper) {
         return helper.absoluteVec(MorphTestSupport.HANG.add(4.0, 0.0, 0.0));
+    }
+
+    /**
+     * When a rider who has not seen the credits has a shell standing in an End portal block, should be changed back,
+     * with the shell gone: vanilla never lets that shell through the portal, and the player must stand in the portal
+     * themself for the credits. The test runs in the overworld and calls the check the End's tick handler calls.
+     *
+     * <p>Method under test: {@link ShellTravel#leaveAtTheEndExit}
+     *
+     * <p>Morph spec §6.16; Morph Part 3 spec §7.
+     */
+    static void theEndExitChangesARiderBack(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        BlockPos portal = BlockPos.containing(MorphTestSupport.HANG);
+        helper.setBlock(portal, Blocks.END_PORTAL);
+        GameTestSupport.whenDone(helper, () -> helper.setBlock(portal, Blocks.AIR));
+        GameTestSupport.whenDone(
+                helper,
+                () -> helper.getLevel()
+                        .getEntitiesOfClass(AreaEffectCloud.class, AABB.ofSize(shell.position(), 24.0, 24.0, 24.0))
+                        .forEach(Entity::discard));
+        helper.assertFalse(rider.seenCredits, "setup: the credits are unseen");
+
+        // Act
+        boolean left = ShellTravel.leaveAtTheEndExit(shell, rider);
+
+        // Assert
+        helper.assertTrue(left, "the rider is changed back");
+        assertReleased(helper, rider, shell);
+        helper.succeed();
+    }
+
+    /**
+     * When a rider who has seen the credits has a shell in an End portal block, should stay in: vanilla takes the
+     * shell through the portal, and the travel handlers change the rider back then.
+     *
+     * <p>Method under test: {@link ShellTravel#leaveAtTheEndExit}
+     *
+     * <p>Morph Part 3 spec §7.
+     */
+    static void theEndExitSparesARiderWhoSawTheCredits(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        BlockPos portal = BlockPos.containing(MorphTestSupport.HANG);
+        helper.setBlock(portal, Blocks.END_PORTAL);
+        GameTestSupport.whenDone(helper, () -> helper.setBlock(portal, Blocks.AIR));
+        rider.seenCredits = true;
+
+        // Act
+        boolean left = ShellTravel.leaveAtTheEndExit(shell, rider);
+
+        // Assert
+        helper.assertFalse(left, "the rider stays in");
+        helper.assertTrue(rider.getVehicle() != null && !shell.isRemoved(), "the shell is still there");
+        helper.succeed();
+    }
+
+    /**
+     * When a rider who has not seen the credits has a shell that touches no End portal block, should stay in.
+     *
+     * <p>Method under test: {@link ShellTravel#leaveAtTheEndExit}
+     *
+     * <p>Morph Part 3 spec §7.
+     */
+    static void awayFromTheEndExitTheRiderStaysIn(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        BlockPos beside = BlockPos.containing(MorphTestSupport.HANG).east(3);
+        helper.setBlock(beside, Blocks.END_PORTAL);
+        GameTestSupport.whenDone(helper, () -> helper.setBlock(beside, Blocks.AIR));
+
+        // Act
+        boolean left = ShellTravel.leaveAtTheEndExit(shell, rider);
+
+        // Assert
+        helper.assertFalse(left, "the rider stays in");
+        helper.assertTrue(rider.getVehicle() != null && !shell.isRemoved(), "the shell is still there");
+        helper.succeed();
     }
 
     /**

@@ -502,7 +502,7 @@ final class ShellSteeringGameTests {
      * kind that is a mob should be controlled by the rider, no kind should die or be removed while it is steered, and
      * the kinds that do not move should be exactly the recorded list. The full report is logged for
      * docs/api-notes.md §29. This builds raw mobs with the no-AI and no-gravity flags, not shells from entries: Task
-     * 7b's {@code every_kind_builds_a_shell} builds each kind through {@code Shells.spawn}.
+     * 7b's {@code every_kind_builds_a_shell} builds each kind through {@code MorphTestSupport.spawn}.
      *
      * <p>Method under test: {@link Shells#controller} and the steering Mixin, for every kind
      *

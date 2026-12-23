@@ -376,11 +376,11 @@ final class ShellDragonGameTests {
     }
 
     /**
-     * When a dragon shell is built by Shells.spawn for a real (client authoritative) player, it should have the no-AI
+     * When a dragon shell is built by MorphTestSupport.spawn for a real (client authoritative) player, it should have the no-AI
      * flag and the no-gravity flag, its rider should control it, and it should stay where it was built: its phases
      * never run.
      *
-     * <p>Method under test: {@link Shells#apply}, through {@link Shells#spawn}
+     * <p>Method under test: {@link Shells#apply}, through {@link MorphTestSupport#spawn}
      *
      * <p>Morph spec §14 (Special kinds: "its shell gets the no-AI flag").
      */
@@ -389,7 +389,8 @@ final class ShellDragonGameTests {
         ServerPlayer rider = MorphTestSupport.player(helper);
 
         // Act
-        Mob shell = Shells.spawn(helper.getLevel(), new MorphEntry(EntityTypes.ENDER_DRAGON, new CompoundTag()), rider);
+        Mob shell = MorphTestSupport.spawn(
+                helper.getLevel(), new MorphEntry(EntityTypes.ENDER_DRAGON, new CompoundTag()), rider);
         if (shell == null) {
             throw helper.assertionException("setup: the dragon shell was built");
         }

@@ -13,9 +13,6 @@ public final class MorphRules {
     /** The largest value Minecraft's scale attribute takes (Morph spec §10). */
     public static final float MAX_SCALE = 16.0F;
 
-    /** The ticks a shell takes to slide from its start size to its true size in a default change. Morph spec §6.3. */
-    public static final int SLIDE_TICKS = 40;
-
     /**
      * The float error of a saved lift (under 1, so under 6e-8), per point of the ratio of the new full health to the old:
      * it is multiplied by that ratio when a lift is taken off, and stays far below the 1/1024 gap between real shares.

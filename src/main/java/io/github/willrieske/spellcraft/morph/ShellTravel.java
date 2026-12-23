@@ -1,18 +1,28 @@
 package io.github.willrieske.spellcraft.morph;
 
 import io.github.willrieske.spellcraft.Spellcraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 /**
  * Changes a morphed player back, in smoke, before anything moves them: a teleport, a portal, an ender pearl or chorus
@@ -31,10 +41,10 @@ public final class ShellTravel {
      *
      * <p>Limits, reported to Will, with no rule added in Part 1: a portal reaches this event only if the shell passes
      * {@code canUsePortal(false)} and {@code canTeleport}. Dragon and wither shells never do
-     * ({@code EnderDragon.java:879-881}, {@code WitherBoss.java:558-560}); a heart-bound Creaking does not
-     * ({@code Creaking.java:351}); and the End's exit never does for a rider who has not seen the credits
-     * ({@code EndPortalBlock.java:54-60}, {@code Entity.java:2740-2744}, {@code Entity.java:3346-3353}). In those
-     * cases no event fires and the rider stays in.
+     * ({@code EnderDragon.java:879-881}, {@code WitherBoss.java:558-560}) and a heart-bound Creaking does not
+     * ({@code Creaking.java:351}): no event fires and the rider stays in. The End's exit is no limit: it never
+     * reaches this event for a rider who has not seen the credits ({@code EndPortalBlock.java:54-60},
+     * {@code Entity.java:2740-2744}, {@code Entity.java:3346-3353}), so {@link #onShellTick} changes that rider back.
      *
      * @param event the travel about to happen
      */
@@ -98,6 +108,60 @@ public final class ShellTravel {
         Consumable consumable = stack.get(DataComponents.CONSUMABLE);
         return consumable != null
                 && consumable.onConsumeEffects().stream().anyMatch(TeleportRandomlyConsumeEffect.class::isInstance);
+    }
+
+    /**
+     * Changes a rider back when its shell touches an End portal block in the End and the rider has not seen the
+     * credits, so the player then stands in the portal themself and vanilla shows the credits
+     * ({@code EndPortalBlock.entityInside}). A shell never does: it is a passenger's vehicle, whose portal use
+     * vanilla refuses ({@code Entity.canTeleport} says no while a passenger has not seen the credits). Server side
+     * only; the dimension is tested first, so the rest costs nothing elsewhere. Its order against {@code
+     * Morphing.onShellTick} and {@code MorphChange.onShellTick} does not matter: each starts by asking
+     * {@code Shells.riderOf}, which is empty once any of them has changed the rider back. Morph spec §6.16; Morph Part 3
+     * spec §7.
+     *
+     * @param event the end of any entity's tick
+     */
+    @SubscribeEvent
+    public static void onShellTick(EntityTickEvent.Post event) {
+        if (event.getEntity() instanceof Mob shell
+                && shell.level() instanceof ServerLevel level
+                && level.dimension().equals(Level.END)
+                && Shells.isShell(shell)
+                && Shells.riderOf(shell) instanceof ServerPlayer rider) {
+            leaveAtTheEndExit(shell, rider);
+        }
+    }
+
+    /**
+     * Changes {@code rider} back, with smoke, if it has not seen the credits and {@code shell}'s box meets an End
+     * portal block. Public so a GameTest can drive it outside the End; {@link #onShellTick} calls it in the End only.
+     *
+     * @param shell the shell the rider is in
+     * @param rider the rider
+     * @return true if the rider was changed back
+     */
+    public static boolean leaveAtTheEndExit(Mob shell, ServerPlayer rider) {
+        if (rider.seenCredits || !touchesAnEndPortal(shell)) {
+            return false;
+        }
+        Morphing.changeBack(rider);
+        return true;
+    }
+
+    /** Whether the box of {@code shell} meets the shape of an End portal block. */
+    private static boolean touchesAnEndPortal(Mob shell) {
+        AABB box = shell.getBoundingBox();
+        for (BlockPos pos : BlockPos.betweenClosed(
+                BlockPos.containing(box.getMinPosition()), BlockPos.containing(box.getMaxPosition()))) {
+            BlockState state = shell.level().getBlockState(pos);
+            if (state.is(Blocks.END_PORTAL)
+                    && Shapes.joinIsNotEmpty(
+                            state.getShape(shell.level(), pos).move(pos), Shapes.create(box), BooleanOp.AND)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

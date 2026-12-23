@@ -101,6 +101,7 @@ final class MorphingGameTests {
         add(
                 "a_saved_change_with_a_field_missing_is_repaired",
                 MorphingGameTests::aSavedChangeWithAFieldMissingIsRepaired);
+        add("a_player_on_a_horse_morphs", MorphingGameTests::aPlayerOnAHorseMorphs);
         add("a_shell_gives_its_natural_armor", MorphingGameTests::aShellGivesItsNaturalArmor);
         add("an_immune_effect_goes", MorphingGameTests::anImmuneEffectGoes);
         add("mob_to_mob_replaces_the_shell", MorphingGameTests::mobToMobReplacesTheShell);
@@ -576,6 +577,37 @@ final class MorphingGameTests {
     }
 
     /**
+     * When a player who rides a horse morphs into a cow, should get off the horse first, at the horse's dismount spot,
+     * and the cow shell should start there, not at the height of the seat.
+     *
+     * <p>Method under test: {@link Morphing#morph}
+     *
+     * <p>Morph Part 3 spec §5.
+     */
+    static void aPlayerOnAHorseMorphs(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        Mob horse = MorphTestSupport.plain(helper, EntityTypes.HORSE);
+        helper.assertTrue(player.startRiding(horse, true, false), "setup: the player mounts the horse");
+        double seat = player.getY();
+
+        // Act
+        boolean accepted = Morphing.morph(player, entry(helper, EntityTypes.COW, null));
+
+        // Assert
+        helper.assertTrue(accepted, "the morph is accepted");
+        Mob shell = Shells.shellOf(player);
+        helper.assertTrue(shell instanceof Cow, "the player is in a cow shell");
+        GameTestSupport.whenDone(helper, shell::discard);
+        helper.assertTrue(horse.getPassengers().isEmpty(), "the horse has no passenger");
+        helper.assertTrue(
+                shell.getY() < seat - 0.05,
+                "the shell starts below the seat, at " + shell.getY() + " (seat " + seat + ")");
+        helper.succeed();
+    }
+
+    /**
      * When a player turns into a zombie (armor 2) and back, should wear the zombie's natural armor and lose it again.
      *
      * <p>Method under test: {@code MorphBody.wear} and {@code take}
@@ -766,7 +798,7 @@ final class MorphingGameTests {
     /**
      * When a morphed player loses Morphation (an effect clear), should be changed back within two ticks.
      *
-     * <p>Method under test: {@link Morphing#onPlayerTick}
+     * <p>Method under test: {@link Morphing#onShellTick}
      *
      * <p>Morph spec §1.7; Morph Part 3 spec §7 (The tick check).
      */
@@ -842,7 +874,7 @@ final class MorphingGameTests {
     /**
      * When a rider in a shell has no morph state, should be let out within two ticks, with no smoke.
      *
-     * <p>Method under test: {@link Morphing#onPlayerTick}
+     * <p>Method under test: {@link Morphing#onShellTick}
      *
      * <p>Morph Part 3 spec §7 (The tick check).
      */
@@ -868,7 +900,7 @@ final class MorphingGameTests {
      * When a morphed player's state names another kind than the shell it is in, should be changed back within two
      * ticks, leaving smoke.
      *
-     * <p>Method under test: {@link Morphing#onPlayerTick}
+     * <p>Method under test: {@link Morphing#onShellTick}
      *
      * <p>Morph Part 3 spec §7 (The tick check).
      */
