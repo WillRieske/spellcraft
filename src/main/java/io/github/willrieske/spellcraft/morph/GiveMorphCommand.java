@@ -1,11 +1,12 @@
 package io.github.willrieske.spellcraft.morph;
 
 import io.github.willrieske.spellcraft.Spellcraft;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.ResourceArgument;
-import net.minecraft.commands.synchronization.SuggestionProviders;
+import net.minecraft.commands.suggestions.SuggestSummonableEntities;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -47,13 +48,10 @@ public final class GiveMorphCommand {
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         event.getDispatcher()
                 .register(Commands.literal("givemorph")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .then(Commands.argument(
-                                                "kind",
-                                                ResourceArgument.resource(
-                                                        event.getBuildContext(), Registries.ENTITY_TYPE))
-                                        .suggests(SuggestionProviders.cast(SuggestionProviders.SUMMONABLE_ENTITIES))
+                                .then(Commands.argument("kind", ResourceArgument.resource(Registries.ENTITY_TYPE))
+                                        .suggests(SuggestSummonableEntities.suggestSummonableEntities())
                                         .executes(context -> give(
                                                 context.getSource(),
                                                 EntityArgument.getPlayer(context, "player"),

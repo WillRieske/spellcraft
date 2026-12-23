@@ -4,7 +4,6 @@ import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.morph.JustAcquired;
 import io.github.willrieske.spellcraft.morph.MorphAttachments;
 import io.github.willrieske.spellcraft.spell.rules.Rainbow;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -62,7 +61,7 @@ final class AcquiredOverlay {
     }
 
     /** Draws the words while they show. A level time before the collect's start shows nothing. */
-    static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+    static void render(GuiGraphicsExtractor graphics) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null) {
             return;

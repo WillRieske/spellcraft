@@ -3,6 +3,7 @@ package io.github.willrieske.spellcraft.client;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -10,31 +11,24 @@ import net.minecraft.world.inventory.EnchantmentMenu;
 
 /** The enchanting-table tooltip for a scribing option (spec §5). Vanilla's cost lines, our first two lines. */
 public final class ScribingTooltip {
-    /**
-     * Vanilla's hover test is {@code isHovering(60, 14 + 19 * i, 108, 17, …)}, which pads each 17 px box by 1 px, so
-     * row {@code i} covers {@code [13 + 19 * i, 32 + 19 * i)} below the screen top: three contiguous 19 px bands.
-     */
-    private static final int FIRST_BAND = 13;
-
-    private static final int ROW_PITCH = 19;
-    private static final int OPTIONS = 3;
-
     private ScribingTooltip() {}
 
-    /** Which option the mouse is over, or -1. Agrees with vanilla's hover test on every pixel (no edge flicker). */
-    public static int optionAt(int mouseY, int topPos) {
-        int y = mouseY - topPos - FIRST_BAND;
-        if (y < 0) {
-            return -1;
-        }
-        int option = y / ROW_PITCH;
-        return option < OPTIONS ? option : -1;
+    /** The first line, and the option button's name for the narrator. */
+    public static Component title() {
+        return Component.translatable("container.spellcraft.scribe").withStyle(ChatFormatting.WHITE);
+    }
+
+    /** The tooltip for scribing option {@code option}; the narrator skips the title, which is the button's name. */
+    public static Tooltip tooltip(EnchantmentMenu menu, int option, LocalPlayer player) {
+        List<Component> lines = lines(menu, option, player);
+        return Tooltip.create(
+                CommonComponents.joinLines(lines), CommonComponents.joinLines(lines.subList(1, lines.size())));
     }
 
     /** The tooltip lines for scribing option {@code option}: title, odds, then the cost (or the level requirement). */
-    public static List<Component> lines(EnchantmentMenu menu, int option, LocalPlayer player) {
+    private static List<Component> lines(EnchantmentMenu menu, int option, LocalPlayer player) {
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable("container.spellcraft.scribe").withStyle(ChatFormatting.WHITE));
+        lines.add(title());
         lines.add(Component.translatable("container.spellcraft.scribe.chance", menu.levelClue[option])
                 .withStyle(ChatFormatting.LIGHT_PURPLE));
         if (player.hasInfiniteMaterials()) {

@@ -106,9 +106,7 @@ public final class BoundVexEvents {
      */
     @SubscribeEvent
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) {
-            return;
-        }
+        ServerPlayer player = event.getEntity();
         Note note = FOLLOWERS.remove(player.getUUID());
         if (note != null) {
             bring(player, note.vexes(), event.getFrom());
@@ -127,9 +125,7 @@ public final class BoundVexEvents {
      */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onRespawnPosition(PlayerRespawnPositionEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) {
-            return;
-        }
+        ServerPlayer player = event.getEntity();
         FOLLOWERS.remove(player.getUUID());
         if (event.isFromEndFight()
                 && !event.getTeleportTransition()
@@ -147,9 +143,7 @@ public final class BoundVexEvents {
      */
     @SubscribeEvent
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) {
-            return;
-        }
+        ServerPlayer player = event.getEntity();
         Note note = FOLLOWERS.remove(player.getUUID());
         if (note != null && event.isEndConquered()) {
             bring(player, note.vexes(), note.from());

@@ -1,36 +1,39 @@
 package io.github.willrieske.spellcraft.client.inventing;
 
+import com.mojang.serialization.MapCodec;
 import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.inventing.ModInventing;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RegisterItemModelsEvent;
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.client.renderer.item.ItemModel;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.registries.DependentDeferredRegister;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 /** The Inventing Table's client registrations: its screen and the invention's item model type. */
-@EventBusSubscriber(modid = Spellcraft.MODID, value = Dist.CLIENT)
 public final class InventingClient {
+    /** The screens, each under its menu type's own id. */
+    private static final DependentDeferredRegister.MenuScreen SCREENS =
+            DependentDeferredRegister.createMenuScreens(Spellcraft.MODID);
+
+    /** The item model types. */
+    private static final DeferredRegister<MapCodec<? extends ItemModel.Unbaked>> ITEM_MODELS =
+            DeferredRegister.create(ClientRegistries.ITEM_MODEL_TYPE, Spellcraft.MODID);
+
+    static {
+        SCREENS.registerScreen(ModInventing.INVENTING_MENU, InventingScreen::new);
+        ITEM_MODELS.register("invention", () -> InventionItemModel.Unbaked.MAP_CODEC);
+    }
+
     /** Not instantiable: every member is static. */
     private InventingClient() {}
 
     /**
-     * Registers the Inventing Table's screen.
+     * Adds the registers to the mod event bus.
      *
-     * @param event the registration event
+     * @param modEventBus the mod event bus
      */
-    @SubscribeEvent
-    public static void onRegisterScreens(RegisterMenuScreensEvent event) {
-        event.register(ModInventing.INVENTING_MENU.get(), InventingScreen::new);
-    }
-
-    /**
-     * Registers the item model type {@code spellcraft:invention}.
-     *
-     * @param event the registration event
-     */
-    @SubscribeEvent
-    public static void onRegisterItemModels(RegisterItemModelsEvent event) {
-        event.register(Spellcraft.id("invention"), InventionItemModel.Unbaked.MAP_CODEC);
+    public static void register(IEventBus modEventBus) {
+        SCREENS.register(modEventBus);
+        ITEM_MODELS.register(modEventBus);
     }
 }

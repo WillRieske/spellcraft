@@ -14,7 +14,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 public final class MorphAttachments {
     /** The register of these attachment types; the mod constructor adds it to the mod event bus. */
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
-            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, Spellcraft.MODID);
+            DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Spellcraft.MODID);
 
     /**
      * Present (and true) on a mob that is a player's shell; never stored as false. Saved, so a shell loaded with its

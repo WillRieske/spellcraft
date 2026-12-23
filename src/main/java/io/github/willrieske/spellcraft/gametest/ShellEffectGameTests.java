@@ -65,6 +65,7 @@ final class ShellEffectGameTests {
         add("drinking_healing_in_a_zombie", h -> drinking(h, EntityTypes.ZOMBIE, Potions.HEALING, 4.0F));
         add("drinking_harming_in_a_zombie", h -> drinking(h, EntityTypes.ZOMBIE, Potions.HARMING, 14.0F));
         add("an_allay_heals_nobody", ShellEffectGameTests::anAllayHealsNobody);
+        add("freezing_hurts_once_and_slows", ShellEffectGameTests::freezingHurtsOnceAndSlows);
         add("the_kill_order", ShellEffectGameTests::theKillOrder);
         add("ghostrail_protects_a_morphed_player", ShellEffectGameTests::ghostrailProtectsAMorphedPlayer);
     }
@@ -441,9 +442,9 @@ final class ShellEffectGameTests {
     }
 
     /**
-     * When an allay shell (which heals itself every half second) has a rider who was hurt by 5 and a heal from outside
-     * is given to the shell, should the outside heal reach the rider and the allay's own heals reach nobody: the same
-     * health 40 ticks later. The hunger bar is set low so that food does not heal.
+     * When a hurt allay shell (which heals itself every half second) has a hurt rider and a heal from outside is given
+     * to the shell, should the outside heal reach the rider and not the shell, and the allay's own heals reach the shell
+     * and not the rider. The hunger bar is set low so that food does not heal.
      *
      * <p>Method under test: {@link ShellEffects#onHeal}
      *
@@ -455,16 +456,53 @@ final class ShellEffectGameTests {
         ServerPlayer rider = MorphTestSupport.rider(helper, shell);
         rider.getFoodData().setFoodLevel(10);
         rider.setHealth(15.0F);
+        float hurt = shell.getMaxHealth() - 10.0F;
+        shell.setHealth(hurt);
 
-        // Act: a heal from outside goes to the rider
+        // Act
         shell.heal(2.0F);
 
         // Assert
-        helper.assertValueEqual(rider.getHealth(), 17.0F, "setup: a heal from outside reaches the rider");
+        helper.assertValueEqual(rider.getHealth(), 17.0F, "a heal from outside reaches the rider");
+        helper.assertValueEqual(shell.getHealth(), hurt, "a heal from outside does not reach the shell");
         helper.startSequence()
                 .thenExecuteAfter(40, () -> {
-                    helper.assertValueEqual(rider.getHealth(), 17.0F, "the allay's own heals reached nobody");
-                    helper.assertValueEqual(shell.getHealth(), shell.getMaxHealth(), "the shell is untouched");
+                    helper.assertTrue(shell.getHealth() > hurt, "setup: the allay healed itself");
+                    helper.assertValueEqual(rider.getHealth(), 17.0F, "the allay's own heals did not reach the rider");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When the rider has Freezing and both it and its shell are frozen through, should the rider lose exactly one hit's
+     * health in the 40 ticks between two hits (the shell's, passed on; the rider's own is refused), and should the shell
+     * be slower.
+     *
+     * <p>Method under test: {@link ShellEffects#onRiderTick}
+     *
+     * <p>Morph spec §6.15, §6.19.
+     */
+    static void freezingHurtsOnceAndSlows(GameTestHelper helper) {
+        // Arrange
+        Mob shell = MorphTestSupport.shell(helper, EntityTypes.PIG);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        rider.getFoodData().setFoodLevel(10);
+        double base = shell.getAttributeValue(Attributes.MOVEMENT_SPEED);
+
+        // Act
+        rider.addEffect(new MobEffectInstance(MobEffects.FREEZING, 400));
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(shell.hasEffect(MobEffects.FREEZING), "the shell shares the effect");
+                    helper.assertValueEqual(rider.getHealth(), 20.0F, "setup: nothing is frozen through yet");
+                    shell.setTicksFrozen(shell.getTicksRequiredToFreeze());
+                    rider.setTicksFrozen(rider.getTicksRequiredToFreeze());
+                })
+                .thenExecuteAfter(40, () -> {
+                    helper.assertValueEqual(rider.getHealth(), 18.5F, "one hit in 40 ticks");
+                    helper.assertTrue(shell.getAttributeValue(Attributes.MOVEMENT_SPEED) < base, "the shell is slower");
                 })
                 .thenSucceed();
     }

@@ -8,8 +8,9 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * A shell never keeps a player from resting: vanilla refuses a bed with a monster nearby, so without this a zombie
- * shell could never sleep, nor its neighbors. Mixin because 26.3 never posts the sleep event for it. A zombified
- * piglin has its own answer (only when angry at the player), which this does not reach. {@code require = 1}.
+ * shell could never sleep, nor its neighbors. Mixin because the sleep event (posted since 26.4) tells only
+ * that some monster is near, not which, so a handler would have to repeat vanilla's search. A zombified piglin has its
+ * own answer (only when angry at the player), which this does not reach. {@code require = 1}.
  *
  * <p>Morph Part 3 spec D10.
  */

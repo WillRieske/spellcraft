@@ -893,8 +893,17 @@ final class MorphEntryGameTests {
      */
     static void theDenyListHoldsTheStateKeysOfTheBaseClasses(GameTestHelper helper) {
         // Arrange
-        List<String> keys =
-                List.of("Sitting", "CanBreakDoors", "InWaterTime", "DrownedConversionTime", "Tame", "Bred", "Temper");
+        List<String> keys = List.of(
+                "Sitting",
+                "CanBreakDoors",
+                "InWaterTime",
+                "DrownedConversionTime",
+                "FreezingTime",
+                "FrostbiteConversionTime",
+                "StrayConversionTime",
+                "Tame",
+                "Bred",
+                "Temper");
 
         // Act & Assert
         for (String key : keys) {

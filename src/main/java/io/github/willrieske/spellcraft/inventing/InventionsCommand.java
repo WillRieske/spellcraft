@@ -4,14 +4,21 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import io.github.willrieske.spellcraft.Spellcraft;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionSetSupplier;
 import net.minecraft.server.permissions.Permissions;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.server.permission.handler.NeoPermissionProviderCheck;
 
 /**
  * The {@code /inventions} command. This step builds {@code remove <name> confirm} only.
@@ -44,22 +51,46 @@ public final class InventionsCommand {
                         .then(Commands.literal("remove")
                                 // Shown to operators and to the owner, who is often not an operator; the owner test
                                 // inside decides.
-                                .requires(source -> Owners.isOwner(source)
-                                        || source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
-                                .then(Commands.argument("name", StringArgumentType.string())
-                                        .suggests((context, builder) ->
-                                                SharedSuggestionProvider.suggest(names(context.getSource()), builder))
+                                .requires(new NeoPermissionProviderCheck<>(InventionsCommand::isOffered))
+                                .then(Commands.argument("name", StringArgument.string())
+                                        .suggests(SuggestionProviders.serverOnly((server, context, builder) ->
+                                                SuggestionContext.suggest(names(server), builder)))
                                         .then(Commands.literal("confirm")
                                                 .executes(context -> remove(
                                                         context.getSource(),
                                                         Books.of(context.getSource()
                                                                 .getServer()),
-                                                        StringArgumentType.getString(context, "name")))))));
+                                                        StringArgument.getString(context, "name")))))));
+    }
+
+    /**
+     * Whether to offer the command: to operators, and to the host player, who is often not an operator. The game
+     * asks while it parses, when only the permissions and the player are known (docs/api-notes.md §33), so this is a
+     * wider test than {@link Owners#isOwner}, which decides in {@link #remove}.
+     *
+     * @param asker who is typing or running a command
+     * @return true if the command exists for them
+     */
+    public static boolean isOffered(PermissionSetSupplier asker) {
+        return isOffered(asker, player -> player.level().getServer().isSingleplayerOwner(player.nameAndId()));
+    }
+
+    /**
+     * The offer test with the host decision passed in, for tests: a GameTest server never has a host.
+     *
+     * @param asker who is typing or running a command
+     * @param isHost whether a player is the host of a single-player or LAN world
+     * @return true if the command exists for them
+     */
+    public static boolean isOffered(PermissionSetSupplier asker, Predicate<ServerPlayer> isHost) {
+        ServerPlayer player = asker.player();
+        return asker.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
+                || (player != null && isHost.test(player));
     }
 
     /** The book's names, quoted where a name needs it. */
-    private static List<String> names(CommandSourceStack source) {
-        return Books.of(source.getServer()).covers().stream()
+    private static List<String> names(MinecraftServer server) {
+        return Books.of(server).covers().stream()
                 .map(cover -> StringArgumentType.escapeIfRequired(cover.name()))
                 .toList();
     }

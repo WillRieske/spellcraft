@@ -2,10 +2,8 @@ package io.github.willrieske.spellcraft.client.evoking;
 
 import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.evoking.ModEntities;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.registries.DependentDeferredRegister;
 
 /**
  * Registers the entity renderers of Evoking II: the Bound Vex (a copy of vanilla's vex renderer and the armor layer,
@@ -13,20 +11,27 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
  *
  * <p>Functional spec §8.11, §13.2, §16.3.
  */
-@EventBusSubscriber(modid = Spellcraft.MODID, value = Dist.CLIENT)
 public final class BoundVexRenderers {
+    /** Renderers are entries of a client registry, each under its entity type's own id (docs/api-notes.md §33). */
+    private static final DependentDeferredRegister.EntityRenderers RENDERERS =
+            DependentDeferredRegister.createEntityRenderers(Spellcraft.MODID);
+
+    static {
+        // BoundVexRenderer repeats vanilla's VexRenderer (a Bound Vex is no Vex), charging texture included
+        // (docs/api-notes.md §21), plus the armor layer.
+        RENDERERS.registerRenderer(ModEntities.BOUND_VEX, BoundVexRenderer::new);
+        RENDERERS.registerRenderer(ModEntities.MIRROR_IMAGE, MirrorImageRenderer::new);
+        RENDERERS.registerRenderer(ModEntities.VILLAGER_GHOST, VillagerGhostRenderer::new);
+    }
+
     private BoundVexRenderers() {}
 
     /**
-     * Registers the renderers (a mod-bus event). {@link BoundVexRenderer} repeats vanilla's {@code VexRenderer}
-     * (a Bound Vex is no {@code Vex}), charging texture included (docs/api-notes.md §21), plus the armor layer.
+     * Adds the renderers' register to the mod event bus.
      *
-     * @param event the renderer registration event
+     * @param modEventBus the mod event bus
      */
-    @SubscribeEvent
-    public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerEntityRenderer(ModEntities.BOUND_VEX.get(), BoundVexRenderer::new);
-        event.registerEntityRenderer(ModEntities.MIRROR_IMAGE.get(), MirrorImageRenderer::new);
-        event.registerEntityRenderer(ModEntities.VILLAGER_GHOST.get(), VillagerGhostRenderer::new);
+    public static void register(IEventBus modEventBus) {
+        RENDERERS.register(modEventBus);
     }
 }

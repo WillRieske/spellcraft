@@ -754,13 +754,12 @@ public final class TeamMoves {
      */
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer owner) {
-            LAST_REQUEST.remove(owner.getUUID());
-            NEXT_SCAN.remove(owner.getUUID());
-            Move record = STATES.remove(owner.getUUID());
-            if (record != null && record.active()) {
-                releaseRoster(owner.level(), record);
-            }
+        ServerPlayer owner = event.getEntity();
+        LAST_REQUEST.remove(owner.getUUID());
+        NEXT_SCAN.remove(owner.getUUID());
+        Move record = STATES.remove(owner.getUUID());
+        if (record != null && record.active()) {
+            releaseRoster(owner.level(), record);
         }
     }
 

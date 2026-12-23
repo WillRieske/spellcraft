@@ -296,7 +296,7 @@ public final class VexRescues {
             if (state.isAir()) {
                 return true;
             }
-            if (!state.getFluidState().is(FluidTags.WATER)
+            if (!state.getFluidState().is(FluidTags.SWIMMABLE)
                     || !state.getCollisionShape(level, pos).isEmpty()) {
                 return false;
             }

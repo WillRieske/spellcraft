@@ -22,7 +22,7 @@ public final class ShowOnlySlot extends Slot {
      * @param y the slot's y position in the screen
      */
     public ShowOnlySlot(Container container, int index, int x, int y) {
-        super(container, index, x, y);
+        super(container, index, x, y, Section.RESULT);
     }
 
     /** Refuses every take: nobody may pick the shown stack up. */

@@ -95,8 +95,8 @@ public final class InventingBlockGameTests {
         helper.setBlock(pos, ModInventing.INVENTING_TABLE.get());
 
         // Act
-        List<ItemStack> drops =
-                Block.getDrops(helper.getBlockState(pos), helper.getLevel(), helper.absolutePos(pos), null);
+        List<ItemStack> drops = Block.getDrops(
+                helper.getBlockState(pos), helper.getLevel(), helper.absolutePos(pos), null, null, ItemStack.EMPTY);
 
         // Assert
         helper.assertValueEqual(drops.size(), 1, "one stack");

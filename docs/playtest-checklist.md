@@ -16,7 +16,7 @@ Config used below (all in one place): for the mid-roll items set the client conf
 - [ ] Sneak + right-click and re-cast only work with the scroll **in your hand** (dispel and reversal are scroll actions). With another item held (or empty hand) while flipped, sneak + right-click does nothing; the spell ends only by milk or expiry. Covered server-side by the `sneak_use_without_scroll_keeps_effect` GameTest. "Sneak" is the vanilla Sneak binding (Left Shift by default); Right Shift does nothing unless you rebind Sneak in Controls.
 - [ ] Recast while settled flipped: no animation; the countdown resets to 3:00. One scroll is used up.
 - [ ] Drink milk: the effect clears, then the view rolls out.
-- [ ] Let the effect run out (set `durationSeconds` low in the world's `serverconfig/spellcraft-server.toml` to save time): the view rolls out at the end.
+- [ ] Let the effect run out (set `durationSeconds` low in the world's `syncedconfig/spellcraft-synced.toml` to save time): the view rolls out at the end.
 - [ ] Client config `transitionSeconds = 0`: flips snap instantly both ways.
 
 ## Controls while flipped
@@ -334,7 +334,7 @@ Step 1a: the table, melee, tool and food.
 - [ ] `spellcraft/book-of-inventions.json` appears in the game folder after the first invention, and a second world
       on the same computer refuses the first world's names.
 - [ ] As the single-player host, once with cheats on and once with cheats off, `/inventions remove <name> confirm` is
-      offered and works; a second player on LAN, even an operator, is refused and is not offered it in tab completion,
+      offered and works; a second player on LAN is not offered it in tab completion (an operator is, and is told no),
       and cannot join under the host's name. (No GameTest server has a host.)
 - [ ] From the dedicated server console, `inventions remove "<name>" confirm` removes the page and operators are told.
 - [ ] As the single-player host, run a datapack function (or `/function`) containing `inventions remove <name> confirm`:
@@ -380,7 +380,7 @@ Dev client (`./gradlew runClient`), a world with cheats on. Get the Scroll of Mo
 - [ ] The tester installs the new jar. From the repo root, in a normal PowerShell window, on
       `main` with nothing uncommitted and Minecraft closed, they run the command below. It builds, then copies the jar
       whose name carries `mod_version` into `%APPDATA%\.minecraft\mods` and removes every other Spellcraft jar there
-      (other mods stay). They then launch the NeoForge 26.3 profile and cast each scroll once.
+      (other mods stay). They then launch the NeoForge 26.4.1 profile and cast each scroll once.
 
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Deploy-ToMinecraft.ps1
@@ -446,7 +446,7 @@ The change:
 - [ ] Ride a horse (saddled; `/summon horse` and a saddle) and become a wolf: you get off the horse where vanilla would put you off it, and the wolf starts there. You are not stuck on the horse.
 - [ ] A small mob that grows beside a wall (a cow, a slime, a vex): does the shell hop aside into free space, and does it jump back or does your own view snap? Shifts are meant to happen without a visible pull.
 - [ ] A dolphin shell on land: does it hop? Is that fine or silly?
-- [ ] Edit the world's `serverconfig/spellcraft-server.toml`, section `[morph]`: set `changeSeconds = 10` and `smokeSeconds = 30`, save, and reload the world (on a dedicated server, restart it). The change takes ten seconds (about the first seven slide, the rest swirl) and the smoke stays thirty. Put both back afterwards.
+- [ ] Edit the world's `syncedconfig/spellcraft-synced.toml`, section `[morph]`: set `changeSeconds = 10` and `smokeSeconds = 30`, save, and reload the world (on a dedicated server, restart it). The change takes ten seconds (about the first seven slide, the rest swirl) and the smoke stays thirty. Put both back afterwards.
 - [ ] Log out in the middle of a change and back in: the change goes on from where it was, and the mob is never full size for a tick (or squeezed into a wall).
 - [ ] Log out and in as a wither (300 health, with `/givemorph`): your health is the same as before, above 20. The bar cannot show it, so run `/data get entity @s Health` before you log out and again after you log in: the two numbers match.
 
@@ -521,6 +521,28 @@ Survival world, Strength of Evoking on, three or more Bound Vexes out.
   burst looks and sounds right, and the rocket stays in its hand. With a plain rocket it shoots arrows.
 - [ ] Load a world saved before this update that has vexes in it: they are all there, with their gear and posts, and
   they follow you.
+
+## Port to Minecraft 26.4.1 (2026-12-23)
+
+26.4 draws with Vulkan by default and rebuilt the screens, so these are about what you see. Do them on a copy of a world.
+
+- [ ] The game starts and a world made on 26.3 loads; `logs/latest.log` has no error naming `spellcraft`.
+- [ ] Enchanting table with paper and lapis: hover each of the three options. The tooltip says Scribe, the odds and the
+  cost, in the right colors, and clicking one gives a scroll. With a sword instead of paper the tooltip is vanilla's.
+- [ ] Inventing Table: the three tabs show and hide their buttons and slots; hovering a slot highlights it and shows the
+  item's tooltip; a click and a Shift-click on the result invent; typing E in the name does not close the screen. With
+  the keyboard only (Tab and the arrow keys): Enter on the result invents, Shift+Enter too.
+- [ ] An invention in the hotbar, in the hand and on the ground draws its shape part, not a missing texture.
+- [ ] A Bound Vex, a Mirror image and a villager ghost draw as before: robe, armor, held items, see-through ghosts.
+- [ ] Cast with the arms up: the colored hand particles show, and no casting icon shows in the HUD or inventory.
+- [ ] Morph Library: mobs draw in their squares, unowned ones as black shapes, the Frostbite among them; the search box,
+  scroll bar and tooltips work. The confirm box shows the turning mob over the library.
+- [ ] Collect a mob: the big words fade in and out over the crosshair.
+- [ ] Upside-Down: the view rolls and the mouse and keys still match it.
+- [ ] Morph into a pig and let a Frostbite hit you: you get Freezing, the pig slows down and shakes,
+  and you lose hearts at a steady rate. Milk ends it. In leather boots you lose none.
+- [ ] As a zombie, stand in powder snow for 30 seconds: you stay a zombie.
+- [ ] Repeat the enchanting table, the Morph Library and one Bound Vex with the OpenGL renderer (Video Settings).
 
 ## Findings
 

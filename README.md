@@ -101,7 +101,10 @@ a random scroll, and more lapis raises the odds of an extreme-tier spell. Creati
 take any scroll from the Tools & Utilities tab, or use `/give @s spellcraft:<spell>_scroll`
 (`upside_down`, `infinity`, `trailing`, `evoking`, `mirror`, `ghostrail` or `morph`).
 
-Minecraft 26.3, NeoForge 26.3.0.23-beta, Java 25. Windows is the development platform.
+Minecraft 26.4.1, NeoForge 26.4.1.5-beta, Java 25. Windows is the development platform.
+
+Updating from the Minecraft 26.3 version: the server settings moved from `config/spellcraft-server.toml` to
+`config/spellcraft-synced.toml` (for one world, from its `serverconfig` folder to `syncedconfig`). Copy your changes over.
 
 ## The Inventing Table
 

@@ -1,4 +1,6 @@
-# NeoForge 26.3.0.23-beta API notes
+# NeoForge API notes (26.3.0.23-beta, with the changes of 26.4.1.5-beta in §33)
+
+**§1-§32 were verified on 26.3 and quote its line numbers. §33 says what 26.4.1 changed; where they disagree, §33 wins.**
 
 Verified against the decompiled sources (`build/mc-src`, unpacked from
 `build/moddev/artifacts/minecraft-patched-26.3.0.23-beta-sources.jar`; NeoForge classes from
@@ -2251,5 +2253,58 @@ and §30 hold what Parts 1 and 2 found; what they say about Part 3 is corrected 
   `ShellEffects.onShellTickEnd`, `Shells.onDragonTick`, `ShellTargets.onHunterTick`; `MorphChange.onShellTick` at `LOW`. Only the first
   two can end a morph, and each starts with `Shells.riderOf(shell)`, which is empty once either has changed the rider back, so
   their order does not matter. The others read nothing the rest write.
-- **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1349** (2026-12-23, Part 3
-  built, 3 to 6 minutes by Gradle's clock, depending on the load; it was 1177 in 6 minutes 4 seconds before Part 3).
+- **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1353** (2026-12-23, on
+  26.4.1; 1349 on 26.3 with Part 3 built, 3 to 6 minutes by Gradle's clock, depending on the load; it was 1177 in 6 minutes 4 seconds before Part 3).
+
+## 33. The port to Minecraft 26.4.1 / NeoForge 26.4.1.5-beta (2026-12-23)
+
+Found by comparing the two versions' sources class by class (519 classes the mod names; 285 of them changed), then by the
+compiler, `runData` and the GameTests. Replaces the facts of §1-§32 it contradicts.
+
+- **Client registries.** Entity renderers, particle providers, menu screens and item model types are entries of client
+  registries (`client/core/registries/ClientRegistries.java`). `EntityRenderersEvent.RegisterRenderers`,
+  `RegisterParticleProvidersEvent`, `RegisterMenuScreensEvent` and `RegisterItemModelsEvent` are gone. Register with
+  `DependentDeferredRegister` (`client/registries/`), which files the entry under the id of its entity, particle or menu
+  type, or with `DeferredRegister.create(ClientRegistries.ITEM_MODEL_TYPE, …)`; `SpellcraftClient` adds them to the bus.
+  **A registry refuses a value it already has**, and a lambda that captures nothing is one shared object, so the three
+  empty particle providers are instances of a class (`CastingParticles.DrawsNothing`); as one lambda they stopped the
+  game at startup.
+- **HUD.** "Gui layer" is now "HUD layer": `RegisterHudLayersEvent`, `VanillaHudLayers`, and `HudLayer.render` takes only
+  the graphics.
+- **Drawing.** `extractRenderState`, `extractBackground` and `extractLabels` take only the `GuiGraphicsExtractor`; the
+  mouse is `graphics.mouseX()`/`mouseY()` (-1 on a screen under another layer) and the old `a` argument is
+  `graphics.partialTicks()`. GUI blits take a `GuiPipeline` (`GuiPipeline.TEXTURED`), not a `RenderPipeline`.
+  `AbstractWidget.visible` is protected: use `setVisible`.
+- **Slots.** `Slot` takes a `Slot.Section` (keyboard and narrator groups). `AbstractContainerScreen.hoveredSlot` is gone:
+  `getHoveredSlot()` returns a `SlotWidget`. A slot can now be focused and clicked from the keyboard, which ends in
+  `slotClicked`; `InventingScreen` overrides it for the result slot.
+- **Enchanting table (replaces §15's tooltip lines).** The options are `EnchantmentOptionButton` widgets.
+  `EnchantmentScreen.tickTooltipAndActiveState` gives each its name (`getClue(int)`) and tooltip
+  (`getTooltip(int, Component)`) at `init` and every tick, so `EnchantmentScreenMixin` changes those two return values.
+- **Commands.** The tree is copied for parsing and for suggestions (`commands/ParseBox.java`, `SuggestionBox.java`), and
+  the copy **throws, so no world loads,** on: a plain Brigadier argument (use `StringArgument.string()`), a plain
+  suggestion lambda (use `SuggestionProviders.serverOnly`), or a plain `requires` lambda (use `Commands.hasPermission`, or
+  NeoForge's `NeoPermissionProviderCheck` for a test of our own, which sees the permissions and the player, not the
+  command source). `Commands.getDispatcher` is gone; tests use `parseBox().parse(…).unpack()`. The levels are in
+  `CommandPermissionLevels`.
+- **Config.** `ModConfig.Type.SERVER` is `SYNCED`: the file is `config/spellcraft-synced.toml`, and a world's override is
+  in `<world>/syncedconfig/`, not `serverconfig/`. NeoForge does not carry an old `spellcraft-server.toml` over.
+- **Fluids.** Water is no longer a `FluidType` question: `isInWater`, `isUnderWater`, `isInSwimmableLiquid`. `FluidTags.WATER`
+  is deprecated; `VexRescues` asks for `SWIMMABLE`, which holds water only. `Entity.dismountsUnderwater` is deprecated for
+  `dismountsUnderFluid`.
+- **Block sounds.** `SoundType` is gone; `sound(…)` takes a key of `BlockSoundSets`.
+- **Events.** The login, logout, respawn, clone, tracking and dimension events return a `ServerPlayer` from `getEntity()`.
+- **Freezing.** `MobEffects.FREEZING` (a Frostbite's hit, a potion) fills the frozen ticks, which slow the entity and deal
+  `freeze` damage with no attacker every 40 ticks (`LivingEntity.java:3290-3305`). It is in
+  `spellcraft:shared_with_shell`, so the shell freezes, slows and passes one hit on; the rider's own `freeze` hit stays
+  refused. `Shells.onShellHurt` asks the rider's `canFreeze`, so leather armor works.
+- **Self-healing.** Mobs and food heal with `LivingEntity.healNaturally` (`:1213`), which posts no `LivingHealEvent`;
+  `heal` still does. An allay's own heal therefore never reaches `ShellEffects.onHeal` (§32 says it did).
+- **Zombies in powder snow** turn into a Frostbite (`ConversionTracker`), which posts `LivingConversionEvent.Pre`, so a shell
+  stays what it is. Their save keys `FreezingTime` and `FrostbiteConversionTime`, and a skeleton's
+  `StrayConversionTime`, are on Morph's deny-list.
+- **Sleep.** `ServerPlayer.startSleepInBed` now posts `CanPlayerSleepEvent` with vanilla's finished answer (26.3 had the class
+  and never posted it from there). It says "not safe", not which monster, so `ShellRestMixin` stays.
+- **Packs.** Resource format 104, data format 129 (97.1 and 121 in 26.3). The mod ships no `pack.mcmeta`.
+- **`runData`.** It now fills the client registries, so a missing or doubled renderer, provider, screen or item model
+  fails it. `ClientMixinCheck` (was `ShellMountMessageCheck`) covers all three client Mixins.

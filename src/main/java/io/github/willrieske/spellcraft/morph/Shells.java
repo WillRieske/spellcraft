@@ -691,6 +691,10 @@ public final class Shells {
         if (!(shell.level() instanceof ServerLevel level) || !(riderOf(shell) instanceof ServerPlayer rider)) {
             return;
         }
+        if (event.getSource().is(DamageTypes.FREEZE) && !rider.canFreeze()) {
+            event.setCanceled(true); // the rider's leather armor keeps the cold out, as for any player
+            return;
+        }
         Player wasPassingTo = passingTo;
         passingTo = rider;
         boolean taken;
@@ -711,7 +715,8 @@ public final class Shells {
      * Refuses damage aimed at a rider itself. What gets through: a hit passed from its shell ({@link #onShellHurt});
      * damage that bypasses invulnerability ({@code /kill}, the void), which kills the player the normal way; and the
      * bare damage types of {@code spellcraft:reaches_a_rider} (starvation, poison, wither effect, plain magic) or a
-     * potion the rider drinks ({@link #reachesARider}). Runs first. Morph spec §6.15, §7.5.
+     * potion the rider drinks ({@link #reachesARider}). Freezing is not one: the shell shares the effect and passes its
+     * own hit on. Runs first. Morph spec §6.15, §7.5.
      *
      * @param event a hit about to land on any living entity
      */

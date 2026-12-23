@@ -7,6 +7,7 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
@@ -368,7 +369,8 @@ final class ShellMountGameTests {
         // Arrange
         Pig shell = MorphTestSupport.shell(helper, EntityTypes.PIG);
         ServerPlayer rider = MorphTestSupport.rider(helper, shell);
-        helper.assertTrue(shell.dismountsUnderwater(), "setup: a pig puts its riders off under water");
+        helper.assertTrue(
+                shell.is(EntityTypeTags.DISMOUNTS_UNDERWATER), "setup: a pig puts its riders off under water");
         BlockPos column = BlockPos.containing(MorphTestSupport.HANG);
         for (int dy = 0; dy < 5; dy++) {
             BlockPos pos = column.above(dy);

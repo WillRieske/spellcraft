@@ -228,7 +228,7 @@ public final class InventingMenu extends AbstractContainerMenu {
          * @param y the slot's y position on the screen
          */
         PartSlot(Container container, int index, int x, int y) {
-            super(container, index, x, y);
+            super(container, index, x, y, Section.INPUT);
         }
 
         /** The slot is active while the screen shows the parts. */
