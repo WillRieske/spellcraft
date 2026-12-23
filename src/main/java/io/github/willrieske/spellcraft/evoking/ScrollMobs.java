@@ -16,6 +16,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.illager.Evoker;
 import net.minecraft.world.entity.monster.illager.Pillager;
 import net.minecraft.world.entity.monster.illager.Vindicator;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -86,11 +87,14 @@ public final class ScrollMobs {
     /**
      * Casts the carried scroll when the mob goes from no target to a target (so a mob that loses its target casts next
      * time it gets one) and the spell's cooldown is over. Instant: a 20-tick wind-up on a fighting illager is easy to
-     * miss. The scroll is not used up. Functional spec §15.2.
+     * miss. The scroll is not used up. Runs last ({@code LOWEST}), so it sees the target that is really about to be
+     * set: another handler may cancel the change (a mob that hunts a rider it has no reason to hunt) or send the mob
+     * after another target ({@code MirrorImages}), and a canceled change is not seen here, so no spell is cast for a
+     * fight that never starts. Nothing depends on the order of this handler and the others. Functional spec §15.2.
      *
      * @param event the change-target event for any living entity
      */
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onChangeTarget(LivingChangeTargetEvent event) {
         if (!(event.getEntity() instanceof Mob mob)
                 || oneIn(mob) == 0

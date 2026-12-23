@@ -170,3 +170,26 @@ b43c001 Task 9: All 1005 required tests passed x2 (995 + 10)
 f47360c Task 4: All 1173 required tests passed
 c626117 Task 5: All 1174 required tests passed (at 842c22c)
 1550296 Task 6 + review fixes: All 1177 required tests passed; build and runData green
+6f87a7b Task 1: ./gradlew test green, pitest 873/886
+ac2f2bf Task 2: ghostrail_* 37, free_spots_* 5 pass
+1a64df1 Task 3: shell_* 144 pass
+bf1f530 Task 4: morphing_* 24, shell_* 144 pass
+e883a4a Task 5: morph_change_* 18, morph* 128, shell_size_* 10 pass
+58c510a Task 6: shell_travel_* 12 pass
+c360433 Task 5 fix: morph_change_* 20 pass
+175388e Task 7: shell_targets_* 10, allies_* 11, trail* 40, shell_damage_* 20, shell_setup_* 28 pass
+f8f898b Task 8: shell_effects_* 16, shell_damage_* 20, morphing_* 24 pass
+15e3b00 Task 9: shell_life_* 7, shell_steering_* 17 pass
+bd6f3e4 Task 10: shell_life_* 16, shell_mount_* 15 pass
+841755c Task 11: shell_clicks_* 13, shell_setup_* 28, shell_survival_* 10 pass
+8bd81d9 Task 12: test pass, pitest 884/898, morphing_* 25, runData pass
+7db5b6a Task 13: shell_setup_* 29, runData, build pass
+7ead9df Minors: test, 10 GameTest groups, pitest 897/911 pass
+2376a0b Follow-ups: test, shell_targets_* 11, shell_life_* 26, shell_travel_* 12, morph_change_* 21 pass
+ff622c9 Task 14: docs; full GameTests at 35be53a: 1298 pass in 6m06s
+54542f1 Review wave 1: test, 8 GameTest groups, pitest 913/929 pass
+3278ee4 Review wave 2: test, runData, 12 GameTest groups pass
+b30c9ad Wave 1 fix round: test, 8 GameTest groups pass
+d4c2095 Wave 2 fix round: test, runData, 4 GameTest groups, pitest 913/929 pass
+d4c2095 Final gate: build, runData, full GameTests 1348 pass in 3m07s
+160cefd pvp-off rocket test: bound_vex_firework_* 14, shell_spells_* 2 pass

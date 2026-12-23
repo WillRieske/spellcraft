@@ -72,6 +72,10 @@ final class ScrollMobGameTests {
         FangGameTests.addPadded(
                 DICE, "scroll_mob_pillager_roll_is_one_in_ten", ScrollMobGameTests::pillagerRollIsOneInTen);
         FangGameTests.addPadded(SHARED, "scroll_mob_casts_mirror", ScrollMobGameTests::castsMirror);
+        FangGameTests.addPadded(
+                SHARED,
+                "scroll_mob_casts_nothing_for_a_rider_it_may_not_hunt",
+                ScrollMobGameTests::castsNothingForARiderItMayNotHunt);
         FangGameTests.addPadded(SHARED, "scroll_mob_cooldown_holds", ScrollMobGameTests::cooldownHolds);
         FangGameTests.addPadded(SHARED, "scroll_mob_casts_ghostrail", ScrollMobGameTests::castsGhostrail);
         FangGameTests.addPadded(SHARED, "scroll_mob_no_scroll_no_cast", ScrollMobGameTests::noScrollNoCast);
@@ -241,6 +245,32 @@ final class ScrollMobGameTests {
         // Assert
         helper.assertTrue(evoker.hasEffect(ModEffects.MIRROR), "Mirror on the evoker");
         helper.assertValueEqual(images(evoker).size(), MirrorRule.IMAGES, "13 images of the evoker");
+        helper.succeed();
+    }
+
+    /**
+     * When an evoker with a Mirror scroll is told to target a player in a shell that it has no reason to hunt (a
+     * handler later in the chain cancels the change), should it cast nothing: a spell is cast for a fight that really
+     * starts, so the evoker has no Mirror effect and no images, and no target.
+     *
+     * <p>Method under test: {@code ScrollMobs.onChangeTarget}: it sees the final target
+     *
+     * <p>Functional spec §15.2.
+     */
+    static void castsNothingForARiderItMayNotHunt(GameTestHelper helper) {
+        // Arrange
+        floor(helper, FLOOR_RADIUS);
+        Mob shell = MorphTestSupport.shell(helper, EntityTypes.COW);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        Evoker evoker = armed(helper, Spells.MIRROR);
+
+        // Act
+        evoker.setTarget(rider);
+
+        // Assert
+        helper.assertTrue(evoker.getTarget() == null, "the unprovoked evoker has no target");
+        helper.assertFalse(evoker.hasEffect(ModEffects.MIRROR), "and it cast no Mirror for a fight that never starts");
+        helper.assertTrue(images(evoker).isEmpty(), "no images");
         helper.succeed();
     }
 

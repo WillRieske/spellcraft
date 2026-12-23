@@ -1,6 +1,7 @@
 package io.github.willrieske.spellcraft.evoking;
 
 import io.github.willrieske.spellcraft.Spellcraft;
+import io.github.willrieske.spellcraft.morph.Shells;
 import io.github.willrieske.spellcraft.spell.Allies;
 import io.github.willrieske.spellcraft.spell.rules.FangFootprints;
 import io.github.willrieske.spellcraft.spell.rules.FangFootprints.Column;
@@ -122,14 +123,15 @@ public final class Fangs {
 
     /**
      * The snapshot for a press by {@code caster}, or empty when no target in the square claims a spot: the scan box is
-     * the square's columns from {@link #SCAN_DEPTH} below the caster's feet to {@link #SCAN_HEIGHT} above. Each target's
-     * columns are the ones its bounding box covers ({@link FangFootprints#columns}) inside the square, the caster's
-     * column excluded ({@link FangFootprints#inSquare}); each column with a floor in the window around the target's
-     * feet is a spot, and a spot two targets share goes to the first (one fang per spot). A target over no floor, or
-     * whose spots are all taken, gets nothing. Functional spec §3.1, §3.3, §3.4.
+     * the square's columns from {@link #SCAN_DEPTH} below the caster's feet to {@link #SCAN_HEIGHT} above. Each
+     * target's columns are the ones its bounding box covers ({@link FangFootprints#columns}) inside the square, the
+     * caster's column excluded ({@link FangFootprints#inSquare}); each column with a floor in the window around the
+     * target's feet is a spot, and a spot two targets share goes to the first (one fang per spot). A target over no
+     * floor, or whose spots are all taken, gets nothing. The scan counts from the caster's shell's feet when it is
+     * in one. Functional spec §3.1, §3.3, §3.4, §4.9.
      */
     static Optional<Snapshot> snapshot(ServerLevel level, ServerPlayer caster) {
-        BlockPos feet = caster.blockPosition();
+        BlockPos feet = BlockPos.containing(Shells.feetOf(caster)); // a rider's own position is its shell's eyes
         FangSquare square = FangSquare.of(caster.getYRot());
         AABB box = new AABB(
                 feet.getX() + square.minDx(),
@@ -173,17 +175,24 @@ public final class Fangs {
     /**
      * A target (spec glossary): an enemy a mob could attack, attackable, and neither the caster nor an ally. A player
      * counts only when the caster may harm that player ({@link ServerPlayer#canHarmPlayer}: the {@code pvp} game rule;
-     * teammates are already spared by the ally rule), so fangs never start a cast whose bites vanilla would refuse.
-     * Functional spec §3.2, §4.2, §4.7.
+     * teammates are already spared by the ally rule), so fangs never start a cast whose bites vanilla would refuse. A
+     * shell with a rider counts as its rider, a player, whatever mob it looks like. Public for its GameTests.
+     * Functional spec §3.2, §4.2, §4.7, §4.9.
+     *
+     * @param caster the player whose fangs these are
+     * @param entity the candidate
+     * @return whether the fangs may rise under it
      */
     // Entities compare by id (docs/api-notes.md §8); this asks "is it the caster".
     @SuppressWarnings("ReferenceEquality")
-    static boolean isTarget(ServerPlayer caster, LivingEntity entity) {
+    public static boolean isTarget(ServerPlayer caster, LivingEntity entity) {
+        Player rider = Shells.riderOf(entity);
+        LivingEntity judged = rider != null ? rider : entity;
         return entity != caster
                 && entity.canBeSeenAsEnemy()
                 && entity.attackable()
                 && !Allies.isAllyOf(caster, entity)
-                && (!(entity instanceof Player other) || caster.canHarmPlayer(other));
+                && (!(judged instanceof Player other) || caster.canHarmPlayer(other));
     }
 
     /**

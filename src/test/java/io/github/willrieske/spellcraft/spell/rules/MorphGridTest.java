@@ -2,12 +2,17 @@ package io.github.willrieske.spellcraft.spell.rules;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
-/** Morph spec §4.2, §4.3, §4.4, §4.8, §4.9. */
+/** Morph spec §4.2, §4.3, §4.4, §4.6, §4.8, §4.9, §4.10. */
 class MorphGridTest {
     private static final MorphGrid.Kind WOLF = new MorphGrid.Kind("minecraft:wolf", "Wolf", true);
     private static final MorphGrid.Kind COW = new MorphGrid.Kind("minecraft:cow", "Cow", false);
@@ -307,6 +312,234 @@ class MorphGridTest {
 
             // Assert
             assertThat(index).isEqualTo(-1);
+        }
+    }
+
+    /** Tests for {@link MorphGrid#shapeSquare}. */
+    @Nested
+    class ShapeSquare {
+        /**
+         * When the player is in no shell, should the current shape be Yourself, square 0.
+         *
+         * <p>Method under test: {@link MorphGrid#shapeSquare}
+         */
+        @Test
+        void noShellIsYourself() {
+            // Arrange & Act
+            int square = MorphGrid.shapeSquare(List.of(CAVE, WOLF), null);
+
+            // Assert
+            assertThat(square).isEqualTo(0);
+        }
+
+        /**
+         * When the shell's kind is among the squares, should its square be its index plus one.
+         *
+         * <p>Method under test: {@link MorphGrid#shapeSquare}
+         */
+        @Test
+        void aKindInTheSquaresIsItsIndexPlusOne() {
+            // Arrange & Act
+            int first = MorphGrid.shapeSquare(List.of(CAVE, WOLF), "minecraft:cave_spider");
+            int second = MorphGrid.shapeSquare(List.of(CAVE, WOLF), "minecraft:wolf");
+
+            // Assert
+            assertThat(first).isEqualTo(1);
+            assertThat(second).isEqualTo(2);
+        }
+
+        /**
+         * When the search filtered the shell's kind out, should the answer be -1, so nothing is outlined.
+         *
+         * <p>Method under test: {@link MorphGrid#shapeSquare}
+         */
+        @Test
+        void aFilteredOutKindIsMinusOne() {
+            // Arrange & Act
+            int square = MorphGrid.shapeSquare(List.of(CAVE), "minecraft:wolf");
+
+            // Assert
+            assertThat(square).isEqualTo(-1);
+        }
+    }
+
+    /** Tests for {@link MorphGrid#asksToMorph}. */
+    @Nested
+    class AsksToMorph {
+        /**
+         * When the square is Yourself and the player is in a shape, should a click ask.
+         *
+         * <p>Method under test: {@link MorphGrid#asksToMorph}
+         */
+        @Test
+        void yourselfAsksWhenInAShape() {
+            // Arrange & Act
+            boolean asks = MorphGrid.asksToMorph(0, 3, true);
+
+            // Assert
+            assertThat(asks).isTrue();
+        }
+
+        /**
+         * When the square is the shape the player is in, should a click not ask.
+         *
+         * <p>Method under test: {@link MorphGrid#asksToMorph}
+         */
+        @Test
+        void theCurrentShapeDoesNotAsk() {
+            // Arrange & Act
+            boolean asksYourself = MorphGrid.asksToMorph(0, 0, true);
+            boolean asksKind = MorphGrid.asksToMorph(3, 3, true);
+
+            // Assert
+            assertThat(asksYourself).isFalse();
+            assertThat(asksKind).isFalse();
+        }
+
+        /**
+         * When the square is a dark one the player does not own, should a click not ask.
+         *
+         * <p>Method under test: {@link MorphGrid#asksToMorph}
+         */
+        @Test
+        void anUnownedSquareDoesNotAsk() {
+            // Arrange & Act
+            boolean asks = MorphGrid.asksToMorph(2, 0, false);
+
+            // Assert
+            assertThat(asks).isFalse();
+        }
+
+        /**
+         * When the click found no square (-1), should it not ask, even if the square would be owned (true).
+         *
+         * <p>Method under test: {@link MorphGrid#asksToMorph}
+         */
+        @Test
+        void noSquareDoesNotAsk() {
+            // Arrange & Act
+            boolean asks = MorphGrid.asksToMorph(-1, 0, true);
+
+            // Assert
+            assertThat(asks).isFalse();
+        }
+
+        /**
+         * When the search filtered the current shape out (-1), should an owned square still ask.
+         *
+         * <p>Method under test: {@link MorphGrid#asksToMorph}
+         */
+        @Test
+        void anOwnedSquareAsksWhenTheShapeIsFilteredOut() {
+            // Arrange & Act
+            boolean asks = MorphGrid.asksToMorph(2, -1, true);
+
+            // Assert
+            assertThat(asks).isTrue();
+        }
+    }
+
+    /** Tests for {@link MorphGrid#turnedFit}. */
+    @Nested
+    class TurnedFit {
+        /**
+         * When a mob is wider than it is tall, should the width decide the scale: twice the radius fills the box less
+         * the one-pixel margin on each side.
+         *
+         * <p>Method under test: {@link MorphGrid#turnedFit}
+         */
+        @Test
+        void aWideMobIsFitByItsWidth() {
+            // Arrange & Act
+            MorphGrid.TurnedFit fit = MorphGrid.turnedFit(2.0F, 0.0F, 1.0F, 72);
+
+            // Assert
+            assertThat(fit.scale()).isCloseTo(70.0F / 4.0F, within(1e-4F));
+        }
+
+        /**
+         * When a mob is taller than it is wide, should the height decide the scale.
+         *
+         * <p>Method under test: {@link MorphGrid#turnedFit}
+         */
+        @Test
+        void aTallMobIsFitByItsHeight() {
+            // Arrange & Act
+            MorphGrid.TurnedFit fit = MorphGrid.turnedFit(0.3F, 0.0F, 1.95F, 72);
+
+            // Assert
+            assertThat(fit.scale()).isCloseTo(70.0F / 1.95F, within(1e-4F));
+        }
+
+        /**
+         * When a mob hangs below its feet (a ghast's tentacles) or floats above them, should the middle of the range
+         * be centered, not half the bounding box.
+         *
+         * <p>Method under test: {@link MorphGrid#turnedFit}
+         */
+        @Test
+        void aMobBelowItsFeetIsCenteredOnItsRange() {
+            // Arrange & Act
+            MorphGrid.TurnedFit fit = MorphGrid.turnedFit(2.0F, -1.0F, 3.0F, 72);
+
+            // Assert
+            assertThat(fit.centerY()).isCloseTo(1.0F, within(1e-6F));
+            assertThat(fit.scale()).isCloseTo(70.0F / 4.0F, within(1e-4F));
+        }
+
+        /**
+         * When a flat mob has no height, should the width alone decide and the middle be its one height.
+         *
+         * <p>Method under test: {@link MorphGrid#turnedFit}
+         */
+        @Test
+        void aFlatMobIsFitByItsWidth() {
+            // Arrange & Act
+            MorphGrid.TurnedFit fit = MorphGrid.turnedFit(1.0F, 0.5F, 0.5F, 72);
+
+            // Assert
+            assertThat(fit.scale()).isCloseTo(35.0F, within(1e-4F));
+            assertThat(fit.centerY()).isCloseTo(0.5F, within(1e-6F));
+        }
+
+        /**
+         * When a mob has no width (a column), should the height alone decide.
+         *
+         * <p>Method under test: {@link MorphGrid#turnedFit}
+         */
+        @Test
+        void aColumnIsFitByItsHeight() {
+            // Arrange & Act
+            MorphGrid.TurnedFit fit = MorphGrid.turnedFit(0.0F, 0.0F, 2.0F, 72);
+
+            // Assert
+            assertThat(fit.scale()).isCloseTo(35.0F, within(1e-4F));
+        }
+
+        /** The extents {@link MorphGrid#turnedFit} refuses, with the box each is asked with. */
+        static Stream<Arguments> badExtents() {
+            return Stream.of(
+                    Arguments.of(0.0F, 1.0F, 1.0F, 72),
+                    Arguments.of(-1.0F, 0.0F, 1.0F, 72),
+                    Arguments.of(1.0F, 2.0F, 1.0F, 72),
+                    Arguments.of(Float.NaN, 0.0F, 1.0F, 72),
+                    Arguments.of(1.0F, 0.0F, Float.POSITIVE_INFINITY, 72),
+                    Arguments.of(1.0F, Float.NEGATIVE_INFINITY, 1.0F, 72),
+                    Arguments.of(1.0F, 0.0F, 1.0F, 2));
+        }
+
+        /**
+         * When a mob's extents are all zero, negative, reversed, NaN or infinite, or the box leaves no room for the
+         * margin, should the call be refused.
+         *
+         * <p>Method under test: {@link MorphGrid#turnedFit}
+         */
+        @ParameterizedTest
+        @MethodSource("badExtents")
+        void badExtentsAreRefused(float radius, float lowest, float highest, int box) {
+            // Arrange, Act & Assert
+            assertThatThrownBy(() -> MorphGrid.turnedFit(radius, lowest, highest, box))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
     }
 }

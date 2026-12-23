@@ -32,6 +32,12 @@ public final class ServerConfig {
     /** How long a collected mob stands frozen, in seconds (Morph spec §2.5). */
     public static final ModConfigSpec.IntValue MORPH_FREEZE_SECONDS;
 
+    /** How long turning into a mob takes, in seconds (Morph Part 3 spec D5). */
+    public static final ModConfigSpec.IntValue MORPH_CHANGE_SECONDS;
+
+    /** How long the smoke of changing back stays, in seconds (Morph Part 3 spec D5). */
+    public static final ModConfigSpec.IntValue MORPH_SMOKE_SECONDS;
+
     public static final ModConfigSpec SPEC;
 
     static {
@@ -74,6 +80,10 @@ public final class ServerConfig {
         builder.push("morph");
         MORPH_FREEZE_SECONDS = builder.comment("How long a collected mob stands frozen, in seconds.")
                 .defineInRange("freezeSeconds", 10, 1, 3600);
+        MORPH_CHANGE_SECONDS = builder.comment("How long turning into a mob takes, in seconds.")
+                .defineInRange("changeSeconds", 3, 1, 60);
+        MORPH_SMOKE_SECONDS = builder.comment("How long the smoke of changing back stays, in seconds.")
+                .defineInRange("smokeSeconds", 15, 1, 3600);
         builder.pop();
         SPEC = builder.build();
     }
@@ -93,6 +103,16 @@ public final class ServerConfig {
     /** How long a collected mob stands frozen, in ticks. Morph spec §2.5. */
     public static int morphFreezeTicks() {
         return MORPH_FREEZE_SECONDS.getAsInt() * TICKS_PER_SECOND;
+    }
+
+    /** How long turning into a mob takes, in ticks. Morph Part 3 spec D5. */
+    public static int morphChangeTicks() {
+        return MORPH_CHANGE_SECONDS.getAsInt() * TICKS_PER_SECOND;
+    }
+
+    /** How long the smoke of changing back stays, in ticks. Morph Part 3 spec D5. */
+    public static int morphSmokeTicks() {
+        return MORPH_SMOKE_SECONDS.getAsInt() * TICKS_PER_SECOND;
     }
 
     public static int upsideDownDurationTicks() {

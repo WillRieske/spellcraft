@@ -2,6 +2,7 @@ package io.github.willrieske.spellcraft.trailing;
 
 import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.effect.ModEffects;
+import io.github.willrieske.spellcraft.morph.Shells;
 import io.github.willrieske.spellcraft.spell.rules.TrailTracker;
 import java.util.HashMap;
 import java.util.Map;
@@ -10,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -80,7 +82,9 @@ public final class TrailLayer {
      * One trail-laying step: observe where the player stands and light the block they just left. Without the effect
      * the player's tracker is dropped. The previous block is lit only while its chunk is ready ({@code
      * TrailFires.isReady}; after a long teleport it may not be; no chunk is ever loaded, or waited on, to lay or put
-     * out a flame, spec §4). Public so GameTests can run a step without waiting for a tick.
+     * out a flame, spec §4). A player in a shell stands where the shell does: grounded when the shell is, and the flame
+     * lies at the shell's feet; a kind that never touches the ground (a bat, a ghast) lays none. Public so GameTests
+     * can run a step without waiting for a tick.
      *
      * @param player the server-side player to track
      */
@@ -96,8 +100,13 @@ public final class TrailLayer {
             tracked = new Tracked(level.dimension(), new TrailTracker());
             TRACKERS.put(id, tracked);
         }
-        boolean grounded = player.onGround() && !player.isPassenger() && !player.isSpectator();
-        tracked.tracker().observe(player.blockPosition().asLong(), grounded).ifPresent(pos -> {
+        // A rider is always a passenger, and its own position is its shell's eyes: it stands where its shell does.
+        Mob shell = Shells.shellOf(player);
+        boolean grounded = shell != null
+                ? shell.onGround() && !player.isSpectator()
+                : player.onGround() && !player.isPassenger() && !player.isSpectator();
+        BlockPos standing = shell != null ? BlockPos.containing(shell.position()) : player.blockPosition();
+        tracked.tracker().observe(standing.asLong(), grounded).ifPresent(pos -> {
             if (TrailFires.isReady(level, pos)) {
                 TrailFires.of(level).light(level, player, BlockPos.of(pos));
             }

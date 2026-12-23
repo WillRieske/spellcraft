@@ -1,13 +1,24 @@
 package io.github.willrieske.spellcraft.gametest;
 
+import io.github.willrieske.spellcraft.config.ServerConfig;
+import io.github.willrieske.spellcraft.morph.MorphAttachments;
+import io.github.willrieske.spellcraft.morph.MorphEntry;
+import io.github.willrieske.spellcraft.morph.MorphState;
+import io.github.willrieske.spellcraft.morph.Morphing;
 import io.github.willrieske.spellcraft.morph.Shells;
+import io.github.willrieske.spellcraft.spell.Spell;
+import io.github.willrieske.spellcraft.spell.Spells;
+import io.github.willrieske.spellcraft.spell.rules.MorphRules;
+import java.util.Optional;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /** Shells and riders for the Morph GameTests. */
 final class MorphTestSupport {
@@ -73,6 +84,23 @@ final class MorphTestSupport {
     }
 
     /**
+     * Builds a shell from {@code entry} and puts {@code rider} in it, at the feet of the shell the rider is in or else
+     * of the rider ({@link Shells#feetOf}), with no scale: the unscaled way in that tests use, where production
+     * goes through {@link Shells#enter} after {@code Morphing} has sized the shell. If the kind cannot be created here,
+     * the answer is null and nothing else changes: a rider already in a shell keeps it. Otherwise it is
+     * {@link Shells#enter}: null, with no new shell left in the level, if the level or the mount refuses.
+     *
+     * @param level the rider's level
+     * @param entry the appearance to build
+     * @param rider the player who will be inside
+     * @return the shell with the rider in it, or null
+     */
+    static @Nullable Mob spawn(ServerLevel level, MorphEntry entry, ServerPlayer rider) {
+        Mob shell = entry.create(level);
+        return shell != null && Shells.enter(level, shell, rider, Shells.feetOf(rider)) ? shell : null;
+    }
+
+    /**
      * A survival mock player standing at {@link #HANG}.
      *
      * @param helper the test's helper
@@ -128,6 +156,94 @@ final class MorphTestSupport {
     static void mount(GameTestHelper helper, ServerPlayer player, Mob shell) {
         MockPlayers.moveTo(helper, player, HANG);
         helper.assertTrue(player.startRiding(shell, true, false), "setup: the player mounts the shell");
+        if (Shells.isShell(shell)) {
+            adopt(player, shell);
+        }
+    }
+
+    /**
+     * Gives a raw rider the state of a morphed player: Morphation, and a morph state of {@code shell}'s kind with no
+     * change running, so {@code Morphing.onPlayerTick} leaves it alone. For tests that put a player in a shell without
+     * {@link Morphing#morph}.
+     *
+     * @param player the rider
+     * @param shell the shell it rides
+     */
+    static void adopt(ServerPlayer player, Mob shell) {
+        Spells.cast(player, Spells.MORPH, Spell.INFINITE.getAsInt());
+        player.setData(MorphAttachments.MORPH_STATE, new MorphState(shell.getType(), Optional.empty()));
+    }
+
+    /**
+     * Like {@link #adopt}, but the state has a change running that is already past its slide: a tick check that wants
+     * a change finds one, and {@code MorphChange} does not touch the shell's scale. For a test that sets a scale by
+     * hand on a shell whose rider is in the room; without a change in the state the check changes such a rider back.
+     *
+     * @param player the rider
+     * @param shell the shell it rides
+     */
+    static void adoptChanging(ServerPlayer player, Mob shell) {
+        adopt(player, shell);
+        int slide = MorphRules.slideTicks(ServerConfig.morphChangeTicks());
+        player.setData(
+                MorphAttachments.MORPH_STATE,
+                new MorphState(
+                        shell.getType(), Optional.of(new MorphState.Change(slide, 1.0F, false, Optional.empty()))));
+    }
+
+    /**
+     * The counterpart of {@link #adopt}: removes the morph state, for tests that release or discard a shell by hand and
+     * then wait a tick (otherwise the tick check would change the player back, with smoke).
+     *
+     * @param player the player to forget
+     */
+    static void forget(ServerPlayer player) {
+        player.removeData(MorphAttachments.MORPH_STATE);
+    }
+
+    /**
+     * A survival mock player at {@link #HANG} with Morphation, discarded when the test ends.
+     *
+     * @param helper the test's helper
+     * @return the player, in no shell
+     */
+    static ServerPlayer morpher(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        GameTestSupport.whenDone(helper, player::discard);
+        Spells.cast(player, Spells.MORPH, Spell.INFINITE.getAsInt());
+        return player;
+    }
+
+    /**
+     * Morphs {@code player} through {@link Morphing#morph} and ends the change at once ({@link #finishChange}), so the
+     * shell is at full size and the player has the real health and armor. Fails the test if the morph is refused.
+     *
+     * @param helper the test's helper
+     * @param player the player, with Morphation
+     * @param entry the mob to become
+     * @return the shell
+     */
+    static Mob morphed(GameTestHelper helper, ServerPlayer player, MorphEntry entry) {
+        helper.assertTrue(Morphing.morph(player, entry), "setup: the morph is accepted");
+        finishChange(player);
+        Mob shell = Shells.shellOf(player);
+        helper.assertTrue(shell != null, "setup: the player is in a shell");
+        return shell;
+    }
+
+    /**
+     * Ends a running change as it would end on its own: the shell's scale cleared, the state without a change.
+     *
+     * @param player a morphed player
+     */
+    static void finishChange(ServerPlayer player) {
+        Mob shell = Shells.shellOf(player);
+        if (shell != null) {
+            Shells.clearScale(shell);
+        }
+        player.getExistingData(MorphAttachments.MORPH_STATE)
+                .ifPresent(state -> player.setData(
+                        MorphAttachments.MORPH_STATE, new MorphState(state.kind(), Optional.empty(), state.lift())));
     }
 
     /**

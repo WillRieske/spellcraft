@@ -1,11 +1,13 @@
 package io.github.willrieske.spellcraft.spell;
 
+import io.github.willrieske.spellcraft.morph.Shells;
 import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.animal.golem.IronGolem;
@@ -14,27 +16,32 @@ import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * The one ally rule every spell uses (Evoking I spec §3, Evoking II §2.3): what vanilla calls an ally (the player itself,
- * the same team, a tamed animal whose owner is the player, an allay that likes the player), plus the mobs the player
- * summoned ({@link AllyAttachments#SUMMONER}), any other {@code OwnableEntity} the player owns (vanilla's {@code Vex}
- * has an owner but never reports it through {@code isAlliedTo}), every villager and wandering trader, every zombie
- * villager a Bound Vex is curing ({@link AllyAttachments#CURE}, Evoking II Parts 4-5 spec §2.1), and every iron
- * golem that is not mad at the player (on a client level a golem counts as not mad; the spells call this on the
- * server).
+ * The one ally rule every spell uses (Evoking I spec §3, Evoking II §2.3): what vanilla calls an ally (the player
+ * itself, the same team, a tamed animal whose owner is the player, an allay that likes the player), plus the mobs the
+ * player summoned ({@link AllyAttachments#SUMMONER}), any other {@code OwnableEntity} the player owns (vanilla's {@code
+ * Vex} has an owner but never reports it through {@code isAlliedTo}), every villager and wandering trader, every zombie
+ * villager a Bound Vex is curing ({@link AllyAttachments#CURE}, Evoking II Parts 4-5 spec §2.1), and every iron golem
+ * that is not mad at the player (on a client level a golem counts as not mad; the spells call this on the server). A
+ * shell, the mob a morphed player rides hidden inside, is its rider and nothing else (Morph Part 3 spec D8).
  *
- * <p>Functional spec §4.1, §4.3, §4.4, §13.5, §16.1.
+ * <p>Functional spec §4.1, §4.3, §4.4, §4.9, §13.5, §16.1.
  */
 public final class Allies {
     private Allies() {}
 
     /**
-     * Whether a spell cast by {@code owner} must spare {@code other}. Functional spec §4.1, §13.5.
+     * Whether a spell cast by {@code owner} must spare {@code other}. A shell is an ally exactly when its rider is
+     * one, and the owner's own shell always is. Functional spec §4.1, §4.9, §13.5.
      *
      * @param owner the caster
      * @param other the entity the spell might hit
      * @return true if {@code other} is an ally of {@code owner}
      */
     public static boolean isAllyOf(Player owner, Entity other) {
+        if (Shells.isShell(other)) {
+            Player rider = Shells.riderOf(other);
+            return rider != null && (rider.equals(owner) || isAllyOf(owner, rider));
+        }
         return owner.isAlliedTo(other)
                 || ownedBy(owner.getUUID(), other)
                 || other instanceof AbstractVillager
@@ -45,7 +52,8 @@ public final class Allies {
     /**
      * Whether {@code golem} is mad at {@code owner}: the owner is its target, or its persistent anger names the owner
      * ({@code NeutralMob.isAngryAt}, docs/api-notes.md §20). While it is, the owner's spells and summons may fight it;
-     * the Trailing flame is the exception ({@code TrailFires.isSpared}). Functional spec §4.3.
+     * the Trailing flame is the exception ({@code TrailFires.isSpared}). A golem after the owner's shell counts as mad
+     * at the owner. Functional spec §4.3, §4.9.
      *
      * @param golem the golem
      * @param owner the player
@@ -56,14 +64,19 @@ public final class Allies {
         if (target != null && target.getUUID().equals(owner.getUUID())) {
             return true;
         }
-        return golem.level() instanceof ServerLevel level && golem.isAngryAt(owner, level);
+        Mob shell = Shells.shellOf(owner);
+        if (shell != null && shell.equals(target)) {
+            return true;
+        }
+        return golem.level() instanceof ServerLevel level
+                && (golem.isAngryAt(owner, level) || (shell != null && golem.isAngryAt(shell, level)));
     }
 
     /**
      * The cheap pre-check for callers that would otherwise have to look the owner up (Trailing runs it every tick
      * for every entity in a flame): {@code false} means {@link #isAllyOf} is false for every owner except through a
      * vanilla override this list does not know: team, {@code OwnableEntity}, {@code Allay}, the summoner attachment,
-     * {@code AbstractVillager}, {@code IronGolem}, the cure mark. A modded entity with its own
+     * {@code AbstractVillager}, {@code IronGolem}, the cure mark, a shell. A modded entity with its own
      * {@code considersEntityAsAlly} would need adding here.
      *
      * <p>Why those are enough: {@code Entity.java:2879-2889} {@code isAlliedTo} is {@code this == other ||
@@ -79,7 +92,8 @@ public final class Allies {
      * @return false only when no player can be its ally
      */
     public static boolean mayHaveAllies(Entity other) {
-        return other.getTeam() != null
+        return Shells.isShell(other)
+                || other.getTeam() != null
                 || other instanceof OwnableEntity
                 || other instanceof Allay
                 || other instanceof AbstractVillager

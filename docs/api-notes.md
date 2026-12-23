@@ -1593,7 +1593,8 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   refusing the dismount, a rider who starts sleeping is asleep while still a passenger, and `rideTick` moves it back to
   the shell each tick (`Entity.java:2459-2461`). `EventHooks.canPlayerStartSleeping` (`event/EventHooks.java:579`) has
   no caller in `build/mc-src`, so no event can refuse the bed. **Part 1 adds no rule for this**: Task 5 pins the vanilla
-  behavior with a test, and it is reported to Will.
+  behavior with a test. Part 3 builds on it: the shell lies down in the rider's bed and the two get up together (§32,
+  "Sleep").
 - **Dismounts that must go through.** The rider's own removal or death (`Entity.setRemoved` calls `stopRiding()` when
   the removal reason destroys, `Entity.java:4106-4108`; `PlayerList.respawn` removes the old player first, which is why
   a dying rider must be let through); a removed vehicle's passengers (`Entity.setRemoved` calls `stopRiding` on every
@@ -1635,9 +1636,10 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   (`world/level/block/EndPortalBlock.java:54-60`) shows the credits only for an entity that is a `ServerPlayer` and
   passes `canUsePortal(false)`, and a riding player does not, so the credits never show; the shell is the entity inside
   the portal and `canTeleport` refuses it (2). In all three no teleport runs, so no travel event fires and the rider
-  is not released: a morphed player who has not seen the credits stands in the End exit until Part 3's change-back.
-  Task 6 built `Shells.onTravel` (`EntityTravelToDimensionEvent`: the player, or the rider of the shell) and
-  `Shells.onTeleport` (`EntityTeleportEvent`, players only: `/tp`, pearls, chorus fruit; a shell's own teleport, such
+  is not released: a morphed player who has not seen the credits stands in the End exit until they pick Yourself in the
+  library (Part 3's change back needs no portal event; none of the three cases starts one).
+  Task 6 built `ShellTravel.onTravel` (`EntityTravelToDimensionEvent`: the player, or the rider of the shell) and
+  `ShellTravel.onTeleport` (`EntityTeleportEvent`, players only: `/tp`, pearls, chorus fruit; a shell's own teleport, such
   as an Enderman's, keeps its rider), both at lowest priority so a canceled event releases nobody. The limits above are
   findings for Will, not rules. A GameTest cannot drive a portal or the End; `shell_travel_*` posts the events by hand
   and runs the real `/tp` command and chorus fruit effect. `/tp` needs `%f`-formatted coordinates in the command text:
@@ -1649,12 +1651,12 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   `EntityTeleportEvent.ItemConsumption` only afterwards, so a release at that event leaves a rider whose spot was tested
   at 0.1 wide to grow to 0.6 by 1.8 there (inside blocks, in survival suffocation). The last event ahead of the test is
   `LivingEntityUseItemEvent.Tick`, posted from `LivingEntity.updateUsingItem` (`:3594-3601`) with the remaining ticks
-  (1 on the tick that finishes the item); `Shells.onItemUseTick` releases the rider then, only for a stack whose
+  (1 on the tick that finishes the item); `ShellTravel.onItemUseTick` releases the rider then, only for a stack whose
   `Consumable` carries a `TeleportRandomlyConsumeEffect`, so a half-eaten fruit keeps the morph. The release comes one step before the effect runs, so if no landing spot is
   found or a listener cancels the teleport, the morph has ended with no teleport. Not covered: a
   consumable with no eating time (`consumeSeconds` 0) is consumed at once by `Consumable.startConsuming`
   (`Consumable.java:62-75`) and posts no use event, and every other item that teleports a player
-  (`EntityTeleportEvent.ItemConsumption` from a modded item); for those `Shells.onTeleport` releases after the spot was
+  (`EntityTeleportEvent.ItemConsumption` from a modded item); for those `ShellTravel.onTeleport` releases after the spot was
   tested, as before. Pinned by `shell_travel_a_rider_is_full_size_when_chorus_fruit_tests_the_spot` (a one-block
   destination cannot be chosen: the destination is random, so the test reads the rider's size and vehicle when the
   `ItemConsumption` event is posted) and `shell_travel_a_half_eaten_chorus_fruit_keeps_the_rider_in`.
@@ -1725,18 +1727,22 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
 - **Size.** `Attributes.SCALE` is 0.0625 to 16 (`Attributes.java:90`). `LivingEntity.getScale()` (`:581`) passes it
   through `sanitizeScale` (`:586`): `EnderDragon` returns 1 (`boss/enderdragon/EnderDragon.java:909`), `Shulker` caps at
   3 (`monster/Shulker.java:569`), `HappyGhast` caps at 1 (`HappyGhast.java:162`). A changed scale reaches the box on the
-  next tick: `refreshDirtyAttributes` (`LivingEntity.java:1164`, from `tick`) calls `onAttributeUpdated` (`:1174`),
-  which calls `refreshDimensions()` for `SCALE`. `Entity.refreshDimensions` (`Entity.java:3519`) posts `EntityEvent.Size`
+  next tick by itself: `refreshDirtyAttributes` (`LivingEntity.java:1164`, from `tick`) calls `onAttributeUpdated`
+  (`:1174`), which calls `refreshDimensions()` for `SCALE`. Part 3 does not wait: `Shells.setScale` calls
+  `refreshDimensions()` itself, so the box is new when it returns (§32). `Entity.refreshDimensions` (`Entity.java:3519`) posts `EntityEvent.Size`
   (`event/entity/EntityEvent.java:126`: `getNewSize()`, `setNewSize(EntityDimensions)`; also posted from the entity's
   constructor) and calls `fudgePositionAfterSizeChange` (`:3539`) only on the server, after the first tick, without
   `noPhysics`, when the entity grew and the new box is at most 4 wide and 4 tall, and never for a player
   (`Entity.java:3528-3536`). **Two more exceptions:** `AbstractCubeMob` (slime, magma cube, sulfur cube) restores its
-  position after `super.refreshDimensions()` (`monster/cubemob/AbstractCubeMob.java:159-165`), so the shift never
-  happens for it; and a `Vex` runs its whole `tick` with `noPhysics = true` (`monster/Vex.java:75-77`), and
-  `refreshDirtyAttributes` runs inside that tick, so the `!noPhysics` condition skips the shift for it.
-  `AttributeInstance.addOrUpdateTransientModifier(AttributeModifier)` (`world/entity/ai/attributes/AttributeInstance.java:83`),
-  `removeModifier(Identifier)` (`:121`); `AttributeModifier(Identifier, double, Operation)` with
-  `ADD_MULTIPLIED_TOTAL`.
+  position after `super.refreshDimensions()` (`monster/cubemob/AbstractCubeMob.java:158-164`), so the shift never
+  happens for it; and a `Vex` runs its whole `tick` with `noPhysics = true` (`monster/Vex.java:73-79`), and
+  `refreshDirtyAttributes` runs inside that tick, so the `!noPhysics` condition skips the shift for it. Part 3 gets round
+  both: it calls `fudgePositionAfterSizeChange` again for a cube mob, and it sets the scale from outside the vex's tick, so
+  the vex is shifted too (§32).
+  The shell's scale is one saved modifier, `AttributeInstance.addOrReplacePermanentModifier(AttributeModifier)`
+  (`world/entity/ai/attributes/AttributeInstance.java:95`), so it survives a save and a load; Part 1's
+  `addOrUpdateTransientModifier` (`:83`) did not. `removeModifier(Identifier)` (`:121`); `AttributeModifier(Identifier,
+  double, Operation)` with `ADD_MULTIPLIED_TOTAL`.
 - **Where a rider sits.** `Entity.positionRider` (`Entity.java:2470`) puts the passenger at
   `getPassengerRidingPosition(passenger)` (`:2483`, public; kinds override the attachment point) minus the passenger's
   `getVehicleAttachmentPoint` (`:2479`, its `EntityAttachment.VEHICLE` point). A player's is (0, 0.6, 0) and its eye
@@ -1812,11 +1818,13 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   `MemoryModuleType.ATTACK_TARGET` themselves, so a target event handler does not see them: `Creaking`
   (`monster/creaking/Creaking.java:498`), `Warden` (`monster/warden/Warden.java:515`), `HoglinAi`
   (`monster/hoglin/HoglinAi.java:212`) and `Zoglin` (`monster/Zoglin.java:220`). Their sensors normally pick up the shell
-  first (the rider is hidden and tiny), but that is unverified; the playtest asks ("does one of them ever attack you?"), and Part 3 handles a yes.
+  first (the rider is hidden and tiny), but that is unverified; the playtest asks ("does one of them ever attack you?"). Part 3 handles a yes without waiting
+  for the answer: `ShellTargets.onHunterTick` (§32, "Mob targets").
   A mob that already hunts the rider when it morphs is a different case: a canceled change of target keeps the old
-  target, so `Shells.spawn` clears the target (field and brain memory) of every mob within 100 blocks (the Ghast's
-  follow range, `Ghast.java:119`) that has the rider as target, and `Shells.onRiderHurt` does the same for a mob whose
-  hit it refuses. Pinned by `shell_setup_spawn_drops_the_target_of_a_mob_hunting_the_rider` and
+  target, so `Shells.enter` (which `Shells.spawn` calls) has `ShellTargets.dropAll` settle every mob within 100 blocks
+  (the Ghast's follow range, `Ghast.java:119`) that has the rider as target, and `Shells.onRiderHurt` calls
+  `ShellTargets.settle` for a mob whose hit it refuses. Settling points a mob the rider provoked at the shell and makes
+  the others stop. Pinned by `shell_setup_spawn_drops_the_target_of_a_mob_hunting_the_rider` and
   `shell_damage_a_refused_hit_drops_the_attackers_target`.
 - **Baseline.** `./gradlew runGameTestServer`: `All 908 required tests passed` on 2026-12-15 (`./gradlew runGameTestServer` at HEAD a3f6bb0, after `main` was merged into this branch; same number as §28). Every Part 1 gate is this number plus the tests registered so far.
 - **Kinds that do not steer (Task 4).** A rider cannot move these shells by its keys; the shell turns but stands still,
@@ -1832,7 +1840,7 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   mock player holding forward for 6 ticks. Not mobs, so skipped: `minecraft:armor_stand`, `minecraft:mannequin`,
   `spellcraft:mirror_image`, `spellcraft:villager_ghost`. The other 91 are mobs; none died or was removed while steered,
   so nothing is skipped by id. 87 moved; the four that did not are the ones above. Kinds whose movement-speed attribute is
-  0.7 (the attribute's default, so such a shell is very fast; Part 3's playtest shows whether it needs a cap): bat,
+  0.7 (the attribute's default, so such a shell is very fast; the Part 3 playtest asks whether it needs a cap): bat,
   cod, ghast, phantom, pufferfish, salmon, slime, sulfur_cube, tropical_fish, vex, wandering_trader and
   `spellcraft:bound_vex`, plus the four kinds that do not steer.
 - **Kinds that build no shell (Task 7b).** `every_kind_builds_a_shell` ran `Shells.spawn` in one tick for every
@@ -2046,3 +2054,202 @@ Verified 2026-12-21 against `build/mc-src` and `build/nf-src`. Spec: `docs/super
   `EVOKER_PREPARE_ATTACK` (`:117`), and a Caster's Mirror and Ghostrail keep the prepare sound (`ScrollCasting.java:57`).
 - **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1177** (2026-12-21, after
   the Evoking corrections, the spear fix and the branch review).
+
+## 32. Morph, Part 3: morphing (2026-12-22)
+
+Verified against `build/mc-src` and `build/nf-src` while building and reviewing Part 3; paths are under `net/minecraft/`
+and `net/neoforged/neoforge/`. Spec: `docs/superpowers/specs/morph/2026-12-22-morph-part-3-design.md` ("P3 spec"). §29
+and §30 hold what Parts 1 and 2 found; what they say about Part 3 is corrected there and not repeated here.
+
+- **A size change works in the same call (P3 spec §14, 1).** `Entity.refreshDimensions` (`world/entity/Entity.java:3519-3537`)
+  stores the new box, calls `reapplyPosition`, and runs `fudgePositionAfterSizeChange` (`:3539`) before it returns. So
+  `Shells.setScale` (`Shells.java:814`, one saved modifier, then `refreshDimensions`) needs no tick in between, and the
+  box a step tests is the box it set. The shift runs only on the server, after the first tick, without `noPhysics`, never
+  for a player, when the box grew and is at most 4 wide and 4 tall. `AbstractCubeMob.refreshDimensions`
+  (`monster/cubemob/AbstractCubeMob.java:158-164`) puts the mob back afterwards, so `MorphChange.resize`
+  (`MorphChange.java:102-114`) calls `fudgePositionAfterSizeChange(before)` again for a cube mob when it grew and the new
+  box is at most 4 wide and 4 tall (the method checks neither). The step runs on the server after the mob's first tick
+  (`firstTick` is cleared at `Entity.java:588`), cube mobs never set `noPhysics`, and a shell is no player, so vanilla's other
+  conditions hold.
+- **A vex is shifted (D7).** `Vex.tick` holds `noPhysics = true` only around `super.tick()` (`monster/Vex.java:73-79`).
+  The step runs from the shell's `EntityTickEvent.Post`, after that tick, so the condition does not stop the shift. §29's
+  "Size" paragraph describes the skip for a vex that grows inside its own tick; the step is not inside it.
+- **Saved modifiers (D2).** `LivingEntity.readAdditionalSaveData` (`LivingEntity.java:826-840`) applies the saved
+  attributes (`:828-830`) and then sets `Health` (`:840`); `setHealth` clamps to the maximum of that moment
+  (`:1210-1212`). `AttributeInstance.pack` (`ai/attributes/AttributeInstance.java:187-189`) writes the permanent
+  modifiers only. A transient health modifier would therefore load a 280-health wither at 20.
+  `addOrReplacePermanentModifier` (`:95`) with a fixed id is what `MorphBody` and `Shells.setScale` use; a shell that
+  joins a level refreshes its size (`Shells.onJoin`), so a login in the middle of a change never shows full size. When
+  the maximum falls, `onAttributeUpdated` (`LivingEntity.java:1174-1178`) clamps health, which is why `MorphBody.take`
+  and `wear` compute the share first.
+- **Telling the rider's client (P3 spec §6, step 3).** The rider's client owns its shell's movement:
+  `ClientPacketListener` ignores the entity position and move packets of an entity whose
+  `isLocalInstanceAuthoritative()` is true (`:653`, `:684-690`, `:729`; `Entity.java:3728`). Only
+  `handleMoveVehicle` (`client/multiplayer/ClientPacketListener.java:2173-2186`) moves it: it snaps the vehicle to
+  the packet when it is more than 1e-5 away and answers with `ServerboundMoveVehiclePacket`, which the server takes as
+  the new position (`ServerGamePacketListenerImpl.java:452`). `ClientboundMoveVehiclePacket.fromEntity`
+  (`network/protocol/game/ClientboundMoveVehiclePacket.java:14`) builds it; `Shells.tellRider` (`Shells.java:843`) sends
+  it after a shift and when a shell lies down or gets up.
+- **Placing a player.** `ServerPlayer.teleportTo(x, y, z)` (`server/level/ServerPlayer.java:1814`) goes through
+  `ServerGamePacketListenerImpl.teleport` (`:1341-1350`): it sets the position and sends `ClientboundPlayerPositionPacket`.
+  None of the three methods names a teleport event, so changing back posts no event that `ShellTravel` would see. A plain
+  `setPos` would not reach the client. Items of a dying player drop at `getEyeY() - 0.3`
+  (`LivingEntity.createItemStackToDrop`, `LivingEntity.java:3560-3566`), and a rider's eyes are its shell's, so
+  `Morphing.onDeath` moves the player to the shell's feet first.
+- **Death.** `CommonHooks.onLivingDeath` is posted at the start of `ServerPlayer.die` (`ServerPlayer.java:930`) and of
+  `LivingEntity.die` (`LivingEntity.java:1533`), before the loot is dropped (`:1553`); a canceled event returns there.
+  Health must stay 0 in `Morphing.end`: `MorphRules.carryHealth` lifts 0 to half a heart and the player would live.
+- **Ticks of a rider.** `ServerLevel.tickNonPassenger` (`ServerLevel.java:857-871`) posts the shell's `EntityTickEvent`
+  pair and only then ticks its passengers through `Entity.rideTick` (`Entity.java:2452-2459`), which posts the pair
+  again for the rider. So a rider's own `Post` comes after its shell's, and every per-tick handler of Part 3 knows that
+  its shell is one tick ahead (the shell loses a breath before the rider shows it). `Morphing` checks a rider on its
+  shell's `Post` (`Morphing.onShellTick`) and a player in no shell on its own (`onPlayerTick`), because a review found
+  that vanilla resets a rider's fall right after the rider's own tick, so a morph ended there would lose the fall the
+  release carries over. (Not read from the sources: a mock player does not show the reset, so the test pins only which
+  event runs the check.) `MorphChange.onShellTick` is at `LOW`, after that check on the same event. Discarding a shell
+  inside its own `Post` is safe: the level then only reads `getPassengers()` (`ServerLevel.java:869-871`), and a
+  released shell has none.
+- **Breaking blocks (D6).** `MorphRoom.clear` lists the blocks with `BlockCollisions` (`world/level/BlockCollisions.java`)
+  over the shell's box made 0.001 smaller on every side, so touching a wall is not being in it. `EventHooks.canEntityGrief`
+  (`event/EventHooks.java:757-762`) posts `EntityMobGriefingEvent` for an entity and reads the `mobGriefing` rule when
+  there is none; `EventHooks.onEntityDestroyBlock` (`:743-745`) posts `LivingDestroyBlockEvent` and answers whether it
+  was left alone. `CommonHooks.canEntityDestroy` (`common/CommonHooks.java:1095-1099`) adds
+  `BlockState.canEntityDestroy`, which for a dragon is "not `DRAGON_IMMUNE`" and for a wither
+  `WitherBoss.canDestroy` (`common/extensions/IBlockExtension.java:671-680`), so it is not used: a dragon or wither shell
+  breaks what a player could break. `Level.destroyBlock(pos, true, shell)` (`world/level/Level.java:299`) drops the
+  block's resources and puts back the fluid, so water is never "a block in the way".
+- **Smoke (P3 spec §7).** `AreaEffectCloud.tick` (`world/entity/AreaEffectCloud.java:157-182`) draws `ceil(pi * r * r)`
+  particles a tick at random points of its disc, all at the cloud's own y (`:172`), and the smoke rises slowly. One
+  `ServerLevel.sendParticles` burst at about 0.9 above the feet (`MorphSmoke.cloud`) fills the height of a player at the
+  first moment. `setCustomParticle` (`:101`), `setDuration` (`:139`), `setRadiusPerTick` (`:278`) and `setWaitTime`
+  (`:294`) are all the cloud needs; with no effects it harms nobody.
+- **Mob targets (D8).** `Mob.setTarget` posts `LivingChangeTargetEvent` and a canceled event leaves the old target
+  (`world/entity/Mob.java:257-263`; §26). `Creaking` (`:498`), `Warden` (`:515`), `HoglinAi` (`:212`) and `Zoglin`
+  (`:220`) write `ATTACK_TARGET` themselves (§29), and the piglins write `ANGRY_AT`: `PiglinAi.setAngerTarget` stores it
+  for 600 ticks (`monster/piglin/PiglinAi.java:686-689`) and `findNearestValidAttackTarget` reads it again every time
+  (`:510-524`), so a piglin whose grudge names the hidden rider forgets the shell at once unless the grudge names the
+  shell. `ShellTargets.settle` therefore gives `ANGRY_AT` the shell's id with `getTimeUntilExpiry`, and the same for a
+  hoglin's attack target. `Warden.hurtServer` (`monster/warden/Warden.java:498-510`) adds
+  `AngerLevel.ANGRY.getMinimumAnger() + 20` of anger at the attacker and sets the attack target if there is none;
+  `clearAnger` (`:445`), `getEntityAngryAt` (`:469`) and `setAttackTarget` (`:513`) are public, so a provoked warden gets
+  that same anger for the shell and forgets the rider. All of these run in `ShellTargets.onHunterTick` after the mob's own
+  tick. The Creaking branch is proved by a GameTest that posts the tick event by hand and fails without the branch.
+- **Effects (D3, D9).** `LivingEntity.addEffect` (`LivingEntity.java:1045`) and `forceAddEffect` (`:1085`) both ask
+  `CommonHooks.canMobEffectBeApplied` (`common/CommonHooks.java:1571`), which posts `MobEffectEvent.Applicable`; that is
+  why `ShellEffects` sets `sharing` around its own copy. `WitherBoss.addEffect` (`boss/wither/WitherBoss.java:511`) and
+  `EnderDragon.addEffect` (`boss/enderdragon/EnderDragon.java:869`) return false outright, and neither class overrides
+  `forceAddEffect`, which is why the copy uses it. `canBeAffected` (`LivingEntity.java:1075`) is deprecated for callers
+  (override-only); `Morphing` and `ShellEffects` still call it on the shell, with the suppression and the reason beside
+  it. `HealOrHarmMobEffect.applyInstantaneousEffect` (`world/effect/HealOrHarmMobEffect.java:27-41`) asks
+  `isInvertedHealAndHarm()` (`:31`), `LivingEntity.java:1097`, and hurts with `magic()` when it has no source (`:37`) or
+  `indirectMagic(source, owner)` (`:39`): a drunk potion has the drinker as both, so the damage that gets through is
+  `indirect_magic` with the rider as causing and direct entity. `ThrownSplashPotion` (`:48-70`) and
+  `AreaEffectCloud` (`:222`) skip an entity for which `isAffectedByPotions()` (`LivingEntity.java:3897`) is false, and no
+  event reaches either method, hence `ShellPotionsMixin`. `LivingEntity.heal` (`:1197`) posts `LivingHealEvent`
+  (`EventHooks.onLivingHeal`, `:640`); an allay heals itself 1 point every 10 ticks (`animal/allay/Allay.java:215-218`).
+  Evoker fangs with no owner reach the rider twice, once passed on from the shell and once as its own bare `magic`
+  hit; vanilla's damage cooldown (`LivingEntity.damageCooldownTime`, `:242`) drops the second, because a hit that is not
+  stronger than the last is refused (`:1272-1273`), so the rider loses the damage once.
+- **Breath (§6.18).** `LivingEntity.baseTick` hands air to `CommonHooks.onLivingBreathe` (`LivingEntity.java:459`;
+  `common/CommonHooks.java:1422`), and `LivingBreatheEvent` can say "can breathe" and set the refill. `ShellLife` says yes
+  and 0 for a rider, so vanilla changes its air by nothing, then sets the rider's air to the shell's share after the
+  rider's own tick. A dolphin's air is not what dries it out: `Dolphin.TOTAL_MOISTNESS_LEVEL` is private
+  (`animal/dolphin/Dolphin.java:79`, value 2400; `getMoistnessLevel` `:128` is public), so the code copies the number.
+- **Sleep (P3 spec §14, 2).** `LivingEntity.startSleeping` (`LivingEntity.java:3956-3977`) works for any living entity:
+  it needs an `AbstractBedBlock` with a sleep height, calls `stopRiding()` when the entity is a passenger (`:3964-3966`),
+  marks the bed `OCCUPIED` and sets the pose. A shell is the vehicle, not a passenger, so it lies down and stays.
+  `stopSleeping` (`:4009-4026`) clears `OCCUPIED` whatever else sleeps there (`:4014`) and stands the entity at
+  `findStandUpPosition`, or on top of the bed when no floor lies beside it. `ShellLife.getUp` sets `OCCUPIED` again when
+  another living entity still sleeps in either half. `ShellLife` compares `getSleepingPos()`, not `isSleeping()`, because
+  a fox's `isSleeping` reads a flag of its own that a bed never sets (`animal/fox/Fox.java`).
+  `ServerPlayer.startSleepInBed` (`ServerPlayer.java:1275-1328`) refuses a bed with a monster within 8 by 5 by 8
+  (`:1296-1310`), asking `Monster.isPreventingPlayerRest` (`monster/Monster.java:132-134`; only `ZombifiedPiglin`
+  overrides it, `monster/zombie/ZombifiedPiglin.java:239`, which `ShellRestMixin` does not reach), and tests the bed
+  against the player's own position in the private `isReachableBedBlock` (`:1349-1353`, called from `:1346`): 3 blocks
+  east or west, 3 north or south, 2 up or down. A rider's position is its shell's eyes; an enderman's are over 2 blocks up.
+  `ShellLife.reachesBed` makes the same test from the shell's feet. `EventHooks.canPlayerStartSleeping` still has no
+  caller (§29), so the "too big" refusal is a `PlayerInteractEvent.RightClickBlock` on a bed.
+- **Mining (D12).** `Player.getDestroySpeed` (`world/entity/player/Player.java:604-631`) multiplies by
+  `SUBMERGED_MINING_SPEED` (0.2 by default) when the eyes are in water (`:621`), then divides by 5 when
+  `!onGround()` (`:626`), and only then posts `PlayerEvent.BreakSpeed` (`EventHooks.getBreakSpeed`, `:629`;
+  `event/EventHooks.java:228`). A passenger is never on the ground: `Player.tick` calls `setOnGround(false)` for it
+  (`:244`). `ShellLife.onBreakSpeed` multiplies by 5 and so gives back only that division: the water penalty stays. The
+  one-argument `getDestroySpeed` (`:598-601`) is deprecated, so tests call `getDestroySpeed(state, null)`. A GameTest
+  floods the rider, calls `rider.doTick()` (which works on a mock player) and finds the speed one fifth of a dry
+  walker's. (An earlier worry that a rider is never found in water is settled: `baseTick` runs from `ServerPlayer.doTick`,
+  `:668`, which the connection calls and a mock player lacks.)
+- **Clicks (D11).** `MushroomCow` handles shears at `animal/cow/MushroomCow.java:126-130` and `shear` (`:188-191`) turns
+  it into a cow with `convertTo`; a shell never turns into another kind, so shears on a mooshroom shell are refused.
+  A bowl milks it and an empty bucket milks a cow, mooshroom or goat as in vanilla. `ShellClicks.allows` asks for
+  `ItemAbilities.SHEARS_HARVEST`, `BRUSH_BRUSH` and `DyeItem` by ability and class, not by item, so modded tools count.
+- **The hearts and the line (P3 spec §9).** `Entity.showVehicleHealth` (`Entity.java:2500-2502`) is true for any living
+  entity. `Hud.getVehicleMaxHearts` (`client/gui/Hud.java:833-834`) asks it; `extractFoodLevel` draws the food bar only
+  when the answer is 0 (`:916-922`) and `extractVehicleHealth` draws the hearts only when it is not (`:1112-1120`), so
+  one answer removes the hearts and brings the food bar back. `ClientPacketListener.handleSetEntityPassengersPacket`
+  (`:1143-1177`) calls `Hud.setOverlayMessage(Component, boolean)` (`:1168`) and `GameNarrator.saySystemNow(Component)`
+  (`:1169`) once each, when the local player was not mounted before (`:1149`). `ShellMountMessageMixin` wraps both calls,
+  `require = 1`. Whether a shell's marker really arrives after its passengers at a login is read from the P3 spec, not
+  seen: the playtest asks. `MountMessage` holds the two calls for two client ticks, counted by the class (`HOLD_TICKS`).
+- **Hiding (P3 spec §9).** `LevelExtractor.extractVisibleEntities` (`client/renderer/extract/LevelExtractor.java:268-296`)
+  fills `LevelRenderState.entityRenderStates` (`client/renderer/state/level/LevelRenderState.java:16`) and leaves the
+  camera's own entity out unless the camera is detached or the entity sleeps (`:282`). `ExtractLevelRenderStateEvent`
+  is posted at the end of the extraction (`:243-246`), after the entities (`:190`), so `ShellHiding` finds the list full.
+  `RegisterRenderStateModifiersEvent.registerEntityModifier` (`client/renderstate/RegisterRenderStateModifiersEvent.java:58`)
+  takes a `TypeToken` of a renderer type and sets a `ContextKey` on the state of every entity of that renderer, which
+  is how the players' and the dragon's renderers are both reached. The pictures of the library and the inventory call
+  the renderer directly, not through that list, so they ignore the key.
+- **The confirm box (P3 spec §9).** `Screen.extractBackground` blurs through `extractBlurredBackground`
+  (`client/gui/screens/Screen.java:401`, `:408-411`) and `GuiRenderState.blurBeforeThisStratum`
+  (`client/renderer/state/gui/GuiRenderState.java:45-47`) throws on a second blur in one frame; the library under the box
+  has used it, so `ConfirmMorphScreen` overrides `extractBackground` and never calls `super`. `ModelExtents` measures
+  the mob's own model: it submits the prepared render state to `EntityRenderDispatcher.submit`
+  (`client/renderer/entity/EntityRenderDispatcher.java:143`) with a collector that draws nothing, and reads
+  `ModelPart.getExtentsForGui` (`client/model/geom/ModelPart.java:132`) for each model part submitted. `ModelPart.visit`
+  (`:146-166`) never looks at a part's visibility, so a hidden part still counts; that can only make the picture a little
+  smaller, and was accepted. `MorphGrid.turnedFit` (`spell/rules/MorphGrid.java`) turns the radius and the lowest and
+  highest point into a scale and a center, so a mob that turns stays inside its square. A unit test measures a wolf, a
+  dolphin and a ghast from their layer definitions; the collector and the real renderers are checked only by the playtest.
+- **The packet.** `registrar.playToServer(type, codec, handler)` (`network/registration/PayloadRegistrar.java:60`) runs
+  the handler on the main thread unless the registrar says otherwise (`:29`, `:224`), so `MorphNetwork.handle` calls
+  `Morphing.request` directly. `MorphRequest`'s codec is a `StreamCodec<ByteBuf, MorphRequest>`
+  (`Identifier.STREAM_CODEC` is `ByteBuf`-based), so a unit test needs no registry. `MorphNetwork`'s version is "2".
+- **What `runData` proves now.** `ShellMountMessageCheck` (a `GatherDataEvent.Client` handler) loads
+  `ClientPacketListener` with `Class.forName(..., false, ...)`, which makes Mixin transform it, and `require = 1` makes a
+  target that moved throw. Changing the descriptor to `setOverlayMessageX` made `runData` fail with "(0/1) succeeded";
+  restored, it passes. So the client Mixin's injection is checked without joining a world, which §30 and the P3 spec
+  said it was not. What the held line then does on screen is still the playtest's. `runData` still fires no
+  `RegisterRenderers`.
+- **Blocks the rider may not break (P3 spec §6).** `ServerLevel.mayInteract(Entity, BlockPos)`
+  (`server/level/ServerLevel.java:906-908`) is vanilla's test for a player: spawn protection (`MinecraftServer.isUnderSpawnProtection`)
+  and the world border. `Player.blockActionRestricted(Level, BlockPos, GameType)` (`world/entity/player/Player.java:197`) refuses
+  adventure and spectator mode. `MorphRoom.mayBreak` asks both of the rider before `EventHooks.onEntityDestroyBlock`.
+  `MinecraftServer.isUnderSpawnProtection` (`server/MinecraftServer.java:1449`) answers false, and only `DedicatedServer`
+  overrides it, so a GameTest cannot see spawn protection; the playtest uses a dedicated server.
+- **The End exit (P3 spec §7).** `Entity.canTeleport` (`world/entity/Entity.java:3346-3353`) answers false for a vehicle with a
+  player passenger who has not seen the credits, when it goes from the End to the Overworld, and `teleportToPortalDestination`
+  (`:2740-2744`) then never calls `teleport`, so no travel event comes. `EndPortalBlock.entityInside`
+  (`world/level/block/EndPortalBlock.java:54-60`) shows the credits to a player inside the portal block in the End who has not
+  seen them, and sets "inside portal" for any other entity that `canUsePortal(false)`. `ShellTravel.leaveAtTheEndExit` changes the
+  rider back when the box of a standing player at the shell's feet meets an End portal block shape, so the player is inside the
+  portal themself. Not seen in a running game: the GameTests call it outside the End.
+- **Grudges, back and forth (P3 spec §8).** `NeutralMob.updatePersistentAnger` (`world/entity/NeutralMob.java:58-82`) replaces a mob's
+  persistent anger target when its target changes, so a wolf, bee, golem, enderman or zombified piglin hit by the rider and
+  redirected to the shell is then angry at the shell's id and forgets the player once the shell is discarded; `ShellTargets.returnAll`
+  hands it back first. A neutral mob with an anger target and no target is handed over too (`ShellTargets.angryAt`).
+  `DefendVillageTargetGoal` (`world/entity/ai/goal/target/DefendVillageTargetGoal.java`) picks a player with reputation of -100
+  or less with a nearby villager and sets it as the golem's target; `onTarget` cancels that, because `isProvoked` has no village
+  clause. That is the golem limit.
+- **Dispensers (a limit).** `EquipmentDispenseItemBehavior.dispenseEquipment` (`core/dispenser/EquipmentDispenseItemBehavior.java:20-37`)
+  puts armor, a saddle or a carpet on the first `LivingEntity` of the cell for which `canEquipWithDispenser` is true
+  (`LivingEntity.java:4075`, a final method). `ShellClicks` handles players only, so a shell takes the item. Read in source, not seen.
+- **A rider and a passenger's own mount.** A player on a horse, boat or similar gets `stopRiding()` before the shell is built,
+  which puts them at vanilla's dismount spot; `EntityMountEvent` can cancel it, and `Morphing.morph` then refuses.
+- **Saved states.** `MorphState`'s `change` is `optionalFieldOf`: a `change` that cannot be read does not fail the codec, the
+  state loads with no change (seen in a failing GameTest run). `Morphing.check` then finds a shell that still has the slide's
+  scale and changes the player back. `MorphEntryCodec` logs a dropped `from` at warn.
+- **Order of the shell's `EntityTickEvent.Post` handlers.** All at normal priority: `Morphing.onShellTick`, `ShellTravel.onShellTick`,
+  `ShellEffects.onShellTickEnd`, `Shells.onDragonTick`, `ShellTargets.onHunterTick`; `MorphChange.onShellTick` at `LOW`. Only the first
+  two can end a morph, and each starts with `Shells.riderOf(shell)`, which is empty once either has changed the rider back, so
+  their order does not matter. The others read nothing the rest write.
+- **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1349** (2026-12-23, Part 3
+  built, 3 to 6 minutes by Gradle's clock, depending on the load; it was 1177 in 6 minutes 4 seconds before Part 3).

@@ -14,6 +14,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.monster.Creeper;
@@ -44,6 +46,11 @@ public final class AlliesGameTests {
         SpellcraftGameTests.add(SHARED, "allies_a4_ownable_owner", AlliesGameTests::a4OwnableOwner);
         SpellcraftGameTests.add(SHARED, "allies_a5_strangers", AlliesGameTests::a5Strangers);
         SpellcraftGameTests.add(SHARED, "allies_a7_villagers_and_traders", AlliesGameTests::a7VillagersAndTraders);
+        SpellcraftGameTests.add(SHARED, "allies_a8_own_shell", AlliesGameTests::a8OwnShell);
+        SpellcraftGameTests.add(
+                SHARED, "allies_a8_strangers_villager_shell", AlliesGameTests::a8StrangersVillagerShell);
+        SpellcraftGameTests.add("team_mutation", "allies_a8_teammates_shell", AlliesGameTests::a8TeammatesShell);
+        SpellcraftGameTests.add(SHARED, "allies_a8_golem_after_the_shell", AlliesGameTests::a8GolemAfterTheShell);
         // Mutates the global pvp game rule, so it runs alone in its own batch.
         SpellcraftGameTests.add("pvp_off", "allies_a6_pvp_off", AlliesGameTests::a6PvpOff);
     }
@@ -262,6 +269,102 @@ public final class AlliesGameTests {
                 BoundVex.isPrey(level, summoner.getUUID(), offlinesPig),
                 "with pvp off, an offline player's summon is not prey");
         helper.assertTrue(BoundVex.isPrey(level, summoner.getUUID(), pig), "a pig is still prey with pvp off");
+        helper.succeed();
+    }
+
+    /**
+     * When a player rides a cow shell (a mob that is no ally of anyone), should the shell be that player's ally and
+     * may have allies: a shell is its rider, and the player's own shell is always spared.
+     *
+     * <p>Method under test: {@link Allies#isAllyOf}, and {@link Allies#mayHaveAllies}
+     *
+     * <p>Functional spec §4.9.
+     */
+    static void a8OwnShell(GameTestHelper helper) {
+        // Arrange
+        Cow shell = MorphTestSupport.shell(helper, EntityTypes.COW);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        Cow plainCow = MorphTestSupport.plain(helper, EntityTypes.COW);
+
+        // Act & Assert
+        helper.assertTrue(Allies.isAllyOf(rider, shell), "the rider's own shell is an ally");
+        helper.assertTrue(Allies.mayHaveAllies(shell), "a shell may have allies");
+        helper.assertFalse(Allies.isAllyOf(rider, plainCow), "control: a plain cow is no ally");
+        helper.succeed();
+    }
+
+    /**
+     * When another player rides a villager shell, should it not be the player's ally, though a villager is: a shell is
+     * judged by its rider, not by the kind of mob. A shell is not spared just for being a villager.
+     *
+     * <p>Method under test: {@link Allies#isAllyOf}
+     *
+     * <p>Functional spec §4.9.
+     */
+    static void a8StrangersVillagerShell(GameTestHelper helper) {
+        // Arrange
+        Villager shell = MorphTestSupport.shell(helper, EntityTypes.VILLAGER);
+        MorphTestSupport.rider(helper, shell);
+        ServerPlayer player = MorphTestSupport.player(helper);
+        GameTestSupport.whenDone(helper, player::discard);
+        Villager plainVillager = MorphTestSupport.plain(helper, EntityTypes.VILLAGER);
+
+        // Act & Assert
+        helper.assertTrue(Allies.isAllyOf(player, plainVillager), "control: a plain villager is an ally");
+        helper.assertFalse(Allies.isAllyOf(player, shell), "a stranger's villager shell is not");
+        helper.succeed();
+    }
+
+    /**
+     * When a rider is on the player's scoreboard team, should the rider's shell be an ally of the player: the shell is
+     * judged by its rider.
+     *
+     * <p>Method under test: {@link Allies#isAllyOf}
+     *
+     * <p>Puts players on a team, so it runs in the {@code team_mutation} batch; synchronous on purpose.
+     *
+     * <p>Functional spec §4.9.
+     */
+    static void a8TeammatesShell(GameTestHelper helper) {
+        // Arrange
+        Cow shell = MorphTestSupport.shell(helper, EntityTypes.COW);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        ServerPlayer player = MorphTestSupport.player(helper);
+        GameTestSupport.whenDone(helper, player::discard);
+        Scoreboard scoreboard = helper.getLevel().getScoreboard();
+        helper.assertFalse(Allies.isAllyOf(player, shell), "setup: before the team, no ally");
+
+        // Act & Assert
+        withTeam(scoreboard, "spellcraft_allies_a8", team -> {
+            scoreboard.addPlayerToTeam(player.getScoreboardName(), team);
+            scoreboard.addPlayerToTeam(rider.getScoreboardName(), team);
+            helper.assertTrue(Allies.isAllyOf(player, shell), "a teammate's shell is an ally");
+        });
+        helper.succeed();
+    }
+
+    /**
+     * When an iron golem's target is the rider's shell, should the golem be mad at the rider: its spells may fight it.
+     * A golem with no target is not mad at the rider.
+     *
+     * <p>Method under test: {@link Allies#isMadAt}
+     *
+     * <p>Functional spec §4.3, §4.9.
+     */
+    static void a8GolemAfterTheShell(GameTestHelper helper) {
+        // Arrange
+        Cow shell = MorphTestSupport.shell(helper, EntityTypes.COW);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        IronGolem golem = MorphTestSupport.plain(helper, EntityTypes.IRON_GOLEM);
+        helper.assertFalse(Allies.isMadAt(golem, rider), "setup: a calm golem is not mad");
+
+        // Act
+        golem.setTarget(shell);
+
+        // Assert
+        helper.assertTrue(shell.equals(golem.getTarget()), "setup: the golem is after the shell");
+        helper.assertTrue(Allies.isMadAt(golem, rider), "a golem after the shell is mad at its rider");
+        helper.assertFalse(Allies.isAllyOf(rider, golem), "and no ally");
         helper.succeed();
     }
 }

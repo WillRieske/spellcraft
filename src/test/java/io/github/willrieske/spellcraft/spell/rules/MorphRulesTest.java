@@ -11,6 +11,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /** Morph spec §6.3, §14 (Rider, The change). */
 class MorphRulesTest {
+    /** The slide of a default change (60 ticks): what {@code MorphRules.slideTicks(60)} gives. */
+    private static final int SLIDE_TICKS = MorphRules.slideTicks(60);
+
     @Nested
     class SlideStartScale {
         /**
@@ -100,8 +103,7 @@ class MorphRulesTest {
         @ParameterizedTest(name = "start {0} ends at exactly 1")
         @CsvSource({"2.65", "1.97", "0.3"})
         void endsAtExactlyOne(float start) {
-            assertThat(MorphRules.slideScale(start, MorphRules.SLIDE_TICKS, MorphRules.SLIDE_TICKS))
-                    .isEqualTo(1.0F);
+            assertThat(MorphRules.slideScale(start, SLIDE_TICKS, SLIDE_TICKS)).isEqualTo(1.0F);
         }
 
         /**
@@ -122,7 +124,7 @@ class MorphRulesTest {
         @ParameterizedTest(name = "start {0} is refused")
         @CsvSource({"NaN", "Infinity", "-Infinity"})
         void rejectsAStartThatIsNotFinite(float start) {
-            assertThatThrownBy(() -> MorphRules.slideScale(start, 0, MorphRules.SLIDE_TICKS))
+            assertThatThrownBy(() -> MorphRules.slideScale(start, 0, SLIDE_TICKS))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }
@@ -150,6 +152,232 @@ class MorphRulesTest {
     }
 
     @Nested
+    class CarryHealth {
+        /**
+         * When a player's full health changes, carryHealth should keep the same share of full, rounded down to a
+         * point, at least one point and at most the new full health.
+         *
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float, float)}
+         *
+         * <p>Morph spec §6.7.
+         */
+        @ParameterizedTest(name = "{0} of {1} becomes {3} of {2}")
+        @CsvSource({
+            "20, 20, 8, 8",
+            "10, 20, 8, 4",
+            "7, 20, 8, 2",
+            // 2.8 rounds down, 0.4 is lifted to 1
+            "1, 20, 8, 1",
+            "4, 8, 20, 10",
+            "300, 300, 20, 20",
+            "19, 20, 300, 285",
+            "0.5, 20, 20, 1",
+            // more than full (a modifier just went away) is held at full
+            "24, 20, 8, 8"
+        })
+        void theShareRoundedDownToAPoint(float health, float oldMax, float newMax, float expected) {
+            // Act
+            MorphRules.Carried carried = MorphRules.carryHealth(health, 0.0F, oldMax, newMax);
+            // Assert
+            assertThat(carried.health()).isEqualTo(expected);
+        }
+
+        /**
+         * When the floor lifts a share to one point, carryHealth should answer the lift (the health given minus the
+         * exact share), and no lift when nothing was lifted.
+         *
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float, float)}
+         *
+         * <p>Morph spec §6.7.
+         */
+        @ParameterizedTest(name = "{0} of {1} to {2}: lift {3}")
+        @CsvSource({
+            // 1 of 20 to a kind with 1: the exact share is 0.05
+            "1, 20, 1, 0.95",
+            // 1 of 20 to a kind with 4: the exact share is 0.2
+            "1, 20, 4, 0.8",
+            "20, 20, 4, 0",
+            "10, 20, 8, 0",
+            "7, 20, 8, 0"
+        })
+        void theFloorReportsWhatItAdded(float health, float oldMax, float newMax, float lift) {
+            // Act
+            MorphRules.Carried carried = MorphRules.carryHealth(health, 0.0F, oldMax, newMax);
+            // Assert
+            assertThat(carried.lift()).isCloseTo(lift, within(1.0e-6F));
+        }
+
+        /**
+         * When a player at 1 of 20 becomes a kind with 1 or 4 full health and changes back, carryHealth should take
+         * the lift off first, so that the player is at 1 of 20 again and not at 20 of 20, and healing in between
+         * counts as it should.
+         *
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float, float)}
+         *
+         * <p>Morph spec §6.7.
+         */
+        @ParameterizedTest(name = "1 of 20 to {0}, healed by {1}: {2} of 20 on the way back")
+        @CsvSource({"1, 0, 1", "4, 0, 1", "4, 2, 11", "4, 3, 16"})
+        void aLiftedShareDoesNotHealOnTheWayBack(float shellMax, float healed, float back) {
+            // Arrange
+            MorphRules.Carried there = MorphRules.carryHealth(1.0F, 0.0F, 20.0F, shellMax);
+            float healthThere = Math.min(shellMax, there.health() + healed);
+            // Act
+            MorphRules.Carried again = MorphRules.carryHealth(healthThere, there.lift(), shellMax, 20.0F);
+            // Assert
+            assertThat(again.health()).isEqualTo(back);
+            assertThat(again.lift()).isZero();
+        }
+
+        /**
+         * When a share lies a hair under a whole point, carryHealth should round it down, with no lift to take off: the
+         * float allowance belongs to a lift taken off and not to a plain share. With a lift of a few millionths, the
+         * allowance stays far smaller than that.
+         *
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float, float)}
+         *
+         * <p>Morph spec §6.7.
+         */
+        @ParameterizedTest(name = "{0} of {2} with lift {1} becomes {4} of {3}")
+        @CsvSource({
+            // 999.99988 of 1000 without a lift: rounded down
+            "0.99999994, 0, 1, 1000, 999",
+            // 2.999995 with a lift of 0.000005: rounded down, not up to 3
+            "3, 0.000005, 10, 10, 2"
+        })
+        void theAllowanceIsOnlyForFloatError(float health, float lift, float oldMax, float newMax, float expected) {
+            // Act
+            MorphRules.Carried carried = MorphRules.carryHealth(health, lift, oldMax, newMax);
+            // Assert
+            assertThat(carried.health()).isEqualTo(expected);
+        }
+
+        /**
+         * When health or either full health is zero, negative, NaN or infinite, or the lift is negative or NaN,
+         * carryHealth should refuse it: a dead player is not carried, and a NaN would reach the health attribute.
+         *
+         * <p>Method under test: {@link MorphRules#carryHealth(float, float, float, float)}
+         *
+         * <p>Morph spec §6.7.
+         */
+        @ParameterizedTest(name = "carryHealth({0}, {1}, {2}, lift {3}) is refused")
+        @CsvSource({
+            "0, 20, 20, 0",
+            "-1, 20, 20, 0",
+            "NaN, 20, 20, 0",
+            "1, 0, 20, 0",
+            "1, 20, 0, 0",
+            "1, Infinity, 20, 0",
+            "1, 20, NaN, 0",
+            "1, 20, Infinity, 0",
+            "1, 20, -1, 0",
+            "1, 20, 20, -0.5",
+            "1, 20, 20, NaN"
+        })
+        void nonsenseIsRefused(float health, float oldMax, float newMax, float lift) {
+            // Act, Assert
+            assertThatThrownBy(() -> MorphRules.carryHealth(health, lift, oldMax, newMax))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Nested
+    class SlideTicks {
+        /**
+         * When a change takes some ticks, slideTicks should answer two thirds of them, at least one.
+         *
+         * <p>Method under test: {@link MorphRules#slideTicks(int)}
+         *
+         * <p>Morph spec §6.3.
+         */
+        @ParameterizedTest(name = "a change of {0} ticks slides for {1}")
+        @CsvSource({"60, 40", "20, 13", "2, 1", "1, 1"})
+        void twoThirdsAndAtLeastOne(int changeTicks, int expected) {
+            // Act
+            int ticks = MorphRules.slideTicks(changeTicks);
+            // Assert
+            assertThat(ticks).isEqualTo(expected);
+        }
+
+        /**
+         * When a change takes an absurd number of ticks, slideTicks should still answer two thirds of them: doubling
+         * the largest int must not wrap around to a negative or tiny slide.
+         *
+         * <p>Method under test: {@link MorphRules#slideTicks(int)}
+         *
+         * <p>Morph spec §6.3.
+         */
+        @ParameterizedTest(name = "a change of {0} ticks slides for {1}")
+        @CsvSource({"2147483647, 1431655764", "1610612736, 1073741824"})
+        void aHugeChangeDoesNotOverflow(int changeTicks, int expected) {
+            // Act
+            int ticks = MorphRules.slideTicks(changeTicks);
+            // Assert
+            assertThat(ticks).isEqualTo(expected);
+        }
+
+        /**
+         * When a change takes zero or fewer ticks, slideTicks should refuse it.
+         *
+         * <p>Method under test: {@link MorphRules#slideTicks(int)}
+         *
+         * <p>Morph spec §6.3.
+         */
+        @ParameterizedTest(name = "a change of {0} ticks is refused")
+        @CsvSource({"0", "-1"})
+        void aChangeWithNoTicksIsRefused(int changeTicks) {
+            // Act, Assert
+            assertThatThrownBy(() -> MorphRules.slideTicks(changeTicks)).isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Nested
+    class Breath {
+        /**
+         * When a rider is in a shell, breath should answer the shell's air as a share of its full air, on the
+         * player's scale, from 0 to the player's full air. A tiny share shows 0.
+         *
+         * <p>Method under test: {@link MorphRules#breath(int, int, int)}
+         *
+         * <p>Morph spec §6.18.
+         */
+        @ParameterizedTest(name = "{0} of {1} air shows {3} of {2}")
+        @CsvSource({
+            "300, 300, 300, 300",
+            "0, 300, 300, 0",
+            "-20, 300, 300, 0",
+            "3000, 6000, 300, 150",
+            "150, 300, 300, 150",
+            "400, 300, 300, 300",
+            "10, 0, 300, 0",
+            "1, 6000, 300, 0",
+            // the smallest full air a player can have is still allowed
+            "300, 300, 1, 1"
+        })
+        void theShareOfTheShellsBreath(int air, int maxAir, int playerMaxAir, int expected) {
+            // Act
+            int shown = MorphRules.breath(air, maxAir, playerMaxAir);
+            // Assert
+            assertThat(shown).isEqualTo(expected);
+        }
+
+        /**
+         * When the player's full air is zero or less, breath should refuse it.
+         *
+         * <p>Method under test: {@link MorphRules#breath(int, int, int)}
+         *
+         * <p>Morph spec §6.18.
+         */
+        @ParameterizedTest(name = "breath({0}, {1}, {2}) is refused")
+        @CsvSource({"10, 300, 0", "10, 300, -1"})
+        void noFullAirIsRefused(int air, int maxAir, int playerMaxAir) {
+            // Act, Assert
+            assertThatThrownBy(() -> MorphRules.breath(air, maxAir, playerMaxAir))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Nested
     class Constants {
         /**
          * When the smallest scale is read, it should be Minecraft's scale attribute minimum, 0.0625.
@@ -169,16 +397,6 @@ class MorphRulesTest {
         @Test
         void maxScaleIsTheAttributeMaximum() {
             assertThat(MorphRules.MAX_SCALE).isEqualTo(16.0F);
-        }
-
-        /**
-         * When the slide length is read, it should be the spec's 40 ticks.
-         *
-         * <p>Field under test: {@link MorphRules#SLIDE_TICKS}
-         */
-        @Test
-        void slideLastsFortyTicks() {
-            assertThat(MorphRules.SLIDE_TICKS).isEqualTo(40);
         }
     }
 }

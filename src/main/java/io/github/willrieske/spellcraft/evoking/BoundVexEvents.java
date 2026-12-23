@@ -1,6 +1,7 @@
 package io.github.willrieske.spellcraft.evoking;
 
 import io.github.willrieske.spellcraft.Spellcraft;
+import io.github.willrieske.spellcraft.morph.Shells;
 import io.github.willrieske.spellcraft.spell.AllyAttachments;
 import io.github.willrieske.spellcraft.spell.rules.VexRing;
 import java.util.HashMap;
@@ -21,6 +22,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Vex;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerExplosion;
@@ -178,7 +180,11 @@ public final class BoundVexEvents {
      * That is before armor and before golem mercy's clamp ({@code LivingDamageEvent.Pre}, later in the pipeline), so
      * mercy still stops a golem at 25. What the crit shows waits for the hit to land ({@link #onDamagePost}).
      *
-     * <p>Functional spec §7.9, §10.9, §10.10.
+     * <p>A shell with a rider is not tripled: {@code Shells.onShellHurt} passes the hit on to the rider, whose own
+     * event runs every handler again, so the rider's event triples it once and the shell's event passes it on plain
+     * (Morph spec §6.11).
+     *
+     * <p>Functional spec §4.9, §7.9, §10.9, §10.10.
      *
      * @param event the incoming-damage event, before armor and reductions
      */
@@ -192,7 +198,7 @@ public final class BoundVexEvents {
             return;
         }
         backstop(event, vex);
-        if (!event.isCanceled() && isEndMelee(event.getSource())) {
+        if (!event.isCanceled() && isEndMelee(event.getSource()) && Shells.riderOf(event.getEntity()) == null) {
             event.setAmount(event.getAmount() * END_CRIT);
         }
     }
@@ -220,8 +226,23 @@ public final class BoundVexEvents {
     private static boolean sparesFromRocket(
             DamageSource source, BoundVex vex, ServerPlayer owner, LivingEntity victim) {
         return source.getDirectEntity() instanceof FireworkRocketEntity
-                && !(vex.isPrey(victim)
-                        && (BoundVex.huntable(owner.getUUID(), victim) || victim.equals(vex.getTarget())));
+                && !(vex.isPrey(victim) && (BoundVex.huntable(owner.getUUID(), victim) || isTarget(vex, victim)));
+    }
+
+    /**
+     * Whether {@code victim} is the vex's current target, a shell and its rider counting as one: the vex targets a
+     * rider's shell, but the blast also reaches the rider, whose own event is the one that must not be spared.
+     * Functional spec §4.9.
+     */
+    private static boolean isTarget(BoundVex vex, LivingEntity victim) {
+        LivingEntity target = vex.getTarget();
+        return target != null && sameFoe(target).equals(sameFoe(victim));
+    }
+
+    /** {@code entity}'s rider if it is a shell with one, else {@code entity}. */
+    private static Entity sameFoe(Entity entity) {
+        Player rider = Shells.riderOf(entity);
+        return rider != null ? rider : entity;
     }
 
     /**

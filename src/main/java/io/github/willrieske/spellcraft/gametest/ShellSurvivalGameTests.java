@@ -4,7 +4,7 @@ import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARE
 
 import com.mojang.logging.LogUtils;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
-import io.github.willrieske.spellcraft.morph.Shells;
+import io.github.willrieske.spellcraft.morph.ShellClicks;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
@@ -226,9 +226,9 @@ final class ShellSurvivalGameTests {
     }
 
     /**
-     * When the appearance of the heaviest kind (the most appearance details, a 50-letter name shown) is written 80 times as one
-     * list, the bytes should be far below the limit of one clientbound custom payload: under a quarter of it, so that
-     * Part 2's other entry fields have room. The measured numbers are logged for docs/api-notes.md §29.
+     * When the appearance of the heaviest kind (the most appearance details, a 50-letter name shown) is written 80
+     * times as one list, the bytes should be far below the limit of one clientbound custom payload: under a quarter of
+     * it, so that Part 2's other entry fields have room. The measured numbers are logged for docs/api-notes.md §29.
      *
      * <p>Method under test: {@link MorphEntry#of}, measured with {@code FriendlyByteBuf.writeNbt}
      *
@@ -299,7 +299,7 @@ final class ShellSurvivalGameTests {
      * {@code getEntityOrPart}). So this also shows what Part 2's collecting rule gets ("clicking any part of the ender
      * dragon counts as clicking the dragon").
      *
-     * <p>Method under test: {@link Shells#onClick}, its part branch
+     * <p>Method under test: {@link ShellClicks#onClick}, its part branch
      *
      * <p>Morph spec §2.2, §16 (step 1: "EntityInteract on dragon parts").
      */

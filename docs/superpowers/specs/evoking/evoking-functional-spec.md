@@ -152,14 +152,15 @@ Each target is chased once per cast; a chase fang never chases again.
 **4.1 Who is an ally.** Your allies are: you; players and mobs on your scoreboard team; animals you tamed;
 allays that like you; mobs you summoned (your Bound Vexes, your Mirror images); any other mob you own;
 villagers; wandering traders; iron golems that are not mad at you (4.3); and, for every player, a zombie
-villager that a vex is curing (9.4).
+villager that a vex is curing (9.4). A morphed player's shell counts as its rider, not as the mob it looks
+like (4.9).
 
 **4.2 What being an ally means.** Your fangs do not target or bite allies, your vexes never fight them,
 and the flame of Strength of Trailing does not burn them (while you, the flame's owner, are online). The
-Trailing flame never lights any iron golem, mad or not.
+Trailing flame never lights any iron golem, mad or not, except one that is a stranger's shell (4.9).
 
 **4.3 A mad golem.** An iron golem that is targeting you or angry at you is not your ally while that
-lasts: your fangs, vexes and wolves may fight it.
+lasts: your fangs, vexes and wolves may fight it. A golem that is after your own shell counts as after you (4.9).
 
 **4.4 Mercy.** A hit from a player's side can never take an iron golem below 25 health. A player's side is
 a player (sword hits included), a player's fangs, a tamed wolf, or any mob a player summoned. Other damage
@@ -181,6 +182,15 @@ sword, spear, arrows, thrown potions, TNT, End crystals or fireworks. They are n
 poisoned or angered either. The same goes for a teammate's hits. Other players can still hurt them when PvP allows.
 A bed or a respawn anchor that blows up names nobody as its cause, so it still hurts them, and so does lightning.
 Your wolves and other pets have no such protection from you: that is Minecraft's own rule.
+
+**4.9 A morphed player's shell.** For ally purposes a shell (the mob a morphed player rides hidden inside) is its rider
+and nothing else: it is an ally exactly when its rider is one, and never because of the kind of mob it is. A shell
+with no rider is nobody's ally. Your own shell is always spared. An iron golem that is after your shell is mad at you (4.3). A stranger's villager shell or
+iron golem shell is judged by its rider, so it is no ally just for being a villager or a golem, and the Trailing flame
+burns a stranger's golem shell. Fangs and vexes judge a shell by its rider too (4.7): with `pvp` off a stranger's shell
+is no target for fangs and no prey for vexes, whatever mob it looks like, and with `pvp` on it is both, but a patrol or an ally's
+fight never picks it, as they never pick the player. Fangs and Mirror count from the shell's feet, not the rider's
+own spot, which is the shell's eyes.
 
 ## 5. Summoning Bound Vexes (V)
 
@@ -431,7 +441,7 @@ throws you, but never your vexes (4.8).
 
 **10.10 Critical hits in the End.** In the End every melee hit by a Bound Vex does three times its damage,
 with critical-hit sparks and sound. Arrows and potions are not tripled. Mercy for golems (4.4) still
-holds.
+holds. A hit on a morphed player's shell is tripled once, not twice, though it passes through the shell to its rider (4.9).
 
 **10.11 The void catch (End).** When you fall into the void in the End (not while flying), a vex puts you
 back on the nearest standable spot within 32 blocks, or else on the last ground you stood on in the End.
@@ -554,7 +564,8 @@ sneaking and reading turns it off, milk clears it, and it works in creative. It 
 pool. Its icon is two facing figures in magenta.
 
 **13.2 The images.** Mirror makes 13 images of the carrier around it, 2 to 3 blocks away, never inside a
-block; in a tight space the ones that do not fit start on the carrier's own spot. An image of a player has that player's skin and holds copies of what the player held in each hand;
+block; in a tight space the ones that do not fit start on the carrier's own spot. For a player in a shell, the ring
+and that spot are the shell's feet (4.9). An image of a player has that player's skin and holds copies of what the player held in each hand;
 it wears no armor and shows no name. An image of a mob looks like that mob.
 
 **13.3 How images behave.** An image has 10 health and does not attack. It wanders within 6 blocks of the
@@ -594,7 +605,8 @@ is kept flying the whole time (otherwise they would sink through the floor).
 cobwebs, honey or powder snow.
 
 **14.6 How it ends.** When Ghostrail ends inside a block, the carrier is moved to the nearest free spot
-within 8 blocks (a standable one if there is one; never into liquid or fire). With none, it goes back to
+within 8 blocks (a standable one if there is one; never into liquid or fire, and never outside the world
+border or the build height). With none, it goes back to
 where the spell began, if that is still free; otherwise it stays put and suffocates as usual. Flight ends,
 fall distance is cleared, and a carrier in mid-air falls from there.
 

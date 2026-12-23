@@ -1,0 +1,14 @@
+{
+  "values": [
+    "minecraft:speed",
+    "minecraft:slowness",
+    "minecraft:jump_boost",
+    "minecraft:slow_falling",
+    "minecraft:levitation",
+    "minecraft:water_breathing",
+    "minecraft:conduit_power",
+    "minecraft:dolphins_grace",
+    "minecraft:invisibility",
+    "minecraft:glowing"
+  ]
+}

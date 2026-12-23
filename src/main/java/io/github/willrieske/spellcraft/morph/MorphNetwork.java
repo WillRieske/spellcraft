@@ -9,25 +9,46 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /**
- * Morph's clientbound payload: the library, to its owner only, on login, respawn and dimension change, and after
- * every change ({@link #sendLibrary}). The client's handler is registered in {@code client.morph.MorphClient}, so no
- * client class is named here. Morph spec §13, §15.
+ * Morph's two payloads: the library, clientbound to its owner only, on login, respawn and dimension change, and after
+ * every change ({@link #sendLibrary}); and the player's request for a shape, serverbound, handed to
+ * {@link Morphing#request} by {@link #handle}. The client's handler is registered in {@code client.morph.MorphClient},
+ * so no client class is named here. Morph spec §4.10, §13, §15.
  */
 @EventBusSubscriber(modid = Spellcraft.MODID)
 public final class MorphNetwork {
-    /** Bumped when the payload's shape changes; a client and server with different versions cannot connect. */
-    private static final String VERSION = "1";
+    /**
+     * Bumped when the payload's shape changes; a client and server with different versions cannot connect. Bumped to 2
+     * when the client's request joined.
+     */
+    private static final String VERSION = "2";
 
     private MorphNetwork() {}
 
     /**
-     * Registers the library payload as clientbound; its handler is the client's.
+     * Registers the library payload as clientbound (its handler is the client's) and the request as serverbound.
      *
      * @param event the payload registration event
      */
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar(VERSION).playToClient(MorphLibraryPayload.TYPE, MorphLibraryPayload.STREAM_CODEC);
+        event.registrar(VERSION)
+                .playToClient(MorphLibraryPayload.TYPE, MorphLibraryPayload.STREAM_CODEC)
+                .playToServer(MorphRequest.TYPE, MorphRequest.STREAM_CODEC, (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        handle(player, payload);
+                    }
+                });
+    }
+
+    /**
+     * Hands a request to {@link Morphing#request}, which validates it in full. Public so GameTests can drive it
+     * without a connection.
+     *
+     * @param player the sender
+     * @param request the decoded request
+     */
+    public static void handle(ServerPlayer player, MorphRequest request) {
+        Morphing.request(player, request.kind());
     }
 
     /**

@@ -352,31 +352,25 @@ Step 1a: the table, melee, tool and food.
 - [ ] Blow up an Inventing Table with TNT: it sometimes drops nothing (the loot table's `survives_explosion`), as a
       crafting table does.
 
-## Morph (Part 1: shells, with `/morphprobe`)
+## Morph (Part 1: shells)
 
-Dev client (`./gradlew runClient`), a world with cheats on. `/morphprobe <kind>` puts you inside a shell of that kind, `/morphprobe <kind> slide` starts it at your size and grows it over two seconds, `/morphprobe off` or `/morphprobe @s` lets you out. This is not the spell yet: Part 1 only proves that riding a mob can carry a morph, and the command goes away in Part 3. Each item asks what you see; write it under Findings. A "no" to one of the first five goes back to the design before Part 2 is planned.
+Dev client (`./gradlew runClient`), a world with cheats on. Get the Scroll of Morph (Tools & Utilities tab, or `/give @s spellcraft:morph_scroll`) and read it. Put a kind in your library with `/givemorph @s minecraft:<kind>`, press M, click the mob and say yes. `/morphprobe` is gone: Part 3 deleted it, and the Morph Library is the way in and out (pick Yourself). Part 1 asked whether riding a mob can carry a morph; Parts 2 and 3 are built on it, so these items now ask how it feels. Each item asks what you see; write it under Findings. The items that Part 3 settled (the slide, the second player's clicks, sleeping, the hoglin question) moved to the Part 3 section below.
 
-- [ ] `/morphprobe wolf`: the keys move the wolf where you look, it turns with you, space jumps, it steps up a full block, and nothing pulls you back (no rubber-banding).
-- [ ] The camera sits at the mob's eyes in first person, in a wolf, a horse, a slime and a ravager. In third person (F5) you see the mob, and the player's own model is still drawn too (hiding the rider is built later: spec §6.2 and §15); look only at whether the mob and the camera look right, in a small kind (a bee, a silverfish) too. This item cannot send the design back.
-- [ ] `/morphprobe ravager slide`, walking while it grows: the shell grows smoothly for two seconds, the camera rises with it, and you are not pulled back while it grows.
-- [ ] `/morphprobe silverfish slide`: the shell starts as big as you and shrinks to its size.
+- [ ] Become a wolf: the keys move the wolf where you look, it turns with you, space jumps, it steps up a full block, and nothing pulls you back (no rubber-banding).
+- [ ] The camera sits at the mob's eyes in first person, in a wolf, a horse, a slime and a ravager. In third person (F5) you see the mob and not your own model; look at whether the mob and the camera look right, in a small kind (a bee, a silverfish) too.
 - [ ] Hold sneak in a shell: you stay in. Does the camera snap or shake while sneak is held?
-- [ ] Take a hit in a shell: `/damage @e[type=wolf,distance=..3,limit=1] 4` (name the shell's own kind), a fall, or lit TNT. Your hearts go down, the shell flashes red, your armor wears. A zombie, skeleton or creeper beside you does nothing: mobs hunt the shell as the mob it is, never you, and a wolf is not their prey. In a villager shell (`/morphprobe villager`) a zombie does come for you.
-- [ ] In a wolf shell, starve (`/effect give @s minecraft:hunger 200 255`, then wait: your hearts drop one at a time), then `/effect give @s minecraft:poison 10` and `/effect give @s minecraft:wither 10`: each hurts you as it does a player (poison stops at half a heart). Standing under water in the shell does not drown you.
-- [ ] Only if you have a few minutes: in an oxidized copper golem shell (`/morphprobe copper_golem`, then `/data merge entity @e[type=copper_golem,limit=1,sort=nearest] {weather_state:"oxidized"}`), stand in the open for two minutes: you stay in the shell (a normal oxidized golem beside you turns into a statue within about nine seconds on average).
-- [ ] In a wolf shell, `/summon hoglin ~3 ~ ~`, then a zoglin, then (from far off) a warden: does one of them ever attack you? These kinds pick their target another way than the rule covers (Part 3 handles a yes).
+- [ ] Take a hit in a wolf shell: `/damage @e[type=wolf,distance=..3,limit=1] 4` (name the shell's own kind), a fall, or lit TNT. Your hearts go down, the shell flashes red, your armor wears. A zombie, skeleton or creeper beside you does nothing: mobs hunt the shell as the mob it is, never you, and a wolf is not their prey. In a villager shell a zombie does come for you.
+- [ ] In a wolf shell, starve (`/effect give @s minecraft:hunger 200 255`, then wait: your hearts drop one at a time), then `/effect give @s minecraft:poison 10` and `/effect give @s minecraft:wither 10`: each hurts you as it does a player (poison stops at half a heart). Standing under water in a wolf shell drowns you only as the wolf's own breath runs out (see Part 3, breath).
+- [ ] Only if you have a few minutes: in an oxidized copper golem shell (become a copper golem, then `/data merge entity @e[type=copper_golem,limit=1,sort=nearest] {weather_state:"oxidized"}`), stand in the open for two minutes: you stay in the shell (a normal oxidized golem beside you turns into a statue within about nine seconds on average), the keys do not move it, and it still falls if you dig the block away.
 - [ ] The inventory key: on a horse, donkey or llama shell it opens the mob's screen; on a wolf shell your own (Part 4 changes the first).
 - [ ] A strider shell on lava and on land, and a horse shell: does the camera bob, or sit off the mob's eyes?
-- [ ] A cod shell in water swims; a pig shell under water keeps you in.
+- [ ] A cod shell in water swims; a pig shell under water keeps you in (you drown only as the pig does).
 - [ ] A squid, glow squid or shulker shell turns with you but does not move (expected in this part).
-- [ ] Too fast to steer? Try bat, cod, ghast, phantom, pufferfish, salmon, slime, sulfur cube, tropical fish, vex, wandering trader, Bound Vex.
-- [ ] Only if a second player is at hand: they right-click your shell with an empty hand, with wheat, with a lead and with a snowball. The shell does not react (no feeding, no lead, no mounting), and the snowball is thrown as if they had clicked nothing.
-- [ ] Sleep in a bed while in a shell: what happens? (Nothing stops it; see the spec's findings.)
 - [ ] Leave the world and come back while in a shell: you are in the same shell.
 - [ ] `/kill @e[type=wolf,distance=..3]` while in a wolf shell kills you (the hit passes to you).
-- [ ] `/morphprobe ender_dragon` while standing on the ground, then fly up: does it lift off, or are you held or pulled back because its box starts inside the ground? It flies where you look, up and down too, and hangs still with no key held. Is 14 blocks a second a good speed? Where is the camera, in first person and in F5?
+- [ ] Become an ender dragon while standing on the ground (it appears at full size at once), then fly up: does it lift off, or are you held or pulled back because its box starts inside the ground? It flies where you look, up and down too, and hangs still with no key held. Is 14 blocks a second a good speed? Where is the camera, in first person and in F5?
 - [ ] The dragon is drawn turning with you (its drawn turn trails by about a third of a second, as a real dragon's does), with (by the source) its neck in the sitting pose and its wings still; near an End crystal it should show the healing beam. Good enough until piece 2?
-- [ ] Fly the dragon toward a hill and low over the ground: where are you pulled back? (Expected: wherever its whole box, 16 wide and 8 tall, would enter a block, so well before the wall.) It breaks no blocks and hurts nothing it touches.
+- [ ] Fly the dragon toward a hill and low over the ground: where are you pulled back? (Expected: wherever its whole box, 16 wide and 8 tall, would enter a block, so well before the wall.) Flying breaks no blocks and hurts nothing it touches (only the change itself breaks blocks).
 - [ ] In the dragon, `/damage @e[type=ender_dragon,distance=..10,limit=1] 4` does nothing to you, and lit TNT beside it hurts you (only players and explosions hurt a dragon). `/kill @e[type=ender_dragon,distance=..10]` kills you, as `/kill` on a wolf shell does.
 - [ ] With hitboxes shown (F3 + B), the dragon's eight boxes sit on the drawn dragon while you fly and turn.
 - [ ] Only if a dedicated server is at hand, with `allow-flight=false`: hover in a ghast, phantom or allay shell and in the dragon for five seconds each. You should not be kicked for flying in any of them (each shell has the no-gravity flag).
@@ -392,11 +386,9 @@ Dev client (`./gradlew runClient`), a world with cheats on. `/morphprobe <kind>`
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Deploy-ToMinecraft.ps1
   ```
 
-- [ ] Morph Part 1: with the new jar in the real profile, in a world with cheats on, `/morphprobe wolf` answers "Unknown or incomplete command". If the command works there, the check that keeps it out of a release is wrong: tell Claude before the jar is used anywhere else.
-
 ## Morph (Part 2: scroll, library, collecting, the grid)
 
-Dev client (`./gradlew runClient`), a world with cheats on; for the dedicated-server item, a dedicated server and two players. Get the scroll from the Tools & Utilities tab (or `/give @s spellcraft:morph_scroll`) and read it. Part 2 only collects and shows mobs: nothing morphs you yet, and clicking a square does nothing. Each item asks what you see; write it under Findings.
+Dev client (`./gradlew runClient`), a world with cheats on; for the dedicated-server item, a dedicated server and two players. Get the scroll from the Tools & Utilities tab (or `/give @s spellcraft:morph_scroll`) and read it. Part 2 collects mobs and shows them; clicking a square to morph is Part 3's, in the next section. Each item asks what you see; write it under Findings.
 
 - [ ] The Scroll of Morph's icon (a yellow snowflake on the parchment) in the Tools & Utilities tab; Morphation's icon in the effect list, with no end time.
 - [ ] The Scroll of Morph's snowflake looks centered on the parchment (the glyph's origin is (6, 4)); judge whether it looks off-center.
@@ -416,12 +408,99 @@ Dev client (`./gradlew runClient`), a world with cheats on; for the dedicated-se
 - [ ] The scroll bar and the mouse wheel move through the rows.
 - [ ] The search box (top right) keeps only owned kinds whose name holds the text; Yourself stays.
 - [ ] Pointing at an owned square shows "Wolf (Rex), 4 hearts"; at a dark one, "???"; at Yourself, "Yourself".
-- [ ] Left- and right-clicking squares does nothing yet (Parts 3 and 5).
+- [ ] Left-click on an owned square opens the "Are You Sure?" box (Part 3, next section); right-click does nothing yet (Part 5).
 - [ ] (Review 2026-12-20) Type text in the search box, then resize the window or change the GUI scale (Options, Video Settings): the typed text and the filtered grid stay. Right- or middle-click on the scroll track does nothing; left-click and drag still scrolls.
 - [ ] (Review 2026-12-20) A kind that cannot be pictured (disabled feature, a modded kind with a broken renderer, if you have one): owned, it shows its spawn egg; not owned, a plain dark square (no colored egg). The game log has one "Morph Library: cannot build/draw" warning for it, not one per frame.
 - [ ] The library reaches the client: after logging in, after a respawn, after changing dimension, the grid shows what you own; after logging out and into another world, the old world's library is gone.
 - [ ] `/givemorph @s minecraft:wolf` as an operator adds a plain wolf and says "Added Wolf to your morph library."; again says you already have it; `/givemorph @s minecraft:armor_stand` is refused; a player who is not an operator cannot run it.
 - [ ] On a dedicated server, two players: each sees only their own library.
+
+## Morph (Part 3: morphing)
+
+Dev client (`./gradlew runClient`), a world with cheats on. Read the Scroll of Morph, `/givemorph @s minecraft:<kind>` for each kind below, press M, click a mob, say yes. A second player (a second client on the same world) is needed for the items that say so. Nothing here has been seen by anyone yet: the code is checked by tests, and every item asks what you see. Write it under Findings.
+
+The "Are You Sure?" box:
+
+- [ ] Left-click an owned mob square: "Are You Sure?" opens over the library, with a larger picture of the mob turning slowly, "Morph into Wolf?", and Yes and No. The library stays visible behind it and nothing crashes (a second blur in one frame would).
+- [ ] Yes closes both screens and starts the change; No and Escape return to the library as it was. M does not close the box (as vanilla's confirm boxes).
+- [ ] Nothing opens when you click Yourself while you are yourself, the square with the yellow outline (the shape you are in), a dark square, or empty space.
+- [ ] The yellow outline sits on the shell's kind while you are morphed; with a search that hides that kind, no outline shows.
+- [ ] Every one of these in the box through a full turn: wolf, pig, spider, ravager, dolphin, ghast, ender dragon, and a vindicator holding its axe. At every angle the mob stays fully inside the picture square, with a similar margin on each side, and keeps one size the whole time (it is measured from the mob's own model; the measuring was never run on the real renderers). A kind drawn as a spawn egg stays put.
+- [ ] Which way do the pictures spin, and is the turn slow and smooth? A zombie is the same size in the box as in the grid, and the grid's pictures themselves do not turn.
+- [ ] Click Yourself while morphed: the box says "Change back into yourself?" and shows a normal standing player (not tiny, not sitting, not crouching), and Yes changes you back.
+- [ ] The library screen and the inventory still show the mob pictures and your own doll.
+- [ ] Click the lowest pixel rows of a bottom-row square, then click the same spot again at once (a double-click): the box opens and the second click presses neither Yes nor No. Try it at two window heights (resize the window).
+- [ ] After opening the box for a wolf, a dolphin, a ghast and an ender dragon, search the game log (`logs/latest.log`) for "cannot measure": there is none for a common kind.
+
+The change:
+
+- [ ] Become a ravager while walking: the shell grows smoothly over two seconds, the camera rises with it, and you are not pulled back while it grows. The first two seconds are the slide and the last second is the swirl.
+- [ ] Become a silverfish: the shell starts as big as you were and shrinks to its size.
+- [ ] The swirl: in the last second, portal and enchant particles ring the mob. Does it look like a change, from outside and from inside?
+- [ ] From a mob to another mob (a wolf, then a cow): the wolf goes with no smoke, the cow starts no bigger than the wolf and slides to its size, your hearts keep their share, and a fall carries over.
+- [ ] Breaking out of a house: become an iron golem or a ravager in a one-block room of dirt or planks. The blocks around you break and drop as items.
+- [ ] The same in a room with a bedrock corner (or a barrier block), or with `/gamerule mobGriefing false`: the change runs backward, you are told "Not enough room to morph into Iron Golem.", and you are yourself again (or the old mob comes back, in the nearest free spot if you walked into a low gap meanwhile). Nothing was broken.
+- [ ] You may not break it: (a) `/gamemode adventure`, then become an iron golem in a one-block room of dirt: the change runs backward with "Not enough room to morph into Iron Golem." and the dirt stays. (b) On a dedicated server, as a player who is not an operator, standing just outside the spawn protection radius (`spawn-protection` in `server.properties`, default 16) with an ender dragon or iron golem in your library (give it as an operator, then `/deop` yourself): become it facing the protected blocks. The change runs backward and the protected blocks stay. Spawn protection has no automated test.
+- [ ] Effects come back: `/effect give @s minecraft:regeneration 600`, then become a zombie (undead kinds ignore regeneration, so it is taken off you). Pick Yourself: Regeneration is back (look at the effect icons, or the hearts' flash). Then do it in the room with the bedrock corner, so the change reverses: Regeneration is back there too. Last, drink milk while the change is still sliding and let it reverse: the effect does not come back.
+- [ ] `/difficulty peaceful`, then `/givemorph @s minecraft:zombie`, press M, click the zombie and say yes: nothing changes and the chat says "You cannot morph into Zombie here." On `/difficulty normal` it works.
+- [ ] Ride a horse (saddled; `/summon horse` and a saddle) and become a wolf: you get off the horse where vanilla would put you off it, and the wolf starts there. You are not stuck on the horse.
+- [ ] A small mob that grows beside a wall (a cow, a slime, a vex): does the shell hop aside into free space, and does it jump back or does your own view snap? Shifts are meant to happen without a visible pull.
+- [ ] A dolphin shell on land: does it hop? Is that fine or silly?
+- [ ] Edit the world's `serverconfig/spellcraft-server.toml`, section `[morph]`: set `changeSeconds = 10` and `smokeSeconds = 30`, save, and reload the world (on a dedicated server, restart it). The change takes ten seconds (about the first seven slide, the rest swirl) and the smoke stays thirty. Put both back afterwards.
+- [ ] Log out in the middle of a change and back in: the change goes on from where it was, and the mob is never full size for a tick (or squeezed into a wall).
+- [ ] Log out and in as a wither (300 health, with `/givemorph`): your health is the same as before, above 20. The bar cannot show it, so run `/data get entity @s Health` before you log out and again after you log in: the two numbers match.
+
+Changing back:
+
+- [ ] Pick Yourself: thick smoke fills the spot, hides a player standing in it, and lasts 15 seconds; you can walk out of it. Does the smoke fill your height at the first moment, or does it show only at your feet?
+- [ ] Change back from a small shell in a one-block gap (a silverfish): you are put at the nearest free spot where you fit.
+- [ ] A portal, `/tp`, an ender pearl and chorus fruit each change you back first, with smoke at the old place, and then move you. A dragon, wither or heart-bound Creaking shell at a portal stays put (no event comes): pick Yourself.
+- [ ] The End's exit before the credits (a new world's player has not seen them): `/execute in minecraft:the_end run tp @s 100 49 0`, which is the obsidian platform, then `/fill ~2 ~-1 ~ ~3 ~-1 ~1 minecraft:end_portal` for a patch of portal beside you, and walk a wolf shell onto it (the portal block has no floor, so you drop into it): you change back at once, in smoke, and the credits play for you (you stand in the portal yourself). After the credits, become the wolf again, return to the End the same way and walk onto the patch: you change back and arrive in the Overworld as a player. A dragon or wither shell on the patch changes nothing.
+- [ ] Die in a wolf shell (a hit, `/kill`, starvation): you die as yourself, the items drop where you stood, the shell drops nothing, and you respawn as yourself with full health, Morphation and your library.
+- [ ] Take Morphation off (`/effect clear @s spellcraft:morph`; Morphation is only the effect's display name) while morphed: you change back at once.
+- [ ] While morphed, `/gamemode spectator`: you change back at once and fly as a spectator. `/gamemode survival` and become a mob again: it works.
+- [ ] Swap while morphed: become a wolf, then sneak and right-click another wolf that has a different name tag (as in the swap item of the Morph Library section). The chat says "Your Wolf is now ..." and your shell stays the same wolf, with no change and no smoke. Pick Yourself and become a wolf again: it is the new wolf (its name tag, its collar color).
+
+Hiding and the screen:
+
+- [ ] First person, wolf shell: no wolf body, shadow, name tag or fire shows around the camera. Third person (F5): the wolf shows and your own model does not.
+- [ ] A second player, from their screen: your player model is gone and the mob shows, with the mob's name tag if it has one, not your name. In a mob that burns, the fire shows once, on the mob.
+- [ ] Become an ender dragon: no player model shows inside it, and the dragon hides in first person.
+- [ ] The smoke hides a player from a second player's screen too.
+- [ ] Becoming a mob: no "Press Shift to dismount" line and no narration. Ride a real horse and a boat: the line still shows (on a horse about two ticks late; the wait is two client ticks).
+- [ ] The mount's hearts never show above your food bar while you are a mob; on a real horse they do.
+- [ ] Log out morphed and in again: no dismount line for the shell and no hearts above the food bar. Is there a flash of either before they go? The spec assumes the shell's marker arrives after its passenger, which nobody has seen; this item asks.
+- [ ] Join a world: no crash, and the held dismount line works (the injection is already checked by `runData`, so this asks only what you see).
+
+Speed:
+
+- [ ] Too fast to steer? Try bat, cod, ghast, phantom, pufferfish, salmon, slime, sulfur cube, tropical fish, vex, wandering trader and Bound Vex (their speed attribute is 0.7). Do any of them need a cap?
+
+Being the mob:
+
+- [ ] Hit a zombie, a skeleton, a wolf with your fist while you are a cow: it fights the cow, not you, and keeps at it. One you never touched leaves you alone.
+- [ ] The same with `/summon minecraft:hoglin ~4 ~ ~`, `/summon minecraft:zoglin ~4 ~ ~`, `/summon minecraft:piglin ~4 ~ ~` and a warden (`/summon minecraft:warden ~30 ~ ~` on open ground; hit it with a bow from there): each fights the shell once you hit it, and none attacks you before you do. A piglin you hit before you became a mob (hit it as yourself, then become a cow) stays angry at the shell.
+- [ ] Grudges come back: as a cow, hit a wolf (`/summon minecraft:wolf ~4 ~ ~`), then pick Yourself: the wolf is still angry and comes for you. Repeat with a piglin and a warden. Repeat once more but pick another kind (a pig) instead of Yourself: the mob goes on hunting the new shell. After you die as a mob, the mobs you had hit do not come for the respawned you.
+- [ ] A second player hits your shell: your hearts go down (PvP on) and the shell flashes red.
+- [ ] An angry mob that lost sight of you: in survival, `/summon minecraft:zombified_piglin ~6 ~ ~`, hit it, then run far enough that it stops chasing. While it is still angry (within about half a minute), morph into a pig next to it. It may charge the pig at once. Change back while it is still angry: it hunts you again.
+- [ ] Potions: `/give @s minecraft:potion[potion_contents={potion:"minecraft:healing"}]`, the same with `minecraft:harming`, `minecraft:swiftness`, `minecraft:water_breathing` and `minecraft:poison`, and `minecraft:splash_potion[...]` for the splash ones. In a zombie shell, drink healing: it hurts you; harming heals you. In a wolf shell the other way round. A splash potion thrown at your feet lands once. Swiftness makes the wolf faster; water breathing stops a wolf shell drowning (stand in water); poison in a skeleton shell does not start.
+- [ ] An allay shell does not heal you by itself; milk and food heal you as a player.
+- [ ] Breath: your bubbles show the shell's. A wolf under water runs out of air and drowns as the wolf does; a cod out of water dries out; a cod in water stays full; a dolphin out of water dries by its moisture.
+- [ ] Mining: with a pickaxe in a wolf shell you mine at a standing player's speed (not five times slower). Mining under water is still slow, like a player's, and not faster.
+- [ ] A second player clicks your shell: shears on a sheep, snow golem or bogged shell shear it; dye colors a sheep; an empty bucket milks a cow, mooshroom or goat; a bowl milks a mooshroom; a brush works on an armadillo; honeycomb and an axe work on a copper golem. Shears on a mooshroom shell do nothing. Feeding, leashing, naming, riding, saddling and trading do nothing.
+- [ ] Two players (Open to LAN + a second client), `/gamerule pvp true`: A becomes a zombie and hits B. B's tamed wolf (feed a wolf bones to tame it) fights A's shell, and B's Bound Vexes (B reads the Evoking scroll and presses V first) may fight it too. Then `/gamerule pvp false`: B's Bound Vexes and Fangs leave A's shell alone.
+- [ ] The End crit (Open to LAN + a second client): both players `/execute in minecraft:the_end run tp @s 100 49 0`; the second one becomes a zombie; the first has the Evoking scroll (`/give @s spellcraft:evoking_scroll`), casts Bound Vexes (V), and `/gamerule pvp true`. When a vex hits the zombie shell, the crit sound and sparks show once, and the second player loses one tripled hit (compare `/data get entity <name> Health` before and after), not nine times a hit.
+- [ ] Enderman shell with the Mirror scroll (`/give @s spellcraft:mirror_scroll`): the images stand on the floor around the shell, not in the air above it.
+- [ ] Trailing (`/give @s spellcraft:trailing_scroll`): as a cow or a zombie, walk: a flame trail lies behind the shell, at its feet. As a bat or a ghast: no flames.
+- [ ] Known limits, nothing to check: an iron golem that defends a village does not answer a morphed player who angered it; a morphed player gets no vex rescue and no void catch, and Ghostrail records no start spot for it; a dispenser can dress a shell with armor and the item is lost with the morph.
+- [ ] Your own bound vexes and mirror images treat your shell as you; a golem does not spare a villager shell of a stranger. Ghostrail while morphed still protects you from hits but does not carry the shell through blocks.
+
+Sleeping:
+
+- [ ] Sleep in a bed as a zombie, an enderman, a wither and a pig: each works (a zombie shell never counts as a monster near the bed). An iron golem or ender dragon shell is refused with "You are too big to sleep in a bed."
+- [ ] Lying down and getting up as seen on screen: where is the camera while the mob lies in the bed, and does the mob lie in the bed on a second player's screen? When you get up, does the mob or the view jump?
+- [ ] Hit your sleeping shell: both wake together. Sleep in a second bed after getting up from the first: the shell lies in the second.
+- [ ] Log out in bed and in again, in a real log out and not a command: you are awake, the mob stands beside the bed, nothing is stuck, and the bed is free.
 
 ## Evoking corrections (2026-12-21)
 

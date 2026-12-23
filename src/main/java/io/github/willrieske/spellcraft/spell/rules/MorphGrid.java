@@ -5,11 +5,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The numbers of the Morph Library grid: which squares come after Yourself and in what order, the search, the rows
  * and the scroll, how a mob picture fits its square, and how its hearts read. Pure: no Minecraft types. Morph spec
- * §4.2, §4.3, §4.4, §4.8, §4.9.
+ * §4.2, §4.3, §4.4, §4.6, §4.8, §4.9, §4.10.
  */
 public final class MorphGrid {
     /** Squares across (Morph spec §4.2). */
@@ -23,6 +24,9 @@ public final class MorphGrid {
                     (Kind kind) -> kind.name().toLowerCase(Locale.ROOT))
             .thenComparing(Kind::name)
             .thenComparing(Kind::id);
+
+    /** Pixels left empty on each side of a turning picture, so a tail or a wing that moves stays inside. */
+    private static final int TURN_MARGIN = 1;
 
     private MorphGrid() {}
 
@@ -163,5 +167,80 @@ public final class MorphGrid {
         long halves = (long) Math.floor(maxHealth);
         long whole = halves / 2;
         return halves % 2 == 0 ? Long.toString(whole) : whole + ".5";
+    }
+
+    /**
+     * The square of the shape a player is in: 0 (Yourself) when in no shell, the index of the shell's kind among
+     * {@code squares} plus one, or -1 when the search filtered that kind out (nothing is outlined then). Morph spec
+     * §4.6.
+     *
+     * @param squares the squares after Yourself
+     * @param kindId the registry id of the shell's kind, or null when the player is in no shell
+     * @return the square, or -1
+     */
+    public static int shapeSquare(List<Kind> squares, @Nullable String kindId) {
+        if (kindId == null) {
+            return 0;
+        }
+        for (int i = 0; i < squares.size(); i++) {
+            if (squares.get(i).id().equals(kindId)) {
+                return i + 1;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Whether a left-click on a square opens the "Are You Sure?" box: on Yourself or an owned kind, and not on the
+     * shape the player is already in. Morph spec §4.10.
+     *
+     * @param index the clicked square, or -1 for none
+     * @param current the square of the current shape (see {@link #shapeSquare}), -1 when not shown
+     * @param owned whether the clicked square is Yourself or an owned kind
+     * @return true to ask
+     */
+    public static boolean asksToMorph(int index, int current, boolean owned) {
+        return index >= 0 && owned && index != current;
+    }
+
+    /**
+     * A turning picture's drawing scale and the height of its vertical middle.
+     *
+     * @param scale pixels a block
+     * @param centerY the entity-frame height (up from the feet) that belongs at the middle of the box
+     */
+    public record TurnedFit(float scale, float centerY) {}
+
+    /**
+     * Sizes a picture that turns about its upright axis from what its model measured. Twice the radius must fit the
+     * box's width and {@code highest - lowest} its height, less one pixel on each side; the
+     * vertical middle of the range, not half the bounding box, goes at the middle of the box. Morph spec §4.10.
+     *
+     * @param radius the largest horizontal distance of any point from the axis, in blocks
+     * @param lowest the lowest point, in blocks up from the feet (negative when the model hangs below them)
+     * @param highest the highest point, in blocks
+     * @param box the picture's inner size in pixels
+     * @return the scale and the middle
+     * @throws IllegalArgumentException if a number is NaN or infinite, the radius is negative, {@code highest} is below
+     *     {@code lowest}, the mob has no size at all, or the box leaves no room inside the margins
+     */
+    public static TurnedFit turnedFit(float radius, float lowest, float highest, int box) {
+        if (!Float.isFinite(radius) || !Float.isFinite(lowest) || !Float.isFinite(highest)) {
+            throw new IllegalArgumentException(
+                    "extents must be finite, got " + radius + ", " + lowest + ", " + highest);
+        }
+        float tall = highest - lowest;
+        if (radius < 0.0F || tall < 0.0F) {
+            throw new IllegalArgumentException("extents are reversed: " + radius + ", " + lowest + ", " + highest);
+        }
+        float largest = Math.max(2.0F * radius, tall);
+        if (!(largest > 0.0F)) {
+            throw new IllegalArgumentException("the mob has no size");
+        }
+        int room = box - 2 * TURN_MARGIN;
+        if (room <= 0) {
+            throw new IllegalArgumentException("no room in a box of " + box);
+        }
+        return new TurnedFit(room / largest, (lowest + highest) / 2.0F);
     }
 }

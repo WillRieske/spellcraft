@@ -5,7 +5,7 @@ Spec: `docs/superpowers/specs/2026-09-28-upside-down-design.md`.
 Evoking: `docs/superpowers/specs/evoking/evoking-functional-spec.md` says what the spell does, in numbered
 paragraphs; the design specs beside it say how and why.
 Morph: `docs/superpowers/specs/morph/2026-11-13-morph-core-design.md` (Part A says what the spell does; §20 holds what build
-step 1 found). Code and tests cite it as `Morph spec §6.14`.
+step 1 found, §21 step 2, §22 step 3). Code and tests cite it as `Morph spec §6.14`.
 Verified API facts: `docs/api-notes.md`. Read that before touching hooks, events or the Mixin.
 Methodology: `~/.claude/development-methodology.md`.
 
@@ -18,10 +18,10 @@ Run from the repo root. In the Bash tool use `./gradlew`; in PowerShell use `.\g
 | `./gradlew test` | Unit tests: JUnit 5 + jqwik + ArchUnit (seconds) |
 | `./gradlew build` | spotlessCheck + Error Prone/`-Xlint:all,-classfile -Werror` + tests + jar |
 | `./gradlew spotlessApply` | Format (palantir-java-format) |
-| `./gradlew runGameTestServer` | GameTests (server rules and common Mixins); non-zero exit on failure. The task fails after 8 minutes (`build.gradle` `timeout`): a timeout most likely means a hung test (a test whose structure chunks never tick never starts and never times out). A full run took 3-4 minutes on 2026-12-15 (1057 tests); raise the limit if the suite outgrows it. On a loaded machine a run can pass and still hit the timeout, so read the log's "All N required tests passed" line before assuming a hung test. |
+| `./gradlew runGameTestServer` | GameTests (server rules and common Mixins); non-zero exit on failure. The task fails after 8 minutes (`build.gradle` `timeout`): a timeout most likely means a hung test (a test whose structure chunks never tick never starts and never times out). A full run took 3 to 6 minutes on 2026-12-23 (1349 tests), depending on the load; raise the limit if the suite outgrows it. On a loaded machine a run can pass and still hit the timeout, so read the log's "All N required tests passed" line before assuming a hung test. |
 | `./gradlew runGameTestServer "-PgameTests=spellcraft:bound_vex_gear_*"` | Only the GameTests whose ID matches the selector (wildcards allowed), for the inner loop while writing a test. A selector that matches nothing fails. Never a substitute for the full run: a name cannot tell which tests a change affects, and the gates run every test. |
-| `./gradlew runData` | Headless client-dist boot (loads client classes and config specs); the only automated check of client code, and it proves the `ArmPose` enum wiring (`EvokingArmPoseCheck`); it never fires `RegisterRenderers`, so no renderer, layer, model or particle provider is constructed and no texture is resolved: a green `runData` is no proof of the renderers |
-| `./gradlew runClient` | Dev client, for the tester's playtest only. `/morphprobe <kind> [slide]` puts the player inside a shell and `/morphprobe off` (or `@s`) lets them out (Morph Part 1; registered only when `FMLEnvironment.isProduction()` is false; Part 3 deletes it) |
+| `./gradlew runData` | Headless client-dist boot (loads client classes and config specs); the only automated check of client code, and it proves the `ArmPose` enum wiring (`EvokingArmPoseCheck`) and that the client Mixin `ShellMountMessageMixin` applies (`ShellMountMessageCheck` loads its target class); it never fires `RegisterRenderers`, so no renderer, layer, model or particle provider is constructed and no texture is resolved: a green `runData` is no proof of the renderers |
+| `./gradlew runClient` | Dev client, for the tester's playtest only. `/givemorph <player> <kind>` and the Morph Library put the player inside a shell |
 | `powershell -ExecutionPolicy Bypass -File scripts\Deploy-TestEnv.ps1` | Gate checks + GameTests, then launch the dev client (or keep a current one); asks before stopping a stale one. Skips the checks and GameTests when `src/`, the Gradle files, `.gitattributes`, the Evoking functional spec and the compiled classes are identical to the last passing run (`-Force` runs them anyway; use it after a change outside those, such as the JDK). `-CheckOnly`: status only (says whether the next run skips). Exit codes in the script header |
 | `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Deploy-ToMinecraft.ps1` | Build, then put `spellcraft-<mod_version>.jar` into the dev's real `%APPDATA%\.minecraft\mods`, replacing older Spellcraft jars; never launches. Refuses off `main` or with uncommitted changes (`-Force`), while Minecraft holds a jar, and when a probe shows its writes landing in the Claude app's private copy (run it from a normal PowerShell window). A failed install keeps the old jar. `-SkipBuild`, `-WhatIf`, `-ModsDir`; exit codes in the script header |
 | `powershell -NoProfile -ExecutionPolicy Bypass -Command "Import-Module Pester -RequiredVersion 3.4.0; Invoke-Pester -Path scripts/tests -EnableExit"` | Deploy-script unit tests (Pester 3.4, pinned because a newer Pester on the module path rejects `-EnableExit`; also a pre-commit hook on Windows, skipped in CI) |
@@ -53,9 +53,10 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
 - **Visual verification belongs to the tester.** Never claim a visual/feel behaviour works. Add or
   point to an item in `docs/playtest-checklist.md` and hand it over.
 - **Server owns state; the client renders it.** The client reads vanilla-synced state (effects, the
-  effect-particle list) and never decides anything. Three custom packets: two client→server, which the server
+  effect-particle list) and never decides anything. Four custom packets: three client→server, which the server
   validates in full (Evoking's `EvokingRequest`, "this key was pressed", two request kinds: cast, team move; the
-  Inventing Table's `InventingText`, the two typed fields of the open screen), and one server→client, Morph's
+  Inventing Table's `InventingText`, the two typed fields of the open screen; Morph's `MorphRequest`, one kind id, or
+  none for Yourself), and one server→client, Morph's
   `MorphLibraryPayload` (a player's mob library, sent to that player only: Morph spec §15 says why vanilla's sync and
   NeoForge's attachment sync cannot carry it). Add no other packets, and no NeoForge-synced attachments, without a
   spec that names them and says why vanilla's sync cannot carry the state (Morph's shell marker is the one such
@@ -75,6 +76,13 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   class: the marker is a NeoForge-synced attachment (a clientbound send we do not write), allowed by Morph spec §15.
   Morph Part 2 adds one clientbound, owner-only payload, `MorphLibraryPayload` (a player's library, sent to that player
   only), also allowed by Morph spec §15.
+  Morph Part 3 adds five Mixins and one packet, `MorphRequest` (client to server; `MorphNetwork`'s version is "2").
+  Four are common: `ShellPotionsMixin` (`isInvertedHealAndHarm` and `isAffectedByPotions`: instant effects post no
+  event), `ShellRestMixin` (`Monster.isPreventingPlayerRest`: 26.3 never posts the sleep event), `ShellBedReachMixin`
+  (`ServerPlayer.isReachableBedBlock`, private: it reads the rider's own height, which no event reaches) and
+  `ShellHealthBarMixin` (`Entity.showVehicleHealth`: the food bar asks it, and canceling the hearts layer would not bring
+  the food bar back). One is client: `ShellMountMessageMixin` (the "Press Shift to dismount" line and its narration in
+  `ClientPacketListener.handleSetEntityPassengersPacket`: no event covers them). Part 3 adds no synced attachment.
 - **Error Prone runs with `-Werror`.** Suppress a check only with `@SuppressWarnings("<Check>")`
   plus a comment saying why (e.g. Mixin handlers → `UnusedMethod`). The `classfile` lint is off because JOML's
   class files are an old version, an annotation cannot suppress it, and `InventionItemModel.bake` must name `Matrix4fc`.
@@ -108,6 +116,6 @@ paradigms only. For exact signatures, the decompiled sources in `build/mc-src` a
 - [GameTests](https://docs.neoforged.net/docs/misc/gametest) - test environments, functions, instances.
 - [Access transformers](https://docs.neoforged.net/docs/advanced/accesstransformers) - widening access.
 - [Resources and data generation](https://docs.neoforged.net/docs/resources/) - assets, data, datagen.
-- [Networking](https://docs.neoforged.net/docs/networking/) - two client-to-server packets (`EvokingRequest`, `InventingText`) and one clientbound, owner-only payload (`MorphLibraryPayload`).
+- [Networking](https://docs.neoforged.net/docs/networking/) - three client-to-server packets (`EvokingRequest`, `InventingText`, `MorphRequest`) and one clientbound, owner-only payload (`MorphLibraryPayload`).
 - [Mixin wiki](https://github.com/SpongePowered/Mixin/wiki) - Mixin fundamentals.
 - [MixinExtras wiki](https://github.com/LlamaLad7/MixinExtras/wiki) - `WrapOperation` etc.

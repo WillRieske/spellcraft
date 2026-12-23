@@ -376,11 +376,11 @@ final class ShellDragonGameTests {
     }
 
     /**
-     * When a dragon shell is built by Shells.spawn for a real (client authoritative) player, it should have the no-AI
-     * flag and the no-gravity flag, its rider should control it, and it should stay where it was built: its phases
-     * never run.
+     * When a dragon shell is built by MorphTestSupport.spawn for a real (client authoritative) player, it should have
+     * the no-AI flag and the no-gravity flag, its rider should control it, and it should stay where it was built: its
+     * phases never run.
      *
-     * <p>Method under test: {@link Shells#apply}, through {@link Shells#spawn}
+     * <p>Method under test: {@link Shells#apply}, through {@link MorphTestSupport#spawn}
      *
      * <p>Morph spec §14 (Special kinds: "its shell gets the no-AI flag").
      */
@@ -389,10 +389,12 @@ final class ShellDragonGameTests {
         ServerPlayer rider = MorphTestSupport.player(helper);
 
         // Act
-        Mob shell = Shells.spawn(helper.getLevel(), new MorphEntry(EntityTypes.ENDER_DRAGON, new CompoundTag()), rider);
+        Mob shell = MorphTestSupport.spawn(
+                helper.getLevel(), new MorphEntry(EntityTypes.ENDER_DRAGON, new CompoundTag()), rider);
         if (shell == null) {
             throw helper.assertionException("setup: the dragon shell was built");
         }
+        MorphTestSupport.adopt(rider, shell);
         GameTestSupport.whenDone(helper, shell::discard);
         GameTestSupport.whenDone(helper, rider::discard);
         Vec3 start = shell.position();
@@ -467,7 +469,8 @@ final class ShellDragonGameTests {
      * hit of the same size by its own cooldown, whatever the dragon does. A player's hit afterwards proves the handler
      * is live, so the test cannot pass by the handler doing nothing.
      *
-     * <p>Method under test: vanilla's {@code EnderDragon.hurt}, which keeps a refused hit from {@link Shells#onShellHurt}
+     * <p>Method under test: vanilla's {@code EnderDragon.hurt}, which keeps a refused hit from {@link
+     * Shells#onShellHurt}
      *
      * <p>Morph spec §14 (Health and damage: "passes the kind's own immunities first").
      */
@@ -494,8 +497,8 @@ final class ShellDragonGameTests {
 
     /**
      * When an explosion hits the head of a dragon shell, the rider should lose health: explosions are the one kind of
-     * damage, besides a player's, that a dragon takes. (How much depends on the difficulty, and on Peaceful nothing would
-     * be lost; the GameTest world is on Normal, so the test only asks for a loss.)
+     * damage, besides a player's, that a dragon takes. (How much depends on the difficulty, and on Peaceful nothing
+     * would be lost; the GameTest world is on Normal, so the test only asks for a loss.)
      *
      * <p>Method under test: {@link Shells#onShellHurt}, reached from {@code EnderDragon.hurt}
      *

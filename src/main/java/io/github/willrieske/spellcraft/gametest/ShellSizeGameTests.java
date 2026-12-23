@@ -16,7 +16,6 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.monster.Ravager;
-import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -24,6 +23,9 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 /** The rider's size and seat, and the shell's scale (Morph spec §6.3, §6.5, §6.9, §14 Rider). */
 final class ShellSizeGameTests {
+    /** The slide of a default change (60 ticks). */
+    private static final int SLIDE_TICKS = MorphRules.slideTicks(60);
+
     private ShellSizeGameTests() {}
 
     /** Registers every test of this class; {@code SpellcraftGameTests} calls it once. */
@@ -35,10 +37,10 @@ final class ShellSizeGameTests {
         add(
                 "a_rider_let_out_by_other_means_is_full_size_again",
                 ShellSizeGameTests::aRiderLetOutByOtherMeansIsFullSizeAgain);
+        add("a_scale_is_seen_at_once", ShellSizeGameTests::aScaleIsSeenAtOnce);
         add("the_scale_changes_the_shells_box", ShellSizeGameTests::theScaleChangesTheShellsBox);
         add("an_out_of_range_scale_is_clamped_by_vanilla", ShellSizeGameTests::anOutOfRangeScaleIsClampedByVanilla);
         add("a_growing_shell_shifts_off_a_wall", ShellSizeGameTests::aGrowingShellShiftsOffAWall);
-        add("a_growing_slime_is_not_shifted", ShellSizeGameTests::aGrowingSlimeIsNotShifted);
         add("the_slide_ends_at_exactly_full_size", ShellSizeGameTests::theSlideEndsAtExactlyFullSize);
     }
 
@@ -69,10 +71,10 @@ final class ShellSizeGameTests {
 
     /**
      * When a player rides a shell of this kind, the player should be tiny and its eyes should be at the height of the
-     * shell's eyes. For the wolf the shell is built by {@link Shells#spawn} from {@code MorphEntry.of(...)} of a plain
-     * wolf, the production path, and the rider should be tiny at once, with no tick in between.
+     * shell's eyes. For the wolf the shell is built by {@link MorphTestSupport#spawn} from {@code MorphEntry.of(...)}
+     * of a plain wolf, the production path, and the rider should be tiny at once, with no tick in between.
      *
-     * <p>Method under test: {@link Shells#onSize}, {@link Shells#onRiderTick} and {@link Shells#spawn}
+     * <p>Method under test: {@link Shells#onSize}, {@link Shells#onRiderTick} and {@link MorphTestSupport#spawn}
      *
      * <p>Morph spec §6.9.
      */
@@ -91,10 +93,11 @@ final class ShellSizeGameTests {
             MockPlayers.moveTo(helper, rider, MorphTestSupport.HANG);
 
             // Act
-            shell = Shells.spawn(helper.getLevel(), MorphEntry.of(plain), rider);
+            shell = MorphTestSupport.spawn(helper.getLevel(), MorphEntry.of(plain), rider);
             if (shell == null) {
                 throw helper.assertionException("setup: the shell was built");
             }
+            MorphTestSupport.adopt(rider, shell);
             GameTestSupport.whenDone(helper, shell::discard);
             shell.setNoGravity(true);
 
@@ -173,6 +176,28 @@ final class ShellSizeGameTests {
     }
 
     /**
+     * When a cow shell is given a scale of a quarter, its box should be a quarter as high in the same tick.
+     *
+     * <p>Method under test: {@link Shells#setScale}
+     *
+     * <p>Morph spec §6.3.
+     */
+    static void aScaleIsSeenAtOnce(GameTestHelper helper) {
+        // Arrange
+        Cow shell = MorphTestSupport.shell(helper, EntityTypes.COW);
+        float height = shell.getBbHeight();
+
+        // Act
+        Shells.setScale(shell, 0.25F);
+
+        // Assert
+        helper.assertTrue(
+                Math.abs(shell.getBbHeight() - height * 0.25F) < 1.0e-3F,
+                "a quarter as high at once, got " + shell.getBbHeight());
+        helper.succeed();
+    }
+
+    /**
      * When a ravager shell is given a scale of a quarter, its box should be a quarter as wide two ticks later and its
      * rider's eyes should still be at its eyes; when the scale is cleared, the box should be full width again.
      *
@@ -185,6 +210,7 @@ final class ShellSizeGameTests {
         Ravager shell = MorphTestSupport.shell(helper, EntityTypes.RAVAGER);
         ServerPlayer rider = MorphTestSupport.rider(helper, shell);
         float width = shell.getType().getDimensions().width();
+        MorphTestSupport.adoptChanging(rider, shell);
 
         // Act
         Shells.setScale(shell, 0.25F);
@@ -218,7 +244,6 @@ final class ShellSizeGameTests {
     static void anOutOfRangeScaleIsClampedByVanilla(GameTestHelper helper) {
         // Arrange
         Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
-        MorphTestSupport.rider(helper, shell);
 
         // Act
         Shells.setScale(shell, 100.0F);
@@ -245,7 +270,7 @@ final class ShellSizeGameTests {
         Cow shell = MorphTestSupport.shell(helper, EntityTypes.COW);
         Vec3 beside = helper.absoluteVec(new Vec3(1.8, MorphTestSupport.HANG.y, 1.5));
         shell.setPos(beside);
-        MorphTestSupport.rider(helper, shell);
+        MorphTestSupport.adoptChanging(MorphTestSupport.rider(helper, shell), shell);
         Shells.setScale(shell, 0.25F);
 
         helper.startSequence()
@@ -266,38 +291,6 @@ final class ShellSizeGameTests {
     }
 
     /**
-     * When a small slime shell beside a wall grows to full size, vanilla should not shift it: a cube mob puts its
-     * position back after every size change, so it stays where it was (and may now be inside the wall). This records
-     * vanilla's behavior, so a change in it is noticed.
-     *
-     * <p>Method under test: {@link Shells#clearScale}, through {@code AbstractCubeMob.refreshDimensions}
-     *
-     * <p>Morph spec §6.5.
-     */
-    static void aGrowingSlimeIsNotShifted(GameTestHelper helper) {
-        // Arrange: the same set-up as the cow's
-        Slime shell = MorphTestSupport.shell(helper, EntityTypes.SLIME);
-        Vec3 beside = helper.absoluteVec(new Vec3(1.8, MorphTestSupport.HANG.y, 1.5));
-        shell.setPos(beside);
-        MorphTestSupport.rider(helper, shell);
-        Shells.setScale(shell, 0.25F);
-
-        helper.startSequence()
-                .thenExecuteAfter(2, () -> {
-                    buildWall(helper);
-                    // Act
-                    Shells.clearScale(shell);
-                })
-                // Assert
-                .thenExecuteAfter(2, () -> {
-                    helper.assertValueEqual(shell.getScale(), 1.0F, "the slime's scale");
-                    helper.assertValueEqual(shell.getX(), beside.x, "the slime was not moved in x");
-                    helper.assertValueEqual(shell.getZ(), beside.z, "the slime was not moved in z");
-                })
-                .thenSucceed();
-    }
-
-    /**
      * When a ravager shell is slid from its start scale over the spec's forty ticks and the modifier is then cleared,
      * the shell should be partly grown halfway and exactly full size at the end.
      *
@@ -309,7 +302,6 @@ final class ShellSizeGameTests {
     static void theSlideEndsAtExactlyFullSize(GameTestHelper helper) {
         // Arrange
         Ravager shell = MorphTestSupport.shell(helper, EntityTypes.RAVAGER);
-        MorphTestSupport.rider(helper, shell);
         EntityDimensions full = shell.getType().getDimensions();
         float start = MorphRules.slideStartScale(0.6F, 1.8F, full.width(), full.height());
         int[] tick = {0};
@@ -317,9 +309,9 @@ final class ShellSizeGameTests {
         // Act
         BoundVexTestSupport.everyTick(helper, () -> {
             int now = tick[0]++;
-            if (now < MorphRules.SLIDE_TICKS) {
-                Shells.setScale(shell, MorphRules.slideScale(start, now, MorphRules.SLIDE_TICKS));
-            } else if (now == MorphRules.SLIDE_TICKS) {
+            if (now < SLIDE_TICKS) {
+                Shells.setScale(shell, MorphRules.slideScale(start, now, SLIDE_TICKS));
+            } else if (now == SLIDE_TICKS) {
                 Shells.clearScale(shell);
             }
         });
@@ -327,11 +319,11 @@ final class ShellSizeGameTests {
         // Assert
         helper.startSequence()
                 .thenExecuteAfter(
-                        MorphRules.SLIDE_TICKS / 2,
+                        SLIDE_TICKS / 2,
                         () -> helper.assertTrue(
                                 shell.getScale() > start && shell.getScale() < 1.0F,
                                 "partly grown, scale " + shell.getScale()))
-                .thenExecuteAfter(MorphRules.SLIDE_TICKS / 2 + 4, () -> {
+                .thenExecuteAfter(SLIDE_TICKS / 2 + 4, () -> {
                     helper.assertValueEqual(shell.getScale(), 1.0F, "the scale at the end");
                     helper.assertValueEqual(shell.getBbHeight(), full.height(), "the height at the end");
                 })

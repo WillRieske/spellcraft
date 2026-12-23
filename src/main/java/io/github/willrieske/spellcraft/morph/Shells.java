@@ -2,8 +2,10 @@ package io.github.willrieske.spellcraft.morph;
 
 import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.spell.rules.MorphRules;
-import net.minecraft.core.component.DataComponents;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,6 +14,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityAttachment;
 import net.minecraft.world.entity.EntityAttachments;
@@ -23,37 +26,28 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.entity.boss.enderdragon.DragonFlightHistory;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
 import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.Consumable;
-import net.minecraft.world.item.consume_effects.TeleportRandomlyConsumeEffect;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.block.WeatheringCopper;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.entity.PartEntity;
 import net.neoforged.neoforge.event.entity.EntityEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
-import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
-import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
-import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingConversionEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
-import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.MobDespawnEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.jspecify.annotations.Nullable;
 
@@ -99,12 +93,6 @@ public final class Shells {
      */
     private static @Nullable Player passingTo;
 
-    /**
-     * How far from a player a mob can already be hunting it: the largest follow range of any vanilla mob, the Ghast's
-     * 100 blocks ({@code Ghast.java:119}). The search box of {@link #dropTargetsOn} reaches this far each way.
-     */
-    private static final double TARGET_SEARCH_RANGE = 100.0;
-
     /** A rider's width and height: small enough that nothing can click or hit it inside its shell. */
     private static final float RIDER_SIZE = 0.1F;
 
@@ -112,14 +100,14 @@ public final class Shells {
     private static final float RIDER_EYE = 0.05F;
 
     /**
-     * The damage types that hurt a rider directly when they have no attacker: starvation, and poison and wither effect
-     * damage ({@code data/spellcraft/tags/damage_type/reaches_a_rider.json}). Its drowning and suffocation are not in
-     * it. Morph spec §6.15, §14 (Health and damage).
+     * The damage types that hurt a rider directly when they have no attacker: starvation, poison and wither effect
+     * damage, and plain magic ({@code data/spellcraft/tags/damage_type/reaches_a_rider.json}). Its drowning and
+     * suffocation are not in it. Morph spec §6.15, §14 (Health and damage).
      */
     private static final TagKey<DamageType> REACHES_A_RIDER =
             TagKey.create(Registries.DAMAGE_TYPE, Spellcraft.id("reaches_a_rider"));
 
-    /** The id of the transient scale modifier on a shell; fixed, so setting it again replaces it. */
+    /** The id of the saved scale modifier on a shell; fixed, so setting it again replaces it. */
     private static final Identifier SCALE_ID = Spellcraft.id("morph_scale");
 
     private Shells() {}
@@ -187,11 +175,23 @@ public final class Shells {
      * are the keys; on the server they are 0 for a real player, and the server does not move the shell anyway
      * (docs/api-notes.md §29, Who simulates). Morph spec §6.12.
      *
+     * @param shell the shell
      * @param rider the player in the shell
-     * @return the input vector for {@code LivingEntity.travel}
+     * @return the input vector for {@code LivingEntity.travel}; zero for a {@linkplain #isSolid solid} shell
      */
-    public static Vec3 riddenInput(Player rider) {
-        return new Vec3(rider.xxa, 0.0, rider.zza);
+    public static Vec3 riddenInput(LivingEntity shell, Player rider) {
+        return isSolid(shell) ? Vec3.ZERO : new Vec3(rider.xxa, 0.0, rider.zza);
+    }
+
+    /**
+     * Whether {@code shell} is too stiff to be steered: a fully oxidized copper golem, which vanilla freezes in place
+     * as a statue. Its rider can look around but not move it. Morph spec §6.21, §14 (Special kinds).
+     *
+     * @param shell the shell
+     * @return true for a copper golem whose weather state is oxidized
+     */
+    public static boolean isSolid(LivingEntity shell) {
+        return shell instanceof CopperGolem golem && golem.getWeatherState() == WeatheringCopper.WeatherState.OXIDIZED;
     }
 
     /**
@@ -202,6 +202,10 @@ public final class Shells {
      * @param rider the player in it
      */
     public static void turnToRider(LivingEntity shell, Player rider) {
+        if (isSolid(shell)) {
+            shell.setJumping(false);
+            return;
+        }
         shell.setYRot(rider.getYRot());
         shell.setXRot(rider.getXRot() * 0.5F);
         shell.yRotO = shell.getYRot();
@@ -246,21 +250,23 @@ public final class Shells {
     }
 
     /**
-     * Takes {@code rider} out of its shell and discards the shell (it drops nothing: a discard is not a death). The
-     * player does not stay where it sat: {@code LivingEntity.stopRiding} calls {@code dismountVehicle}
-     * ({@code LivingEntity.java:3400-3404}), which moves it to the shell's dismount spot
-     * ({@code getDismountLocationForPassenger}, {@code LivingEntity.java:2434-2456}), up to about a block from the
-     * seat. That spot is worked out while the player is still 0.1 wide, before its size is refreshed, so it is not
-     * known to fit a full-size player: Part 3 must place the player itself (spec §7.4's nearest free spot). Does
-     * nothing for a player who is in no shell. Part 3's change back builds on this. Morph spec §7.2.
+     * Takes {@code rider} out of its shell, puts the rider at the shell's feet at a player's size and discards the
+     * shell (it drops nothing: a discard is not a death). Vanilla's dismount would put the player on top of the mob;
+     * the player is moved back with {@code teleportTo}, which tells the client, and keeps the fall the shell had. Does
+     * nothing for a player who is in no shell, or whose shell is being removed (a removal already lets its rider go,
+     * and asking again inside that dismount would run it twice). The mobs that fight the shell for the rider are
+     * angry at the rider again ({@code ShellTargets.returnAll}), unless the rider is dead. Morph spec §7.2; Morph Part
+     * 3 spec D8.
      *
      * @param rider the player to let out
      */
     public static void release(ServerPlayer rider) {
         Mob shell = shellOf(rider);
-        if (shell == null) {
+        if (shell == null || shell.isRemoved()) {
             return;
         }
+        Vec3 feet = shell.position();
+        double fall = shell.fallDistance;
         releasing = rider;
         try {
             rider.stopRiding();
@@ -268,21 +274,37 @@ public final class Shells {
             releasing = null;
         }
         rider.refreshDimensions();
+        // Vanilla put the player on top of the mob; teleportTo tells the client, which setPos would not.
+        rider.teleportTo(feet.x, feet.y, feet.z);
+        rider.fallDistance = fall;
+        // The rider is out, so the target event no longer redirects a mob that is pointed at it.
+        ShellTargets.returnAll(shell, rider);
         shell.discard();
+    }
+
+    /**
+     * Where a morph starts: the shell's position if {@code player} is in one, else the player's own.
+     *
+     * @param player the player who morphs
+     * @return the position to build the next shell at
+     */
+    public static Vec3 feetOf(ServerPlayer player) {
+        Mob shell = shellOf(player);
+        return shell != null ? shell.position() : player.position();
     }
 
     /**
      * The mount rules, on the server (the client follows the server's passenger packets; canceling there would only
      * desync it). Refused: a rider leaving its live shell, unless {@link #release} is doing it or vanilla must be let
      * through (the rider died, became a spectator or disconnected); a rider mounting anything else; anybody mounting a
-     * shell that already has a passenger; a shell mounting anything. A removed shell always lets go, and a shell removed as
-     * killed (an ender dragon under {@code /kill}) kills the rider it lets go (§7.6). Morph spec
-     * §6.14, §14 (Dismount and mount rules).
+     * shell that already has a passenger; a shell mounting anything. A removed shell always lets go, and a shell
+     * removed as killed (an ender dragon under {@code /kill}) kills the rider it lets go (§7.6). Morph spec §6.14, §14
+     * (Dismount and mount rules).
      *
-     * <p>Sleep is not a rule here, and Part 1 does not work around it: {@code LivingEntity.startSleeping} calls
-     * {@code stopRiding()} and ignores the refusal, so a rider can start sleeping while it stays a passenger
-     * ({@code LivingEntity.java:3964-3966}, {@code ServerPlayer.java:1275-1328}). Morph spec §6.14 does not mention
-     * sleep; this is a finding reported to Will, pinned by {@code ShellMountGameTests}.
+     * <p>Sleep is not a rule here: {@code LivingEntity.startSleeping} calls {@code stopRiding()} and ignores the
+     * refusal, so a rider can start sleeping while it stays a passenger ({@code LivingEntity.java:3964-3966},
+     * {@code ServerPlayer.java:1275-1328}). {@link ShellLife} relies on it: the shell lies down in the rider's bed
+     * (Morph spec §6.17), pinned by {@code ShellMountGameTests}.
      *
      * @param event the mount or dismount about to happen
      */
@@ -364,162 +386,39 @@ public final class Shells {
     }
 
     /**
-     * Lets a rider out before it, or its shell, travels. {@code ServerPlayer.teleport} posts this event for every
-     * teleport, in the same dimension too ({@code /tp}, ender pearls, portals), and {@code Entity.teleport} posts it
-     * for a shell that stands in a portal (a riding player cannot use one). The released player then travels as
-     * vanilla moves any player; a shell is discarded by the release, so it does not travel. Runs last, and not for an
-     * event another mod canceled. Morph spec §6.16.
-     *
-     * <p>Limits, reported to Will, with no rule added in Part 1: a portal reaches this event only if the shell passes
-     * {@code canUsePortal(false)} and {@code canTeleport}. Dragon and wither shells never do
-     * ({@code EnderDragon.java:879-881}, {@code WitherBoss.java:558-560}); a heart-bound Creaking does not
-     * ({@code Creaking.java:351}); and the End's exit never does for a rider who has not seen the credits
-     * ({@code EndPortalBlock.java:54-60}, {@code Entity.java:2740-2744}, {@code Entity.java:3346-3353}). In those
-     * cases no event fires and the rider stays in.
-     *
-     * @param event the travel about to happen
-     */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onTravel(EntityTravelToDimensionEvent event) {
-        releaseBeforeTravel(event.getEntity());
-    }
-
-    /**
-     * Lets a rider out before a command, an ender pearl or chorus fruit teleports it. Chorus fruit moves the player
-     * without {@code ServerPlayer.teleport}, so only this event sees it. Only a player's own teleport counts: the same
-     * event also fires for a shell's own teleport (an Enderman hurt by fire, a fall or an arrow; a shulker), where
-     * vanilla carries the rider along, and a shell that travels by {@code /tp} or a portal reaches {@link #onTravel}
-     * through {@code Entity.teleport}. Runs last, and not for a canceled event.
-     *
-     * <p>The event comes before the later failure points, so a try that is refused afterwards (an out-of-bounds
-     * {@code /tp}, a pearl whose travel another mod cancels) leaves a player changed back who did not move. That is
-     * within the spec ("change the player back first"); do not move the release later.
-     *
-     * <p>Chorus fruit is the exception to "first": vanilla tests the landing spot against the player's box before it
-     * posts this event, so {@link #onItemUseTick} releases the rider a step earlier. Here it only catches what that
-     * misses: a teleporting consumable with no eating time, and any other item that teleports. For those the spot has
-     * been tested with the rider's 0.1 box, and the player can end inside blocks at full size (docs/api-notes.md §29,
-     * Chorus fruit). Morph spec §6.16.
-     *
-     * @param event the teleport about to happen (every kind of {@code EntityTeleportEvent})
-     */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onTeleport(EntityTeleportEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            release(player);
-        }
-    }
-
-    /**
-     * Lets a rider out on the last tick of eating a food that teleports it at random (chorus fruit), before the effect
-     * runs. Vanilla tests the landing spot against the player's current box, and only then posts the teleport event
-     * {@link #onTeleport} listens to ({@code LivingEntity.checkPositionAndTeleport},
-     * {@code LivingEntity.java:3838-3862}): a rider still 0.1 wide would be moved to a spot that only a box that small
-     * fits, then grow there. The consume effects run inside {@code finishUsingItem}, before
-     * {@code LivingEntityUseItemEvent.Finish} is posted, so this tick event is the last one ahead of the spot test. It
-     * fires only on the tick that finishes the item (a duration of 1 or less), so a half-eaten fruit does not end the
-     * morph. The release comes one step before the teleport effect runs, so if no landing spot is found or a listener
-     * cancels the teleport, the morph has ended with no teleport. A consumable with no eating time never posts it
-     * (docs/api-notes.md §29, Chorus fruit); {@link #onTeleport} stays as the fallback for that and for every other item that teleports. Morph spec §6.16.
-     *
-     * @param event a tick of a living entity's use of an item
-     */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onItemUseTick(LivingEntityUseItemEvent.Tick event) {
-        if (event.getEntity() instanceof ServerPlayer player
-                && event.getDuration() <= 1
-                && teleportsRandomly(event.getItem())) {
-            release(player);
-        }
-    }
-
-    /** Whether eating {@code stack} runs a random teleport ({@code TeleportRandomlyConsumeEffect}). */
-    private static boolean teleportsRandomly(ItemStack stack) {
-        Consumable consumable = stack.get(DataComponents.CONSUMABLE);
-        return consumable != null
-                && consumable.onConsumeEffects().stream().anyMatch(TeleportRandomlyConsumeEffect.class::isInstance);
-    }
-
-    /**
-     * Lets out the player who travels, or the rider of the shell that does.
-     *
-     * @param traveler the entity that is about to travel
-     */
-    private static void releaseBeforeTravel(Entity traveler) {
-        if (traveler instanceof ServerPlayer player) {
-            release(player);
-        } else if (riderOf(traveler) instanceof ServerPlayer rider) {
-            release(rider);
-        }
-    }
-
-    /**
-     * Builds a shell from {@code entry} where {@code rider} stands and puts the rider in it: creates the mob, places
-     * it, marks it (before it joins the level, so the marker reaches clients with the mob), sets it up, makes the rider
-     * its owner where the kind can be owned, adds it to the level and mounts the rider by force. Mobs that were hunting
-     * the rider stop. If the kind cannot be created here, the answer is null and nothing else changes: a rider already
-     * in a shell keeps it. A rider already in a shell is released once the new mob exists, so it is out of the old
-     * shell even if the new one then fails: null, with no new shell left in the level, if the level or the mount
-     * refuses. Morph spec §6.2, §17.
+     * Puts {@code rider} in {@code shell}, a built mob that is not in the level yet: lets the rider out of any shell
+     * it is in (the old shell is discarded), places the new one at {@code feet} facing the way the rider faces, with
+     * the rider's fall, marks it (before it joins the level, so the marker reaches clients with the mob), sets it up,
+     * makes the rider its owner where the kind can be owned, adds it to the level and mounts the rider by force. Mobs
+     * that were hunting the rider stop or, if the rider provoked them, hunt the shell; the fights of the shell the
+     * rider leaves go along to the new one. Morph spec §6.2, §17.
      *
      * @param level the rider's level
-     * @param entry the appearance to build
+     * @param shell the built mob, not yet in the level
      * @param rider the player who will be inside
-     * @return the shell with the rider in it, or null
+     * @param feet where the shell stands
+     * @return true if the rider is in the shell; false, with the shell not left in the level, if the level or the
+     *     mount refused it (the rider is then in no shell)
      */
-    public static @Nullable Mob spawn(ServerLevel level, MorphEntry entry, ServerPlayer rider) {
-        Mob shell = entry.create(level);
-        if (shell == null) {
-            return null;
-        }
+    public static boolean enter(ServerLevel level, Mob shell, ServerPlayer rider, Vec3 feet) {
+        Mob old = shellOf(rider);
+        Set<UUID> handed = old != null ? ShellTargets.handedOver(old) : Set.of();
         release(rider);
-        shell.snapTo(rider.getX(), rider.getY(), rider.getZ(), rider.getYRot(), 0.0F);
+        shell.snapTo(feet.x, feet.y, feet.z, rider.getYRot(), 0.0F);
+        shell.fallDistance = rider.fallDistance;
         mark(shell);
         apply(shell);
         own(shell, rider);
         if (!level.addFreshEntity(shell)) {
-            return null;
+            return false;
         }
         if (!rider.startRiding(shell, true, false)) {
             shell.discard();
-            return null;
+            return false;
         }
         rider.refreshDimensions();
-        dropTargetsOn(rider);
-        return shell;
-    }
-
-    /**
-     * Makes every mob that is hunting {@code rider} stop, so none keeps walking up to hit a player that refuses every
-     * hit. A canceled change of target keeps the old target ({@link #onTarget}), so a mob that was already hunting
-     * would keep it. The mobs are not pointed at the shell: vanilla's targeting then decides whether they hunt the
-     * shell's kind (Morph spec §6.11). Morph spec §6.15.
-     *
-     * @param rider the player who is now in a shell
-     */
-    private static void dropTargetsOn(ServerPlayer rider) {
-        AABB reach = rider.getBoundingBox().inflate(TARGET_SEARCH_RANGE);
-        for (Mob mob : rider.level().getEntitiesOfClass(Mob.class, reach, mob -> hunts(mob, rider))) {
-            dropTarget(mob);
-        }
-    }
-
-    /** Whether {@code mob} has {@code player} as its target, in its own field or in its brain's attack target. */
-    private static boolean hunts(Mob mob, Player player) {
-        // Not getTarget(): a brain mob's override fetches a memory its brain may not have registered; so does
-        // getMemory.
-        return player.equals(mob.getTargetUnchecked())
-                || (mob.getBrain().hasMemoryValue(MemoryModuleType.ATTACK_TARGET)
-                        && mob.getBrain()
-                                .getMemory(MemoryModuleType.ATTACK_TARGET)
-                                .filter(player::equals)
-                                .isPresent());
-    }
-
-    /** Clears {@code mob}'s target, in its own field and in its brain's attack target. */
-    private static void dropTarget(Mob mob) {
-        mob.setTarget(null);
-        mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
+        ShellTargets.dropAll(rider, handed);
+        return true;
     }
 
     /**
@@ -650,9 +549,9 @@ public final class Shells {
      * shell loaded with its rider is rebuilt by vanilla with its kind's goals). Persistent, picks up no items, no
      * target, no goals. A ridden shell's goals and brain do not run anyway (docs/api-notes.md §29, Who simulates);
      * clearing the goals covers the moment before the rider is on. An ender dragon shell also gets the no-AI and
-     * no-gravity flags, and a ghast, phantom or allay shell the no-gravity flag (Morph spec §14, Special kinds). Morph spec §14
-     * (Shell). A shell of another mod's kind is also reset to a calm, healthy mob: no-AI off, full health, no fire,
-     * full air, not frozen, not invulnerable, no absorption (its entry keeps all but the deny-list).
+     * no-gravity flags, and a ghast, phantom or allay shell the no-gravity flag (Morph spec §14, Special kinds). Morph
+     * spec §14 (Shell). A shell of another mod's kind is also reset to a calm, healthy mob: no-AI off, full health, no
+     * fire, full air, not frozen, not invulnerable, no absorption (its entry keeps all but the deny-list).
      *
      * @param shell the mob
      */
@@ -716,6 +615,7 @@ public final class Shells {
     public static void onJoin(EntityJoinLevelEvent event) {
         if (!event.getLevel().isClientSide() && event.getEntity() instanceof Mob mob && isShell(mob)) {
             apply(mob);
+            mob.refreshDimensions();
         }
     }
 
@@ -770,20 +670,6 @@ public final class Shells {
     }
 
     /**
-     * Nobody can use a shell as a mob: a click on it (or on a part of it) does nothing and passes, on both sides, so
-     * it cannot be leashed, fed, mounted, sheared, milked, dyed, named or traded with. Morph spec §14 (Shell).
-     *
-     * @param event a player's click on any entity
-     */
-    @SubscribeEvent
-    public static void onClick(PlayerInteractEvent.EntityInteract event) {
-        Entity target = event.getTarget() instanceof PartEntity<?> part ? part.getParent() : event.getTarget();
-        if (isShell(target)) {
-            event.setCanceled(true);
-        }
-    }
-
-    /**
      * Gives a hit on a shell to its rider. This event comes after the kind's own immunities and before blocking and
      * armor (docs/api-notes.md §29, Damage), so its amount is the amount before armor. The rider takes it through its
      * own {@code hurtServer}, with the same damage source: the player's armor, enchantments, totem, PvP rule, cooldown
@@ -792,7 +678,10 @@ public final class Shells {
      * ticks: without that, vanilla's cooldown test in {@code LivingEntity.hurtServer} (a hit of at most
      * {@code lastHurt} inside the window is dropped) would see the shell's 0-damage hit and answer "not hurt", with no
      * flinch, to a second hit that the rider did take. Only the rider's own cooldown should count. Runs last, so it
-     * passes the amount other mods settled on. Morph spec §6.11, §6.15, §14 (Health and damage).
+     * passes the amount other mods settled on. The rider's own event then runs every handler once more with that
+     * amount, so a handler that changes the amount (another mod's, say) works on it twice for a hit on a shell. The
+     * mod's own Bound Vex End crit skips a shell with a rider for this reason. Morph spec §6.11, §6.15, §14 (Health and
+     * damage).
      *
      * @param event a hit about to land on any living entity
      */
@@ -819,10 +708,10 @@ public final class Shells {
     }
 
     /**
-     * Refuses damage aimed at a rider itself. Only three kinds get through: a hit passed from its shell
-     * ({@link #onShellHurt}), damage that bypasses invulnerability ({@code /kill}, the void), which kills the player
-     * the normal way, and starvation or poison or wither effect damage ({@link #reachesARider}). Runs first. Morph
-     * spec §6.15, §7.5.
+     * Refuses damage aimed at a rider itself. What gets through: a hit passed from its shell ({@link #onShellHurt});
+     * damage that bypasses invulnerability ({@code /kill}, the void), which kills the player the normal way; and the
+     * bare damage types of {@code spellcraft:reaches_a_rider} (starvation, poison, wither effect, plain magic) or a
+     * potion the rider drinks ({@link #reachesARider}). Runs first. Morph spec §6.15, §7.5.
      *
      * @param event a hit about to land on any living entity
      */
@@ -832,37 +721,27 @@ public final class Shells {
                 && !player.equals(passingTo)
                 && shellOf(player) != null
                 && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)
-                && !reachesARider(event.getSource())) {
+                && !reachesARider(event.getSource(), player)) {
             event.setCanceled(true);
-            if (event.getSource().getEntity() instanceof Mob attacker && hunts(attacker, player)) {
-                dropTarget(attacker);
+            if (event.getSource().getEntity() instanceof Mob attacker) {
+                ShellTargets.settle(attacker, player);
             }
         }
     }
 
     /**
-     * Whether {@code source} is damage that hurts a rider directly: a type in {@code spellcraft:reaches_a_rider} with
-     * no causing and no direct entity. The entity test matters: a hit with an attacker (evoker fangs, a splash potion
-     * of harming) also hits the shell, which passes it on, and would otherwise hit the rider twice.
+     * Whether {@code source} is damage that hurts {@code rider} directly: a type in {@code spellcraft:reaches_a_rider}
+     * with no causing and no direct entity, or {@code indirect_magic} whose causing and direct entity are both the
+     * rider (a potion the rider drinks). The entity test matters: a hit with another attacker (evoker fangs, a splash
+     * potion of harming) also hits the shell, which passes it on, and would otherwise hit the rider twice. Morph spec
+     * §6.19.
      */
-    private static boolean reachesARider(DamageSource source) {
-        return source.is(REACHES_A_RIDER) && source.getEntity() == null && source.getDirectEntity() == null;
-    }
-
-    /**
-     * A rider is never a goal-based mob's target, nor the target of a brain mob that goes through
-     * {@code StartAttacking}; the shell around it is targeted as the mob it is. Canceling keeps the mob's old target
-     * (docs/api-notes.md §26), so {@link #spawn} and {@link #onRiderHurt} drop a target the rider already had. Not
-     * covered: {@code Creaking}, {@code Warden}, {@code HoglinAi} and {@code Zoglin} write the {@code ATTACK_TARGET}
-     * brain memory themselves and bypass this event. Morph spec §6.11, §6.15.
-     *
-     * @param event a mob about to change its target
-     */
-    @SubscribeEvent
-    public static void onTarget(LivingChangeTargetEvent event) {
-        if (event.getNewAboutToBeSetTarget() instanceof Player player && shellOf(player) != null) {
-            event.setCanceled(true);
-        }
+    private static boolean reachesARider(DamageSource source, Player rider) {
+        boolean bare = source.is(REACHES_A_RIDER) && source.getEntity() == null && source.getDirectEntity() == null;
+        boolean drunk = source.is(DamageTypes.INDIRECT_MAGIC)
+                && rider.equals(source.getEntity())
+                && rider.equals(source.getDirectEntity());
+        return bare || drunk;
     }
 
     /**
@@ -902,8 +781,12 @@ public final class Shells {
     /**
      * Keeps a rider's size current, on both sides: each tick while it is in a shell (the shell's eyes move while it
      * grows), and after it left one for as long as its box is narrower than the size vanilla gives it (it is still tiny
-     * then). The check compares with the exact vanilla size, so a player whose own scale attribute makes it small is
-     * not refreshed every tick. Vanilla only works a player's size out again when its pose changes. Morph spec §6.9.
+     * then). The check compares with {@code getDimensions(pose)}, which includes the player's scale attribute, so a
+     * player whose own scale attribute makes it small is not refreshed every tick. It does not include a smaller size
+     * that another mod sets in {@code EntityEvent.Size}: such a player stays narrower than {@code getDimensions}
+     * reports, so it is refreshed (and the size event posted) on every tick, whether or not it was ever in a shell. The
+     * cost is one refresh per tick for that player, and nothing is wrong with the size. Not seen with a real mod.
+     * Vanilla only works a player's size out again when its pose changes. Morph spec §6.9.
      *
      * @param event the end of any entity's tick
      */
@@ -918,12 +801,11 @@ public final class Shells {
     }
 
     /**
-     * Sets a shell's scale through one transient modifier (not saved; Part 3 re-applies it from the morph state).
-     * Vanilla changes the box on the shell's next tick and, on the server, shifts a grown mob to nearby free space if
-     * it is at most 4 wide and tall, except cube mobs and the vex (docs/api-notes.md §29, Size). Vanilla clamps the
-     * scale to {@code MorphRules.MIN_SCALE} to {@code MorphRules.MAX_SCALE} in the attribute, so this does not.
-     * Kinds that sanitize their scale (the ender dragon always 1, the shulker at most 3, the happy ghast at most 1)
-     * show less than asked. Morph spec §6.3, §6.5.
+     * Sets a shell's scale through one saved modifier, so the scale survives a save and a load, and refreshes the size
+     * at once. Vanilla shifts a grown mob to nearby free space if it is at most 4 wide and tall, except cube mobs and
+     * the vex (docs/api-notes.md §29, Size). Vanilla clamps the scale to {@code MorphRules.MIN_SCALE} to
+     * {@code MorphRules.MAX_SCALE} in the attribute, so this does not. Kinds that sanitize their scale (the ender
+     * dragon always 1, the shulker at most 3, the happy ghast at most 1) show less than asked. Morph spec §6.3, §6.5.
      *
      * @param shell the shell
      * @param scale the scale to show, inside Minecraft's 0.0625 to 16
@@ -931,13 +813,15 @@ public final class Shells {
     public static void setScale(Mob shell, float scale) {
         AttributeInstance instance = shell.getAttribute(Attributes.SCALE);
         if (instance != null) {
-            instance.addOrUpdateTransientModifier(
+            instance.addOrReplacePermanentModifier(
                     new AttributeModifier(SCALE_ID, scale - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            shell.refreshDimensions();
         }
     }
 
     /**
-     * Removes the scale modifier, so the shell is exactly its true size. Morph spec §14 (The change).
+     * Removes the scale modifier, so the shell is exactly its true size, and refreshes the size at once. Morph spec
+     * §14 (The change).
      *
      * @param shell the shell
      */
@@ -945,6 +829,30 @@ public final class Shells {
         AttributeInstance instance = shell.getAttribute(Attributes.SCALE);
         if (instance != null) {
             instance.removeModifier(SCALE_ID);
+            shell.refreshDimensions();
+        }
+    }
+
+    /**
+     * Whether the shell still carries the slide's scale modifier ({@link #setScale}): a change is not finished.
+     *
+     * @param shell the shell
+     * @return true if the modifier is on the shell
+     */
+    public static boolean hasScale(Mob shell) {
+        AttributeInstance instance = shell.getAttribute(Attributes.SCALE);
+        return instance != null && instance.getModifier(SCALE_ID) != null;
+    }
+
+    /**
+     * Sends the rider's client the shell's position, after the server moved or resized the shell: the client owns the
+     * shell's movement and would otherwise keep its old place. Does nothing for a shell with no player in it.
+     *
+     * @param shell the shell
+     */
+    public static void tellRider(Mob shell) {
+        if (riderOf(shell) instanceof ServerPlayer rider) {
+            rider.connection.send(ClientboundMoveVehiclePacket.fromEntity(shell));
         }
     }
 }

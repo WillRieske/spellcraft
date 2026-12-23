@@ -84,5 +84,20 @@ public final class MorphAttachments {
                             .sync((holder, player) -> holder.equals(player), JustAcquired.STREAM_CODEC)
                             .build());
 
+    /**
+     * A morphed player's state: the kind and the change that runs, if any. Saved, not synced (the client reads the kind
+     * of the shell its player sits in), never copied on death. It has no default: read it with {@code getExistingData}.
+     * Morph Part 3 spec §4.
+     */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<MorphState>> MORPH_STATE =
+            ATTACHMENT_TYPES.register(
+                    "morph_state",
+                    () -> AttachmentType.<MorphState>builder(() -> {
+                                throw new IllegalStateException(
+                                        "morph_state has no default; read it with getExistingData");
+                            })
+                            .serialize(MorphState.CODEC)
+                            .build());
+
     private MorphAttachments() {}
 }

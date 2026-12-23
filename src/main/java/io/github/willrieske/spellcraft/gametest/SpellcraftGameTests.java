@@ -107,6 +107,7 @@ public final class SpellcraftGameTests {
         MirrorConfusionGameTests.registerAll();
         GhostrailFlightGameTests.registerAll();
         GhostrailGameTests.registerAll();
+        FreeSpotsGameTests.registerAll();
         CasterGameTests.registerAll();
         CasterSpellGameTests.registerAll();
         ScrollMobGameTests.registerAll();
@@ -129,15 +130,22 @@ public final class SpellcraftGameTests {
         MorphEntryGameTests.registerAll();
         ShellSetupGameTests.registerAll();
         ShellDamageGameTests.registerAll();
+        ShellEffectGameTests.registerAll();
+        ShellLifeGameTests.registerAll();
+        ShellTargetGameTests.registerAll();
         ShellSizeGameTests.registerAll();
         ShellDragonGameTests.registerAll();
         ShellSurvivalGameTests.registerAll();
-        MorphProbeGameTests.registerAll();
+        ShellClickGameTests.registerAll();
+        ShellSpellGameTests.registerAll();
+        ShellFeetSpellGameTests.registerAll();
         MorphScrollGameTests.registerAll();
         MorphLibraryGameTests.registerAll();
         MorphFreezeGameTests.registerAll();
         CollectingGameTests.registerAll();
         GiveMorphGameTests.registerAll();
+        MorphingGameTests.registerAll();
+        MorphChangeGameTests.registerAll();
     }
 
     private SpellcraftGameTests() {}

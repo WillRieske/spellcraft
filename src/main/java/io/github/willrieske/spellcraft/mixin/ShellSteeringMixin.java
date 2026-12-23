@@ -42,7 +42,9 @@ abstract class ShellSteeringMixin {
     @SuppressWarnings("UnusedMethod") // invoked by Mixin at runtime, not by Java code
     private Vec3 spellcraft$shellInput(
             LivingEntity vehicle, Player controller, Vec3 selfInput, Operation<Vec3> original) {
-        return Shells.isShell(vehicle) ? Shells.riddenInput(controller) : original.call(vehicle, controller, selfInput);
+        return Shells.isShell(vehicle)
+                ? Shells.riddenInput(vehicle, controller)
+                : original.call(vehicle, controller, selfInput);
     }
 
     /**
