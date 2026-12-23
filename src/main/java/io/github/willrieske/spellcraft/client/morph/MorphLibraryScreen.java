@@ -2,6 +2,7 @@ package io.github.willrieske.spellcraft.client.morph;
 
 import io.github.willrieske.spellcraft.morph.Collecting;
 import io.github.willrieske.spellcraft.morph.MorphKinds;
+import io.github.willrieske.spellcraft.morph.Shells;
 import io.github.willrieske.spellcraft.spell.rules.MorphGrid;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,6 +20,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpawnEggItem;
 import org.jspecify.annotations.Nullable;
@@ -27,8 +29,8 @@ import org.jspecify.annotations.Nullable;
  * The Morph Library: a gray panel in the creative inventory's style, a 9 by 5 grid that scrolls, Yourself first and
  * then every collectable kind A to Z, owned kinds on blue with their exact mob, the rest as black shapes on a darker
  * gray, a yellow outline on the shape the player is in, a count, a search box and a label on owned squares. A plain
- * screen: it moves no items and decides nothing. Part 3 makes a left-click on an owned square ask to morph; Part 5 adds
- * the info page and the rank items. Morph spec §4.
+ * screen: it moves no items and decides nothing. A left-click on an owned square (or Yourself) that is not the current
+ * shape opens {@link ConfirmMorphScreen}; Part 5 adds the info page and the rank items. Morph spec §4.
  */
 public final class MorphLibraryScreen extends Screen {
     private static final int WIDTH = 195;
@@ -42,9 +44,6 @@ public final class MorphLibraryScreen extends Screen {
     private static final int THUMB_HEIGHT = 15;
     private static final int COUNT_Y = GRID_Y + TRACK_HEIGHT + 4;
 
-    private static final int PANEL = 0xFFC6C6C6;
-    private static final int LIGHT_EDGE = 0xFFFFFFFF;
-    private static final int DARK_EDGE = 0xFF555555;
     private static final int TRACK = 0xFF8B8B8B;
     private static final int OWNED = 0xFF4A7FD6;
     private static final int UNOWNED = 0xFF4A4A4A;
@@ -60,6 +59,7 @@ public final class MorphLibraryScreen extends Screen {
     private List<MorphGrid.Kind> kinds = List.of();
     private List<MorphGrid.Kind> squares = List.of();
     private int libraryVersion = -1;
+    private int current;
     private int left;
     private int top;
     private float scroll;
@@ -119,9 +119,16 @@ public final class MorphLibraryScreen extends Screen {
                 x - left - GRID_X, y - top - GRID_Y, SQUARE, MorphGrid.firstRow(scroll, rows()), squares.size());
     }
 
-    /** The square the player's current shape is in. Yourself until Part 3 lets a player morph (Morph spec §4.6). */
+    /**
+     * The square the player's current shape is in: Yourself (0) outside a shell, the shell's kind's square plus one,
+     * or -1 when the search filtered that kind out (nothing is outlined then). Morph spec §4.6.
+     */
     private int currentShape() {
-        return 0;
+        Mob shell = minecraft == null || minecraft.player == null ? null : Shells.shellOf(minecraft.player);
+        String kindId = shell == null
+                ? null
+                : BuiltInRegistries.ENTITY_TYPE.getKey(shell.getType()).toString();
+        return MorphGrid.shapeSquare(squares, kindId);
     }
 
     @Override
@@ -134,11 +141,8 @@ public final class MorphLibraryScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractBackground(graphics, mouseX, mouseY, a);
-        graphics.fill(left, top, left + WIDTH, top + HEIGHT, PANEL);
-        graphics.fill(left, top, left + WIDTH - 1, top + 1, LIGHT_EDGE);
-        graphics.fill(left, top, left + 1, top + HEIGHT - 1, LIGHT_EDGE);
-        graphics.fill(left + 1, top + HEIGHT - 1, left + WIDTH, top + HEIGHT, DARK_EDGE);
-        graphics.fill(left + WIDTH - 1, top + 1, left + WIDTH, top + HEIGHT, DARK_EDGE);
+        current = currentShape(); // once a frame: the squares and the outline read it
+        Panels.draw(graphics, left, top, WIDTH, HEIGHT);
         graphics.fill(left + TRACK_X, top + GRID_Y, left + TRACK_X + TRACK_WIDTH, top + GRID_Y + TRACK_HEIGHT, TRACK);
         int first = MorphGrid.firstRow(scroll, rows());
         for (int row = 0; row < MorphGrid.VISIBLE_ROWS; row++) {
@@ -151,7 +155,7 @@ public final class MorphLibraryScreen extends Screen {
                 int y = top + GRID_Y + row * SQUARE;
                 boolean owned = index == 0 || squares.get(index - 1).owned();
                 graphics.fill(x, y, x + SQUARE - 1, y + SQUARE - 1, owned ? OWNED : UNOWNED);
-                if (index == currentShape()) {
+                if (index == current) {
                     graphics.outline(x - 1, y - 1, SQUARE + 1, SQUARE + 1, OUTLINE);
                 }
             }
@@ -199,14 +203,14 @@ public final class MorphLibraryScreen extends Screen {
             return;
         }
         if (index == 0) {
-            pictures.draw(graphics, minecraft.player, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, false);
+            pictures.draw(graphics, minecraft.player, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, false, 0.0F);
             return;
         }
         MorphGrid.Kind square = squares.get(index - 1);
         EntityType<?> kind = kindsById.get(square.id());
         LivingEntity mob = pictures.mob(minecraft.level, kind, square.owned());
         boolean drawn = mob != null
-                && pictures.draw(graphics, mob, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, !square.owned());
+                && pictures.draw(graphics, mob, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, !square.owned(), 0.0F);
         // A kind that cannot be built or drawn shows its spawn egg when owned (Morph spec §4.4); an unowned one stays
         // the plain dark square, so the egg's colors do not show what the player has not collected (§4.5).
         if (!drawn && square.owned()) {
@@ -245,7 +249,16 @@ public final class MorphLibraryScreen extends Screen {
             dragTo(event.y());
             return true;
         }
-        // Part 3: a left-click on an owned square (or Yourself) opens the "Are You Sure?" box (Morph spec §4.10).
+        if (event.button() == 0) {
+            int index = squareAt(event.x(), event.y());
+            boolean owned = index == 0 || (index > 0 && squares.get(index - 1).owned());
+            if (MorphGrid.asksToMorph(index, currentShape(), owned) && minecraft != null) {
+                EntityType<?> kind =
+                        index == 0 ? null : kindsById.get(squares.get(index - 1).id());
+                minecraft.gui.pushScreenLayer(new ConfirmMorphScreen(kind, pictures));
+                return true;
+            }
+        }
         return super.mouseClicked(event, doubleClick);
     }
 

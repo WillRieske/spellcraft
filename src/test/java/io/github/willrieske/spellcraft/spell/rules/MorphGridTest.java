@@ -7,7 +7,7 @@ import java.util.List;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-/** Morph spec §4.2, §4.3, §4.4, §4.8, §4.9. */
+/** Morph spec §4.2, §4.3, §4.4, §4.6, §4.8, §4.9, §4.10. */
 class MorphGridTest {
     private static final MorphGrid.Kind WOLF = new MorphGrid.Kind("minecraft:wolf", "Wolf", true);
     private static final MorphGrid.Kind COW = new MorphGrid.Kind("minecraft:cow", "Cow", false);
@@ -307,6 +307,131 @@ class MorphGridTest {
 
             // Assert
             assertThat(index).isEqualTo(-1);
+        }
+    }
+
+    /** Tests for {@link MorphGrid#shapeSquare}. */
+    @Nested
+    class ShapeSquare {
+        /**
+         * When the player is in no shell, should the current shape be Yourself, square 0.
+         *
+         * <p>Method under test: {@link MorphGrid#shapeSquare}
+         */
+        @Test
+        void noShellIsYourself() {
+            // Arrange & Act
+            int square = MorphGrid.shapeSquare(List.of(CAVE, WOLF), null);
+
+            // Assert
+            assertThat(square).isEqualTo(0);
+        }
+
+        /**
+         * When the shell's kind is among the squares, should its square be its index plus one.
+         *
+         * <p>Method under test: {@link MorphGrid#shapeSquare}
+         */
+        @Test
+        void aKindInTheSquaresIsItsIndexPlusOne() {
+            // Arrange & Act
+            int first = MorphGrid.shapeSquare(List.of(CAVE, WOLF), "minecraft:cave_spider");
+            int second = MorphGrid.shapeSquare(List.of(CAVE, WOLF), "minecraft:wolf");
+
+            // Assert
+            assertThat(first).isEqualTo(1);
+            assertThat(second).isEqualTo(2);
+        }
+
+        /**
+         * When the search filtered the shell's kind out, should the answer be -1, so nothing is outlined.
+         *
+         * <p>Method under test: {@link MorphGrid#shapeSquare}
+         */
+        @Test
+        void aFilteredOutKindIsMinusOne() {
+            // Arrange & Act
+            int square = MorphGrid.shapeSquare(List.of(CAVE), "minecraft:wolf");
+
+            // Assert
+            assertThat(square).isEqualTo(-1);
+        }
+    }
+
+    /** Tests for {@link MorphGrid#asksToMorph}. */
+    @Nested
+    class AsksToMorph {
+        /**
+         * When the square is Yourself and the player is in a shape, should a click ask.
+         *
+         * <p>Method under test: {@link MorphGrid#asksToMorph}
+         */
+        @Test
+        void yourselfAsksWhenInAShape() {
+            // Arrange & Act
+            boolean asks = MorphGrid.asksToMorph(0, 3, true);
+
+            // Assert
+            assertThat(asks).isTrue();
+        }
+
+        /**
+         * When the square is the shape the player is in, should a click not ask.
+         *
+         * <p>Method under test: {@link MorphGrid#asksToMorph}
+         */
+        @Test
+        void theCurrentShapeDoesNotAsk() {
+            // Arrange & Act
+            boolean asksYourself = MorphGrid.asksToMorph(0, 0, true);
+            boolean asksKind = MorphGrid.asksToMorph(3, 3, true);
+
+            // Assert
+            assertThat(asksYourself).isFalse();
+            assertThat(asksKind).isFalse();
+        }
+
+        /**
+         * When the square is a dark one the player does not own, should a click not ask.
+         *
+         * <p>Method under test: {@link MorphGrid#asksToMorph}
+         */
+        @Test
+        void anUnownedSquareDoesNotAsk() {
+            // Arrange & Act
+            boolean asks = MorphGrid.asksToMorph(2, 0, false);
+
+            // Assert
+            assertThat(asks).isFalse();
+        }
+
+        /**
+         * When the click found no square (-1), should it not ask, even if the current shape is also -1 or owned is
+         * true.
+         *
+         * <p>Method under test: {@link MorphGrid#asksToMorph}
+         */
+        @Test
+        void noSquareDoesNotAsk() {
+            // Arrange & Act
+            boolean asks = MorphGrid.asksToMorph(-1, 0, true);
+
+            // Assert
+            assertThat(asks).isFalse();
+        }
+
+        /**
+         * When the search filtered the current shape out (-1), should an owned square still ask.
+         *
+         * <p>Method under test: {@link MorphGrid#asksToMorph}
+         */
+        @Test
+        void anOwnedSquareAsksWhenTheShapeIsFilteredOut() {
+            // Arrange & Act
+            boolean asks = MorphGrid.asksToMorph(2, -1, true);
+
+            // Assert
+            assertThat(asks).isTrue();
         }
     }
 }

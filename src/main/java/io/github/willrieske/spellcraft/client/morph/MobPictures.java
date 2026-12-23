@@ -11,12 +11,18 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.state.gui.pip.GuiEntityRenderState;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -86,9 +92,11 @@ final class MobPictures {
      * @param x1 the box's right
      * @param y1 the box's bottom
      * @param dark true for a black shape
+     * @param turn degrees the whole picture is turned about its upright axis (0 in the grid; the confirm box turns it)
      * @return false when the mob could not be drawn (nothing was drawn)
      */
-    boolean draw(GuiGraphicsExtractor graphics, LivingEntity mob, int x0, int y0, int x1, int y1, boolean dark) {
+    boolean draw(
+            GuiGraphicsExtractor graphics, LivingEntity mob, int x0, int y0, int x1, int y1, boolean dark, float turn) {
         if (undrawable.contains(mob.getType())) {
             return false;
         }
@@ -114,10 +122,19 @@ final class MobPictures {
             living.boundingBoxHeight = living.boundingBoxHeight / living.scale;
             living.scale = 1.0F;
         }
+        if (mob instanceof Player && state instanceof HumanoidRenderState humanoid) {
+            // A player inside a shell rides it, and a rider is 0.1 wide: draw the standing shape, whatever the
+            // player is inside of (Morph Part 3 spec §9).
+            EntityDimensions standing = EntityTypes.PLAYER.getDimensions();
+            humanoid.boundingBoxWidth = standing.width();
+            humanoid.boundingBoxHeight = standing.height();
+            humanoid.pose = Pose.STANDING;
+            humanoid.isPassenger = false;
+        }
         float width = state.boundingBoxWidth > 0.0F ? state.boundingBoxWidth : 1.0F;
         float height = state.boundingBoxHeight > 0.0F ? state.boundingBoxHeight : 1.0F;
         float scale = MorphGrid.fitScale(width, height, x1 - x0);
-        Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
+        Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI).rotateY(turn * Mth.DEG_TO_RAD);
         Vector3f translation = new Vector3f(0.0F, height / 2.0F, 0.0F);
         if (dark) {
             graphics.submitPictureInPictureRenderState(new SilhouetteRenderState(new GuiEntityRenderState(

@@ -5,11 +5,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The numbers of the Morph Library grid: which squares come after Yourself and in what order, the search, the rows
  * and the scroll, how a mob picture fits its square, and how its hearts read. Pure: no Minecraft types. Morph spec
- * §4.2, §4.3, §4.4, §4.8, §4.9.
+ * §4.2, §4.3, §4.4, §4.6, §4.8, §4.9, §4.10.
  */
 public final class MorphGrid {
     /** Squares across (Morph spec §4.2). */
@@ -163,5 +164,39 @@ public final class MorphGrid {
         long halves = (long) Math.floor(maxHealth);
         long whole = halves / 2;
         return halves % 2 == 0 ? Long.toString(whole) : whole + ".5";
+    }
+
+    /**
+     * The square of the shape a player is in: 0 (Yourself) when in no shell, the index of the shell's kind among
+     * {@code squares} plus one, or -1 when the search filtered that kind out (nothing is outlined then). Morph spec
+     * §4.6.
+     *
+     * @param squares the squares after Yourself
+     * @param kindId the registry id of the shell's kind, or null when the player is in no shell
+     * @return the square, or -1
+     */
+    public static int shapeSquare(List<Kind> squares, @Nullable String kindId) {
+        if (kindId == null) {
+            return 0;
+        }
+        for (int i = 0; i < squares.size(); i++) {
+            if (squares.get(i).id().equals(kindId)) {
+                return i + 1;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Whether a left-click on a square opens the "Are You Sure?" box: on Yourself or an owned kind, and not on the
+     * shape the player is already in. Morph spec §4.10.
+     *
+     * @param index the clicked square, or -1 for none
+     * @param current the square of the current shape (see {@link #shapeSquare}), -1 when not shown
+     * @param owned whether the clicked square is Yourself or an owned kind
+     * @return true to ask
+     */
+    public static boolean asksToMorph(int index, int current, boolean owned) {
+        return index >= 0 && owned && index != current;
     }
 }

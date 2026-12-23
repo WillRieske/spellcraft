@@ -13,6 +13,8 @@ import io.github.willrieske.spellcraft.evoking.ModEntities;
 import io.github.willrieske.spellcraft.morph.MorphAttachments;
 import io.github.willrieske.spellcraft.morph.MorphBody;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
+import io.github.willrieske.spellcraft.morph.MorphNetwork;
+import io.github.willrieske.spellcraft.morph.MorphRequest;
 import io.github.willrieske.spellcraft.morph.MorphState;
 import io.github.willrieske.spellcraft.morph.Morphing;
 import io.github.willrieske.spellcraft.morph.Shells;
@@ -84,6 +86,7 @@ final class MorphingGameTests {
     static void registerAll() {
         add("a_request_for_an_owned_kind_makes_a_shell", MorphingGameTests::aRequestForAnOwnedKindMakesAShell);
         add("requests_that_must_be_ignored", MorphingGameTests::requestsThatMustBeIgnored);
+        add("a_forged_request_changes_nothing", MorphingGameTests::aForgedRequestChangesNothing);
         add("health_keeps_its_share", MorphingGameTests::healthKeepsItsShare);
         add("a_shell_gives_its_natural_armor", MorphingGameTests::aShellGivesItsNaturalArmor);
         add("an_immune_effect_goes", MorphingGameTests::anImmuneEffectGoes);
@@ -186,6 +189,32 @@ final class MorphingGameTests {
         helper.assertTrue(state != null, "the player has a morph state");
         helper.assertTrue(state.kind().equals(EntityTypes.WOLF), "of the wolf kind");
         helper.assertTrue(state.change().isPresent() && state.change().get().ticks() == 0, "with a change at tick 0");
+        helper.succeed();
+    }
+
+    /**
+     * When a request names an id that is no kind, or a kind the player does not own, should the player stay
+     * themself, and a request that names an owned kind should morph them (the network handler reaches
+     * {@code Morphing.request}).
+     *
+     * <p>Method under test: {@link MorphNetwork#handle}
+     *
+     * <p>Morph spec §4.10; Morph Part 3 spec §9.
+     */
+    static void aForgedRequestChangesNothing(GameTestHelper helper) {
+        // Arrange
+        sweepClouds(helper);
+        ServerPlayer player = morpher(helper);
+        own(player, entry(helper, EntityTypes.WOLF, null));
+
+        // Act
+        MorphNetwork.handle(player, new MorphRequest(Optional.of(Spellcraft.id("no_such_mob"))));
+        MorphNetwork.handle(player, new MorphRequest(Optional.of(COW)));
+
+        // Assert
+        helper.assertFalse(isMorphed(player), "an unknown id and an unowned kind change nothing");
+        MorphNetwork.handle(player, new MorphRequest(Optional.of(WOLF)));
+        helper.assertTrue(isMorphed(player), "the same handler morphs for an owned kind");
         helper.succeed();
     }
 
