@@ -546,8 +546,10 @@ public final class Shells {
 
     /**
      * Sets a mob up as a shell. Safe to run again: it runs at creation and each time a marked mob joins a level (a
-     * shell loaded with its rider is rebuilt by vanilla with its kind's goals). Persistent, picks up no items, no
-     * target, no goals. A ridden shell's goals and brain do not run anyway (docs/api-notes.md §29, Who simulates);
+     * shell loaded with its rider is rebuilt by vanilla with its kind's goals). Persistent, picks up no items
+     * ({@code setCanPickUpLoot(false)}, and {@code ShellPickupMixin} for the kinds whose own {@code canPickUpLoot} ignores
+     * the flag, an allay and a sulfur cube), takes no item from a dispenser ({@code ShellDispenserMixin},
+     * {@code ShellSulfurCubeMixin}, {@code ShellChestMixin}), no target, no goals. A ridden shell's goals and brain do not run anyway (docs/api-notes.md §29, Who simulates);
      * clearing the goals covers the moment before the rider is on. An ender dragon shell also gets the no-AI and
      * no-gravity flags, and a ghast, phantom or allay shell the no-gravity flag (Morph spec §14, Special kinds). Morph
      * spec §14 (Shell). A shell of another mod's kind is also reset to a calm, healthy mob: no-AI off, full health, no

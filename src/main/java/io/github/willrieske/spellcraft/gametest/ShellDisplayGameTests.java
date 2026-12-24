@@ -6,8 +6,11 @@ import io.github.willrieske.spellcraft.morph.ExtraGear;
 import io.github.willrieske.spellcraft.morph.MorphAttachments;
 import io.github.willrieske.spellcraft.morph.MorphComponents;
 import io.github.willrieske.spellcraft.morph.ShellDisplay;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -19,6 +22,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.damagesource.CombatRules;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -26,8 +30,12 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.allay.Allay;
+import net.minecraft.world.entity.animal.equine.Donkey;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Witch;
+import net.minecraft.world.entity.monster.cubemob.SulfurCube;
+import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
@@ -36,11 +44,20 @@ import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.equipment.Equippable;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.entity.BlockEntityTypes;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 /**
  * What a shell wears and holds to be seen, and that none of it can ever become a real item (Morph Part 4 spec §5, D6,
@@ -73,6 +90,12 @@ final class ShellDisplayGameTests {
         add(
                 "a_copy_goes_when_the_slot_has_nothing_to_show",
                 ShellDisplayGameTests::aCopyGoesWhenTheSlotHasNothingToShow);
+        add("an_allay_shell_picks_up_nothing", ShellDisplayGameTests::anAllayShellPicksUpNothing);
+        add("a_sulfur_cube_shell_swallows_nothing", ShellDisplayGameTests::aSulfurCubeShellSwallowsNothing);
+        add("a_dispenser_does_not_feed_a_sulfur_cube_shell", ShellDisplayGameTests::aDispenserDoesNotFeedASulfurCube);
+        add("a_dispenser_does_not_chest_a_donkey_shell", ShellDisplayGameTests::aDispenserDoesNotChestADonkey);
+        add("a_hurt_piglin_shell_keeps_one_copy", ShellDisplayGameTests::aHurtPiglinShellKeepsOneCopy);
+        add("two_riders_with_thorns_hurt_each_other_once", ShellDisplayGameTests::twoRidersWithThornsHurtEachOtherOnce);
         add("dressing_the_shell_adds_no_protection", ShellDisplayGameTests::dressingTheShellAddsNoProtection);
     }
 
@@ -189,41 +212,67 @@ final class ShellDisplayGameTests {
         bundle.set(
                 DataComponents.BUNDLE_CONTENTS,
                 new BundleContents(List.of(ItemStackTemplate.fromNonEmptyStack(new ItemStack(Items.DIAMOND)))));
+        ItemStack chest = new ItemStack(Items.CHEST);
+        chest.set(DataComponents.BLOCK_ENTITY_DATA, TypedEntityData.of(BlockEntityTypes.CHEST, new CompoundTag()));
         helper.assertTrue(apple.has(DataComponents.FOOD), "control: the apple is food");
         helper.assertTrue(apple.has(DataComponents.CONSUMABLE), "control: the apple is consumable");
         helper.assertTrue(totem.has(DataComponents.DEATH_PROTECTION), "control: the totem protects from death");
         helper.assertTrue(box.has(DataComponents.CONTAINER), "control: the box holds something");
         helper.assertTrue(bundle.has(DataComponents.BUNDLE_CONTENTS), "control: the bundle holds something");
+        helper.assertTrue(chest.has(DataComponents.BLOCK_ENTITY_DATA), "control: the chest carries block data");
         rider.setItemSlot(EquipmentSlot.MAINHAND, apple);
         rider.setItemSlot(EquipmentSlot.OFFHAND, totem);
         rider.setItemSlot(EquipmentSlot.HEAD, box);
         rider.setItemSlot(EquipmentSlot.CHEST, bundle);
+        rider.setItemSlot(EquipmentSlot.LEGS, chest);
         ItemStack appleBefore = apple.copy();
         ItemStack totemBefore = totem.copy();
         ItemStack boxBefore = box.copy();
         ItemStack bundleBefore = bundle.copy();
+        ItemStack chestBefore = chest.copy();
 
         // Act
         ShellDisplay.refresh(shell, rider);
 
-        // Assert
+        // Assert: every failure is listed, so one run shows which strips are missing
+        List<String> bad = new ArrayList<>();
         ItemStack shownApple = shell.getItemBySlot(EquipmentSlot.MAINHAND);
         ItemStack shownTotem = shell.getItemBySlot(EquipmentSlot.OFFHAND);
         ItemStack shownBox = shell.getItemBySlot(EquipmentSlot.HEAD);
         ItemStack shownBundle = shell.getItemBySlot(EquipmentSlot.CHEST);
-        helper.assertTrue(!shownApple.has(DataComponents.FOOD), "the apple copy is no food");
-        helper.assertTrue(!shownApple.has(DataComponents.CONSUMABLE), "the apple copy is not consumable");
-        helper.assertTrue(!shownTotem.has(DataComponents.DEATH_PROTECTION), "the totem copy protects from nothing");
-        helper.assertTrue(!shownBox.has(DataComponents.CONTAINER), "the box copy holds nothing");
-        helper.assertTrue(!shownBundle.has(DataComponents.BUNDLE_CONTENTS), "the bundle copy holds nothing");
-        for (ItemStack shown : List.of(shownApple, shownTotem, shownBox, shownBundle)) {
-            helper.assertTrue(marked(shown), shown + " is marked");
-            helper.assertTrue(shown.has(DataComponents.UNBREAKABLE), shown + " is unbreakable");
+        ItemStack shownChest = shell.getItemBySlot(EquipmentSlot.LEGS);
+        if (shownApple.has(DataComponents.FOOD)) {
+            bad.add("the apple copy is food");
         }
+        if (shownApple.has(DataComponents.CONSUMABLE)) {
+            bad.add("the apple copy is consumable");
+        }
+        if (shownTotem.has(DataComponents.DEATH_PROTECTION)) {
+            bad.add("the totem copy protects from death");
+        }
+        if (shownBox.has(DataComponents.CONTAINER)) {
+            bad.add("the box copy holds something");
+        }
+        if (shownBundle.has(DataComponents.BUNDLE_CONTENTS)) {
+            bad.add("the bundle copy holds something");
+        }
+        if (shownChest.has(DataComponents.BLOCK_ENTITY_DATA)) {
+            bad.add("the chest copy carries block data");
+        }
+        for (ItemStack shown : List.of(shownApple, shownTotem, shownBox, shownBundle, shownChest)) {
+            if (!marked(shown)) {
+                bad.add(shown + " is not marked");
+            }
+            if (!shown.has(DataComponents.UNBREAKABLE)) {
+                bad.add(shown + " is breakable");
+            }
+        }
+        helper.assertTrue(bad.isEmpty(), "a copy that is not harmless: " + bad);
         helper.assertTrue(ItemStack.matches(apple, appleBefore), "the rider's apple is untouched");
         helper.assertTrue(ItemStack.matches(totem, totemBefore), "the rider's totem is untouched");
         helper.assertTrue(ItemStack.matches(box, boxBefore), "the rider's box is untouched");
         helper.assertTrue(ItemStack.matches(bundle, bundleBefore), "the rider's bundle is untouched");
+        helper.assertTrue(ItemStack.matches(chest, chestBefore), "the rider's chest is untouched");
         helper.succeed();
     }
 
@@ -744,6 +793,311 @@ final class ShellDisplayGameTests {
         helper.assertTrue(
                 ItemStack.matches(golem.getItemBySlot(EquipmentSlot.SADDLE), handPlaced),
                 "a stack that is no copy stays");
+        helper.succeed();
+    }
+
+    /** Sets a block at the absolute position and puts it back to air when the test ends. */
+    private static void place(GameTestHelper helper, BlockPos pos, BlockState state) {
+        helper.getLevel().setBlock(pos, state, 3);
+        GameTestSupport.whenDone(helper, () -> helper.getLevel().setBlock(pos, Blocks.AIR.defaultBlockState(), 3));
+    }
+
+    /**
+     * Fires a real dispenser that stands north of {@code target} and faces it, holding {@code item}.
+     *
+     * @return what the dispenser still holds
+     */
+    private static ItemStack dispense(GameTestHelper helper, Mob target, ItemStack item) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = target.blockPosition().north();
+        place(helper, pos, Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, Direction.SOUTH));
+        DispenserBlockEntity dispenser = (DispenserBlockEntity) level.getBlockEntity(pos);
+        helper.assertTrue(dispenser != null, "setup: the dispenser has a block entity");
+        dispenser.setItem(0, item);
+        level.getBlockState(pos).tick(level, pos, level.getRandom());
+        return dispenser.getItem(0);
+    }
+
+    private static int groundCount(GameTestHelper helper, Mob near, ItemStack of) {
+        int total = 0;
+        for (ItemEntity item : helper.getLevel()
+                .getEntitiesOfClass(ItemEntity.class, near.getBoundingBox().inflate(3.0), e -> !e.isRemoved())) {
+            if (ItemStack.isSameItem(item.getItem(), of)) {
+                total += item.getItem().getCount();
+            }
+        }
+        return total;
+    }
+
+    private static ItemEntity dropAt(GameTestHelper helper, Mob at, ItemStack stack) {
+        ItemEntity item = new ItemEntity(helper.getLevel(), at.getX(), at.getY(), at.getZ(), stack);
+        item.setNoPickUpDelay();
+        item.setDeltaMovement(Vec3.ZERO);
+        helper.getLevel().addFreshEntity(item);
+        GameTestSupport.whenDone(helper, item::discard);
+        return item;
+    }
+
+    /**
+     * When a rider holds cobblestone in an allay shell, and cobblestone with no pick-up delay lies beside the shell,
+     * should the shell's inventory stay empty and the stack stay where it is, with its count; and should a plain allay
+     * holding cobblestone take its stack, as the control.
+     *
+     * <p>Method under test: {@code ShellPickupMixin}
+     *
+     * <p>Morph Part 4 spec §5 (No copy may become an item).
+     */
+    static void anAllayShellPicksUpNothing(GameTestHelper helper) {
+        // Arrange
+        Allay shell = MorphTestSupport.shell(helper, EntityTypes.ALLAY);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        rider.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.COBBLESTONE, 3));
+        ShellDisplay.refresh(shell, rider);
+        Allay plain = MorphTestSupport.plain(helper, EntityTypes.ALLAY);
+        plain.setPos(helper.absoluteVec(MorphTestSupport.HANG.add(0.0, 0.0, 4.0)));
+        plain.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.COBBLESTONE));
+        ItemEntity beside = dropAt(helper, shell, new ItemStack(Items.COBBLESTONE, 5));
+        ItemEntity besidePlain = dropAt(helper, plain, new ItemStack(Items.COBBLESTONE, 5));
+
+        // Act
+        helper.runAfterDelay(4, () -> {
+            // Assert
+            helper.assertTrue(
+                    plain.getInventory().getItem(0).is(Items.COBBLESTONE) || besidePlain.isRemoved(),
+                    "control: a plain allay takes the stack");
+            helper.assertTrue(shell.getInventory().isEmpty(), "the shell's inventory stays empty");
+            helper.assertTrue(!beside.isRemoved(), "the stack on the ground is still there");
+            helper.assertValueEqual(beside.getItem().getCount(), 5, "its count");
+            helper.assertValueEqual(rider.getMainHandItem().getCount(), 3, "the rider's stack");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * When dirt lies beside a sulfur cube shell and beside a plain sulfur cube, should the plain one swallow it (the
+     * control) and the shell keep its body slot empty and the dirt stay on the ground.
+     *
+     * <p>Method under test: {@code ShellPickupMixin}
+     *
+     * <p>Morph Part 4 spec §5 (No copy may become an item).
+     */
+    static void aSulfurCubeShellSwallowsNothing(GameTestHelper helper) {
+        // Arrange
+        SulfurCube shell = MorphTestSupport.shell(helper, EntityTypes.SULFUR_CUBE);
+        shell.setBaby(false);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        SulfurCube plain = MorphTestSupport.plain(helper, EntityTypes.SULFUR_CUBE);
+        plain.setBaby(false);
+        plain.setPos(helper.absoluteVec(MorphTestSupport.HANG.add(0.0, 0.0, 4.0)));
+        ItemEntity beside = dropAt(helper, shell, new ItemStack(Items.DIRT, 5));
+        dropAt(helper, plain, new ItemStack(Items.DIRT, 5));
+
+        // Act
+        helper.runAfterDelay(4, () -> {
+            // Assert
+            helper.assertTrue(
+                    plain.getItemBySlot(EquipmentSlot.BODY).is(Items.DIRT), "control: a plain cube swallows the dirt");
+            helper.assertTrue(shell.getItemBySlot(EquipmentSlot.BODY).isEmpty(), "the shell's body slot stays empty");
+            helper.assertTrue(!beside.isRemoved(), "the dirt on the ground is still there");
+            helper.assertValueEqual(beside.getItem().getCount(), 5, "its count");
+            helper.assertTrue(rider.isAlive(), "setup: the rider is still in");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * When a dispenser holding dirt fires at a sulfur cube shell and at a plain cube, should the plain cube swallow it
+     * (the control) and the shell not: the dispenser then drops the dirt, as it does for a cube that cannot take it.
+     *
+     * <p>Method under test: {@code ShellSulfurCubeMixin}
+     *
+     * <p>Morph Part 4 spec §5 (No copy may become an item).
+     */
+    static void aDispenserDoesNotFeedASulfurCube(GameTestHelper helper) {
+        // Arrange
+        SulfurCube shell = MorphTestSupport.shell(helper, EntityTypes.SULFUR_CUBE);
+        shell.setBaby(false);
+        SulfurCube plain = MorphTestSupport.plain(helper, EntityTypes.SULFUR_CUBE);
+        plain.setBaby(false);
+        plain.setPos(helper.absoluteVec(MorphTestSupport.HANG.add(0.0, 0.0, 4.0)));
+
+        // Act
+        ItemStack leftOverPlain = dispense(helper, plain, new ItemStack(Items.DIRT));
+        ItemStack leftOverShell = dispense(helper, shell, new ItemStack(Items.DIRT));
+
+        // Assert
+        helper.assertTrue(plain.getItemBySlot(EquipmentSlot.BODY).is(Items.DIRT), "control: a plain cube swallows");
+        helper.assertTrue(leftOverPlain.isEmpty(), "control: the dispenser gave the dirt away");
+        helper.assertTrue(shell.getItemBySlot(EquipmentSlot.BODY).isEmpty(), "the shell swallows nothing");
+        helper.assertTrue(
+                leftOverShell.isEmpty() && groundCount(helper, shell, new ItemStack(Items.DIRT)) == 1,
+                "the dispenser dropped the dirt for the world: one on the ground, none left in it");
+        helper.succeed();
+    }
+
+    /**
+     * When a dispenser holding a chest fires at a tamed donkey shell and at a tamed plain donkey, should the plain one
+     * take the chest (the control) and the shell not.
+     *
+     * <p>Method under test: {@code ShellChestMixin}
+     *
+     * <p>Morph Part 4 spec §5 (No copy may become an item).
+     */
+    static void aDispenserDoesNotChestADonkey(GameTestHelper helper) {
+        // Arrange
+        Donkey shell = MorphTestSupport.shell(helper, EntityTypes.DONKEY);
+        shell.setTamed(true);
+        Donkey plain = MorphTestSupport.plain(helper, EntityTypes.DONKEY);
+        plain.setTamed(true);
+        plain.setPos(helper.absoluteVec(MorphTestSupport.HANG.add(0.0, 0.0, 4.0)));
+
+        // Act
+        ItemStack leftOverPlain = dispense(helper, plain, new ItemStack(Items.CHEST));
+        ItemStack leftOverShell = dispense(helper, shell, new ItemStack(Items.CHEST));
+
+        // Assert
+        helper.assertTrue(plain.hasChest(), "control: a plain donkey takes the chest");
+        helper.assertTrue(leftOverPlain.isEmpty(), "control: the dispenser gave the chest away");
+        helper.assertTrue(!shell.hasChest(), "the shell takes no chest");
+        helper.assertTrue(
+                leftOverShell.isEmpty() && groundCount(helper, shell, new ItemStack(Items.CHEST)) == 1,
+                "the dispenser dropped the chest for the world: one on the ground, none left in it");
+        helper.succeed();
+    }
+
+    /**
+     * When a spider hits a piglin shell whose rider holds three cobblestone in the off hand, should no item entity
+     * appear, the rider keep all three, and, after a refresh, the shell carry exactly its two marked copies (main hand and off
+     * hand) and no other stack anywhere, its inventory included (the piglin's own reaction to a hit stops holding its off-hand
+     * item and puts it away).
+     *
+     * <p>Method under test: {@link ShellDisplay#refresh}
+     *
+     * <p>Morph Part 4 spec §5 (No copy may become an item).
+     */
+    static void aHurtPiglinShellKeepsOneCopy(GameTestHelper helper) {
+        // Arrange
+        Piglin shell = MorphTestSupport.shell(helper, EntityTypes.PIGLIN);
+        shell.setBaby(false);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        rider.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD)); // takes the piglin's free hand
+        List<String> bad = new ArrayList<>();
+        int reactions = 0;
+
+        // One item the piglin wears, one it throws or keeps, a barter item, a weapon and a helmet
+        for (ItemStack held : List.of(
+                new ItemStack(Items.COBBLESTONE, 3),
+                new ItemStack(Items.DIAMOND, 3),
+                new ItemStack(Items.GOLD_INGOT, 3),
+                new ItemStack(Items.GOLDEN_SWORD),
+                new ItemStack(Items.GOLDEN_HELMET))) {
+            rider.setItemSlot(EquipmentSlot.OFFHAND, held);
+            ShellDisplay.refresh(shell, rider);
+            helper.assertTrue(!shell.getOffhandItem().isEmpty(), "setup: the piglin shows the off-hand copy");
+            int count = held.getCount();
+
+            // Act
+            rider.damageCooldownTime = 0;
+            shell.hurtServer(helper.getLevel(), mobHit(helper), 2.0F);
+            if (shell.getOffhandItem().isEmpty()) {
+                reactions++;
+            }
+            boolean stored = !shell.getInventory().isEmpty();
+            ShellDisplay.refresh(shell, rider);
+
+            // Assert
+            String name = held.getItem().toString();
+            if (groundCount(helper, shell, held) != 0) {
+                bad.add(name + ": a stack on the ground");
+            }
+            if (rider.getOffhandItem().getCount() != count) {
+                bad.add(name + ": the rider's stack changed");
+            }
+            int copies = 0;
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                ItemStack stack = shell.getItemBySlot(slot);
+                if (!stack.isEmpty()) {
+                    copies++;
+                    if (!marked(stack)) {
+                        bad.add(name + ": " + slot + " holds a stack that is no copy");
+                    }
+                }
+            }
+            if (copies != 2
+                    || !shell.getMainHandItem().is(Items.IRON_SWORD)
+                    || !ItemStack.isSameItem(shell.getOffhandItem(), held)) {
+                bad.add(name + ": " + copies + " stacks in the slots, off hand " + shell.getOffhandItem());
+            }
+            if (!shell.getInventory().isEmpty()) {
+                bad.add(name + ": a stack left in the inventory (was there before refresh: " + stored + ")");
+            }
+        }
+        helper.assertTrue(reactions > 0, "control: the piglin put its off-hand stack away at least once");
+        helper.assertTrue(bad.isEmpty(), "a hit leaves copies behind: " + bad);
+        helper.succeed();
+    }
+
+    /**
+     * When one morphed player attacks another's shell and both wear a Thorns III chestplate, over up to 60 attacks,
+     * should the attacker be hurt by thorns at least once (the control), never more than once by one attack, and the
+     * rider who was attacked never by thorns: Thorns reads the copy of the one hit, and the thorns hit is aimed at the
+     * attacker only.
+     *
+     * <p>Method under test: {@code Shells.onRiderHurt}
+     *
+     * <p>Morph Part 4 spec D7.
+     */
+    static void twoRidersWithThornsHurtEachOtherOnce(GameTestHelper helper) {
+        // Arrange
+        Mob shellA = MorphTestSupport.shell(helper, EntityTypes.COW);
+        ServerPlayer riderA = MorphTestSupport.rider(helper, shellA);
+        Mob shellB = MorphTestSupport.shell(helper, EntityTypes.COW);
+        shellB.setPos(helper.absoluteVec(MorphTestSupport.HANG.add(3.0, 0.0, 0.0)));
+        ServerPlayer riderB = MorphTestSupport.rider(helper, shellB);
+        for (ServerPlayer rider : List.of(riderA, riderB)) {
+            rider.setItemSlot(
+                    EquipmentSlot.CHEST,
+                    enchanted(helper, new ItemStack(Items.IRON_CHESTPLATE), Enchantments.THORNS, 3));
+        }
+        ShellDisplay.refresh(shellA, riderA);
+        ShellDisplay.refresh(shellB, riderB);
+        int[] thorns = {0, 0}; // on A, on B, during one attack
+        int[] most = {0, 0};
+        int[] total = {0, 0};
+        Consumer<LivingIncomingDamageEvent> count = event -> {
+            if (event.getSource().is(DamageTypes.THORNS)) {
+                if (event.getEntity().equals(riderA)) {
+                    thorns[0]++;
+                } else if (event.getEntity().equals(riderB)) {
+                    thorns[1]++;
+                }
+            }
+        };
+
+        // Act
+        NeoForge.EVENT_BUS.addListener(LivingIncomingDamageEvent.class, count);
+        try {
+            for (int attack = 0; attack < 60; attack++) {
+                thorns[0] = 0;
+                thorns[1] = 0;
+                for (ServerPlayer rider : List.of(riderA, riderB)) {
+                    rider.damageCooldownTime = 0;
+                    rider.setHealth(rider.getMaxHealth());
+                }
+                riderA.attack(shellB);
+                for (int who = 0; who < 2; who++) {
+                    most[who] = Math.max(most[who], thorns[who]);
+                    total[who] += thorns[who];
+                }
+            }
+        } finally {
+            NeoForge.EVENT_BUS.unregister(count);
+        }
+
+        // Assert
+        helper.assertTrue(total[0] > 0, "control: the attacker was hurt by thorns at least once");
+        helper.assertTrue(most[0] <= 1, "the attacker is hurt by thorns at most once per attack, most was " + most[0]);
+        helper.assertValueEqual(total[1], 0, "the rider who was attacked is never hurt by thorns");
         helper.succeed();
     }
 

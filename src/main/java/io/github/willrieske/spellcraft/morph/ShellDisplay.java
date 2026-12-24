@@ -5,11 +5,13 @@ import java.util.List;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Unit;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Witch;
+import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.Equippable;
 import net.neoforged.bus.api.EventPriority;
@@ -69,6 +71,7 @@ public final class ShellDisplay {
      * @param rider the player inside it
      */
     public static void refresh(Mob shell, ServerPlayer rider) {
+        sweepInventory(shell);
         for (EquipmentSlot slot : MIRRORED) {
             if (slot == EquipmentSlot.MAINHAND && shell instanceof Witch witch && witch.isDrinkingPotion()) {
                 continue; // the witch drinks what is in its hand and applies it at the end
@@ -92,6 +95,24 @@ public final class ShellDisplay {
     private static ItemStack shown(ServerPlayer rider, int slot) {
         ItemStack stack = ExtraGear.of(rider, slot);
         return ExtraSlots.takes(rider, slot, stack) ? stack : ItemStack.EMPTY;
+    }
+
+    /**
+     * Takes marked copies out of a piglin's inventory. A hit makes a piglin put its off-hand stack away
+     * ({@code PiglinAi.stopHoldingOffHandItem}); what it cannot wear (its main hand is taken by the rider's own item
+     * copy) goes into that inventory, where the copy would stay and be saved, though nothing in a shell reads it. Only
+     * marked stacks go. A piglin has the one inventory of the kinds with a hand; an allay's and a villager's are filled
+     * by pick-up, which a shell does not do ({@code ShellPickupMixin}).
+     */
+    private static void sweepInventory(Mob shell) {
+        if (shell instanceof Piglin piglin) {
+            SimpleContainer inventory = piglin.getInventory();
+            for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+                if (inventory.getItem(slot).has(MorphComponents.DISPLAY_COPY.get())) {
+                    inventory.setItem(slot, ItemStack.EMPTY);
+                }
+            }
+        }
     }
 
     private static void show(Mob shell, EquipmentSlot slot, ItemStack copy) {
@@ -127,6 +148,7 @@ public final class ShellDisplay {
         copy.remove(DataComponents.DEATH_PROTECTION);
         copy.remove(DataComponents.CONTAINER); // nobody else may read what the rider carries
         copy.remove(DataComponents.BUNDLE_CONTENTS);
+        copy.remove(DataComponents.BLOCK_ENTITY_DATA); // what a held block carries; no item model reads it
         Equippable worn = copy.get(DataComponents.EQUIPPABLE);
         if (worn != null && worn.canBeSheared()) {
             copy.set(DataComponents.EQUIPPABLE, unshearable(worn));
