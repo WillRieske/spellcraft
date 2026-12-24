@@ -200,3 +200,4 @@ efe5d10 extra_gear_* 20, infinity_death_* 15 pass; build passes
 c940881 full GameTests 1437 pass in 5m05s; build passes
 3feb3bc GearAnchors and KindFits 36 pass; runData and build pass
 b878dd3 client unit tests, runData and build pass
+b7f749d extra_* 61 pass; client unit tests, runData and build pass
