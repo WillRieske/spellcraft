@@ -14,15 +14,12 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EquipmentSlotGroup;
@@ -31,11 +28,9 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
-import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -81,16 +76,6 @@ final class ExtraArmorGameTests {
         FangGameTests.addPadded(SHARED, "extra_armor_" + name, body);
     }
 
-    private static ServerPlayer morphedInto(GameTestHelper helper, EntityType<?> type) {
-        ServerPlayer player = MorphTestSupport.morpher(helper);
-        MorphTestSupport.morphed(helper, player, new MorphEntry(type, new CompoundTag()));
-        return player;
-    }
-
-    private static void put(ServerPlayer player, int slot, ItemStack stack) {
-        player.getData(MorphAttachments.EXTRA_GEAR).set(slot, stack);
-    }
-
     private static double armor(ServerPlayer player) {
         return player.getAttributeValue(Attributes.ARMOR);
     }
@@ -117,33 +102,6 @@ final class ExtraArmorGameTests {
         });
     }
 
-    private static ItemStack enchanted(
-            GameTestHelper helper, ItemStack stack, ResourceKey<Enchantment> key, int level) {
-        stack.enchant(
-                helper.getLevel()
-                        .registryAccess()
-                        .lookupOrThrow(Registries.ENCHANTMENT)
-                        .getOrThrow(key),
-                level);
-        return stack;
-    }
-
-    /** A spider that is nobody's shell, to be the one who hits (a wither refuses its undead friends' hits). */
-    private static DamageSource mobHit(GameTestHelper helper) {
-        Spider spider = MorphTestSupport.plain(helper, EntityTypes.SPIDER);
-        return helper.getLevel().damageSources().mobAttack(spider);
-    }
-
-    /** What a hit of {@code amount} from a mob comes to on the server's difficulty (Player.hurtServer scales it). */
-    private static float scaled(GameTestHelper helper, float amount) {
-        return switch (helper.getLevel().getDifficulty()) {
-            case PEACEFUL -> 0.0F;
-            case EASY -> Math.min(amount / 2.0F + 1.0F, amount);
-            case NORMAL -> amount;
-            case HARD -> amount * 3.0F / 2.0F;
-        };
-    }
-
     /** The durability a pass of the armor code takes off for {@code damage}. */
     private static int wornBy(float damage) {
         return (int) Math.max(1.0F, damage / 4.0F);
@@ -159,14 +117,14 @@ final class ExtraArmorGameTests {
      */
     static void threeHelmetsAddUp(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         double base = armor(player);
         ItemStack iron = new ItemStack(Items.IRON_HELMET);
         double each = declared(iron, EquipmentSlot.HEAD, Attributes.ARMOR);
         helper.assertTrue(each > 0.0, "setup: an iron helmet gives armor");
         wearForReal(player, EquipmentSlot.HEAD, iron.copy());
-        put(player, ExtraGear.RIGHT_HELMET, iron.copy());
-        put(player, ExtraGear.LEFT_HELMET, iron.copy());
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, iron.copy());
+        MorphTestSupport.put(player, ExtraGear.LEFT_HELMET, iron.copy());
 
         // Act
         ShellGear.refreshModifiers(player);
@@ -186,12 +144,12 @@ final class ExtraArmorGameTests {
      */
     static void wolfArmorProtects(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WOLF);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WOLF);
         double base = armor(player);
         ItemStack wolfArmor = new ItemStack(Items.WOLF_ARMOR);
         double body = declared(wolfArmor, EquipmentSlot.BODY, Attributes.ARMOR);
         helper.assertTrue(body > 0.0, "setup: wolf armor gives armor in the body slot");
-        put(player, ExtraGear.MATCHING, wolfArmor);
+        MorphTestSupport.put(player, ExtraGear.MATCHING, wolfArmor);
 
         // Act
         ShellGear.refreshModifiers(player);
@@ -211,20 +169,20 @@ final class ExtraArmorGameTests {
      */
     static void modifiersGoWithTheStack(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         double base = armor(player);
         double baseToughness = player.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
         ItemStack diamond = new ItemStack(Items.DIAMOND_HELMET);
-        put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
         ShellGear.refreshModifiers(player);
 
         // Act and Assert
-        put(player, ExtraGear.RIGHT_HELMET, ItemStack.EMPTY);
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, ItemStack.EMPTY);
         ShellGear.refreshModifiers(player);
         helper.assertValueEqual(armor(player), base, "an empty slot: back to before");
-        put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
         ShellGear.refreshModifiers(player);
-        put(player, ExtraGear.RIGHT_HELMET, diamond);
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, diamond);
         ShellGear.refreshModifiers(player);
         helper.assertValueEqual(
                 armor(player),
@@ -247,10 +205,10 @@ final class ExtraArmorGameTests {
      */
     static void modifiersComeBackAfterALogin(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         double base = armor(player);
         double each = declared(new ItemStack(Items.IRON_HELMET), EquipmentSlot.HEAD, Attributes.ARMOR);
-        put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
         ShellGear.refreshModifiers(player);
         ExtraGear fresh = new ExtraGear();
         fresh.set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
@@ -298,14 +256,14 @@ final class ExtraArmorGameTests {
      */
     static void changedModifiersOnTheSameItemRefresh(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         double base = armor(player);
-        put(player, ExtraGear.RIGHT_HELMET, helmetGiving(5.0));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, helmetGiving(5.0));
         ShellGear.refreshModifiers(player);
         helper.assertValueEqual(armor(player), base + 5.0, "setup: the first helmet counts");
 
         // Act
-        put(player, ExtraGear.RIGHT_HELMET, helmetGiving(9.0));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, helmetGiving(9.0));
         ShellGear.refreshModifiers(player);
 
         // Assert
@@ -323,8 +281,8 @@ final class ExtraArmorGameTests {
      */
     static void aDamageOnlyChangeDoesNotRefresh(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
-        put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
         ShellGear.refreshModifiers(player);
         List<AttributeModifier> before = ours(player);
         helper.assertValueEqual(before.size(), 1, "setup: one modifier of ours is on");
@@ -352,10 +310,10 @@ final class ExtraArmorGameTests {
      */
     static void anEmptySlotIsLeftAlone(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
-        put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
         ShellGear.refreshModifiers(player);
-        put(player, ExtraGear.RIGHT_HELMET, ItemStack.EMPTY);
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, ItemStack.EMPTY);
         ShellGear.refreshModifiers(player);
         double base = armor(player);
         player.getAttribute(Attributes.ARMOR)
@@ -380,7 +338,7 @@ final class ExtraArmorGameTests {
      */
     static void aFreshObjectSweepsLeftovers(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         double base = armor(player);
         for (int slot = 0; slot < ExtraGear.SIZE; slot++) {
             player.getAttribute(Attributes.ARMOR)
@@ -413,8 +371,8 @@ final class ExtraArmorGameTests {
         rules.set(GameRules.KEEP_INVENTORY, true, helper.getLevel().getServer());
         try {
             // Arrange
-            ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
-            put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+            ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
+            MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
             ShellGear.refreshModifiers(player);
             double each = declared(new ItemStack(Items.IRON_HELMET), EquipmentSlot.HEAD, Attributes.ARMOR);
             player.kill(helper.getLevel());
@@ -450,10 +408,10 @@ final class ExtraArmorGameTests {
      */
     static void modifiersArePutOnByTheTick(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         double base = armor(player);
         double each = declared(new ItemStack(Items.IRON_HELMET), EquipmentSlot.HEAD, Attributes.ARMOR);
-        put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
 
         // Act
         helper.runAfterDelay(2, () -> {
@@ -473,22 +431,22 @@ final class ExtraArmorGameTests {
      */
     static void aquaAffinityDoesNotStack(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         double bare = player.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED);
         wearForReal(
                 player,
                 EquipmentSlot.HEAD,
-                enchanted(helper, new ItemStack(Items.IRON_HELMET), Enchantments.AQUA_AFFINITY, 1));
+                MorphTestSupport.enchanted(helper, new ItemStack(Items.IRON_HELMET), Enchantments.AQUA_AFFINITY, 1));
         double real = player.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED);
         helper.assertTrue(real > bare, "setup: the real helmet raises the mining speed");
-        put(
+        MorphTestSupport.put(
                 player,
                 ExtraGear.RIGHT_HELMET,
-                enchanted(helper, new ItemStack(Items.IRON_HELMET), Enchantments.AQUA_AFFINITY, 1));
-        put(
+                MorphTestSupport.enchanted(helper, new ItemStack(Items.IRON_HELMET), Enchantments.AQUA_AFFINITY, 1));
+        MorphTestSupport.put(
                 player,
                 ExtraGear.LEFT_HELMET,
-                enchanted(helper, new ItemStack(Items.IRON_HELMET), Enchantments.AQUA_AFFINITY, 1));
+                MorphTestSupport.enchanted(helper, new ItemStack(Items.IRON_HELMET), Enchantments.AQUA_AFFINITY, 1));
 
         // Act
         ShellGear.refreshModifiers(player);
@@ -509,13 +467,13 @@ final class ExtraArmorGameTests {
      */
     static void protectionCounts(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         DamageSource hit = helper.getLevel().damageSources().generic();
         float before = EnchantmentHelper.getDamageProtection(helper.getLevel(), player, hit);
-        put(
+        MorphTestSupport.put(
                 player,
                 ExtraGear.RIGHT_HELMET,
-                enchanted(helper, new ItemStack(Items.IRON_HELMET), Enchantments.PROTECTION, 4));
+                MorphTestSupport.enchanted(helper, new ItemStack(Items.IRON_HELMET), Enchantments.PROTECTION, 4));
 
         // Act
         float with = EnchantmentHelper.getDamageProtection(helper.getLevel(), player, hit);
@@ -541,12 +499,12 @@ final class ExtraArmorGameTests {
         Mob shell = MorphTestSupport.shell(helper, EntityTypes.WITHER);
         ServerPlayer player = MorphTestSupport.rider(helper, shell);
         wearForReal(player, EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-        put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
-        put(player, ExtraGear.LEFT_HELMET, new ItemStack(Items.IRON_HELMET));
-        int expected = wornBy(scaled(helper, 8.0F));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        MorphTestSupport.put(player, ExtraGear.LEFT_HELMET, new ItemStack(Items.IRON_HELMET));
+        int expected = wornBy(MorphTestSupport.scaled(helper, 8.0F));
 
         // Act
-        shell.hurtServer(helper.getLevel(), mobHit(helper), 8.0F);
+        shell.hurtServer(helper.getLevel(), MorphTestSupport.mobHit(helper), 8.0F);
 
         // Assert
         helper.assertValueEqual(
@@ -571,12 +529,12 @@ final class ExtraArmorGameTests {
         // Arrange
         Mob shell = MorphTestSupport.shell(helper, EntityTypes.WITHER);
         ServerPlayer player = MorphTestSupport.rider(helper, shell);
-        put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
-        put(player, ExtraGear.LEFT_HELMET, new ItemStack(Items.IRON_HELMET));
-        int expected = wornBy(scaled(helper, 8.0F));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        MorphTestSupport.put(player, ExtraGear.LEFT_HELMET, new ItemStack(Items.IRON_HELMET));
+        int expected = wornBy(MorphTestSupport.scaled(helper, 8.0F));
 
         // Act
-        shell.hurtServer(helper.getLevel(), mobHit(helper), 8.0F);
+        shell.hurtServer(helper.getLevel(), MorphTestSupport.mobHit(helper), 8.0F);
 
         // Assert
         helper.assertValueEqual(
@@ -598,7 +556,7 @@ final class ExtraArmorGameTests {
         Mob shell = MorphTestSupport.shell(helper, EntityTypes.WITHER);
         ServerPlayer player = MorphTestSupport.rider(helper, shell);
         wearForReal(player, EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-        put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
         float health = player.getHealth();
 
         // Act
@@ -626,8 +584,8 @@ final class ExtraArmorGameTests {
         Mob shell = MorphTestSupport.shell(helper, EntityTypes.WITHER);
         ServerPlayer player = MorphTestSupport.rider(helper, shell);
         wearForReal(player, EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-        put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
-        put(player, ExtraGear.LEFT_HELMET, new ItemStack(Items.IRON_HELMET));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        MorphTestSupport.put(player, ExtraGear.LEFT_HELMET, new ItemStack(Items.IRON_HELMET));
 
         // Act
         shell.hurtServer(helper.getLevel(), helper.getLevel().damageSources().anvil(null), 8.0F);
@@ -653,7 +611,7 @@ final class ExtraArmorGameTests {
         Mob shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
         ServerPlayer player = MorphTestSupport.rider(helper, shell);
         wearForReal(player, EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-        put(player, ExtraGear.MATCHING, new ItemStack(Items.WOLF_ARMOR));
+        MorphTestSupport.put(player, ExtraGear.MATCHING, new ItemStack(Items.WOLF_ARMOR));
 
         // Act
         shell.hurtServer(helper.getLevel(), helper.getLevel().damageSources().anvil(null), 8.0F);
@@ -678,11 +636,11 @@ final class ExtraArmorGameTests {
         Mob shell = MorphTestSupport.shell(helper, EntityTypes.HORSE);
         ServerPlayer player = MorphTestSupport.rider(helper, shell);
         ItemStack armor = new ItemStack(Items.IRON_HORSE_ARMOR);
-        put(player, ExtraGear.MATCHING, armor);
+        MorphTestSupport.put(player, ExtraGear.MATCHING, armor);
         int before = armor.getDamageValue();
 
         // Act
-        shell.hurtServer(helper.getLevel(), mobHit(helper), 8.0F);
+        shell.hurtServer(helper.getLevel(), MorphTestSupport.mobHit(helper), 8.0F);
 
         // Assert
         helper.assertTrue(
@@ -711,14 +669,14 @@ final class ExtraArmorGameTests {
         double each = declared(real, EquipmentSlot.HEAD, Attributes.ARMOR);
         ItemStack fragile = new ItemStack(Items.IRON_HELMET);
         fragile.setDamageValue(fragile.getMaxDamage() - 1);
-        put(player, ExtraGear.RIGHT_HELMET, fragile);
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, fragile);
         ShellGear.refreshModifiers(player);
         helper.assertValueEqual(armor(player), base + 2 * each, "setup: both helmets count");
         int[] ids = {0};
         real.forEachModifier(EquipmentSlot.HEAD, (attribute, modifier) -> ids[0]++);
 
         // Act
-        shell.hurtServer(helper.getLevel(), mobHit(helper), 8.0F);
+        shell.hurtServer(helper.getLevel(), MorphTestSupport.mobHit(helper), 8.0F);
 
         // Assert
         helper.assertTrue(ExtraGear.of(player, ExtraGear.RIGHT_HELMET).isEmpty(), "the slot is empty");

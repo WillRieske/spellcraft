@@ -564,14 +564,15 @@ public final class Shells {
 
     /**
      * Sets a mob up as a shell. Safe to run again: it runs at creation and each time a marked mob joins a level (a
-     * shell loaded with its rider is rebuilt by vanilla with its kind's goals). Persistent, picks up no items
-     * ({@code setCanPickUpLoot(false)}, and {@code ShellPickupMixin} for the kinds whose own {@code canPickUpLoot} ignores
-     * the flag, an allay and a sulfur cube), takes no item from a dispenser ({@code ShellDispenserMixin},
-     * {@code ShellSulfurCubeMixin}, {@code ShellChestMixin}), no target, no goals. A ridden shell's goals and brain do not run anyway (docs/api-notes.md §29, Who simulates);
-     * clearing the goals covers the moment before the rider is on. An ender dragon shell also gets the no-AI and
-     * no-gravity flags, and a ghast, phantom or allay shell the no-gravity flag (Morph spec §14, Special kinds). Morph
-     * spec §14 (Shell). A shell of another mod's kind is also reset to a calm, healthy mob: no-AI off, full health, no
-     * fire, full air, not frozen, not invulnerable, no absorption (its entry keeps all but the deny-list).
+     * shell loaded with its rider is rebuilt by vanilla with its kind's goals). It makes the mob persistent, and it
+     * picks up no items ({@code setCanPickUpLoot(false)}, and {@code ShellPickupMixin} for the kinds whose own
+     * {@code canPickUpLoot} ignores the flag, an allay and a sulfur cube). It takes no item from a dispenser
+     * ({@code ShellDispenserMixin}, {@code ShellSulfurCubeMixin}, {@code ShellChestMixin}), no target, and no goals.
+     * A ridden shell's goals and brain do not run anyway (docs/api-notes.md §29, Who simulates); clearing the goals
+     * covers the moment before the rider is on. An ender dragon shell also gets the no-AI and no-gravity flags, and a
+     * ghast, phantom or allay shell the no-gravity flag (Morph spec §14, Special kinds). Morph spec §14 (Shell). A
+     * shell of another mod's kind is also reset to a calm, healthy mob: no-AI off, full health, no fire, full air,
+     * not frozen, not invulnerable, no absorption (its entry keeps all but the deny-list).
      *
      * @param shell the mob
      */
@@ -762,13 +763,16 @@ public final class Shells {
     }
 
     /**
-     * Whether {@code source} is damage that hurts {@code rider} directly: a type in {@code spellcraft:reaches_a_rider}
-     * with no causing and no direct entity, {@code thorns} (Morph Part 4 spec D7: it is aimed at the attacker, so a rider
-     * who hit a Thorns wearer or a guardian takes it as any player does, and it never also hits the shell), or
-     * {@code indirect_magic} whose causing and direct entity are both the rider (a potion the rider drinks). The entity
-     * test matters: a hit with another attacker (evoker fangs, a splash
-     * potion of harming) also hits the shell, which passes it on, and would otherwise hit the rider twice. Morph spec
-     * §6.19.
+     * Whether {@code source} is damage that hurts {@code rider} directly. Three kinds do:
+     * <ul>
+     *   <li>a type in {@code spellcraft:reaches_a_rider} with no causing and no direct entity;
+     *   <li>{@code thorns}, which is aimed at the attacker: a rider who hit a Thorns wearer or a guardian takes it as
+     *       any player does, and it never also hits the shell (Morph Part 4 spec D7);
+     *   <li>{@code indirect_magic} whose causing and direct entity are both the rider (a potion the rider drinks).
+     * </ul>
+     * The entity test on the last matters: a hit with another attacker (evoker fangs, a splash potion of harming)
+     * also hits the shell, which passes it on, and would otherwise hit the rider twice. Morph spec §6.19, §14
+     * (Rider).
      */
     private static boolean reachesARider(DamageSource source, Player rider) {
         boolean bare = source.is(REACHES_A_RIDER) && source.getEntity() == null && source.getDirectEntity() == null;

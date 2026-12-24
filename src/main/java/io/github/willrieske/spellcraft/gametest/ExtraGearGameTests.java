@@ -3,6 +3,7 @@ package io.github.willrieske.spellcraft.gametest;
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
 import io.github.willrieske.spellcraft.morph.ExtraGear;
+import io.github.willrieske.spellcraft.morph.ExtraGearContainer;
 import io.github.willrieske.spellcraft.morph.ExtraSlots;
 import io.github.willrieske.spellcraft.morph.MatchingArmor;
 import io.github.willrieske.spellcraft.morph.MorphAttachments;
@@ -13,7 +14,6 @@ import io.github.willrieske.spellcraft.morph.ShellGear;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -33,6 +33,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.EventPriority;
@@ -67,6 +68,10 @@ final class ExtraGearGameTests {
         add("vanishing_is_destroyed", ExtraGearGameTests::vanishingIsDestroyed);
         add("infinity_destroys_them", ExtraGearGameTests::infinityDestroysThem);
         add("canceled_drops_keep_them", ExtraGearGameTests::canceledDropsKeepThem);
+        add("canceled_drops_still_destroy_a_cursed_helmet", ExtraGearGameTests::canceledDropsStillDestroyACursedHelmet);
+        add("a_switch_to_spectator_hands_them_back", ExtraGearGameTests::aSwitchToSpectatorHandsThemBack);
+        add("a_dimension_change_hands_them_back", ExtraGearGameTests::aDimensionChangeHandsThemBack);
+        add("clearing_the_container_destroys_them", ExtraGearGameTests::clearingTheContainerDestroysThem);
         add("the_end_return_keeps_them", ExtraGearGameTests::theEndReturnKeepsThem);
         add("they_survive_a_save", ExtraGearGameTests::theySurviveASave);
         add("a_save_with_a_missing_field_loads", ExtraGearGameTests::aSaveWithAMissingFieldLoads);
@@ -87,16 +92,9 @@ final class ExtraGearGameTests {
         FangGameTests.addPadded(SHARED, "extra_gear_" + name, body);
     }
 
-    /** A player morphed into a fresh {@code type} mob, with Morphation. */
-    private static ServerPlayer morphedInto(GameTestHelper helper, EntityType<?> type) {
-        ServerPlayer player = MorphTestSupport.morpher(helper);
-        MorphTestSupport.morphed(helper, player, new MorphEntry(type, new CompoundTag()));
-        return player;
-    }
-
     /** Helmets of different damage in the two helmet slots of a wither rider. */
     private static ServerPlayer witherWithHelmets(GameTestHelper helper) {
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         ExtraGear gear = player.getData(MorphAttachments.EXTRA_GEAR);
         ItemStack right = new ItemStack(Items.IRON_HELMET);
         right.setDamageValue(5);
@@ -327,8 +325,8 @@ final class ExtraGearGameTests {
      */
     static void settleOnWolfToWither(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WOLF);
-        player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.MATCHING, new ItemStack(Items.WOLF_ARMOR));
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WOLF);
+        MorphTestSupport.put(player, ExtraGear.MATCHING, new ItemStack(Items.WOLF_ARMOR));
         MorphTestSupport.morphed(helper, player, new MorphEntry(EntityTypes.WITHER, new CompoundTag()));
 
         // Act
@@ -350,15 +348,10 @@ final class ExtraGearGameTests {
      */
     static void settleMovesACursedHelmet(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         ItemStack cursed = new ItemStack(Items.IRON_HELMET);
-        cursed.enchant(
-                helper.getLevel()
-                        .registryAccess()
-                        .lookupOrThrow(Registries.ENCHANTMENT)
-                        .getOrThrow(Enchantments.BINDING_CURSE),
-                1);
-        player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, cursed.copy());
+        MorphTestSupport.enchanted(helper, cursed, Enchantments.BINDING_CURSE, 1);
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, cursed.copy());
         Morphing.changeBack(player);
 
         // Act
@@ -382,7 +375,7 @@ final class ExtraGearGameTests {
         // Arrange
         ServerPlayer player = MorphTestSupport.morpher(helper);
         player.setData(MorphAttachments.MORPH_STATE, new MorphState(EntityTypes.WITHER, Optional.empty()));
-        player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
 
         // Act
         ShellGear.settle(player);
@@ -477,15 +470,10 @@ final class ExtraGearGameTests {
      */
     static void vanishingIsDestroyed(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         ItemStack cursed = new ItemStack(Items.IRON_HELMET);
-        cursed.enchant(
-                helper.getLevel()
-                        .registryAccess()
-                        .lookupOrThrow(Registries.ENCHANTMENT)
-                        .getOrThrow(Enchantments.VANISHING_CURSE),
-                1);
-        player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, cursed);
+        MorphTestSupport.enchanted(helper, cursed, Enchantments.VANISHING_CURSE, 1);
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, cursed);
 
         // Act
         player.kill(helper.getLevel());
@@ -510,10 +498,10 @@ final class ExtraGearGameTests {
      */
     static void infinityDestroysThem(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         player.addEffect(InfinityGameTests.infinite());
         player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
-        player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
 
         // Act
         player.kill(helper.getLevel());
@@ -564,6 +552,122 @@ final class ExtraGearGameTests {
     }
 
     /**
+     * When another mod cancels this player's drops while one extra helmet has Curse of Vanishing and the other is
+     * ordinary, should destroy the cursed one, as vanilla destroys the cursed items of the inventory before the event,
+     * and keep the ordinary one for the respawned player.
+     *
+     * <p>Method under test: {@link ShellGear#onDrops}
+     *
+     * <p>Morph Part 4 spec §4 (Death).
+     */
+    static void canceledDropsStillDestroyACursedHelmet(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
+        ItemStack cursed =
+                MorphTestSupport.enchanted(helper, new ItemStack(Items.IRON_HELMET), Enchantments.VANISHING_CURSE, 1);
+        ItemStack ordinary = new ItemStack(Items.GOLDEN_HELMET);
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, cursed.copy());
+        MorphTestSupport.put(player, ExtraGear.LEFT_HELMET, ordinary.copy());
+        Consumer<LivingDropsEvent> cancel = event -> {
+            if (event.getEntity().getUUID().equals(player.getUUID())) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, LivingDropsEvent.class, cancel);
+        GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(cancel));
+
+        // Act
+        player.kill(helper.getLevel());
+        long dropped = helmetsDropped(helper, player);
+        ServerPlayer respawned = MorphTestSupport.respawn(helper, player);
+        ShellGear.settle(respawned);
+
+        // Assert
+        helper.assertValueEqual(dropped, 0L, "nothing lies on the ground");
+        helper.assertFalse(inInventory(respawned, cursed), "the cursed helmet is gone");
+        helper.assertValueEqual(countInInventory(respawned, ordinary), 1, "the ordinary helmet came back once");
+        assertGearEmpty(helper, respawned);
+        helper.succeed();
+    }
+
+    /**
+     * When a wither rider with two helmets in its extra slots switches to spectator mode, should have both helmets in
+     * the inventory within a few ticks and the slots empty: the player leaves its shell and the shape takes nothing.
+     *
+     * <p>Method under test: {@link ShellGear#settle}
+     *
+     * <p>Morph Part 4 spec D2.
+     */
+    static void aSwitchToSpectatorHandsThemBack(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = witherWithHelmets(helper);
+        ItemStack right = ExtraGear.of(player, ExtraGear.RIGHT_HELMET).copy();
+        ItemStack left = ExtraGear.of(player, ExtraGear.LEFT_HELMET).copy();
+
+        // Act
+        player.setGameMode(GameType.SPECTATOR);
+
+        // Assert
+        helper.runAfterDelay(3, () -> {
+            helper.assertTrue(inInventory(player, right), "the right helmet is in the inventory");
+            helper.assertTrue(inInventory(player, left), "the left helmet is in the inventory");
+            assertGearEmpty(helper, player);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * When a wither rider with two helmets in its extra slots is teleported into the End, should have both helmets in
+     * the inventory once the player is settled and the slots empty: a travel lets the rider out of its shell first, so
+     * the shape no longer takes them. A mock player is never ticked in the End room, so the settle is called by hand.
+     *
+     * <p>Method under test: {@link ShellGear#settle}
+     *
+     * <p>Morph Part 4 spec D2.
+     */
+    static void aDimensionChangeHandsThemBack(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = witherWithHelmets(helper);
+        ItemStack right = ExtraGear.of(player, ExtraGear.RIGHT_HELMET).copy();
+        ItemStack left = ExtraGear.of(player, ExtraGear.LEFT_HELMET).copy();
+
+        // Act
+        BoundVexWorldTestSupport.room(helper, player, Level.END, 3, 4);
+        ShellGear.settle(player);
+
+        // Assert
+        helper.assertTrue(inInventory(player, right), "the right helmet is in the inventory");
+        helper.assertTrue(inInventory(player, left), "the left helmet is in the inventory");
+        assertGearEmpty(helper, player);
+        helper.succeed();
+    }
+
+    /**
+     * When the menu's extra-gear container is cleared, should have all three stacks empty and none of them in the
+     * inventory or on the ground: clearing destroys.
+     *
+     * <p>Method under test: {@link ExtraGearContainer#clearContent}
+     *
+     * <p>Morph Part 4 spec D5.
+     */
+    static void clearingTheContainerDestroysThem(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = witherWithHelmets(helper);
+        MorphTestSupport.put(player, ExtraGear.MATCHING, new ItemStack(Items.WOLF_ARMOR));
+        ExtraGearContainer container = new ExtraGearContainer(player);
+
+        // Act
+        container.clearContent();
+
+        // Assert
+        assertGearEmpty(helper, player);
+        helper.assertTrue(container.isEmpty(), "the container reads empty");
+        helper.assertValueEqual(helmetsDropped(helper, player), 0L, "nothing dropped");
+        helper.assertFalse(inInventory(player, new ItemStack(Items.IRON_HELMET)), "nothing in the inventory");
+        helper.succeed();
+    }
+
+    /**
      * When a player with a stack comes back from the End ({@code keepAllPlayerData}), should have the stack in the new
      * player's attachment.
      *
@@ -574,7 +678,7 @@ final class ExtraGearGameTests {
     static void theEndReturnKeepsThem(GameTestHelper helper) {
         // Arrange
         ServerPlayer player = MorphTestSupport.morpher(helper);
-        player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.MATCHING, new ItemStack(Items.WOLF_ARMOR));
+        MorphTestSupport.put(player, ExtraGear.MATCHING, new ItemStack(Items.WOLF_ARMOR));
 
         // Act
         ServerPlayer respawned = helper.getLevel()
@@ -723,9 +827,9 @@ final class ExtraGearGameTests {
         rules.set(GameRules.KEEP_INVENTORY, true, helper.getLevel().getServer());
         try {
             // Arrange
-            ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+            ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
             player.addEffect(InfinityGameTests.infinite());
-            player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+            MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
 
             // Act
             player.kill(helper.getLevel());

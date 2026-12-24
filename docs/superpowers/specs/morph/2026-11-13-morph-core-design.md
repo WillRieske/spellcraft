@@ -1249,10 +1249,11 @@ gear)", and a shorter one for children is `docs/superpowers/specs/morph/morph-pa
 
 ### As built, where it differs from Part B, the Part 4 spec or the plan
 
-- **Twelve Mixins, not nine.** The plan counted nine. The review of Task 5 found that the hand copy made an allay shell
+- **Thirteen Mixins, not nine.** The plan counted nine. The review of Task 5 found that the hand copy made an allay shell
   pick up the player's items off the ground and destroy them, and that a dispenser could feed a sulfur cube shell or put
   a chest on a donkey, mule or llama shell, so `ShellPickupMixin`, `ShellSulfurCubeMixin` and `ShellChestMixin` were
-  added (`CLAUDE.md` lists all twelve). A shell now picks up no item, whatever its kind says.
+  added (`CLAUDE.md` lists all thirteen). A shell now picks up no item, whatever its kind says. The branch review added
+  `ShellAllayEquipmentMixin`: an allay calls two stacks of one item equal and would send no update for a changed copy.
 - **Copies.** They also lose `BLOCK_ENTITY_DATA`. `refresh` removes a stale marked copy from the body and saddle slots,
   and every marked stack from a piglin shell's inventory, where a hit moves a copy.
 - **Death.** The drops are made with `createItemStackToDrop` and added to the event, and settle's hand-back spawns its
@@ -1273,4 +1274,4 @@ gear)", and a shorter one for children is `docs/superpowers/specs/morph/morph-pa
   and frame), and the picture's middle is the measured middle (`MorphGrid.dollOffsetY`). Two access transformer lines
   more than the plan: `AbstractContainerScreen.leftPos` and `topPos`, because Mixin cannot shadow an inherited field. The
   picture shows no name tag.
-- **Docs.** `CLAUDE.md` names the twelve Mixins and `KindFitsCheck`; the Part 4 spec was corrected in place.
+- **Docs.** `CLAUDE.md` names the thirteen Mixins and `KindFitsCheck`; the Part 4 spec was corrected in place.

@@ -51,9 +51,7 @@ public final class ShellGear {
      */
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onPlayerTick(EntityTickEvent.Post event) {
-        if (event.getEntity().level().isClientSide()) {
-            return;
-        }
+        // A ServerPlayer is never a client entity, so this test comes before any level() call.
         if (event.getEntity() instanceof ServerPlayer player
                 && player.isAlive()
                 && player.hasData(MorphAttachments.EXTRA_GEAR)) {
@@ -295,12 +293,15 @@ public final class ShellGear {
 
     /**
      * A death without {@code keepInventory}: the stacks join the player's drops, as the inventory does, and one with
-     * Curse of Vanishing is destroyed. Lowest priority: LOWEST skips a canceled event, so then nothing is cleared and
-     * the saved attachment keeps the stacks, which settle returns to the respawned player. Morph Part 4 spec §4 (Death).
+     * Curse of Vanishing is destroyed. Lowest priority, and it also hears a canceled event: vanilla destroys the cursed
+     * inventory items before it posts the drops, so a cursed extra stack must go even when another mod cancels them. A
+     * canceled event adds nothing and clears nothing else: the saved attachment keeps the stacks, which settle returns
+     * to the respawned player. A listener that cancels after ours, at the same priority, finds our stacks among the
+     * drops like every other item. Morph Part 4 spec §4 (Death).
      *
      * @param event the drops of a dying living entity
      */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onDrops(LivingDropsEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)
                 || !player.hasData(MorphAttachments.EXTRA_GEAR)
@@ -310,10 +311,14 @@ public final class ShellGear {
         ExtraGear gear = player.getData(MorphAttachments.EXTRA_GEAR);
         for (int slot = 0; slot < ExtraGear.SIZE; slot++) {
             ItemStack stack = gear.get(slot);
-            gear.set(slot, ItemStack.EMPTY);
-            if (!stack.isEmpty() && !EnchantmentHelper.has(stack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
-                // As Inventory.dropAll makes its drops: scattered, no thrower. They join the event's drops, so a
-                // listener that cancels the drops does not lose them (they stay in the attachment's copy instead).
+            if (stack.isEmpty()) {
+                continue;
+            }
+            if (EnchantmentHelper.has(stack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
+                gear.set(slot, ItemStack.EMPTY);
+            } else if (!event.isCanceled()) {
+                gear.set(slot, ItemStack.EMPTY);
+                // As Inventory.dropAll makes its drops: scattered, no thrower. They join the event's drops.
                 ItemEntity drop = player.createItemStackToDrop(stack, true, false);
                 if (drop != null) {
                     event.getDrops().add(drop);

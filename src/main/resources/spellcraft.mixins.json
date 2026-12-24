@@ -1,7 +1,7 @@
 {
   "required": true,
   "package": "io.github.willrieske.spellcraft.mixin",
-  "mixins": ["ClearAllStatusEffectsConsumeEffectMixin", "EnchantmentMenuMixin", "ExtraProtectionMixin", "ExtraWearMixin", "OwnShellBoatMixin", "PlayerGhostrailMixin", "RiderSneakMixin", "ShellBedReachMixin", "ShellChestMixin", "ShellControllerMixin", "ShellCopperGolemMixin", "ShellDispenserMixin", "ShellHealthBarMixin", "ShellInventoryMenuMixin", "ShellInventoryPacketsMixin", "ShellPickupMixin", "ShellPotionsMixin", "ShellRestMixin", "ShellSteeringMixin", "ShellSulfurCubeMixin"],
+  "mixins": ["ClearAllStatusEffectsConsumeEffectMixin", "EnchantmentMenuMixin", "ExtraProtectionMixin", "ExtraWearMixin", "OwnShellBoatMixin", "PlayerGhostrailMixin", "RiderSneakMixin", "ShellAllayEquipmentMixin", "ShellBedReachMixin", "ShellChestMixin", "ShellControllerMixin", "ShellCopperGolemMixin", "ShellDispenserMixin", "ShellHealthBarMixin", "ShellInventoryMenuMixin", "ShellInventoryPacketsMixin", "ShellPickupMixin", "ShellPotionsMixin", "ShellRestMixin", "ShellSteeringMixin", "ShellSulfurCubeMixin"],
   "compatibilityLevel": "JAVA_25",
   "minVersion": "0.8"
 }

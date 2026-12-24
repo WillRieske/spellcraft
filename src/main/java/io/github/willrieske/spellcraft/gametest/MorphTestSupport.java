@@ -12,12 +12,20 @@ import io.github.willrieske.spellcraft.spell.rules.MorphRules;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.spider.Spider;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
@@ -237,6 +245,77 @@ final class MorphTestSupport {
         Mob shell = Shells.shellOf(player);
         helper.assertTrue(shell != null, "setup: the player is in a shell");
         return shell;
+    }
+
+    /**
+     * A survival player with Morphation, morphed into a fresh {@code type} mob ({@link #morpher}, {@link #morphed}).
+     *
+     * @param helper the test's helper
+     * @param type the kind of mob
+     * @return the player, in its shell
+     */
+    static ServerPlayer morphedInto(GameTestHelper helper, EntityType<?> type) {
+        ServerPlayer player = morpher(helper);
+        morphed(helper, player, new MorphEntry(type, new CompoundTag()));
+        return player;
+    }
+
+    /**
+     * Sets one of the player's three extra stacks.
+     *
+     * @param player the player, with the extra gear attachment
+     * @param slot the gear index ({@code ExtraGear.RIGHT_HELMET} and the like)
+     * @param stack the stack to hold
+     */
+    static void put(ServerPlayer player, int slot, ItemStack stack) {
+        player.getData(MorphAttachments.EXTRA_GEAR).set(slot, stack);
+    }
+
+    /**
+     * Adds an enchantment to a stack.
+     *
+     * @param helper the test's helper
+     * @param stack the stack, changed
+     * @param key the enchantment
+     * @param level its level
+     * @return {@code stack}
+     */
+    static ItemStack enchanted(GameTestHelper helper, ItemStack stack, ResourceKey<Enchantment> key, int level) {
+        stack.enchant(
+                helper.getLevel()
+                        .registryAccess()
+                        .lookupOrThrow(Registries.ENCHANTMENT)
+                        .getOrThrow(key),
+                level);
+        return stack;
+    }
+
+    /**
+     * A hit from a spider that is nobody's shell (a wither refuses its undead friends' hits).
+     *
+     * @param helper the test's helper
+     * @return the damage source
+     */
+    static DamageSource mobHit(GameTestHelper helper) {
+        Spider spider = plain(helper, EntityTypes.SPIDER);
+        return helper.getLevel().damageSources().mobAttack(spider);
+    }
+
+    /**
+     * What a hit of {@code amount} from a mob comes to on the server's difficulty ({@code Player.hurtServer} scales
+     * it).
+     *
+     * @param helper the test's helper
+     * @param amount the hit
+     * @return the scaled hit
+     */
+    static float scaled(GameTestHelper helper, float amount) {
+        return switch (helper.getLevel().getDifficulty()) {
+            case PEACEFUL -> 0.0F;
+            case EASY -> Math.min(amount / 2.0F + 1.0F, amount);
+            case NORMAL -> amount;
+            case HARD -> amount * 3.0F / 2.0F;
+        };
     }
 
     /**

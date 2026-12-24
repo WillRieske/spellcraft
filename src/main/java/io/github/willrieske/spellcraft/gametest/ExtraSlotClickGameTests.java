@@ -3,7 +3,6 @@ package io.github.willrieske.spellcraft.gametest;
 import static io.github.willrieske.spellcraft.gametest.ExtraSlotGameTests.countInMenu;
 import static io.github.willrieske.spellcraft.gametest.ExtraSlotGameTests.extra;
 import static io.github.willrieske.spellcraft.gametest.ExtraSlotGameTests.held;
-import static io.github.willrieske.spellcraft.gametest.ExtraSlotGameTests.morphedInto;
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
 import io.github.willrieske.spellcraft.morph.ExtraGear;
@@ -61,9 +60,9 @@ final class ExtraSlotClickGameTests {
      */
     static void pickupBothWays(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         InventoryMenu menu = player.inventoryMenu;
-        player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
 
         // Act
         click(menu, player, RIGHT, 0, ContainerInput.PICKUP);
@@ -93,7 +92,7 @@ final class ExtraSlotClickGameTests {
      */
     static void swapWithTheHotbarAndTheOffhand(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         InventoryMenu menu = player.inventoryMenu;
         ExtraGear gear = player.getData(MorphAttachments.EXTRA_GEAR);
         gear.set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
@@ -124,9 +123,9 @@ final class ExtraSlotClickGameTests {
      */
     static void throwOut(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         InventoryMenu menu = player.inventoryMenu;
-        player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.LEATHER_HELMET));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.LEATHER_HELMET));
 
         // Act
         click(menu, player, RIGHT, 0, ContainerInput.THROW);
@@ -148,7 +147,7 @@ final class ExtraSlotClickGameTests {
      */
     static void aDragOverTwoSlots(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         InventoryMenu menu = player.inventoryMenu;
         menu.setCarried(new ItemStack(Items.CARVED_PUMPKIN, 2));
         int start = AbstractContainerMenu.getQuickcraftMask(0, 0);
@@ -179,9 +178,9 @@ final class ExtraSlotClickGameTests {
      */
     static void pickupAll(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         InventoryMenu menu = player.inventoryMenu;
-        player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.CARVED_PUMPKIN));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.CARVED_PUMPKIN));
         player.getInventory().setItem(9, new ItemStack(Items.CARVED_PUMPKIN, 5));
         menu.setCarried(new ItemStack(Items.CARVED_PUMPKIN));
 
@@ -203,10 +202,9 @@ final class ExtraSlotClickGameTests {
      */
     static void quickMoveOnABindingHelmet(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         InventoryMenu menu = player.inventoryMenu;
-        player.getData(MorphAttachments.EXTRA_GEAR)
-                .set(ExtraGear.RIGHT_HELMET, ExtraSlotGameTests.cursed(helper, Items.IRON_HELMET));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, ExtraSlotGameTests.cursed(helper, Items.IRON_HELMET));
 
         // Act
         click(menu, player, RIGHT, 0, ContainerInput.QUICK_MOVE);
@@ -228,7 +226,7 @@ final class ExtraSlotClickGameTests {
      */
     static void takingFromAnInactiveSlot(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         InventoryMenu menu = player.inventoryMenu;
         ExtraGear gear = player.getData(MorphAttachments.EXTRA_GEAR);
         gear.set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));

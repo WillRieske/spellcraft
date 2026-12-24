@@ -11,7 +11,6 @@ import io.github.willrieske.spellcraft.morph.MorphEntry;
 import io.github.willrieske.spellcraft.spell.Spell;
 import io.github.willrieske.spellcraft.spell.Spells;
 import java.util.function.Consumer;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
@@ -70,13 +69,6 @@ final class ExtraSlotGameTests {
         FangGameTests.addPadded(SHARED, "extra_slot_" + name, body);
     }
 
-    /** A survival player morphed into a fresh {@code type} mob, with Morphation. */
-    static ServerPlayer morphedInto(GameTestHelper helper, EntityType<?> type) {
-        ServerPlayer player = MorphTestSupport.morpher(helper);
-        MorphTestSupport.morphed(helper, player, new MorphEntry(type, new CompoundTag()));
-        return player;
-    }
-
     /** A creative player morphed into a fresh {@code type} mob, with Morphation. */
     private static ServerPlayer creativeMorphedInto(GameTestHelper helper, EntityType<?> type) {
         ServerPlayer player = MockPlayers.inLevel(helper, GameType.CREATIVE);
@@ -120,12 +112,7 @@ final class ExtraSlotGameTests {
 
     static ItemStack cursed(GameTestHelper helper, Item item) {
         ItemStack stack = new ItemStack(item);
-        stack.enchant(
-                helper.getLevel()
-                        .registryAccess()
-                        .lookupOrThrow(Registries.ENCHANTMENT)
-                        .getOrThrow(Enchantments.BINDING_CURSE),
-                1);
+        MorphTestSupport.enchanted(helper, stack, Enchantments.BINDING_CURSE, 1);
         return stack;
     }
 
@@ -171,7 +158,7 @@ final class ExtraSlotGameTests {
      */
     static void writtenThroughTheMenuAfterALoad(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         ExtraGear old = player.getData(MorphAttachments.EXTRA_GEAR);
         ExtraGear loaded = new ExtraGear();
         loaded.set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
@@ -201,8 +188,8 @@ final class ExtraSlotGameTests {
         rules.set(GameRules.KEEP_INVENTORY, true, helper.getLevel().getServer());
         try {
             // Arrange
-            ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
-            player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+            ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
+            MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
             player.kill(helper.getLevel());
 
             // Act
@@ -256,7 +243,7 @@ final class ExtraSlotGameTests {
     static void closedToTheWrongItem(GameTestHelper helper) {
         // Arrange
         ServerPlayer outside = MorphTestSupport.player(helper);
-        ServerPlayer wither = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer wither = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         ItemStack helmet = new ItemStack(Items.IRON_HELMET);
 
         // Act and Assert
@@ -279,11 +266,11 @@ final class ExtraSlotGameTests {
      */
     static void bindingStaysOn(GameTestHelper helper) {
         // Arrange
-        ServerPlayer survival = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer survival = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         ServerPlayer creative = creativeMorphedInto(helper, EntityTypes.WITHER);
-        survival.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, cursed(helper, Items.IRON_HELMET));
-        survival.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.LEFT_HELMET, new ItemStack(Items.IRON_HELMET));
-        creative.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, cursed(helper, Items.IRON_HELMET));
+        MorphTestSupport.put(survival, ExtraGear.RIGHT_HELMET, cursed(helper, Items.IRON_HELMET));
+        MorphTestSupport.put(survival, ExtraGear.LEFT_HELMET, new ItemStack(Items.IRON_HELMET));
+        MorphTestSupport.put(creative, ExtraGear.RIGHT_HELMET, cursed(helper, Items.IRON_HELMET));
 
         // Act and Assert
         helper.assertFalse(
@@ -304,7 +291,7 @@ final class ExtraSlotGameTests {
      */
     static void shiftClickIn(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         Inventory inventory = player.getInventory();
         for (int index = 9; index < 13; index++) {
             inventory.setItem(index, new ItemStack(Items.IRON_HELMET));
@@ -345,7 +332,7 @@ final class ExtraSlotGameTests {
      */
     static void shiftClickInWolfArmor(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WOLF);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WOLF);
         player.getInventory().setItem(9, new ItemStack(Items.WOLF_ARMOR));
         player.getInventory().setItem(10, new ItemStack(Items.WOLF_ARMOR));
         InventoryMenu menu = player.inventoryMenu;
@@ -376,7 +363,7 @@ final class ExtraSlotGameTests {
      */
     static void shiftClickInWithAForeignSlotAhead(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WOLF);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WOLF);
         // A second menu of its own: the player's ticking menu keeps lists that a hand-inserted slot would unbalance.
         InventoryMenu menu = new InventoryMenu(player.getInventory(), true, player);
         Slot foreign = new Slot(new SimpleContainer(1), 0, 0, 0, Slot.Section.EQUIPMENT);
@@ -404,8 +391,8 @@ final class ExtraSlotGameTests {
      */
     static void shiftClickOut(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
-        player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
         InventoryMenu menu = player.inventoryMenu;
         int before = countInMenu(menu, Items.IRON_HELMET);
 
@@ -433,11 +420,11 @@ final class ExtraSlotGameTests {
      */
     static void shiftClickOutWithAFullInventory(GameTestHelper helper) {
         // Arrange
-        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.WITHER);
         for (int index = 0; index < Inventory.INVENTORY_SIZE; index++) {
             player.getInventory().setItem(index, new ItemStack(Items.DIRT, 64));
         }
-        player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
         InventoryMenu menu = player.inventoryMenu;
         int dirt = countInMenu(menu, Items.DIRT);
 

@@ -3,8 +3,8 @@ package io.github.willrieske.spellcraft.gametest;
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
 import io.github.willrieske.spellcraft.morph.ExtraGear;
-import io.github.willrieske.spellcraft.morph.MorphAttachments;
 import io.github.willrieske.spellcraft.morph.MorphComponents;
+import io.github.willrieske.spellcraft.morph.MorphEntry;
 import io.github.willrieske.spellcraft.morph.ShellDisplay;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,11 +12,9 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
@@ -25,6 +23,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
@@ -45,7 +44,6 @@ import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.component.TypedEntityData;
-import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.block.Blocks;
@@ -56,7 +54,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 /**
@@ -97,6 +97,10 @@ final class ShellDisplayGameTests {
         add("a_hurt_piglin_shell_keeps_one_copy", ShellDisplayGameTests::aHurtPiglinShellKeepsOneCopy);
         add("two_riders_with_thorns_hurt_each_other_once", ShellDisplayGameTests::twoRidersWithThornsHurtEachOtherOnce);
         add("dressing_the_shell_adds_no_protection", ShellDisplayGameTests::dressingTheShellAddsNoProtection);
+        add("a_tick_refreshes_the_display_by_itself", ShellDisplayGameTests::aTickRefreshesTheDisplayByItself);
+        add("a_stack_that_is_no_copy_stays_in_body_and_saddle", ShellDisplayGameTests::aStackThatIsNoCopyStays);
+        add("a_fresh_shell_holds_nothing_to_get_stuck", ShellDisplayGameTests::aFreshShellHoldsNothing);
+        add("an_allay_shell_shows_a_change_to_the_same_item", ShellDisplayGameTests::anAllayShellShowsASameItemChange);
     }
 
     /** Registers {@code body} as the padded test {@code shell_display_<name>}, in the shared batch. */
@@ -104,39 +108,8 @@ final class ShellDisplayGameTests {
         FangGameTests.addPadded(SHARED, "shell_display_" + name, body);
     }
 
-    private static void put(ServerPlayer player, int slot, ItemStack stack) {
-        player.getData(MorphAttachments.EXTRA_GEAR).set(slot, stack);
-    }
-
     private static boolean marked(ItemStack stack) {
         return stack.has(MorphComponents.DISPLAY_COPY.get());
-    }
-
-    private static ItemStack enchanted(
-            GameTestHelper helper, ItemStack stack, ResourceKey<Enchantment> key, int level) {
-        stack.enchant(
-                helper.getLevel()
-                        .registryAccess()
-                        .lookupOrThrow(Registries.ENCHANTMENT)
-                        .getOrThrow(key),
-                level);
-        return stack;
-    }
-
-    /** A spider that is nobody's shell, to be the one who hits. */
-    private static DamageSource mobHit(GameTestHelper helper) {
-        Spider spider = MorphTestSupport.plain(helper, EntityTypes.SPIDER);
-        return helper.getLevel().damageSources().mobAttack(spider);
-    }
-
-    /** What a hit of {@code amount} from a mob comes to on the server's difficulty (Player.hurtServer scales it). */
-    private static float scaled(GameTestHelper helper, float amount) {
-        return switch (helper.getLevel().getDifficulty()) {
-            case PEACEFUL -> 0.0F;
-            case EASY -> Math.min(amount / 2.0F + 1.0F, amount);
-            case NORMAL -> amount;
-            case HARD -> amount * 3.0F / 2.0F;
-        };
     }
 
     /**
@@ -290,7 +263,7 @@ final class ShellDisplayGameTests {
         ServerPlayer rider = MorphTestSupport.rider(helper, shell);
         ItemStack armor = new ItemStack(Items.WOLF_ARMOR);
         armor.setDamageValue(5);
-        put(rider, ExtraGear.MATCHING, armor);
+        MorphTestSupport.put(rider, ExtraGear.MATCHING, armor);
         Equippable real = armor.get(DataComponents.EQUIPPABLE);
         helper.assertTrue(real != null && real.canBeSheared(), "control: shears take wolf armor off a wolf");
 
@@ -321,8 +294,8 @@ final class ShellDisplayGameTests {
         Mob shell = MorphTestSupport.shell(helper, EntityTypes.WITHER);
         ServerPlayer rider = MorphTestSupport.rider(helper, shell);
         rider.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-        put(rider, ExtraGear.RIGHT_HELMET, new ItemStack(Items.GOLDEN_HELMET));
-        put(rider, ExtraGear.LEFT_HELMET, new ItemStack(Items.DIAMOND_HELMET));
+        MorphTestSupport.put(rider, ExtraGear.RIGHT_HELMET, new ItemStack(Items.GOLDEN_HELMET));
+        MorphTestSupport.put(rider, ExtraGear.LEFT_HELMET, new ItemStack(Items.DIAMOND_HELMET));
 
         // Act
         ShellDisplay.refresh(shell, rider);
@@ -581,9 +554,11 @@ final class ShellDisplayGameTests {
         Mob shell = MorphTestSupport.shell(helper, EntityTypes.COW);
         ServerPlayer rider = MorphTestSupport.rider(helper, shell);
         rider.setItemSlot(
-                EquipmentSlot.FEET, enchanted(helper, new ItemStack(Items.IRON_BOOTS), Enchantments.DEPTH_STRIDER, 3));
+                EquipmentSlot.FEET,
+                MorphTestSupport.enchanted(helper, new ItemStack(Items.IRON_BOOTS), Enchantments.DEPTH_STRIDER, 3));
         rider.setItemSlot(
-                EquipmentSlot.HEAD, enchanted(helper, new ItemStack(Items.IRON_HELMET), Enchantments.RESPIRATION, 3));
+                EquipmentSlot.HEAD,
+                MorphTestSupport.enchanted(helper, new ItemStack(Items.IRON_HELMET), Enchantments.RESPIRATION, 3));
         helper.assertValueEqual(
                 shell.getAttributeValue(Attributes.OXYGEN_BONUS), 0.0, "control: the bare shell has no oxygen bonus");
 
@@ -613,7 +588,8 @@ final class ShellDisplayGameTests {
         // Arrange
         Mob shell = MorphTestSupport.shell(helper, EntityTypes.COW);
         ServerPlayer rider = MorphTestSupport.rider(helper, shell);
-        ItemStack chestplate = enchanted(helper, new ItemStack(Items.IRON_CHESTPLATE), Enchantments.THORNS, 3);
+        ItemStack chestplate =
+                MorphTestSupport.enchanted(helper, new ItemStack(Items.IRON_CHESTPLATE), Enchantments.THORNS, 3);
         rider.setItemSlot(EquipmentSlot.CHEST, chestplate);
         ShellDisplay.refresh(shell, rider);
         Spider spider = MorphTestSupport.plain(helper, EntityTypes.SPIDER);
@@ -641,7 +617,7 @@ final class ShellDisplayGameTests {
 
     /** The durability the armor pass takes off one chestplate by one hit of {@code spider} (damage / 4, at least 1). */
     private static int wornPerHit(GameTestHelper helper, Spider spider) {
-        float damage = scaled(helper, (float) spider.getAttributeValue(Attributes.ATTACK_DAMAGE));
+        float damage = MorphTestSupport.scaled(helper, (float) spider.getAttributeValue(Attributes.ATTACK_DAMAGE));
         return damage <= 0.0F ? 0 : (int) Math.max(1.0F, damage / 4.0F);
     }
 
@@ -690,12 +666,12 @@ final class ShellDisplayGameTests {
         // Arrange
         Mob shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
         ServerPlayer rider = MorphTestSupport.rider(helper, shell);
-        put(rider, ExtraGear.MATCHING, new ItemStack(Items.WOLF_ARMOR));
+        MorphTestSupport.put(rider, ExtraGear.MATCHING, new ItemStack(Items.WOLF_ARMOR));
         ShellDisplay.refresh(shell, rider);
         ItemStack real = ExtraGear.of(rider, ExtraGear.MATCHING);
 
         // Act
-        shell.hurtServer(helper.getLevel(), mobHit(helper), 8.0F);
+        shell.hurtServer(helper.getLevel(), MorphTestSupport.mobHit(helper), 8.0F);
         ItemStack hurtCopy = shell.getItemBySlot(EquipmentSlot.BODY).copy();
         ShellDisplay.refresh(shell, rider);
 
@@ -724,7 +700,8 @@ final class ShellDisplayGameTests {
         ServerPlayer rider = MorphTestSupport.rider(helper, shell);
         ItemStack damaged = new ItemStack(Items.IRON_SWORD);
         damaged.setDamageValue(40);
-        ItemStack sharp = enchanted(helper, new ItemStack(Items.DIAMOND_SWORD), Enchantments.SHARPNESS, 5);
+        ItemStack sharp =
+                MorphTestSupport.enchanted(helper, new ItemStack(Items.DIAMOND_SWORD), Enchantments.SHARPNESS, 5);
         ItemStack named = new ItemStack(Items.IRON_HELMET);
         named.set(DataComponents.CUSTOM_NAME, Component.literal("Crown"));
         named.setDamageValue(7);
@@ -733,7 +710,7 @@ final class ShellDisplayGameTests {
         rider.setItemSlot(EquipmentSlot.MAINHAND, damaged);
         rider.setItemSlot(EquipmentSlot.OFFHAND, sharp);
         rider.setItemSlot(EquipmentSlot.HEAD, named);
-        put(rider, ExtraGear.MATCHING, armor);
+        MorphTestSupport.put(rider, ExtraGear.MATCHING, armor);
         ShellDisplay.refresh(shell, rider);
         EquipmentSlot[] slots = {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.HEAD, EquipmentSlot.BODY};
         int[] first = new int[slots.length];
@@ -767,7 +744,7 @@ final class ShellDisplayGameTests {
         // Arrange
         Mob wolf = MorphTestSupport.shell(helper, EntityTypes.WOLF);
         ServerPlayer wolfRider = MorphTestSupport.rider(helper, wolf);
-        put(wolfRider, ExtraGear.MATCHING, new ItemStack(Items.WOLF_ARMOR));
+        MorphTestSupport.put(wolfRider, ExtraGear.MATCHING, new ItemStack(Items.WOLF_ARMOR));
         ShellDisplay.refresh(wolf, wolfRider);
         helper.assertTrue(marked(wolf.getItemBySlot(EquipmentSlot.BODY)), "setup: the wolf wears a copy");
         Mob cow = MorphTestSupport.shell(helper, EntityTypes.COW);
@@ -781,7 +758,7 @@ final class ShellDisplayGameTests {
         golem.setItemSlot(EquipmentSlot.SADDLE, handPlaced.copy());
 
         // Act
-        put(wolfRider, ExtraGear.MATCHING, ItemStack.EMPTY);
+        MorphTestSupport.put(wolfRider, ExtraGear.MATCHING, ItemStack.EMPTY);
         ShellDisplay.refresh(wolf, wolfRider);
         ShellDisplay.refresh(cow, cowRider);
         ShellDisplay.refresh(golem, golemRider);
@@ -998,7 +975,7 @@ final class ShellDisplayGameTests {
 
             // Act
             rider.damageCooldownTime = 0;
-            shell.hurtServer(helper.getLevel(), mobHit(helper), 2.0F);
+            shell.hurtServer(helper.getLevel(), MorphTestSupport.mobHit(helper), 2.0F);
             if (shell.getOffhandItem().isEmpty()) {
                 reactions++;
             }
@@ -1057,7 +1034,7 @@ final class ShellDisplayGameTests {
         for (ServerPlayer rider : List.of(riderA, riderB)) {
             rider.setItemSlot(
                     EquipmentSlot.CHEST,
-                    enchanted(helper, new ItemStack(Items.IRON_CHESTPLATE), Enchantments.THORNS, 3));
+                    MorphTestSupport.enchanted(helper, new ItemStack(Items.IRON_CHESTPLATE), Enchantments.THORNS, 3));
         }
         ShellDisplay.refresh(shellA, riderA);
         ShellDisplay.refresh(shellB, riderB);
@@ -1127,8 +1104,8 @@ final class ShellDisplayGameTests {
 
         helper.runAfterDelay(2, () -> {
             helper.assertTrue(shell.getArmorValue() > 0, "control: the dressed shell has armor of its own");
-            DamageSource source = mobHit(helper);
-            float scaled = scaled(helper, 8.0F);
+            DamageSource source = MorphTestSupport.mobHit(helper);
+            float scaled = MorphTestSupport.scaled(helper, 8.0F);
             float expected = CombatRules.getDamageAfterAbsorb(
                     rider, scaled, source, (float) rider.getAttributeValue(Attributes.ARMOR), (float)
                             rider.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
@@ -1143,6 +1120,152 @@ final class ShellDisplayGameTests {
                     Math.abs(health - rider.getHealth() - expected) < 1.0E-3F,
                     "the rider's loss is " + (health - rider.getHealth()) + ", expected " + expected);
             helper.succeed();
+        });
+    }
+
+    /**
+     * When a cow shell's rider puts on a helmet, and later takes it off, and no test code calls a refresh, should the
+     * head copy be there two ticks after the helmet went on and gone two ticks after it came off; and when the shell is
+     * removed and the rider puts the helmet on again, should the removed shell stay bare.
+     *
+     * <p>Method under test: {@link ShellDisplay#onShellTick}
+     *
+     * <p>Morph Part 4 spec §5.
+     */
+    static void aTickRefreshesTheDisplayByItself(GameTestHelper helper) {
+        // Arrange
+        Mob shell = MorphTestSupport.shell(helper, EntityTypes.COW);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        helper.assertTrue(shell.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "setup: the head is bare");
+
+        // Act
+        rider.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+
+        // Assert
+        helper.runAfterDelay(2, () -> {
+            ItemStack shown = shell.getItemBySlot(EquipmentSlot.HEAD);
+            helper.assertTrue(
+                    ItemStack.isSameItem(shown, new ItemStack(Items.IRON_HELMET)), "the head shows the helmet");
+            helper.assertTrue(marked(shown), "the head holds a marked copy");
+            rider.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            helper.runAfterDelay(2, () -> {
+                helper.assertTrue(shell.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "the head is bare again");
+                shell.discard();
+                rider.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+                helper.runAfterDelay(2, () -> {
+                    helper.assertTrue(
+                            shell.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "a removed shell is left alone");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /**
+     * When a wolf shell holds a hand-placed poppy in its body slot, and its rider then has matching armor, and when a
+     * wither shell holds hand-placed stacks in its body and saddle slots while its rider has two helmets, should a
+     * refresh leave every one of those stacks as it is: a stack that is no copy stays untouched.
+     *
+     * <p>Method under test: {@link ShellDisplay#refresh}
+     *
+     * <p>Morph Part 4 spec §5.
+     */
+    static void aStackThatIsNoCopyStays(GameTestHelper helper) {
+        // Arrange
+        Mob wolf = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer wolfRider = MorphTestSupport.rider(helper, wolf);
+        ItemStack poppy = new ItemStack(Items.POPPY);
+        wolf.setItemSlot(EquipmentSlot.BODY, poppy.copy());
+        Mob wither = MorphTestSupport.shell(helper, EntityTypes.WITHER);
+        ServerPlayer witherRider = MorphTestSupport.rider(helper, wither);
+        ItemStack dirt = new ItemStack(Items.DIRT);
+        ItemStack stick = new ItemStack(Items.STICK);
+        wither.setItemSlot(EquipmentSlot.BODY, dirt.copy());
+        wither.setItemSlot(EquipmentSlot.SADDLE, stick.copy());
+
+        // Act
+        ShellDisplay.refresh(wolf, wolfRider);
+        MorphTestSupport.put(wolfRider, ExtraGear.MATCHING, new ItemStack(Items.WOLF_ARMOR));
+        ShellDisplay.refresh(wolf, wolfRider);
+        MorphTestSupport.put(witherRider, ExtraGear.RIGHT_HELMET, new ItemStack(Items.GOLDEN_HELMET));
+        MorphTestSupport.put(witherRider, ExtraGear.LEFT_HELMET, new ItemStack(Items.DIAMOND_HELMET));
+        ShellDisplay.refresh(wither, witherRider);
+
+        // Assert
+        helper.assertTrue(
+                ItemStack.matches(wolf.getItemBySlot(EquipmentSlot.BODY), poppy), "the poppy stays in the wolf's body");
+        helper.assertTrue(
+                ItemStack.matches(wither.getItemBySlot(EquipmentSlot.BODY), dirt),
+                "the dirt stays in the wither's body");
+        helper.assertTrue(
+                ItemStack.matches(wither.getItemBySlot(EquipmentSlot.SADDLE), stick),
+                "the stick stays in the wither's saddle");
+        helper.succeed();
+    }
+
+    /**
+     * When a shell of a kind that spawns with gear (a skeleton, a piglin, a zombie) is made from an entry, should every
+     * equipment slot be empty: the display's own slots start bare, so no stack of the kind's own can stay stuck in one.
+     *
+     * <p>Method under test: {@code MorphEntry#create}
+     *
+     * <p>Morph Part 4 spec §5.
+     */
+    static void aFreshShellHoldsNothing(GameTestHelper helper) {
+        // Arrange
+        List<EntityType<?>> kinds = List.of(EntityTypes.SKELETON, EntityTypes.PIGLIN, EntityTypes.ZOMBIE);
+        for (EntityType<?> kind : kinds) {
+            // Act
+            Mob fresh = new MorphEntry(kind, new CompoundTag()).create(helper.getLevel());
+
+            // Assert
+            helper.assertTrue(fresh != null, "setup: a " + kind + " can be made");
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                helper.assertTrue(fresh.getItemBySlot(slot).isEmpty(), "a fresh " + kind + " holds nothing in " + slot);
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * When an allay shell's rider swaps its sword for an enchanted sword of the same item, should the shell report the
+     * main hand as changed (an equipment-change event, the one that sends the packet), while an allay that is no shell
+     * calls the two stacks equal.
+     *
+     * <p>Method under test: {@code ShellAllayEquipmentMixin}
+     *
+     * <p>Morph Part 4 spec §5.
+     */
+    static void anAllayShellShowsASameItemChange(GameTestHelper helper) {
+        // Arrange
+        Allay shell = MorphTestSupport.shell(helper, EntityTypes.ALLAY);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        Allay plain = MorphTestSupport.plain(helper, EntityTypes.ALLAY);
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        ItemStack sharp =
+                MorphTestSupport.enchanted(helper, new ItemStack(Items.IRON_SWORD), Enchantments.SHARPNESS, 3);
+        helper.assertTrue(!plain.equipmentHasChanged(sword, sharp), "control: a plain allay calls them equal");
+        rider.setItemSlot(EquipmentSlot.MAINHAND, sword.copy());
+        List<EquipmentSlot> changes = new ArrayList<>();
+        Consumer<LivingEquipmentChangeEvent> listen = event -> {
+            if (event.getEntity().equals(shell)) {
+                changes.add(event.getSlot());
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, LivingEquipmentChangeEvent.class, listen);
+        GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(listen));
+
+        // Act
+        helper.runAfterDelay(3, () -> {
+            changes.clear();
+            rider.setItemSlot(EquipmentSlot.MAINHAND, sharp.copy());
+
+            // Assert
+            helper.runAfterDelay(3, () -> {
+                helper.assertTrue(
+                        changes.contains(EquipmentSlot.MAINHAND), "the shell reports the main hand as changed");
+                helper.succeed();
+            });
         });
     }
 }

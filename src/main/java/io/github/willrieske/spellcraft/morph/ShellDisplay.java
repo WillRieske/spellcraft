@@ -64,7 +64,8 @@ public final class ShellDisplay {
      * Makes the shell's slots hold the copies they should: the rider's six slots, and the body (and on a wither the
      * saddle) slot as the shape has it. A slot that already holds an equal stack is not set again, so an unchanged copy
      * sends no equipment update. A marked copy in a slot that shows nothing now (matching armor taken off, a wither's
-     * helmets left behind by another shape) is taken out; a stack that is no copy is left alone there. Morph Part 4
+     * helmets left behind by another shape) is taken out. In the body and saddle slots a stack that is no copy is left
+     * alone, whether there is something to show or not; the six mirrored slots are the display's own. Morph Part 4
      * spec §5, D6.
      *
      * @param shell the shell
@@ -79,11 +80,11 @@ public final class ShellDisplay {
             show(shell, slot, copyOf(rider.getItemBySlot(slot), true));
         }
         if (shell instanceof WitherBoss) {
-            show(shell, EquipmentSlot.BODY, copyOf(shown(rider, ExtraGear.RIGHT_HELMET), true));
-            show(shell, EquipmentSlot.SADDLE, copyOf(shown(rider, ExtraGear.LEFT_HELMET), true));
+            showExtra(shell, EquipmentSlot.BODY, copyOf(shown(rider, ExtraGear.RIGHT_HELMET), true));
+            showExtra(shell, EquipmentSlot.SADDLE, copyOf(shown(rider, ExtraGear.LEFT_HELMET), true));
         } else {
             if (ExtraSlots.has(rider, ExtraGear.MATCHING)) {
-                show(shell, EquipmentSlot.BODY, copyOf(shown(rider, ExtraGear.MATCHING), false));
+                showExtra(shell, EquipmentSlot.BODY, copyOf(shown(rider, ExtraGear.MATCHING), false));
             } else {
                 clearCopy(shell, EquipmentSlot.BODY);
             }
@@ -118,6 +119,14 @@ public final class ShellDisplay {
     private static void show(Mob shell, EquipmentSlot slot, ItemStack copy) {
         if (!ItemStack.matches(shell.getItemBySlot(slot), copy)) {
             shell.setItemSlot(slot, copy, true); // no sound, and a skeleton does not change its weapon goals
+        }
+    }
+
+    /** Like {@link #show}, for the body and saddle slots: a stack there that is no copy stays untouched (spec §5). */
+    private static void showExtra(Mob shell, EquipmentSlot slot, ItemStack copy) {
+        ItemStack held = shell.getItemBySlot(slot);
+        if (held.isEmpty() || held.has(MorphComponents.DISPLAY_COPY.get())) {
+            show(shell, slot, copy);
         }
     }
 

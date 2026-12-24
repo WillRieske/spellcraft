@@ -373,11 +373,12 @@ gear)"), README, the mod description, `CLAUDE.md` (Mixin list, status), the core
 | `ShellSulfurCubeMixin` (`SulfurCube`) | common | The dispenser's sulfur cube behavior calls `equipItem` itself, past `canEquipWithDispenser` |
 | `ShellChestMixin` (`AbstractChestedHorse`) | common | The dispenser's chest behavior puts a chest in through `getSlot(499)`, past `canEquipWithDispenser` |
 | `ShellPickupMixin` (`Mob`) | common | Picking up an item is `Mob.aiStep`'s own loop and posts no event; some kinds ignore the flag that `Shells.apply` clears |
+| `ShellAllayEquipmentMixin` (`Allay`) | common | `Allay.equipmentHasChanged` calls two stacks of one item equal, so a changed copy of the same item sends no equipment packet; the method has no event |
 | `ShellInventoryScreenMixin` (`InventoryScreen`), `ShellCreativeScreenMixin` (`CreativeModeInventoryScreen`) | client | The doll's entity, the panel's slot frames and the creative tab's layout are fixed in code |
 | `ShellInventoryKeyMixin` (`MultiPlayerGameMode`) | client | The key is taken inside vanilla's key loop |
 | `ShellDragonGearMixin` (`EnderDragonRenderer`) | client | That renderer has no layers and posts no event |
 
-Twelve Mixins, eight common and four client. Access transformers: `LivingEntityRenderer.layers`, the creative screen's
+Thirteen Mixins, nine common and four client. Access transformers: `LivingEntityRenderer.layers`, the creative screen's
 `SlotWrapper`, and `AbstractContainerScreen`'s `leftPos` and `topPos` (`@Shadow` cannot reach a field a superclass
 declares). `ShellInventoryPacketsMixin` changes how two packets that exist are handled. No packet and no synced
 attachment is added.
