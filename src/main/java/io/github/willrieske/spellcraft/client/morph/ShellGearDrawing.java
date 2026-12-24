@@ -28,6 +28,7 @@ import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.entity.state.EnderDragonRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.client.renderer.entity.state.IllagerRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.entity.state.PandaRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
@@ -38,6 +39,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.monster.illager.AbstractIllager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.Equippable;
 import org.jspecify.annotations.Nullable;
@@ -54,11 +56,11 @@ import org.slf4j.Logger;
 public final class ShellGearDrawing {
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    /** The kinds whose drawing threw. */
-    private static final Guard<EntityType<?>> GUARD = new Guard<>((kind, e) -> LOGGER.error(
-            "Spellcraft: drawing the gear of a {} shell failed; it is drawn without gear from now on",
-            BuiltInRegistries.ENTITY_TYPE.getKey(kind),
-            e));
+    /**
+     * The kinds whose drawing threw. The modifier, the layer and the dragon Mixin all go through the static methods
+     * below, so they share this one. {@link #create} replaces it: a client reload gives a failed kind a fresh chance.
+     */
+    private static Guard<EntityType<?>> guard = newGuard();
 
     /** The drawing of the current reload; written and read on the render thread. */
     private static @Nullable ShellGearDrawing current;
@@ -128,10 +130,17 @@ public final class ShellGearDrawing {
         }
     }
 
+    private static Guard<EntityType<?>> newGuard() {
+        return new Guard<>((kind, e) -> LOGGER.error(
+                "Spellcraft: drawing the gear of a {} shell failed; it is drawn without gear from now on",
+                BuiltInRegistries.ENTITY_TYPE.getKey(kind),
+                e));
+    }
+
     /**
      * Builds the drawing from the renderers' context (the zombie's armor models, as {@code ZombieRenderer} and
      * {@link io.github.willrieske.spellcraft.client.evoking.BoundVexArmorLayer} bake them; the sleeves and trouser
-     * legs have nothing to follow, so they are hidden), and makes it the current one.
+     * legs have nothing to follow, so they are hidden), makes it the current one, and clears the kinds that failed.
      *
      * @param context the renderer provider's context
      * @return the new drawing
@@ -145,6 +154,7 @@ public final class ShellGearDrawing {
         models.legs().rightLeg.visible = false;
         ShellGearDrawing drawing = new ShellGearDrawing(models, context.getEquipmentRenderer());
         current = drawing;
+        guard = newGuard(); // a reload gives a failed kind a fresh chance
         return drawing;
     }
 
@@ -176,7 +186,7 @@ public final class ShellGearDrawing {
      * @param drawing what to do
      */
     public static void guarded(EntityType<?> kind, Runnable drawing) {
-        GUARD.run(kind, drawing);
+        guard.run(kind, drawing);
     }
 
     /**
@@ -186,7 +196,7 @@ public final class ShellGearDrawing {
      * @return true if it failed
      */
     public static boolean isOff(EntityType<?> kind) {
-        return GUARD.isOff(kind);
+        return guard.isOff(kind);
     }
 
     /**
@@ -397,7 +407,10 @@ public final class ShellGearDrawing {
                 if (state instanceof LivingEntityRenderState living && HeldRule.hiddenNow(living)) {
                     if (state instanceof PandaRenderState) {
                         atMouth(gear.mouth(), outfit, model.root(), state, own, collector);
-                    } else {
+                    } else if (state instanceof IllagerRenderState illager
+                            && illager.armPose == AbstractIllager.IllagerArmPose.CROSSED) {
+                        // Only while the arms are crossed: an illager in another pose (spellcasting, celebrating,
+                        // attacking) has its arms up or out, and an item at the crossed-arms spot would float.
                         atCrossedArms(gear.mouth(), model.root(), state, own, collector);
                     }
                 }

@@ -65,6 +65,12 @@ class ShellGearDrawingTest {
                 .containsExactly(new float[] {expected.x(), expected.y(), expected.z()}, within(TOLERANCE));
     }
 
+    /**
+     * The guard is driven with strings, not entity types, and the production path ({@code ShellGearDrawing.guarded}
+     * with its {@code LOGGER.error} of the registry name, and {@code create}'s replacement of the guard on a reload) is
+     * not tested: an entity type needs the game's bootstrap, which fails in a plain unit test ("There is no current FML
+     * Loader", tried). {@code runData} loads the class; the replacement on reload is one line, read, not run.
+     */
     @Nested
     class Guarded {
         /**

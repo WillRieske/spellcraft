@@ -149,13 +149,14 @@ public final class KindFits {
         float share = CHEST_SHARE;
 
         if (row == Row.ENDER_DRAGON) {
-            // The skull without the snout, and the body without the back plates; the item hangs under the snout's tip
-            // (the upper lip cube).
+            // The skull without the snout, and the body without the back plates; the item hangs under the snout's tip:
+            // the mouth box spans the upper lip and the jaw cube (y 4 to 8 in head space), so its bottom edge is the
+            // jaw's underside and the item is not inside the jaw. The swinging jaw may still clip it.
             Anchor dragonHead = anchors.part("head");
             Anchor dragonBody = anchors.part("body");
             if (dragonHead != null) {
                 helmet = withBox(dragonHead, new Box(-8, -8, -10, 8, 8, 6));
-                mouth = withBox(dragonHead, new Box(-6, -1, -24, 6, 4, -8));
+                mouth = withBox(dragonHead, new Box(-6, -1, -24, 6, 8, -8));
             }
             if (dragonBody != null) {
                 chest = withBox(dragonBody, new Box(-12, -16, -16, 12, 8, 48));

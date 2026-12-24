@@ -98,7 +98,7 @@ class KindFitsTest {
             assertThat(outfit.chest().mayLie()).isTrue();
             assertThat(outfit.legs()).isEqualTo(outfit.chest());
             assertThat(outfit.mouth().path()).containsExactly("head");
-            assertBox(outfit.mouth().box(), -6, -1, -24, 6, 4, -8);
+            assertBox(outfit.mouth().box(), -6, -1, -24, 6, 8, -8);
         }
 
         /**
