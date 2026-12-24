@@ -39,7 +39,7 @@ by hand in the background, never through the commit gate (300 s limit).
 NeoForge 26.4 is newer than most docs, so check every API against the real code:
 
 ```bash
-MC_JAR="$(find build/moddev -name '*sources*.jar' | head -1)"
+MC_JAR="$(find build/moddev -name '*26.4.1.5-beta*sources*.jar')"   # an old version's jar can lie beside it
 NF_JAR="$(find ~/.gradle/caches -name 'neoforge-26.4.1.5-beta-sources.jar' | head -1)"
 mkdir -p build/mc-src build/nf-src
 unzip -q -o "$MC_JAR" -d build/mc-src

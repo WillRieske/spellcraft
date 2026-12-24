@@ -1178,5 +1178,4 @@ minutes). Nothing here has been seen in a running game: the playtest list is `do
   as the potion's loop does. Docs: `CLAUDE.md` names four packets and the five Mixins of Part 3.
 - **Own-shell clicks (after Part 3).** Until 2026-12-24 every click of a morphed player hit their own shell, and so
   themself: their eyes are inside its box, and vanilla's crosshair search answers that box first. §6.22 is new;
-  `2026-12-23-own-shell-clicks-design.md` has the design and its limits (a dragon shell can place nothing solid, and a
-  dragon rider who shoots steeply downward hits their own dragon).
+  `2026-12-23-own-shell-clicks-design.md` has the design and its limits (a dragon shell can place nothing solid).

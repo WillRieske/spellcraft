@@ -32,16 +32,16 @@ said.
 
 The rider's eyes are put at the shell's eyes (§6.9), which are inside the shell's hitbox.
 
-- `ProjectileUtil.getEntityHitResult` (`ProjectileUtil.java:94`) skips an entity that shares the viewer's vehicle, but
+- `ProjectileUtil.getEntityHitResult` (`ProjectileUtil.java:97`) skips an entity that shares the viewer's vehicle, but
   only when the eyes are outside its box. When they are inside, it returns that entity at distance 0, which beats every
   block. If another entity is on the line too, the answer depends on the order the two are looked at.
 - The click then runs `Player.attack(shell)`, and `Shells.onShellHurt` passes the hit to the rider.
-- An ender dragon's parts are entities of their own, so the skip never applies to them: a rider who looks at the dragon's
-  own body picks it.
+- An ender dragon's parts are entities with no vehicle, so the skip never applies to them: a rider who looks at the
+  dragon's own body picks it.
 - Measured on 2026-12-23 with a throwaway GameTest (not kept): iron golem, wolf, zombie, cow and horse shells were each picked in 84
   of 84 directions, and an attack cost the rider health and the shell none.
 
-The same search in `BoatItem.use` (`BoatItem.java:41`) refuses to place a boat while the player's eyes are inside any
+The same search in `BoatItem.use` (`BoatItem.java:39`) refuses to place a boat while the player's eyes are inside any
 pickable entity, so a morphed player cannot place one.
 
 ## 2. Rule
@@ -97,26 +97,23 @@ On `BoatItem.use`, the same change with the player as the viewer. Vanilla's late
 ### D4. The refusal: `Shells.onShellHurt`
 
 A hit whose causing entity and direct entity are both the shell's rider is canceled before it is passed on. That is every
-blow by hand: `Player.attack` and a spear's `stabAttack`. The rider loses no health, the shell does not flinch and is not
+blow by hand: `Player.attack`. With D2 only a changed client still sends one. The rider loses no health, the shell does not flinch and is not
 knocked back.
 
-- **Why at the damage and not at `AttackEntityEvent`:** a spear posts no such event. Vanilla spares the spear carrier's own
-  mount (`PiercingWeapon.canHitEntity`), but not a dragon part, which is no vehicle: a spear used inside a dragon shell
-  hits the player's own dragon today. One rule at the damage covers both.
+- **Why at the damage and not at `AttackEntityEvent`:** the hit is passed to the rider here, so one check beside it covers
+  every way a hand can reach the shell. `Player.stabAttack` (spears) and a sweep post no `AttackEntityEvent`.
+- **Spears and shots need no rule of their own.** Vanilla 26.4 spares the user's whole "entity graph", its mount and the
+  parts of a dragon mount included (`PiercingWeapon.canHitEntity`, `Projectile.canHitEntity`,
+  `EnderDragonPart.getGraphRoot`). A GameTest pins it for a spear in a dragon shell.
 - **Why both entities:** an arrow, a thrown potion or TNT has the rider as its cause but itself (or nothing) as the direct
   entity, and still hurts, as it hurts any player who is hit by their own (§6.15).
-- **Sweeping:** a passenger is never on the ground (`Player.java:244`), and only a player on the ground sweeps. A sweep
+- **Sweeping:** a passenger is never on the ground (`Player.java:261`), and only a player on the ground sweeps. A sweep
   that another mod forces is refused by the same rule, since it has the same source.
-- **A dragon shell still answers "hit".** `EnderDragon.hurt` returns true for every player's hit, also a canceled one. A
-  spear that passes through the player's own dragon costs no health, but it wears, makes its hit sound and costs a little
-  food. This is a limit.
 
 ### Limits
 
 - A dragon shell can place no solid block and no boat: its box is 16 wide and 8 high, so everything in reach is inside it
   (`BlockItem.canPlace`, `BoatItem.use`'s `noCollision`). It can still mine.
-- A dragon rider who shoots or throws steeply downward hits their own dragon and is hurt: vanilla spares the shooter's
-  vehicle at launch, but not a dragon's parts (`Projectile.canHitEntity`). Every other shell is spared.
 - A brush in a dragon shell can still be stopped by the dragon's own parts: `BrushItem` runs a search of its own. In every
   other shell that search does not see the box it starts in.
 - The advancement test "looking at" (`PlayerPredicate`) can be stopped by the player's own dragon parts, and the bee and
@@ -139,10 +136,11 @@ GameTests, with `ProjectileUtil.getEntityHitResult` called with the arguments `L
   part of the rider's own dragon; vanilla's filter finds one.
 - Another player who looks at the shell still finds it; a player on an ordinary mount gets vanilla's filter object back.
 - An attack by the rider on its own shell costs the rider no health; the shell's `hurtTime` stays 0 and its motion does not
-  change. `PiercingWeapon.attack` with an iron spear, looking straight down from a dragon shell, costs the rider no health.
+  change. `PiercingWeapon.attack` with an iron spear, looking straight down from a dragon shell, costs the rider no health
+  (vanilla's own rule, pinned because D4 relies on it).
 - Damage on the shell with the rider as cause and an arrow, a thrown potion or a primed TNT as direct entity still costs the
-  rider health. Another player's attack does too. (These tests build the damage source: a real arrow leaves a golem shell
-  without hitting it.)
+  rider health. Another player's attack does too. (These tests build the damage source: a real arrow leaves the shell without
+  hitting it.)
 - A rider in an iron golem shell with a boat in hand, who looks at a block at least 2 blocks from the shell's middle, places
   the boat.
 
