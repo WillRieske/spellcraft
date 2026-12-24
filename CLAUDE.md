@@ -83,6 +83,9 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   `ShellHealthBarMixin` (`Entity.showVehicleHealth`: the food bar asks it, and canceling the hearts layer would not bring
   the food bar back). One is client: `ShellMountMessageMixin` (the "Press Shift to dismount" line and its narration in
   `ClientPacketListener.handleSetEntityPassengersPacket`: no event covers them). Part 3 adds no synced attachment.
+  The own-shell clicks fix adds two (Morph spec §6.22): `OwnShellCrosshairMixin` (client; the filter of both crosshair searches
+  in `LocalPlayer`) and `OwnShellBoatMixin` (common; `BoatItem.use`, which gives up while the eyes are inside an entity).
+  No event sits between those searches and the click.
 - **Error Prone runs with `-Werror`.** Suppress a check only with `@SuppressWarnings("<Check>")`
   plus a comment saying why (e.g. Mixin handlers → `UnusedMethod`). The `classfile` lint is off because JOML's
   class files are an old version, an annotation cannot suppress it, and `InventionItemModel.bake` must name `Matrix4fc`.
