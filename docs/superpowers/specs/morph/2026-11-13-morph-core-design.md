@@ -286,8 +286,8 @@ name.
 player alone; mobs that hunt that kind hunt the player. What the kind does by nature still
 happens: a zombie shell burns in daylight, a fish shell out of water dries out, a chicken shell
 lays eggs, a dispenser with shears shears a sheep shell. A dispenser can also put armor, a saddle or a carpet on a shell, and the item
-is lost when the morph ends (a limit: the click rule of §6.20 is for players). An ender dragon shell is hurt only by
-players and explosions, as the dragon is. A mob the player hits
+is lost when the morph ends (a limit: the click rule of §6.20 is for players). An ender dragon shell is hurt only
+by other players and explosions, as the dragon is. A mob the player hits
 fights back, against the shell, since it cannot hunt the hidden player; a mob that was not provoked leaves the player
 alone (Morph Part 3 spec D8). A pet joins when its owner is in a fight with the player. An iron golem that defends a
 villager does not: it goes by village reputation, and that stays a limit. The player's own
@@ -305,11 +305,11 @@ anything else (boats, minecarts, horses). Nothing takes the rider out except cha
 (§7), dying (§7.5), losing Morphation (§1.7), becoming a spectator, and travel (§6.16).
 
 **6.15** The rider cannot be hurt, targeted, pushed or clicked on directly. Everything that would
-hit the player hits the shell, and the shell passes the hit to the player (§6.7): the player's
-armor protects and wears as usual, and a totem in the player's hand saves them as usual.
-Starvation and the damage of effects (poison, wither) still hurt the player directly; the
-player's own drowning and choking inside blocks do not, because the shell's breath decides
-(§6.18).
+hit the player hits the shell, and the shell passes the hit to the player (§6.7), except the
+player's own blows (§6.22): the player's armor protects and wears as usual, and a totem in the
+player's hand saves them as usual. Starvation and the damage of effects (poison, wither) still
+hurt the player directly; the player's own drowning and choking inside blocks do not, because the
+shell's breath decides (§6.18).
 
 **6.16** A player who logs out morphed logs back in morphed, in the same shell with the same
 health. Portals, the End's exit, `/tp`, ender pearls and chorus fruit change the player back
@@ -348,6 +348,12 @@ kind (Morph Part 3 spec D11).
 never turns into a statue: it freezes in place, and the player cannot move it until they
 change back or the shell is scraped back one stage (another player's axe, or lightning).
 Honeycomb wax from another player stops the tarnish.
+
+**6.22** The player's own shell is never in their way. The crosshair looks through it, so a click reaches the block or
+the mob behind it, and a boat can be placed from inside it where the boat does not touch it. The shell's body still takes
+up room, as a player's does: nothing solid can be placed inside it. A blow the player lands on their own shell does nothing.
+What the player's arrows, potions and explosions do to the shell is not a blow: it hurts the player, as it does a player
+in no shell. Everyone else sees and hits the shell as before.
 
 ## 7. Changing back and dying
 
@@ -642,13 +648,14 @@ add-or-replace.
 `MorphRules.carryHealth`. Vanilla's health bar, regeneration, starvation and potions then work
 unchanged. A hit on the shell passes the kind's own immunities first (a blaze shell is fire
 proof), then is passed to the rider with the same damage source and the amount before armor,
-through a NeoForge damage event; the shell itself loses no health but still flinches. The
-player's armor, enchantments, totem, death message and death rules run as vanilla. The kind's
-natural armor is a modifier on the player while morphed. Damage aimed at the rider directly
-(not passed from its shell) is refused, except starvation, effect damage (poison, wither) and
-damage that bypasses invulnerability (`/kill`, the void), which hurt the player normally; the
-rider's own drowning and suffocation are refused (§6.15, §6.18). Step 1 picks the damage event that gives the amount
-before armor and checks that a zero-damage hit still flinches.
+through a NeoForge damage event; the shell itself loses no health but still flinches. A blow by
+the rider's own hand is refused before it is passed on (§6.22). The player's armor, enchantments,
+totem, death message and death rules run as vanilla. The kind's natural armor is a modifier on
+the player while morphed. Damage aimed at the rider directly (not passed from its shell) is
+refused, except starvation, effect damage (poison, wither) and damage that bypasses
+invulnerability (`/kill`, the void), which hurt the player normally; the rider's own drowning and
+suffocation are refused (§6.15, §6.18). Step 1 picks the damage event that gives the amount before
+armor and checks that a zero-damage hit still flinches.
 
 **Gear.** The player's inventory keeps the real items, and the player's armor is the armor that
 counts. `ShellGear` gives the shell display copies in its hand and armor slots, one way only
@@ -1169,3 +1176,6 @@ minutes). Nothing here has been seen in a running game: the playtest list is `do
 - **Tests.** Several tests were written after the code and shown to bite by switching the handler off (the change, the
   check, the effects, the hunters). A mock player's instant effects do not tick, so the splash test applies the effect
   as the potion's loop does. Docs: `CLAUDE.md` names four packets and the five Mixins of Part 3.
+- **Own-shell clicks (after Part 3).** Until 2026-12-24 every click of a morphed player hit their own shell, and so
+  themself: their eyes are inside its box, and vanilla's crosshair search answers that box first. §6.22 is new;
+  `2026-12-23-own-shell-clicks-design.md` has the design and its limits (a dragon shell can place nothing solid).

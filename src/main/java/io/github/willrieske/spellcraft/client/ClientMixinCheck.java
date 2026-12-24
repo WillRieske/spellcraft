@@ -21,7 +21,8 @@ public final class ClientMixinCheck {
     static final List<String> TARGETS = List.of(
             "net.minecraft.client.MouseHandler",
             "net.minecraft.client.gui.screens.inventory.EnchantmentScreen",
-            "net.minecraft.client.multiplayer.ClientPacketListener");
+            "net.minecraft.client.multiplayer.ClientPacketListener",
+            "net.minecraft.client.player.LocalPlayer");
 
     private ClientMixinCheck() {}
 

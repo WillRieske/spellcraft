@@ -2308,3 +2308,22 @@ compiler, `runData` and the GameTests. Replaces the facts of §1-§32 it contrad
 - **Packs.** Resource format 104, data format 129 (97.1 and 121 in 26.3). The mod ships no `pack.mcmeta`.
 - **`runData`.** It now fills the client registries, so a missing or doubled renderer, provider, screen or item model
   fails it. `ClientMixinCheck` (was `ShellMountMessageCheck`) covers all three client Mixins.
+
+## 34. The crosshair from inside a mob (2026-12-24)
+
+Verified on 26.4.1.
+
+- **Two searches.** `LocalPlayer.raycastHitResult` (`client/player/LocalPlayer.java:1318`) first asks
+  `AttackRange.getClosesetHit` when the held item has an `ATTACK_RANGE` (only spears do), then the private static `pick`. Both
+  read `EntitySelector.CAN_BE_PICKED`.
+- **Inside a box.** `ProjectileUtil.getEntityHitResult(Entity, …, double)` (`ProjectileUtil.java:97`) returns an entity
+  whose box holds the eyes at distance 0, before any block. It skips an entity of the viewer's own vehicle only when the eyes
+  are outside its box. `Entity.canBePickedFromInside` is true but for a sulfur cube with an item.
+- **Dragon parts** are entities with no vehicle, so the crosshair search's "same vehicle" test (`getRootVehicle`) misses them.
+  `PiercingWeapon.canHitEntity` and `Projectile.canHitEntity` ask `Entity.isPartOfSameEntityGraph` instead (new in 26.4),
+  and `EnderDragonPart.getGraphRoot` gives its dragon's: a rider's spear spares its own dragon, and
+  so do its shots until they have left the boxes of the rider and the shell (`Projectile.leftOwner`).
+- **`BoatItem.use`** returns `PASS` while the eyes are inside any pickable entity (`BoatItem.java:38-47`).
+- **A spear posts no `AttackEntityEvent`:** `PiercingWeapon.attack` calls `Player.stabAttack`. `Player.attack` posts it.
+- **`EnderDragon.hurt`** returns true for a player's hit even when the damage event was canceled.
+- **No sweep from a mount:** `Player.tick` takes a passenger off the ground (`Player.java:261`), and a sweep needs the ground.

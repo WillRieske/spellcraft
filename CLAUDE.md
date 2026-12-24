@@ -40,8 +40,9 @@ by hand in the background, never through the commit gate (300 s limit).
 NeoForge 26.4 is newer than most docs, so check every API against the real code:
 
 ```bash
-MC_JAR="$(find build/moddev -name '*sources*.jar' | head -1)"
+MC_JAR="$(find build/moddev -name '*26.4.1.5-beta*sources*.jar')"   # an old version's jar can lie beside it
 NF_JAR="$(find ~/.gradle/caches -name 'neoforge-26.4.1.5-beta-sources.jar' | head -1)"
+rm -rf build/mc-src build/nf-src   # unpack again after a version bump: old files would stay beside the new ones
 mkdir -p build/mc-src build/nf-src
 unzip -q -o "$MC_JAR" -d build/mc-src
 unzip -q -o "$NF_JAR" -d build/nf-src
@@ -84,6 +85,9 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   `ShellHealthBarMixin` (`Entity.showVehicleHealth`: the food bar asks it, and canceling the hearts layer would not bring
   the food bar back). One is client: `ShellMountMessageMixin` (the "Press Shift to dismount" line and its narration in
   `ClientPacketListener.handleSetEntityPassengersPacket`: no event covers them). Part 3 adds no synced attachment.
+  The own-shell clicks fix adds two (Morph spec §6.22): `OwnShellCrosshairMixin` (client; the filter of both crosshair searches
+  in `LocalPlayer`) and `OwnShellBoatMixin` (common; `BoatItem.use`, which gives up while the eyes are inside an entity).
+  No event sits between those searches and the click.
 - **Error Prone runs with `-Werror`.** Suppress a check only with `@SuppressWarnings("<Check>")`
   plus a comment saying why (e.g. Mixin handlers → `UnusedMethod`). The `classfile` lint is off because JOML's
   class files are an old version, an annotation cannot suppress it, and `InventionItemModel.bake` must name `Matrix4fc`.
