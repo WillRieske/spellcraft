@@ -48,7 +48,7 @@ task here: it waits for Will after the merge.
 
 - Produces: `-PgameTestClasses=<A,B>`, `-PallGameTests`, and the message prefix `GameTest selection:`, which Tasks 2 to 4 use.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```java
 package io.github.willrieske.spellcraft.gametest;
@@ -180,12 +180,12 @@ class GameTestClassesTest {
 }
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `./gradlew test --tests '*GameTestClassesTest' --console=plain`
 Expected: a compile error, `cannot find symbol … GameTestClasses`.
 
-- [ ] **Step 3: Write the class**
+- [x] **Step 3: Write the class**
 
 ```java
 package io.github.willrieske.spellcraft.gametest;
@@ -272,12 +272,12 @@ final class GameTestClasses {
 }
 ```
 
-- [ ] **Step 4: Run the test to see it pass**
+- [x] **Step 4: Run the test to see it pass**
 
 Run: `./gradlew spotlessApply test --tests '*GameTestClassesTest' --console=plain`
 Expected: `BUILD SUCCESSFUL`.
 
-- [ ] **Step 5: Use it in `SpellcraftGameTests`**
+- [x] **Step 5: Use it in `SpellcraftGameTests`**
 
 After the `BY_ENVIRONMENT` field and before the static block that calls `registerAll()` (static fields initialize in order):
 
@@ -305,7 +305,7 @@ At the start of the `add` method with five parameters:
 
 Import `java.util.Optional`.
 
-- [ ] **Step 6: Change `build.gradle`**
+- [x] **Step 6: Change `build.gradle`**
 
 Replace the comment lines on `-PgameTests` and the `gameTestServer` block with:
 
@@ -346,7 +346,7 @@ gradle.taskGraph.whenReady { graph ->
 }
 ```
 
-- [ ] **Step 7: Check the stop, in this order, so that cached configurations are reused**
+- [x] **Step 7: Check the stop, in this order, so that cached configurations are reused**
 
 ```bash
 t() { echo "== $*"; env "$@" --dry-run --console=plain 2>&1 | grep -E "CI does the full|BUILD|Configuration cache|Reusing" ; }
@@ -364,7 +364,7 @@ t CI= ./gradlew tasks
 Expected, in order: stops, passes, stops, passes, stops, passes, passes, stops, passes. "Stops" is the message and
 `BUILD FAILED`; "passes" is `BUILD SUCCESSFUL`.
 
-- [ ] **Step 8: One real run each, after checking free memory**
+- [x] **Step 8: One real run each, after checking free memory**
 
 ```bash
 ./gradlew runGameTestServer -PgameTestClasses=TrialGameTests --console=plain > build/t1-unknown.log 2>&1; echo "exit $?"
@@ -378,7 +378,7 @@ Expected: the first exits non-zero with `GameTest selection: no such test class:
 `All N required tests passed`, where N is the number of registrations in the two classes (count them by eye if a loop
 registers some).
 
-- [ ] **Step 9: Build and commit**
+- [x] **Step 9: Build and commit**
 
 Run: `./gradlew build --console=plain > build/t1-build.log 2>&1; echo "exit $?"` (expected: `exit 0`).
 
@@ -389,6 +389,8 @@ git add build.gradle src/main/java/io/github/willrieske/spellcraft/gametest src/
 ```bash
 git commit -m "build(test): select GameTest classes and stop an accidental full run"
 ```
+
+> **As built (`df071a0`):** diverged — committed together with Task 3; step 2's failing run was not seen; reason: the check of step 6 breaks the deploy script in a commit without Task 3, and the implementer wrote test and class in one pass. A one-line Javadoc in `SpellcraftGameTests` changed too.
 
 ### Task 2: The push hook runs the edited classes
 
@@ -403,7 +405,7 @@ git commit -m "build(test): select GameTest classes and stop an accidental full 
 - Consumes: `-PgameTestClasses=<A,B>`, `-PallGameTests` and `GameTest selection:` from Task 1.
 - Produces: `choose(repo, env) -> Choice(argument, notes)` and `main(repo, env, run) -> int`.
 
-- [ ] **Step 1: Write the failing test,** `scripts/test_push_gametests.py`
+- [x] **Step 1: Write the failing test,** `scripts/test_push_gametests.py`
 
 ```python
 """Tests for push_gametests.py. Stdlib only. Run: python -m unittest discover -s scripts -p "test_*.py" """
@@ -661,12 +663,12 @@ if __name__ == "__main__":
     unittest.main()
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [x] **Step 2: Run it to see it fail**
 
 Run: `python -m unittest discover -s scripts -p "test_push*.py"`
 Expected: `ModuleNotFoundError: No module named 'push_gametests'`.
 
-- [ ] **Step 3: Write the script,** `scripts/push_gametests.py`
+- [x] **Step 3: Write the script,** `scripts/push_gametests.py`
 
 ```python
 """Pre-push hook: run the GameTest classes edited in the commits being pushed. CI runs every GameTest.
@@ -770,12 +772,12 @@ if __name__ == "__main__":
     sys.exit(main(Path.cwd(), os.environ))
 ```
 
-- [ ] **Step 4: Run the tests to see them pass**
+- [x] **Step 4: Run the tests to see them pass**
 
 Run: `python -m unittest discover -s scripts -p "test_push*.py"`
 Expected: `Ran 11 tests`, `OK` (up to half a minute on a loaded machine: each git command starts a process).
 
-- [ ] **Step 5: Change the hooks in `.pre-commit-config.yaml`**
+- [x] **Step 5: Change the hooks in `.pre-commit-config.yaml`**
 
 The Python test hook becomes:
 
@@ -803,7 +805,7 @@ The `gametests` hook becomes:
         stages: [pre-push]
 ```
 
-- [ ] **Step 6: Run the hook as pre-commit would, for this branch**
+- [x] **Step 6: Run the hook as pre-commit would, for this branch**
 
 ```bash
 pre-commit run gametests --hook-stage pre-push --from-ref origin/main --to-ref HEAD --remote-branch refs/heads/claude/ci-first-gametests --local-branch refs/heads/claude/ci-first-gametests --remote-name origin --remote-url x
@@ -812,7 +814,7 @@ pre-commit run gametests --hook-stage pre-push --from-ref origin/main --to-ref H
 Expected: `Passed`, with a line that names the support files `GameTestClasses` and `SpellcraftGameTests`, and `No GameTest
 class was edited, so none runs here. CI runs every GameTest.` No server starts.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add scripts/push_gametests.py scripts/test_push_gametests.py .pre-commit-config.yaml
@@ -821,6 +823,8 @@ git add scripts/push_gametests.py scripts/test_push_gametests.py .pre-commit-con
 ```bash
 git commit -m "ci(test): run only the edited GameTest classes before a push"
 ```
+
+> **As built (`736b706`):** diverged — committed before Task 1; reason: pre-commit does not run while its own config has unstaged changes.
 
 ### Task 3: The deploy script
 
@@ -834,7 +838,7 @@ git commit -m "ci(test): run only the edited GameTest classes before a push"
 
 - Consumes: `-PallGameTests` and the property name `gameTestClasses` from Task 1.
 
-- [ ] **Step 1: Write the failing tests.** In `Describe 'Get-GameTestSelectorSource'`:
+- [x] **Step 1: Write the failing tests.** In `Describe 'Get-GameTestSelectorSource'`:
 
 Add `ORG_GRADLE_PROJECT_gameTestClasses = $null` to `$Clear`. After the test `'names the environment variable
 ORG_GRADLE_PROJECT_gameTests'` add:
@@ -859,12 +863,12 @@ ORG_GRADLE_PROJECT_gameTests'` add:
 Add `'gameTestClasses=TrailGameTests'` to the list of lines found in the repo's `gradle.properties`, and
 `'gameTestClassesExtra=1', 'allGameTests=1'` to the list of lines that are no selector.
 
-- [ ] **Step 2: Run them to see the three new positive tests fail**
+- [x] **Step 2: Run them to see the three new positive tests fail**
 
 Run: `powershell -NoProfile -ExecutionPolicy Bypass -Command "Import-Module Pester -RequiredVersion 3.4.0; Invoke-Pester -Path scripts/tests/DeployTestEnv.Tests.ps1 -TestName 'Get-GameTestSelectorSource' -EnableExit"`
 Expected: 3 failed.
 
-- [ ] **Step 3: Change `Get-GameTestSelectorSource`**
+- [x] **Step 3: Change `Get-GameTestSelectorSource`**
 
 The environment check becomes a loop, and both patterns take either name:
 
@@ -889,19 +893,19 @@ Gradle project property gameTests (a test ID pattern) or gameTestClasses (class 
 recorded as a full pass." Where the rest of that text names `gameTests` as the example property, add "(or
 gameTestClasses)" once.
 
-- [ ] **Step 4: Ask for the full run in `Deploy-TestEnv.ps1`**
+- [x] **Step 4: Ask for the full run in `Deploy-TestEnv.ps1`**
 
 ```powershell
     -RunGameTests { & .\gradlew.bat runGameTestServer -PallGameTests | Out-Host; $LASTEXITCODE } `
 ```
 
-- [ ] **Step 5: Run all deploy tests to see them pass**
+- [x] **Step 5: Run all deploy tests to see them pass**
 
 Run: `powershell -NoProfile -ExecutionPolicy Bypass -Command "Import-Module Pester -RequiredVersion 3.4.0; Invoke-Pester -Path scripts/tests -EnableExit"`
 Expected: 0 failed. Then `.\gradlew.bat runGameTestServer -PallGameTests --dry-run` from PowerShell ends with
 `BUILD SUCCESSFUL`, which proves that PowerShell passes the flag on.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add scripts/Deploy-TestEnv.ps1 scripts/DeployTestEnv.psm1 scripts/tests/DeployTestEnv.Tests.ps1
@@ -911,6 +915,8 @@ git add scripts/Deploy-TestEnv.ps1 scripts/DeployTestEnv.psm1 scripts/tests/Depl
 git commit -m "fix(scripts): ask for the full GameTest run and know the class selector"
 ```
 
+> **As built (`df071a0`):** diverged — 4 new tests failed at first, not 3, because one line is tested in two files; reason: miscount in the plan.
+
 ### Task 4: The documents
 
 **Files:**
@@ -919,7 +925,7 @@ git commit -m "fix(scripts): ask for the full GameTest run and know the class se
 - Modify: `docs/superpowers/specs/2026-10-01-deploy-test-env-design.md:108-112`, `:150`
 - Modify: `docs/superpowers/specs/2026-09-28-upside-down-design.md:126`, `:160`
 
-- [ ] **Step 1: `CLAUDE.md`, commands table.** Replace the two `runGameTestServer` rows with these three:
+- [x] **Step 1: `CLAUDE.md`, commands table.** Replace the two `runGameTestServer` rows with these three:
 
 ```markdown
 | `./gradlew runGameTestServer "-PgameTestClasses=TrailGameTests,VexGameTests"` | The GameTests (server rules and common Mixins) those classes register: the normal run on this machine, while working and in reviews. An unknown class name fails with `GameTest selection:` in the log. Non-zero exit on failure |
@@ -927,7 +933,7 @@ git commit -m "fix(scripts): ask for the full GameTest run and know the class se
 | `./gradlew runGameTestServer -PallGameTests` | Every GameTest. CI does this on every push, so do not do it here out of habit; without `-PallGameTests` or a selector the command stops (not in CI). The task fails after 8 minutes (`build.gradle` `timeout`): a timeout most likely means a hung test (a test whose structure chunks never tick never starts and never times out). A full run took 3 to 6 minutes on 2026-12-23 (1353 tests), depending on the load; raise the limit if the suite outgrows it. On a loaded machine a run can pass and still hit the timeout, so read the log's "All N required tests passed" line before assuming a hung test |
 ```
 
-- [ ] **Step 2: `CLAUDE.md`, rules.** Replace the last bullet of the rules (`**Commits:**`) with:
+- [x] **Step 2: `CLAUDE.md`, rules.** Replace the last bullet of the rules (`**Commits:**`) with:
 
 ```markdown
 - **Commits:** conventional (gitlint). The commit gate (`.claude/gate.json`) runs
@@ -940,7 +946,7 @@ git commit -m "fix(scripts): ask for the full GameTest run and know the class se
   Design: `docs/superpowers/specs/2026-12-24-ci-first-gametests-design.md`.
 ```
 
-- [ ] **Step 3: `README.md`.** Replace the two `runGameTestServer` rows with:
+- [x] **Step 3: `README.md`.** Replace the two `runGameTestServer` rows with:
 
 ```markdown
 | `./gradlew runGameTestServer "-PgameTestClasses=TrailGameTests"` | GameTests on a headless server, only those of the classes named (separate several with commas) |
@@ -948,7 +954,7 @@ git commit -m "fix(scripts): ask for the full GameTest run and know the class se
 | `./gradlew runGameTestServer -PallGameTests` | Every GameTest (3 to 6 minutes; CI does this on every push) |
 ```
 
-- [ ] **Step 4: The amended specs**
+- [x] **Step 4: The amended specs**
 
 In `2026-10-01-deploy-test-env-design.md`: in the paragraph that starts "A GameTest selector set outside the command line",
 write "the Gradle property `gameTests` or `gameTestClasses`" for "the Gradle property `gameTests`". In step 2 of its flow
@@ -961,12 +967,12 @@ In `2026-09-28-upside-down-design.md`: the table row becomes
 In its test list write ``**GameTests (`gradlew runGameTestServer -PallGameTests`)**`` for
 ``**GameTests (`gradlew runGameTestServer`)**``.
 
-- [ ] **Step 5: Look for what was missed**
+- [x] **Step 5: Look for what was missed**
 
 Run: `git grep -nE "runGameTestServer" -- ':!docs/superpowers/plans' ':!docs/api-notes.md' ':!docs/superpowers/specs/evoking' ':!docs/superpowers/specs/morph'`
 Expected: no line outside CI's `ci.yml` presents the bare command as something to run on this machine. Fix any that does.
 
-- [ ] **Step 6: Lint and commit**
+- [x] **Step 6: Lint and commit**
 
 Run: `pre-commit run markdownlint-cli2 --files CLAUDE.md README.md docs/superpowers/specs/2026-10-01-deploy-test-env-design.md docs/superpowers/specs/2026-09-28-upside-down-design.md`
 Expected: `Passed`.
@@ -979,8 +985,21 @@ git add CLAUDE.md README.md docs/superpowers/specs
 git commit -m "docs(test): CI does the full GameTest run"
 ```
 
+> **As built (`4927aa6`):** diverged — the release steps in the Upside Down spec (line 188) also got `-PallGameTests`; reason: step 5's search found them.
+
 ## After the tasks
 
 - The branch review, the push and the pull request. The push itself is the first real use of the hook, and the pull
   request's CI is the full run.
 - Will's go-ahead for GitHub's merge rule (spec §5), after the merge.
+
+## Divergence index
+
+<!-- generated by plan_map.py --write-index; do not edit -->
+
+| Task | SHA | Divergence |
+|---|---|---|
+| 1 | `df071a0` | committed together with Task 3; step 2's failing run was not seen; reason: the check of step 6 breaks the deploy script in a commit without Task 3, and the implementer wrote test and class in one pass. A one-line Javadoc in `SpellcraftGameTests` changed too. |
+| 2 | `736b706` | committed before Task 1; reason: pre-commit does not run while its own config has unstaged changes. |
+| 3 | `df071a0` | 4 new tests failed at first, not 3, because one line is tested in two files; reason: miscount in the plan. |
+| 4 | `4927aa6` | the release steps in the Upside Down spec (line 188) also got `-PallGameTests`; reason: step 5's search found them. |
