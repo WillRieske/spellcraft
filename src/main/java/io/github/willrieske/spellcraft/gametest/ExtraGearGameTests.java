@@ -2,7 +2,6 @@ package io.github.willrieske.spellcraft.gametest;
 
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
-import com.mojang.logging.LogUtils;
 import io.github.willrieske.spellcraft.morph.ExtraGear;
 import io.github.willrieske.spellcraft.morph.ExtraSlots;
 import io.github.willrieske.spellcraft.morph.MatchingArmor;
@@ -14,7 +13,7 @@ import io.github.willrieske.spellcraft.morph.ShellGear;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -36,18 +35,20 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
-import org.slf4j.Logger;
+import net.neoforged.neoforge.event.entity.player.PlayerRespawnPositionEvent;
 
 /**
  * The three extra stacks a shape can take: which slots a shape has, what a slot takes, settle (the hand-back rule) and
  * death (Morph Part 4 spec §4).
  */
 final class ExtraGearGameTests {
-    private static final Logger LOGGER = LogUtils.getLogger();
     private static final String KEEP_INVENTORY = "keep_inventory";
 
     private ExtraGearGameTests() {}
@@ -72,6 +73,17 @@ final class ExtraGearGameTests {
         add("canceled_drops_keep_them", ExtraGearGameTests::canceledDropsKeepThem);
         add("the_end_return_keeps_them", ExtraGearGameTests::theEndReturnKeepsThem);
         add("they_survive_a_save", ExtraGearGameTests::theySurviveASave);
+        add("a_save_with_a_missing_field_loads", ExtraGearGameTests::aSaveWithAMissingFieldLoads);
+        add("settle_runs_by_itself", ExtraGearGameTests::settleRunsByItself);
+        add("settle_ignores_a_canceled_toss", ExtraGearGameTests::settleIgnoresACanceledToss);
+        FangGameTests.addPadded(
+                KEEP_INVENTORY,
+                "extra_gear_a_respawned_player_settles_by_itself",
+                ExtraGearGameTests::aRespawnedPlayerSettlesByItself);
+        FangGameTests.addPadded(
+                KEEP_INVENTORY,
+                "extra_gear_infinity_with_keep_inventory_keeps_them",
+                ExtraGearGameTests::infinityWithKeepInventoryKeepsThem);
     }
 
     /** Registers {@code body} as the padded test {@code extra_gear_<name>}, in the shared batch. */
@@ -133,11 +145,16 @@ final class ExtraGearGameTests {
      */
     static void whichSlotsAShapeHas(GameTestHelper helper) {
         // Arrange
-        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
-            if (MatchingArmor.existsFor(type)) {
-                LOGGER.info("MatchingArmor.existsFor is true for {}", BuiltInRegistries.ENTITY_TYPE.getKey(type));
-            }
+        for (EntityType<?> type : List.of(
+                EntityTypes.HORSE,
+                EntityTypes.NAUTILUS,
+                EntityTypes.WOLF,
+                EntityTypes.ZOMBIE_HORSE,
+                EntityTypes.ZOMBIE_NAUTILUS)) {
+            helper.assertTrue(MatchingArmor.existsFor(type), "matching armor exists for " + type.getDescriptionId());
         }
+        helper.assertFalse(MatchingArmor.existsFor(EntityTypes.COW), "no matching armor for a cow");
+        helper.assertFalse(MatchingArmor.existsFor(EntityTypes.LLAMA), "no matching armor for a llama");
         Mob witherShell = MorphTestSupport.shell(helper, EntityTypes.WITHER);
         Mob wolfShell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
         Wolf babyShell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
@@ -381,9 +398,30 @@ final class ExtraGearGameTests {
 
         // Act
         player.kill(helper.getLevel());
+        List<ItemEntity> items = itemsNear(helper, player);
+        ServerPlayer respawned = respawn(helper, player);
+        ShellGear.settle(respawned);
 
         // Assert
-        helper.assertValueEqual(helmetsDropped(helper, player), 2L, "two helmets dropped");
+        helper.assertValueEqual(
+                items.stream()
+                        .filter(item -> item.getItem().is(Items.IRON_HELMET)
+                                || item.getItem().is(Items.GOLDEN_HELMET))
+                        .count(),
+                2L,
+                "two helmets dropped");
+        helper.assertTrue(
+                items.stream()
+                        .anyMatch(item -> item.getItem().is(Items.IRON_HELMET)
+                                && item.getItem().getDamageValue() == 5),
+                "the iron helmet dropped with its damage");
+        helper.assertTrue(
+                items.stream()
+                        .anyMatch(item -> item.getItem().is(Items.GOLDEN_HELMET)
+                                && item.getItem().getDamageValue() == 9),
+                "the golden helmet dropped with its damage");
+        assertGearEmpty(helper, respawned);
+        helper.assertFalse(inInventory(respawned, new ItemStack(Items.IRON_HELMET)), "none came back as well");
         helper.succeed();
     }
 
@@ -506,10 +544,12 @@ final class ExtraGearGameTests {
 
         // Act
         player.kill(helper.getLevel());
+        long dropped = helmetsDropped(helper, player);
         ServerPlayer respawned = respawn(helper, player);
         ShellGear.settle(respawned);
 
         // Assert
+        helper.assertValueEqual(dropped, 0L, "nothing lies on the ground");
         helper.assertTrue(inInventory(respawned, right), "the right helmet is in the inventory");
         helper.assertTrue(inInventory(respawned, left), "the left helmet is in the inventory");
         helper.succeed();
@@ -569,6 +609,171 @@ final class ExtraGearGameTests {
         helper.assertTrue(loaded.get(ExtraGear.LEFT_HELMET).isEmpty(), "the unreadable one is empty");
         helper.assertTrue(loaded.get(ExtraGear.MATCHING).is(Items.WOLF_ARMOR), "the matching stack survives");
         helper.succeed();
+    }
+
+    /**
+     * When a wither rider changes back and a few ticks pass with no call to settle, should have both helmets in the
+     * inventory and the attachment empty: the tick event settles by itself.
+     *
+     * <p>Method under test: {@link ShellGear#onPlayerTick}
+     *
+     * <p>Morph Part 4 spec D2.
+     */
+    static void settleRunsByItself(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = witherWithHelmets(helper);
+        ItemStack right = ExtraGear.of(player, ExtraGear.RIGHT_HELMET).copy();
+        ItemStack left = ExtraGear.of(player, ExtraGear.LEFT_HELMET).copy();
+
+        // Act
+        Morphing.changeBack(player);
+
+        // Assert
+        helper.runAfterDelay(3, () -> {
+            helper.assertTrue(inInventory(player, right), "the right helmet is in the inventory");
+            helper.assertTrue(inInventory(player, left), "the left helmet is in the inventory");
+            assertGearEmpty(helper, player);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * When a stack is handed back with no room and another mod cancels the item toss of this player, should still have
+     * both helmets on the ground: they are spawned without the toss event.
+     *
+     * <p>Method under test: {@link ShellGear#settle}
+     *
+     * <p>Morph Part 4 spec D2.
+     */
+    static void settleIgnoresACanceledToss(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = witherWithHelmets(helper);
+        fill(player);
+        Consumer<ItemTossEvent> cancel = event -> {
+            if (event.getPlayer().getUUID().equals(player.getUUID())) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, ItemTossEvent.class, cancel);
+        GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(cancel));
+        Morphing.changeBack(player);
+
+        // Act
+        ShellGear.settle(player);
+
+        // Assert
+        helper.assertValueEqual(helmetsDropped(helper, player), 2L, "two helmets on the ground");
+        assertGearEmpty(helper, player);
+        helper.succeed();
+    }
+
+    /**
+     * When a wither rider dies with keepInventory and the respawned player ticks for a few ticks with no call to
+     * settle, should have both helmets in its inventory and the attachment empty.
+     *
+     * <p>Method under test: {@link ShellGear#onPlayerTick}
+     *
+     * <p>Morph Part 4 spec §4 (Death).
+     */
+    static void aRespawnedPlayerSettlesByItself(GameTestHelper helper) {
+        GameRules rules = helper.getLevel().getGameRules();
+        boolean saved = rules.get(GameRules.KEEP_INVENTORY);
+        rules.set(GameRules.KEEP_INVENTORY, true, helper.getLevel().getServer());
+        GameTestSupport.whenDone(
+                helper,
+                () -> rules.set(
+                        GameRules.KEEP_INVENTORY, saved, helper.getLevel().getServer()));
+        // Arrange
+        ServerPlayer player = witherWithHelmets(helper);
+        ItemStack right = ExtraGear.of(player, ExtraGear.RIGHT_HELMET).copy();
+        ItemStack left = ExtraGear.of(player, ExtraGear.LEFT_HELMET).copy();
+        player.kill(helper.getLevel());
+
+        // Act
+        ServerPlayer respawned = respawnAtTheStructure(helper, player);
+
+        // Assert
+        helper.runAfterDelay(3, () -> {
+            helper.assertTrue(inInventory(respawned, right), "the right helmet is in the new inventory");
+            helper.assertTrue(inInventory(respawned, left), "the left helmet is in the new inventory");
+            assertGearEmpty(helper, respawned);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * When a wither rider with Infinity dies with keepInventory, should keep the extra helmet: Infinity's rule does not
+     * run, so the helmet is in the respawned player's inventory after a settle.
+     *
+     * <p>Method under test: {@link ShellGear#destroy}
+     *
+     * <p>Morph Part 4 spec D5.
+     */
+    static void infinityWithKeepInventoryKeepsThem(GameTestHelper helper) {
+        GameRules rules = helper.getLevel().getGameRules();
+        boolean saved = rules.get(GameRules.KEEP_INVENTORY);
+        rules.set(GameRules.KEEP_INVENTORY, true, helper.getLevel().getServer());
+        try {
+            // Arrange
+            ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+            player.addEffect(InfinityGameTests.infinite());
+            player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+
+            // Act
+            player.kill(helper.getLevel());
+            ServerPlayer respawned = respawn(helper, player);
+            ShellGear.settle(respawned);
+
+            // Assert
+            helper.assertTrue(inInventory(respawned, new ItemStack(Items.IRON_HELMET)), "the helmet is kept");
+        } finally {
+            rules.set(GameRules.KEEP_INVENTORY, saved, helper.getLevel().getServer());
+        }
+        helper.succeed();
+    }
+
+    /**
+     * When a saved set has no {@code matching} field, should load with that slot empty and the others equal.
+     *
+     * <p>Method under test: {@link ExtraGear#MAP_CODEC}
+     *
+     * <p>Morph Part 4 spec D1.
+     */
+    static void aSaveWithAMissingFieldLoads(GameTestHelper helper) {
+        // Arrange
+        ExtraGear gear = new ExtraGear();
+        gear.set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        gear.set(ExtraGear.MATCHING, new ItemStack(Items.WOLF_ARMOR));
+        RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        CompoundTag saved =
+                (CompoundTag) ExtraGear.MAP_CODEC.codec().encodeStart(ops, gear).getOrThrow();
+        saved.remove("matching");
+
+        // Act
+        ExtraGear loaded = ExtraGear.MAP_CODEC.codec().parse(ops, saved).getOrThrow();
+
+        // Assert
+        helper.assertTrue(loaded.get(ExtraGear.RIGHT_HELMET).is(Items.IRON_HELMET), "the helmet survives");
+        helper.assertTrue(loaded.get(ExtraGear.MATCHING).isEmpty(), "the missing slot is empty");
+        helper.assertTrue(loaded.get(ExtraGear.LEFT_HELMET).isEmpty(), "the absent left slot is empty");
+        helper.succeed();
+    }
+
+    /** Respawns a dead player as a death does, at the middle of this test's structure (the default spawn is far). */
+    private static ServerPlayer respawnAtTheStructure(GameTestHelper helper, ServerPlayer dead) {
+        Vec3 home = helper.absoluteVec(Vec3.atBottomCenterOf(new BlockPos(1, 1, 1)));
+        Consumer<PlayerRespawnPositionEvent> toTheStructure = event -> {
+            if (event.getEntity().getUUID().equals(dead.getUUID())) {
+                event.setTeleportTransition(new TeleportTransition(
+                        helper.getLevel(), home, Vec3.ZERO, 0.0F, 0.0F, TeleportTransition.DO_NOTHING));
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(PlayerRespawnPositionEvent.class, toTheStructure);
+        try {
+            return respawn(helper, dead);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(toTheStructure);
+        }
     }
 
     /** Respawns a dead player as the server does after the death screen. */

@@ -1,9 +1,8 @@
 package io.github.willrieske.spellcraft.morph;
 
 import io.github.willrieske.spellcraft.Spellcraft;
-import java.util.ArrayList;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Prediction;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
@@ -64,7 +63,12 @@ public final class ShellGear {
             player.getInventory().add(stack);
         }
         if (!stack.isEmpty()) { // add leaves in the stack what did not fit
-            player.drop(stack, false, Prediction.SERVER_ONLY);
+            // Not Player.drop: a listener that cancels its ItemTossEvent would delete a stack that is no longer in any
+            // slot. The item is spawned directly, so nothing can cancel it.
+            ItemEntity drop = player.createItemStackToDrop(stack, false, false);
+            if (drop != null) {
+                player.level().addFreshEntity(drop);
+            }
         }
     }
 
@@ -96,17 +100,17 @@ public final class ShellGear {
             return;
         }
         ExtraGear gear = player.getData(MorphAttachments.EXTRA_GEAR);
-        // Player.drop spawns at once and ends any capture (it posts ItemTossEvent), so a drop that must join the
-        // event's
-        // drops goes through dropWithoutEvent, inside our own capture.
-        player.captureDrops(new ArrayList<>());
         for (int slot = 0; slot < ExtraGear.SIZE; slot++) {
             ItemStack stack = gear.get(slot);
             gear.set(slot, ItemStack.EMPTY);
             if (!stack.isEmpty() && !EnchantmentHelper.has(stack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
-                player.dropWithoutEvent(stack, true, Prediction.SERVER_ONLY);
+                // As Inventory.dropAll makes its drops: scattered, no thrower. They join the event's drops, so a
+                // listener that cancels the drops does not lose them (they stay in the attachment's copy instead).
+                ItemEntity drop = player.createItemStackToDrop(stack, true, false);
+                if (drop != null) {
+                    event.getDrops().add(drop);
+                }
             }
         }
-        event.getDrops().addAll(player.captureDrops(null));
     }
 }

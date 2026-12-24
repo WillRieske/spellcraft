@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.Equippable;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.DefaultDataComponentsBoundEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 
 /**
@@ -80,6 +81,16 @@ public final class MatchingArmor {
      */
     @SubscribeEvent
     public static void onTagsUpdated(TagsUpdatedEvent event) {
+        EXISTS.clear();
+    }
+
+    /**
+     * Forgets the answers: {@link #isFor} reads the items' default components, which are bound after the tags.
+     *
+     * @param event the binding of the default components
+     */
+    @SubscribeEvent
+    public static void onComponentsBound(DefaultDataComponentsBoundEvent event) {
         EXISTS.clear();
     }
 }
