@@ -1,7 +1,7 @@
 # Spellcraft: Morph, the player's own shell is not a target (design)
 
 **Date:** 2026-12-23
-**Status:** plan written (`2026-12-24-own-shell-clicks.md`)
+**Status:** implemented 2026-12-24 via `2026-12-24-own-shell-clicks.md`
 **Target:** Minecraft Java 26.4.1, NeoForge 26.4.1.5-beta, Java 25, ModDevGradle
 **Amends:** [`2026-11-13-morph-core-design.md`](2026-11-13-morph-core-design.md) ("the core spec"): adds §6.22,
 changes a sentence in §6.11, §6.15 and §14 ("Health and damage"), and adds a note in §22. A bare § number below is a paragraph of the core spec; "D2" is a decision of this file.
@@ -136,9 +136,9 @@ GameTests, with `ProjectileUtil.getEntityHitResult` called with the arguments `L
 - `AttackRange.getClosesetHit`, the search for items with their own reach, with an iron spear's range: the filter finds no
   part of the rider's own dragon; vanilla's filter finds one.
 - Another player who looks at the shell still finds it; a player on an ordinary mount gets vanilla's filter object back.
-- An attack by the rider on its own shell, an iron golem or a part of a dragon, costs the rider no health; the golem's shell's `hurtTime` stays 0 and its motion does not
-  change. `PiercingWeapon.attack` with an iron spear, looking straight down from a dragon shell, costs the rider no health
-  (vanilla's own rule, pinned because D4 relies on it).
+- An attack by the rider on its own shell costs the rider no health, for an iron golem and for a part of a dragon. The golem
+  does not flinch (`hurtTime` stays 0) and its motion does not change. `PiercingWeapon.attack` with an iron spear, looking
+  straight down from a dragon shell, costs the rider no health (vanilla's own rule, pinned because D4 relies on it).
 - Damage on the shell with the rider as cause and an arrow, a thrown potion or a primed TNT as direct entity still costs the
   rider health. Another player's attack does too. (These tests build the damage source: a real arrow leaves the shell without
   hitting it.)

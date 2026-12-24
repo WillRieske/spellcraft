@@ -5,6 +5,8 @@
 **Spec:** `docs/superpowers/specs/morph/2026-12-23-own-shell-clicks-design.md` ("the clicks spec"), which amends
 `docs/superpowers/specs/morph/2026-11-13-morph-core-design.md` ("Morph spec")
 
+**Status:** implemented 2026-12-24
+
 **Goal:** A morphed player's clicks reach the block or mob behind their own shell, and a blow on their own shell does
 nothing.
 
@@ -749,8 +751,8 @@ git commit -m "docs(morph): describe clicks from inside a shell"
 
 ## Final checks (controller)
 
-- [ ] `./gradlew build` and the full `./gradlew runGameTestServer`: "All 1368 required tests passed" (1353 + 15, one added by the branch review).
-- [ ] The clicks spec's Status becomes `implemented <date> via` this file; this plan gets a Status line.
+- [x] `./gradlew build` and the full `./gradlew runGameTestServer`: "All 1368 required tests passed" (1353 + 15, one added by the branch review).
+- [x] The clicks spec's Status becomes `implemented <date> via` this file; this plan gets a Status line.
 
 ## Divergence index
 
