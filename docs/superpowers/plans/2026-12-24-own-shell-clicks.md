@@ -517,7 +517,6 @@ import io.github.willrieske.spellcraft.morph.Shells;
 import java.util.function.Predicate;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
-import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -545,8 +544,7 @@ abstract class OwnShellCrosshairMixin {
                     @At(
                             value = "FIELD",
                             target =
-                                    "Lnet/minecraft/world/entity/EntitySelector;CAN_BE_PICKED:Ljava/util/function/Predicate;",
-                            opcode = Opcodes.GETSTATIC),
+                                    "Lnet/minecraft/world/entity/EntitySelector;CAN_BE_PICKED:Ljava/util/function/Predicate;"),
             require = 1)
     @SuppressWarnings("UnusedMethod") // invoked by Mixin at runtime, not by Java code
     private Predicate<Entity> spellcraft$itemReachLooksThroughOwnShell(
@@ -567,8 +565,7 @@ abstract class OwnShellCrosshairMixin {
                     @At(
                             value = "FIELD",
                             target =
-                                    "Lnet/minecraft/world/entity/EntitySelector;CAN_BE_PICKED:Ljava/util/function/Predicate;",
-                            opcode = Opcodes.GETSTATIC),
+                                    "Lnet/minecraft/world/entity/EntitySelector;CAN_BE_PICKED:Ljava/util/function/Predicate;"),
             require = 1)
     @SuppressWarnings("UnusedMethod") // invoked by Mixin at runtime, not by Java code
     private static Predicate<Entity> spellcraft$crosshairLooksThroughOwnShell(
@@ -590,7 +587,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BoatItem;
 import net.minecraft.world.level.Level;
-import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -617,8 +613,7 @@ abstract class OwnShellBoatMixin {
                     @At(
                             value = "FIELD",
                             target =
-                                    "Lnet/minecraft/world/entity/EntitySelector;CAN_BE_PICKED:Ljava/util/function/Predicate;",
-                            opcode = Opcodes.GETSTATIC),
+                                    "Lnet/minecraft/world/entity/EntitySelector;CAN_BE_PICKED:Ljava/util/function/Predicate;"),
             require = 1)
     @SuppressWarnings("UnusedMethod") // invoked by Mixin at runtime, not by Java code
     private Predicate<Entity> spellcraft$boatIgnoresOwnShell(Predicate<Entity> pickable, Level level, Player player) {
@@ -666,9 +661,8 @@ git commit -m "fix(morph): look through the player's own shell"
 
 - §6.11 (line 289): "An ender dragon shell is hurt only by players and explosions, as the dragon is." becomes "An ender
   dragon shell is hurt only by other players and explosions, as the dragon is."
-- §6.15 (line 308): "and the shell passes the hit to the player (§6.7)" becomes "and the shell passes the hit to the player,
-  except the player's own blows (§6.22) (§6.7)". Write it as one parenthesis: "passes the hit to the player (§6.7), except
-  the player's own blows (§6.22)".
+- §6.15 (line 308): "and the shell passes the hit to the player (§6.7): the player's" becomes "and the shell passes the hit
+  to the player (§6.7), except the player's own blows (§6.22): the player's".
 - After §6.21, add:
 
 ```markdown
