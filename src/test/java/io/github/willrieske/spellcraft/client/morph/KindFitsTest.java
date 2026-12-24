@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 import io.github.willrieske.spellcraft.spell.rules.ArmorFit.Box;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelLayers;
 import org.junit.jupiter.api.Nested;
@@ -47,6 +48,33 @@ class KindFitsTest {
         assertThat(outfit.chestShare()).isEqualTo(DEFAULT_CHEST_SHARE);
         assertThat(outfit.rightHead()).isNull();
         assertThat(outfit.leftHead()).isNull();
+    }
+
+    @Nested
+    class Table {
+        /**
+         * When the table of rows is read, should it hold exactly the kinds with a row, by registry path, and nothing
+         * else (the magma cube and the sulfur cube have no row).
+         *
+         * <p>Method under test: {@link KindFits#table}
+         */
+        @Test
+        void holdsExactlyTheKindsWithARow() {
+            // Arrange & Act
+            Map<String, KindFits.Row> table = KindFits.table();
+
+            // Assert
+            assertThat(table)
+                    .containsExactlyInAnyOrderEntriesOf(Map.of(
+                            "ender_dragon", KindFits.Row.ENDER_DRAGON,
+                            "wither", KindFits.Row.WITHER,
+                            "wolf", KindFits.Row.WOLF,
+                            "sheep", KindFits.Row.SHEEP,
+                            "slime", KindFits.Row.SLIME,
+                            "shulker", KindFits.Row.SHULKER,
+                            "guardian", KindFits.Row.GUARDIAN,
+                            "elder_guardian", KindFits.Row.GUARDIAN));
+        }
     }
 
     @Nested
@@ -199,7 +227,7 @@ class KindFitsTest {
         }
 
         /**
-         * When a magma cube is fitted, should every piece go over its whole box: it has no outer cube.
+         * When a magma cube is fitted (it has no row), should every piece go over its whole box: it has no outer cube.
          *
          * <p>Method under test: {@link KindFits#outfit}
          */
@@ -209,7 +237,7 @@ class KindFitsTest {
             GearAnchors anchors = BakedModels.anchors(ModelLayers.MAGMA_CUBE);
 
             // Act
-            KindFits.Outfit outfit = KindFits.outfit(KindFits.Row.MAGMA_CUBE, anchors, false);
+            KindFits.Outfit outfit = KindFits.outfit(KindFits.Row.NONE, anchors, false);
 
             // Assert
             assertThat(outfit.head()).isEqualTo(anchors.whole());
@@ -218,8 +246,8 @@ class KindFitsTest {
         }
 
         /**
-         * When a sulfur cube is fitted, grown or small, should every piece go on the outer cube, which is the box of
-         * the renderer's own model and holds the inner layer's cube.
+         * When a sulfur cube is fitted (it has no row), grown or small, should every piece go on the outer cube, which
+         * is the box of the renderer's own model and holds the inner layer's cube: the default already is right.
          *
          * <p>Method under test: {@link KindFits#outfit}
          */
@@ -231,7 +259,7 @@ class KindFitsTest {
                     new ModelLayerLocation[] {ModelLayers.SULFUR_CUBE_SMALL, ModelLayers.SULFUR_CUBE_SMALL_INNER});
             for (ModelLayerLocation[] pair : pairs) {
                 // Act
-                KindFits.Outfit outfit = outfit(KindFits.Row.SULFUR_CUBE, pair[0]);
+                KindFits.Outfit outfit = outfit(KindFits.Row.NONE, pair[0]);
                 Box inner = BakedModels.anchors(pair[1]).whole().box();
 
                 // Assert
@@ -243,18 +271,9 @@ class KindFitsTest {
                         .isEqualTo(outer);
                 assertThat(outer.maxX() - outer.minX()).isGreaterThan(inner.maxX() - inner.minX());
             }
+            assertBox(outfit(KindFits.Row.NONE, ModelLayers.SULFUR_CUBE).head().box(), -9, -9, -9, 9, 9, 9);
             assertBox(
-                    outfit(KindFits.Row.SULFUR_CUBE, ModelLayers.SULFUR_CUBE)
-                            .head()
-                            .box(),
-                    -9,
-                    -9,
-                    -9,
-                    9,
-                    9,
-                    9);
-            assertBox(
-                    outfit(KindFits.Row.SULFUR_CUBE, ModelLayers.SULFUR_CUBE_SMALL)
+                    outfit(KindFits.Row.NONE, ModelLayers.SULFUR_CUBE_SMALL)
                             .head()
                             .box(),
                     -5,
@@ -266,7 +285,8 @@ class KindFitsTest {
         }
 
         /**
-         * When a shulker is fitted, should the helmet go on the {@code lid}: its head is hidden in the shell.
+         * When a shulker is fitted, should the helmet and the held item go on the {@code lid}: its head is hidden in
+         * the shell, so a held item there could not be seen.
          *
          * <p>Method under test: {@link KindFits#outfit}
          */
@@ -278,6 +298,7 @@ class KindFitsTest {
             // Assert
             assertThat(outfit.head().path()).containsExactly("lid");
             assertBox(outfit.head().box(), -8, -16, -8, 8, -4, 8);
+            assertThat(outfit.mouth()).isEqualTo(outfit.head());
         }
 
         /**

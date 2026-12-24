@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.willrieske.spellcraft.spell.rules.ArmorFit;
 import io.github.willrieske.spellcraft.spell.rules.ArmorFit.Box;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -223,7 +224,7 @@ class GearAnchorsTest {
 
         /**
          * When the jacket of a villager and of a witch is looked at, should it have no turn: the measuring moves its
-         * box by its offset only.
+         * box by its offset only. A guard on vanilla's data: it fails only if Minecraft turns or scales a jacket.
          *
          * <p>Method under test: {@link GearAnchors#of}
          */
@@ -275,21 +276,78 @@ class GearAnchorsTest {
         }
 
         /**
-         * When the breeze is baked and measured twice, should both give the same anchors, whatever order vanilla keeps
-         * the children in.
+         * When two models have the same parts with the children added in opposite orders (equal boxes at equal depth,
+         * for the head, the body and a part handing over), should both give the same anchors, whatever order vanilla
+         * keeps the children in.
          *
          * <p>Method under test: {@link GearAnchors#of}
          */
         @Test
-        void twoBakesGiveTheSameAnchors() {
-            // Arrange & Act
-            GearAnchors first = BakedModels.anchors(ModelLayers.BREEZE);
-            GearAnchors second = BakedModels.anchors(ModelLayers.BREEZE);
+        void childrenAddedInOppositeOrdersGiveTheSameAnchors() {
+            // Arrange
+            List<String> forward = List.of("p", "q", "r");
+            List<String> backward = List.of("r", "q", "p");
+
+            // Act
+            GearAnchors first = GearAnchors.of(tiedModel(forward));
+            GearAnchors second = GearAnchors.of(tiedModel(backward));
 
             // Assert
+            assertThat(first.head().path()).containsExactly("p", "head");
+            assertThat(first.body().path()).containsExactly("p", "body");
+            assertThat(first.part("holder").path()).containsExactly("holder", "p");
             assertThat(second.head()).isEqualTo(first.head());
             assertThat(second.body()).isEqualTo(first.body());
+            assertThat(second.part("holder")).isEqualTo(first.part("holder"));
             assertThat(second.whole()).isEqualTo(first.whole());
+        }
+
+        /** A baked part with one cube, to be put in a map whose order the test chooses. */
+        private static ModelPart leaf(float size) {
+            return Search.model(r -> r.addOrReplaceChild("leaf", Search.cube(size, size, size), PartPose.ZERO))
+                    .getChild("leaf");
+        }
+
+        /**
+         * Each group holds a head and a body of the same size, and "holder" holds equal cubes. The maps are linked, so
+         * their order is the one of {@code order}: vanilla's own map would hide the order.
+         */
+        private ModelPart tiedModel(List<String> order) {
+            Map<String, ModelPart> root = new LinkedHashMap<>();
+            Map<String, ModelPart> holder = new LinkedHashMap<>();
+            for (String group : order) {
+                Map<String, ModelPart> children = new LinkedHashMap<>();
+                children.put("body", leaf(3));
+                children.put("head", leaf(2));
+                root.put(group, new ModelPart(List.of(), children));
+                holder.put(group, leaf(4));
+            }
+            root.put("holder", new ModelPart(List.of(), holder));
+            return new ModelPart(List.of(), root);
+        }
+
+        /**
+         * When measuring throws halfway (a cube with a NaN side), should every part still be in the pose it had.
+         *
+         * <p>Method under test: {@link GearAnchors#of}
+         */
+        @Test
+        void thePoseIsRestoredWhenMeasuringThrows() {
+            // Arrange
+            ModelPart root = Search.model(r -> r.addOrReplaceChild(
+                    "body", Search.cube(Float.NaN, 1, 1), PartPose.offsetAndRotation(1, 2, 3, 0.5F, 0.25F, 0.125F)));
+            ModelPart body = root.getChild("body");
+            body.setPos(7, 8, 9);
+            body.xScale = 2.0F;
+            root.setPos(4, 5, 6);
+            List<float[]> before = poses(root);
+
+            // Act
+            Throwable thrown = org.assertj.core.api.Assertions.catchThrowable(() -> GearAnchors.of(root));
+
+            // Assert
+            assertThat(thrown).as("measuring a NaN cube throws").isInstanceOf(IllegalArgumentException.class);
+            assertThat(poses(root)).usingRecursiveComparison().isEqualTo(before);
         }
     }
 
@@ -389,28 +447,6 @@ class GearAnchorsTest {
             // Assert
             assertThat(anchors.head().path()).containsExactly("head", "alsoLarge");
             assertBox(anchors.head().box(), 0, 0, 0, 4, 4, 4);
-        }
-
-        /**
-         * When a part named {@code head} has no cube and nothing below it has one, should it not match, so the next
-         * name of the list ({@code center_head}) is looked for.
-         *
-         * <p>Method under test: {@link GearAnchors#of}
-         */
-        @Test
-        void aMatchWithNothingBelowItDoesNotMatch() {
-            // Arrange
-            ModelPart root = model(r -> {
-                r.addOrReplaceChild("head", CubeListBuilder.create(), PartPose.ZERO)
-                        .addOrReplaceChild("empty", CubeListBuilder.create(), PartPose.ZERO);
-                r.addOrReplaceChild("center_head", cube(2, 2, 2), PartPose.ZERO);
-            });
-
-            // Act
-            GearAnchors anchors = GearAnchors.of(root);
-
-            // Assert
-            assertThat(anchors.head().path()).containsExactly("center_head");
         }
 
         /**

@@ -102,7 +102,10 @@ public final class GearAnchors {
     }
 
     /**
-     * Measures a baked model. Parts are put back in the pose they had.
+     * Measures a baked model. Parts are put back in the pose they had, even when measuring throws.
+     *
+     * <p>Call it only on the render thread, between draws: it moves the parts of the shared model while it measures.
+     * The caller keeps the result per model, the adult and the baby model apart; this method does not cache.
      *
      * @param root the root part of the model
      * @return the anchors, or null when the model has no cube

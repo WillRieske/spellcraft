@@ -3,8 +3,10 @@ package io.github.willrieske.spellcraft.client.morph;
 import io.github.willrieske.spellcraft.client.morph.GearAnchors.Anchor;
 import io.github.willrieske.spellcraft.spell.rules.ArmorFit.Box;
 import java.util.List;
+import java.util.Map;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -18,6 +20,11 @@ import org.jspecify.annotations.Nullable;
  * {@code WitherBossRenderer}, {@code WolfRenderer}, {@code SheepRenderer} with {@code SheepWoolLayer}, {@code
  * SlimeRenderer}, {@code MagmaCubeRenderer}, {@code SulfurCubeRenderer} with {@code SulfurCubeInnerLayer}, {@code
  * ShulkerRenderer}, {@code GuardianRenderer} and {@code ElderGuardianRenderer}.
+ *
+ * <p>The magma cube and the sulfur cube have no row on purpose: the measured {@code whole} box is already right for both.
+ * The magma cube has no outer cube. The sulfur cube's renderer is built on {@code ModelLayers.SULFUR_CUBE} (and
+ * {@code SULFUR_CUBE_SMALL} for a baby), which is the larger, outer cube, so its whole box is the outer cube at both
+ * sizes; the cube inside it belongs to the inner layer. Their tests pin the default.
  */
 public final class KindFits {
     /** The share of a body's length the chestplate covers, unless a row says otherwise (spec §6: the first 70%). */
@@ -28,6 +35,16 @@ public final class KindFits {
 
     /** The wool's growth on the sheep's head, in pixels ({@code SheepFurModel}). */
     private static final float WOOL_ON_HEAD = 0.6F;
+
+    private static final Map<String, Row> ROWS = Map.of(
+            "ender_dragon", Row.ENDER_DRAGON,
+            "wither", Row.WITHER,
+            "wolf", Row.WOLF,
+            "sheep", Row.SHEEP,
+            "slime", Row.SLIME,
+            "shulker", Row.SHULKER,
+            "guardian", Row.GUARDIAN,
+            "elder_guardian", Row.GUARDIAN);
 
     private KindFits() {}
 
@@ -65,10 +82,6 @@ public final class KindFits {
         SHEEP,
         /** The slime. */
         SLIME,
-        /** The magma cube. */
-        MAGMA_CUBE,
-        /** The sulfur cube. */
-        SULFUR_CUBE,
         /** The shulker. */
         SHULKER,
         /** The guardian and the elder guardian. */
@@ -76,32 +89,27 @@ public final class KindFits {
     }
 
     /**
+     * The table of kinds with a row, by registry path (the namespace is always {@code minecraft}). Data, so a unit test
+     * and {@link KindFitsCheck} can say exactly which kinds are in it.
+     *
+     * @return the table, which cannot be changed
+     */
+    public static Map<String, Row> table() {
+        return ROWS;
+    }
+
+    /**
      * The row of a kind.
      *
      * @param kind the kind of the shell
-     * @return its row, {@link Row#NONE} for a kind with none
+     * @return its row, {@link Row#NONE} for a kind with none and for a kind of another namespace
      */
     public static Row rowOf(EntityType<?> kind) {
-        if (kind.equals(EntityTypes.ENDER_DRAGON)) {
-            return Row.ENDER_DRAGON;
-        } else if (kind.equals(EntityTypes.WITHER)) {
-            return Row.WITHER;
-        } else if (kind.equals(EntityTypes.WOLF)) {
-            return Row.WOLF;
-        } else if (kind.equals(EntityTypes.SHEEP)) {
-            return Row.SHEEP;
-        } else if (kind.equals(EntityTypes.SLIME)) {
-            return Row.SLIME;
-        } else if (kind.equals(EntityTypes.MAGMA_CUBE)) {
-            return Row.MAGMA_CUBE;
-        } else if (kind.equals(EntityTypes.SULFUR_CUBE)) {
-            return Row.SULFUR_CUBE;
-        } else if (kind.equals(EntityTypes.SHULKER)) {
-            return Row.SHULKER;
-        } else if (kind.equals(EntityTypes.GUARDIAN) || kind.equals(EntityTypes.ELDER_GUARDIAN)) {
-            return Row.GUARDIAN;
+        Identifier id = BuiltInRegistries.ENTITY_TYPE.getKey(kind);
+        if (!"minecraft".equals(id.getNamespace())) {
+            return Row.NONE;
         }
-        return Row.NONE;
+        return ROWS.getOrDefault(id.getPath(), Row.NONE);
     }
 
     /**
@@ -192,24 +200,12 @@ public final class KindFits {
             helmet = jelly;
             chest = jelly;
             legs = jelly;
-        } else if (row == Row.MAGMA_CUBE) {
-            // It has no outer cube: the whole box.
-            helmet = whole;
-            chest = whole;
-            legs = whole;
-        } else if (row == Row.SULFUR_CUBE) {
-            // The sulfur cube's renderer is built on ModelLayers.SULFUR_CUBE (SULFUR_CUBE_SMALL for a baby), which is
-            // the OUTER cube (18 pixels; 10 for a baby), and its inner layer's cube (16; 8) lies inside it. The layer
-            // is a child of that renderer, so the model it is added to is already the larger of the two cubes: its
-            // whole box is the outer cube, for both sizes.
-            helmet = whole;
-            chest = whole;
-            legs = whole;
         } else if (row == Row.SHULKER) {
-            // Its head is hidden in the shell.
+            // Its head is hidden in the shell: the helmet and the held item go on the lid, which can be seen.
             Anchor lid = anchors.part("lid");
             if (lid != null) {
                 helmet = lid;
+                mouth = lid;
             }
         } else if (row == Row.GUARDIAN) {
             // The head is the whole fish; the whole box has the spikes and the tail.
