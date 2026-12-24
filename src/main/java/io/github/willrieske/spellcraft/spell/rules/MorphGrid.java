@@ -176,6 +176,56 @@ public final class MorphGrid {
     }
 
     /**
+     * The yaw, in degrees, that makes an ender dragon's drawing face the viewer and turn to the mouse as a living doll
+     * does: {@code atan((center - mouse) * 0.025) * 20}, which is what vanilla's {@code xAngle * 20} gives a living
+     * state's yaw. A yaw of 0 faces the viewer. Morph Part 4 spec §7.
+     *
+     * @param centerX the doll box's horizontal middle in pixels
+     * @param mouseX the mouse's horizontal position in pixels
+     * @return degrees, between -31.4 and 31.4 (a quarter turn, 90 degrees, is never reached)
+     */
+    public static float dragonYaw(float centerX, float mouseX) {
+        return (float) (Math.atan((centerX - mouseX) * 0.025) * 20.0);
+    }
+
+    /**
+     * The scale of a doll that is sized by what its model measures, so a wide or tall part (a phantom's wings) stays in
+     * the box: {@link #turnedFit} for the smaller side of the box, held to 60. Morph Part 4 spec D5.
+     *
+     * @param radius the largest horizontal distance of any point from the upright axis, in blocks
+     * @param lowest the lowest point, in blocks up from the feet
+     * @param highest the highest point, in blocks
+     * @param boxWidth the doll box's width in pixels
+     * @param boxHeight the doll box's height in pixels
+     * @return pixels a block
+     * @throws IllegalArgumentException as {@link #turnedFit}
+     */
+    public static float dollMeasuredScale(float radius, float lowest, float highest, int boxWidth, int boxHeight) {
+        return Math.min(
+                60.0F,
+                turnedFit(radius, lowest, highest, Math.min(boxWidth, boxHeight))
+                        .scale());
+    }
+
+    /**
+     * The scale of a doll whose model could not be measured: {@link #dollScale} from the mob's box, a side that is
+     * zero, negative or not a number read as 1 (a mob that reports no box is still drawn). Morph Part 4 spec D5.
+     *
+     * @param width the mob's box width in blocks
+     * @param height the mob's box height in blocks
+     * @param boxWidth the doll box's width in pixels
+     * @param boxHeight the doll box's height in pixels
+     * @return pixels a block
+     */
+    public static float dollBoxScale(float width, float height, int boxWidth, int boxHeight) {
+        return dollScale(sideOrOne(width), sideOrOne(height), boxWidth, boxHeight);
+    }
+
+    private static float sideOrOne(float side) {
+        return side > 0.0F && Float.isFinite(side) ? side : 1.0F;
+    }
+
+    /**
      * Full health as hearts: half the health, rounded down to a half heart, with no ".0". Morph spec §4.9.
      *
      * @param maxHealth the kind's full health points

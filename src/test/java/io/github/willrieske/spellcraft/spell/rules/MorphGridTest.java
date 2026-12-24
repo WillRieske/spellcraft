@@ -215,6 +215,157 @@ class MorphGridTest {
         }
     }
 
+    /** Tests for {@link MorphGrid#dragonYaw}. */
+    @Nested
+    class DragonYaw {
+        /**
+         * When the mouse is straight in front of the doll, should the yaw be 0, which faces the viewer.
+         *
+         * <p>Method under test: {@link MorphGrid#dragonYaw}
+         *
+         * <p>Morph Part 4 spec §7.
+         */
+        @Test
+        void isZeroWhenTheMouseIsAtTheMiddle() {
+            // Arrange & Act & Assert
+            assertThat(MorphGrid.dragonYaw(50.0F, 50.0F)).isZero();
+        }
+
+        /**
+         * When the mouse is a known distance from the middle, should the yaw be vanilla's {@code atan(d * 0.025) * 20}
+         * degrees, positive to the mouse's left (as the living state's {@code yRot} is).
+         *
+         * <p>Method under test: {@link MorphGrid#dragonYaw}
+         *
+         * <p>Morph Part 4 spec §7.
+         */
+        @Test
+        void followsVanillasAngleOfTheMouse() {
+            // Arrange: 40 pixels left of the middle; atan(1.0) = pi / 4, so 20 * pi / 4 degrees
+            float expected = (float) (Math.PI / 4.0 * 20.0);
+
+            // Act & Assert
+            assertThat(MorphGrid.dragonYaw(100.0F, 60.0F)).isCloseTo(expected, within(1.0e-4F));
+            assertThat(MorphGrid.dragonYaw(60.0F, 100.0F)).isCloseTo(-expected, within(1.0e-4F));
+        }
+
+        /**
+         * When the mouse is very far away, should the yaw stay below a quarter of the way to a side turn: a living
+         * doll never turns more than 31.4 degrees either.
+         *
+         * <p>Method under test: {@link MorphGrid#dragonYaw}
+         *
+         * <p>Morph Part 4 spec §7.
+         */
+        @Test
+        void neverTurnsPastThirtyOneDegrees() {
+            // Arrange & Act & Assert
+            assertThat(MorphGrid.dragonYaw(0.0F, 1.0e9F)).isBetween(-31.5F, -31.0F);
+            assertThat(MorphGrid.dragonYaw(1.0e9F, 0.0F)).isBetween(31.0F, 31.5F);
+        }
+    }
+
+    /** Tests for {@link MorphGrid#dollMeasuredScale}. */
+    @Nested
+    class DollMeasuredScale {
+        /**
+         * When the measured model is taller than it is wide, should the height decide, inside the smaller side of the
+         * box less one pixel on each side.
+         *
+         * <p>Method under test: {@link MorphGrid#dollMeasuredScale}
+         *
+         * <p>Morph Part 4 spec D5.
+         */
+        @Test
+        void fitsTheHeightIntoTheSmallerSide() {
+            // Arrange: radius 0.3 (width 0.6), 2 blocks tall, box 49 x 70: room is 47 pixels
+
+            // Act & Assert
+            assertThat(MorphGrid.dollMeasuredScale(0.3F, 0.0F, 2.0F, 49, 70)).isCloseTo(23.5F, within(1.0e-4F));
+        }
+
+        /**
+         * When wings reach far from the axis, should the width decide, so the turned model stays inside the box (the
+         * box's own width and height would not tell).
+         *
+         * <p>Method under test: {@link MorphGrid#dollMeasuredScale}
+         *
+         * <p>Morph Part 4 spec D5.
+         */
+        @Test
+        void fitsAWideModelByItsReach() {
+            // Arrange: radius 2 (4 blocks across), 0.5 tall, box 70 x 49: room is 47 pixels
+
+            // Act & Assert
+            assertThat(MorphGrid.dollMeasuredScale(2.0F, 0.0F, 0.5F, 70, 49)).isCloseTo(11.75F, within(1.0e-4F));
+        }
+
+        /**
+         * When the model is tiny, should the scale be held to 60 as vanilla's own sizes are.
+         *
+         * <p>Method under test: {@link MorphGrid#dollMeasuredScale}
+         *
+         * <p>Morph Part 4 spec D5.
+         */
+        @Test
+        void holdsTheScaleToSixty() {
+            // Arrange & Act & Assert
+            assertThat(MorphGrid.dollMeasuredScale(0.1F, 0.0F, 0.2F, 49, 70)).isEqualTo(60.0F);
+        }
+
+        /**
+         * When nothing sensible was measured, should the fit refuse it rather than draw at a made-up size.
+         *
+         * <p>Method under test: {@link MorphGrid#dollMeasuredScale}
+         *
+         * <p>Morph Part 4 spec D5.
+         */
+        @Test
+        void refusesWhatTurnedFitRefuses() {
+            // Act & Assert
+            assertThatThrownBy(() -> MorphGrid.dollMeasuredScale(0.0F, 0.0F, 0.0F, 49, 70))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> MorphGrid.dollMeasuredScale(0.3F, 0.0F, 2.0F, 2, 70))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    /** Tests for {@link MorphGrid#dollBoxScale}. */
+    @Nested
+    class DollBoxScale {
+        /**
+         * When the mob reports a box, should the scale be {@link MorphGrid#dollScale}'s.
+         *
+         * <p>Method under test: {@link MorphGrid#dollBoxScale}
+         *
+         * <p>Morph Part 4 spec D5.
+         */
+        @Test
+        void isTheBoxScaleForARealBox() {
+            // Arrange & Act & Assert
+            assertThat(MorphGrid.dollBoxScale(0.6F, 1.8F, 49, 70)).isCloseTo(35.0F, within(1.0e-4F));
+        }
+
+        /**
+         * When a side of the box is zero, negative or not a number, should that side be read as 1, not refused.
+         *
+         * <p>Method under test: {@link MorphGrid#dollBoxScale}
+         *
+         * <p>Morph Part 4 spec D5.
+         */
+        @Test
+        void readsAnEmptySideAsOne() {
+            // Arrange: 1 x 1 in 49 x 70 gives 0.9 * 49
+            float expected = MorphGrid.dollScale(1.0F, 1.0F, 49, 70);
+
+            // Act & Assert
+            assertThat(MorphGrid.dollBoxScale(0.0F, 1.0F, 49, 70)).isEqualTo(expected);
+            assertThat(MorphGrid.dollBoxScale(1.0F, -2.0F, 49, 70)).isEqualTo(expected);
+            assertThat(MorphGrid.dollBoxScale(Float.NaN, Float.NaN, 49, 70)).isEqualTo(expected);
+            assertThat(MorphGrid.dollBoxScale(0.0F, 0.0F, 49, 70)).isEqualTo(expected);
+        }
+    }
+
     /** Tests for {@link MorphGrid#hearts}. */
     @Nested
     class Hearts {
