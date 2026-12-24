@@ -41,7 +41,7 @@ The rider's eyes are put at the shell's eyes (§6.9), which are inside the shell
 - Measured on 2026-12-23 with a throwaway GameTest (not kept): iron golem, wolf, zombie, cow and horse shells were each picked in 84
   of 84 directions, and an attack cost the rider health and the shell none.
 
-The same search in `BoatItem.use` (`BoatItem.java:39`) refuses to place a boat while the player's eyes are inside any
+The same search in `BoatItem.use` (`BoatItem.java:38-47`) refuses to place a boat while the player's eyes are inside any
 pickable entity, so a morphed player cannot place one.
 
 ## 2. Rule
@@ -104,7 +104,8 @@ knocked back.
   every way a hand can reach the shell. `Player.stabAttack` (spears) and a sweep post no `AttackEntityEvent`.
 - **Spears and shots need no rule of their own.** Vanilla 26.4 spares the user's whole "entity graph", its mount and the
   parts of a dragon mount included (`PiercingWeapon.canHitEntity`, `Projectile.canHitEntity`,
-  `EnderDragonPart.getGraphRoot`). A GameTest pins it for a spear in a dragon shell.
+  `EnderDragonPart.getGraphRoot`); a shot is spared until it has left the boxes of the shooter and the shell
+  (`Projectile.leftOwner`). A GameTest pins it for a spear in a dragon shell.
 - **Why both entities:** an arrow, a thrown potion or TNT has the rider as its cause but itself (or nothing) as the direct
   entity, and still hurts, as it hurts any player who is hit by their own (§6.15).
 - **Sweeping:** a passenger is never on the ground (`Player.java:261`), and only a player on the ground sweeps. A sweep
@@ -135,7 +136,7 @@ GameTests, with `ProjectileUtil.getEntityHitResult` called with the arguments `L
 - `AttackRange.getClosesetHit`, the search for items with their own reach, with an iron spear's range: the filter finds no
   part of the rider's own dragon; vanilla's filter finds one.
 - Another player who looks at the shell still finds it; a player on an ordinary mount gets vanilla's filter object back.
-- An attack by the rider on its own shell costs the rider no health; the shell's `hurtTime` stays 0 and its motion does not
+- An attack by the rider on its own shell, an iron golem or a part of a dragon, costs the rider no health; the golem's shell's `hurtTime` stays 0 and its motion does not
   change. `PiercingWeapon.attack` with an iron spear, looking straight down from a dragon shell, costs the rider no health
   (vanilla's own rule, pinned because D4 relies on it).
 - Damage on the shell with the rider as cause and an arrow, a thrown potion or a primed TNT as direct entity still costs the

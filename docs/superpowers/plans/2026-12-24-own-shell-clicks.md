@@ -44,7 +44,7 @@ server, `Shells.onShellHurt` refuses a hit whose causing and direct entity are b
 - Produces: class `OwnShellGameTests` with `registerAll()`, `add(String, Consumer<GameTestHelper>)` (test ids
   `own_shell_<name>`) and `ridden(GameTestHelper, Mob)`, which Task 2 extends.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Create `OwnShellGameTests.java`:
 
@@ -192,14 +192,14 @@ final class OwnShellGameTests {
 
 In `SpellcraftGameTests`, add `OwnShellGameTests.registerAll();` on the line after `ShellClickGameTests.registerAll();`.
 
-- [ ] **Step 2: Run the tests and see the first two fail**
+- [x] **Step 2: Run the tests and see the first two fail**
 
 Run: `./gradlew spotlessApply runGameTestServer "-PgameTests=spellcraft:own_shell_*" --console=plain`
 Expected: `own_shell_the_riders_own_blow_does_nothing` and `own_shell_the_riders_spear_spares_its_own_dragon` FAIL on "the
 rider's health"; the three missile tests PASS (they guard against a rule that refuses too much). If the spear test passes,
 it does not reach the dragon: print `rider.getEyePosition()` and the body part's box, and fix the setup before going on.
 
-- [ ] **Step 3: Refuse the blow**
+- [x] **Step 3: Refuse the blow**
 
 In `Shells.onShellHurt`, right after the `if` that returns for a shell with no server rider, add:
 
@@ -220,17 +220,19 @@ In the method's Javadoc, add before "Runs last, so it passes the amount other mo
 
 and change its last line to `Morph spec §6.11, §6.15, §6.22, §14 (Health and damage).`
 
-- [ ] **Step 4: Run the tests and see them pass**
+- [x] **Step 4: Run the tests and see them pass**
 
 Run: `./gradlew spotlessApply runGameTestServer "-PgameTests=spellcraft:own_shell_*" --console=plain`
 Expected: "All 5 required tests passed".
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/main/java
 git commit -m "fix(morph): refuse a rider's own blow on its shell"
 ```
+
+> **As built (`bacf942`):** diverged — the spear test passed before the fix, because Minecraft 26.4 spares a rider's own dragon itself; it stays as a guard with a control, and the Javadoc says so; reason: the plan was written from 26.3 sources left in `build/mc-src`.
 
 ### Task 2: The crosshair and boats look through the player's own shell
 
@@ -249,7 +251,7 @@ git commit -m "fix(morph): refuse a rider's own blow on its shell"
   `Collecting.resolve(Entity)` (a dragon part gives its dragon).
 - Produces: `public static Predicate<Entity> Shells.lookingThroughOwnShell(@Nullable Entity viewer, Predicate<Entity> pickable)`.
 
-- [ ] **Step 1: Write the filter as a stub, so that the tests compile**
+- [x] **Step 1: Write the filter as a stub, so that the tests compile**
 
 In `Shells`, after `shellOf` (import `java.util.function.Predicate`):
 
@@ -268,7 +270,7 @@ In `Shells`, after `shellOf` (import `java.util.function.Predicate`):
     }
 ```
 
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 2: Write the failing tests**
 
 Add to `OwnShellGameTests.registerAll()`:
 
@@ -486,14 +488,14 @@ Add these members (new imports: `io.github.willrieske.spellcraft.morph.Collectin
     }
 ```
 
-- [ ] **Step 3: Run the tests and see them fail**
+- [x] **Step 3: Run the tests and see them fail**
 
 Run: `./gradlew spotlessApply runGameTestServer "-PgameTests=spellcraft:own_shell_*" --console=plain`
 Expected: the four `the_rider_looks_through_*` tests, `a_spears_reach_looks_through_the_dragon` and
 `the_rider_places_a_boat` FAIL on their last assertion, none on a "setup:" one. `the_rider_sees_the_cow_ahead` may fail or
 pass: vanilla's answer depends on the order of the two mobs. The other two and Task 1's five PASS.
 
-- [ ] **Step 4: Write the filter**
+- [x] **Step 4: Write the filter**
 
 Replace the stub's body:
 
@@ -505,7 +507,7 @@ Replace the stub's body:
         return entity -> !shell.equals(Collecting.resolve(entity)) && pickable.test(entity);
 ```
 
-- [ ] **Step 5: Write the two Mixins**
+- [x] **Step 5: Write the two Mixins**
 
 `client/mixin/OwnShellCrosshairMixin.java`:
 
@@ -626,7 +628,7 @@ Add `"OwnShellCrosshairMixin"` to `client` in `spellcraft.client.mixins.json` (a
 `"OwnShellBoatMixin"` to `mixins` in `spellcraft.mixins.json` (after `"EnchantmentMenuMixin"`). Add
 `"net.minecraft.client.player.LocalPlayer"` to `ClientMixinCheck.TARGETS`.
 
-- [ ] **Step 6: Run the tests, the build and `runData`**
+- [x] **Step 6: Run the tests, the build and `runData`**
 
 Run: `./gradlew spotlessApply runGameTestServer "-PgameTests=spellcraft:own_shell_*" --console=plain`
 Expected: "All 14 required tests passed".
@@ -634,17 +636,19 @@ Expected: "All 14 required tests passed".
 Run: `./gradlew build runData --console=plain`
 Expected: BUILD SUCCESSFUL (`runData` applies `OwnShellCrosshairMixin`), and `git status --short` shows only this task's files.
 
-- [ ] **Step 7: Prove that `runData` would catch a broken crosshair Mixin**
+- [x] **Step 7: Prove that `runData` would catch a broken crosshair Mixin**
 
 Change `method = "pick"` to `method = "pickX"`, run `./gradlew runData --console=plain`, and see it FAIL naming
 `OwnShellCrosshairMixin` or `LocalPlayer`. Change it back.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add src/main
 git commit -m "fix(morph): look through the player's own shell"
 ```
+
+> **As built (`81f829b`):** diverged — the handlers also suppress `UnusedVariable`, and the two spear tests share `spearReach()`; reason: Error Prone flags parameters that only hold a place, and the Task 1 review asked for the control.
 
 ### Task 3: Documentation
 
@@ -657,7 +661,7 @@ git commit -m "fix(morph): look through the player's own shell"
 
 - Consumes: the names built by Tasks 1 and 2.
 
-- [ ] **Step 1: Amend the core spec**
+- [x] **Step 1: Amend the core spec**
 
 - §6.11 (line 289): "An ender dragon shell is hurt only by players and explosions, as the dragon is." becomes "An ender
   dragon shell is hurt only by other players and explosions, as the dragon is."
@@ -684,7 +688,7 @@ in no shell. Everyone else sees and hits the shell as before.
   dragon rider who shoots steeply downward hits their own dragon).
 ```
 
-- [ ] **Step 2: Name the Mixins in `CLAUDE.md`**
+- [x] **Step 2: Name the Mixins in `CLAUDE.md`**
 
 After "Part 3 adds no synced attachment." add:
 
@@ -694,7 +698,7 @@ After "Part 3 adds no synced attachment." add:
   No event sits between those searches and the click.
 ```
 
-- [ ] **Step 3: Add the facts to `docs/api-notes.md`**
+- [x] **Step 3: Add the facts to `docs/api-notes.md`**
 
 At the end:
 
@@ -717,21 +721,21 @@ Verified on 26.4.1.
 - **No sweep from a mount:** `Player.tick` takes a passenger off the ground (`Player.java:244`), and a sweep needs the ground.
 ```
 
-- [ ] **Step 4: Add the playtest items**
+- [x] **Step 4: Add the playtest items**
 
 In `docs/playtest-checklist.md`, after the "Mining:" item:
 
 ```markdown
-- [ ] Clicks (survival, `/gamerule pvp true`): in an iron golem shell, left-click the air: your hearts do not move. Hold
+- [x] Clicks (survival, `/gamerule pvp true`): in an iron golem shell, left-click the air: your hearts do not move. Hold
   left-click on a stone block: it cracks and breaks. Hit a cow in front of you: the cow is hurt, not you. Right-click with a
   torch and with a boat on the ground two or three blocks ahead: each is placed. Repeat the first three in a wolf shell,
   with an iron spear (`/give @s minecraft:iron_spear`) too.
-- [ ] Clicks in an ender dragon shell: look straight down and left-click with an empty hand, then with an iron spear: you
+- [x] Clicks in an ender dragon shell: look straight down and left-click with an empty hand, then with an iron spear: you
   are not hurt. Known limits: you cannot place a block or a boat (everything in reach is inside the dragon's box), and an
   arrow shot steeply downward hits you.
 ```
 
-- [ ] **Step 5: Lint and commit**
+- [x] **Step 5: Lint and commit**
 
 Run: `npx --yes markdownlint-cli2 "docs/**/*.md" CLAUDE.md`
 Expected: 0 errors.
@@ -741,7 +745,19 @@ git add docs CLAUDE.md
 git commit -m "docs(morph): describe clicks from inside a shell"
 ```
 
+> **As built (`0f3669b`):** diverged — line numbers and the facts on spears, shots and dragon parts were corrected to 26.4, two limits went away, and `CLAUDE.md` names the 26.4 sources jar; reason: as Task 1.
+
 ## Final checks (controller)
 
-- [ ] `./gradlew build` and the full `./gradlew runGameTestServer`: "All 1367 required tests passed" (1353 + 14).
+- [ ] `./gradlew build` and the full `./gradlew runGameTestServer`: "All 1368 required tests passed" (1353 + 15, one added by the branch review).
 - [ ] The clicks spec's Status becomes `implemented <date> via` this file; this plan gets a Status line.
+
+## Divergence index
+
+<!-- generated by plan_map.py --write-index; do not edit -->
+
+| Task | SHA | Divergence |
+|---|---|---|
+| 1 | `bacf942` | the spear test passed before the fix, because Minecraft 26.4 spares a rider's own dragon itself; it stays as a guard with a control, and the Javadoc says so; reason: the plan was written from 26.3 sources left in `build/mc-src`. |
+| 2 | `81f829b` | the handlers also suppress `UnusedVariable`, and the two spear tests share `spearReach()`; reason: Error Prone flags parameters that only hold a place, and the Task 1 review asked for the control. |
+| 3 | `0f3669b` | line numbers and the facts on spears, shots and dragon parts were corrected to 26.4, two limits went away, and `CLAUDE.md` names the 26.4 sources jar; reason: as Task 1. |
