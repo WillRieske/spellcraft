@@ -490,14 +490,15 @@ Everything else in this part is design, not yet checked against the sources. Bui
 
 | Unit | Package | Job | Depends on |
 |---|---|---|---|
-| `MorphRules` and friends | `spell.rules` (pure core) | Health share (§6.7), rank score and bands (§5.4), hint masking (§5.5), library order and search (§4.3, §4.8), armor fit math from box sizes (§8.3, §8.4), the slide's start scale and its clamp (§6.3) | nothing |
+| `MorphRules` and friends | `spell.rules` (pure core) | Health share (§6.7), rank score and bands (§5.4), hint masking (§5.5), library order and search (§4.3, §4.8), armor fit math from box sizes (`ArmorFit`; §8.3, §8.4), the slide's start scale and its clamp (§6.3) | nothing |
 | `MorphLibrary`, `MorphAttachments` | `morph` | A player's entries; the lenient codec; copy on death | pure core |
 | `MorphEntry` | `morph` | One entry: kind id, appearance details, name tag, owner text, data version. Builds a calm mob from itself. | vanilla |
 | `Collecting` | `morph` | The right-click rule (§2), the freeze and thaw, the particles and sound | library |
 | `GiveMorphCommand` | `morph` | §3 | library |
 | `Morphing` | `morph` | The change and its record, block breaking, reversal, change back, smoke, travel | library, shell |
 | `Shells` | `morph` | What makes a mob a shell (`Shells.apply`), steering, dismount and mount rules, rider protection, damage passing, the per-tick rider check | vanilla, Mixins |
-| `ShellGear` | `morph` | Display copies on the shell; the extra slots' protection and wear | shell |
+| `ShellGear`, `ExtraGear`, `ExtraSlots` | `morph` | The extra slots: their stacks, which one a shape has, settle, protection, wear and death (the Part 4 spec's §3 has every unit) | shell |
+| `ShellDisplay` | `morph` | Display copies on the shell, and the guards that keep a copy from becoming an item | shell |
 | `MorphNetwork`, `MorphRequest`, `MorphSpawns` | `morph` | The serverbound request; the owner-only library payload; the spawn-dimension map | library |
 | Screens | `client.morph` | `MorphLibraryScreen`, `ConfirmMorphScreen`, `MorphInfoScreen` (type, hearts and rank computed here through `MorphRules`), the inventory changes, the inventory key | synced library, server config |
 | Drawing | `client.morph` | `ShellGearLayer` (armor and held items; `KindFits`: hand spot and armor fit per kind, measured by default; Part 4 built it and names its other units), `AcquiredOverlay` (rainbow words), rider hiding, camera, vehicle health bar hidden | synced state |
@@ -663,8 +664,8 @@ through a NeoForge damage event; the shell itself loses no health but still flin
 the rider's own hand is refused before it is passed on (§6.22). The player's armor, enchantments,
 totem, death message and death rules run as vanilla. The kind's natural armor is a modifier on
 the player while morphed. Damage aimed at the rider directly (not passed from its shell) is
-refused, except starvation, effect damage (poison, wither) and damage that bypasses
-invulnerability (`/kill`, the void), which hurt the player normally; the rider's own drowning and
+refused, except starvation, effect damage (poison, wither), thorns (it is aimed at whoever struck; Morph Part 4
+spec D7) and damage that bypasses invulnerability (`/kill`, the void), which hurt the player normally; the rider's own drowning and
 suffocation are refused (§6.15, §6.18). Step 1 picks the damage event that gives the amount before
 armor and checks that a zero-damage hit still flinches.
 
@@ -945,7 +946,7 @@ where a row here disagrees with it, the row is what was built. The facts and the
 - Travel releases the rider and discards the shell with `Shells.release`: no smoke, no health share, no free-spot
   search (Task 6; spec §6.16 says "smoke included"). Part 3 replaces it with the real change back.
 - On a horse, donkey or llama shell the inventory key opens the mob's screen until Part 4 takes the key first (api-notes
-  §29, The inventory key; spec §6.8, §15).
+  §29, The inventory key; spec §6.8, §15). Closed by Part 4 (§23).
 - Version: spec §19 planned a bump to 1.3.0 for build step 3, but `gradle.properties` on main already says
   `mod_version=1.3.0` (the Inventing Table's release), so the release after Part 3 needs a new number (decided below);
   Part 1 bumps nothing.
@@ -1130,7 +1131,7 @@ minutes). Nothing here has been seen in a running game: the playtest list is `do
 ### Left for later parts
 
 - **Part 4 (gear):** held items and armor drawn on every kind, the extra slots, the inventory screen and key (§8, and
-  §6.8's horse inventory).
+  §6.8's horse inventory). Built: §23.
 - **Part 5 (info page):** §4.11, §5, the rank item of §4.4.
 - **Piece 2:** flying, swimming and the mobs' own attacks. The dragon keeps its stand-in flight; squid, glow squid and
   shulker shells still cannot move. Whether the kinds with speed 0.7 need a cap is a playtest question.
@@ -1202,7 +1203,8 @@ limits). This section records the decisions, what is left for later parts, and w
 the Part 4 spec as first written or the plan. Part B above is corrected where a numbered paragraph or a Part B sentence
 said something the code now does differently; elsewhere it is left as written, and a row here wins. The Part 4 spec was
 corrected in place to what was built. The facts and their line numbers are in `docs/api-notes.md` §35. The full
-GameTest run on the finished code ended with "All 1439 required tests passed" (2026-12-24, about 5 minutes).
+GameTest run before main was merged in (at `949cbad`, 2026-12-24) ended with "All 1439 required tests passed"; CI runs
+the merged code.
 Nothing here has been seen in a running game: the playtest list is `docs/playtest-checklist.md`, "Morph (Part 4:
 gear)", and a shorter one for children is `docs/superpowers/specs/morph/morph-part-4-kids-playtest.md`.
 

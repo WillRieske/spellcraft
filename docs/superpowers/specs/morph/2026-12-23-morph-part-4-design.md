@@ -64,14 +64,16 @@ The cost of 1 is that a copy must never become a real item. §5 closes each way 
 | Unit | Package | Job |
 |---|---|---|
 | `ArmorFit` | `spell.rules` (pure core) | From a part's box to the scale, shift and turn that put an armor piece on it; the held item's spot and size |
-| `MorphGrid` (grows) | `spell.rules` | The size of the inventory picture |
-| `ExtraGear` | `morph` | The three stacks: codec, and the `Container` the menu slots use |
-| `ExtraSlots` | `morph` | Which extra slot the player has now and what it takes; the menu slots; shift-click |
-| `ShellGear` | `morph` | Display copies; settle; the extra slots' protection and wear; their death rule |
-| `ShellGearLayer`, `ShellGearState` | `client.morph` | Draw armor and held items on a shell; the drawing data |
+| `MorphGrid` (grows) | `spell.rules` | The size and middle of the inventory picture, and the yaw of the dragon in it |
+| `ExtraGear` | `morph` | The three stacks and their codec |
+| `ExtraSlots`, `MatchingArmor` | `morph` | Which extra slot the player has now and what it takes; where a shift-click goes; which kinds have matching armor |
+| `ExtraSlot`, `ExtraGearContainer` | `morph` | One menu slot, its places in the two screens; the `Container` that looks the stacks up (`ShellInventoryMenuMixin` appends the slots) |
+| `ShellGear` | `morph` | Settle; the extra slots' protection and wear; their death rule |
+| `ShellDisplay`, `MorphComponents` | `morph` | The display copies on the shell and the guards on them; the component that marks them |
+| `ShellGearLayer`, `ShellGearState`, `ShellGearEvents`, `ShellGearDrawing`, `HeldRule` | `client.morph` | The layer; the drawing data; their registration; the drawing and its failure guard; who draws a held item |
 | `GearAnchors` | `client.morph` | Find a model's head and body part and measure them |
-| `KindFits` | `client.morph` | The table of hand fits |
-| `ShellDoll` | `client.morph` | The shell in the inventory picture |
+| `KindFits`, `KindFitsCheck` | `client.morph` | The table of hand fits; its check in `runData` |
+| `ShellDoll`, `DollFits` | `client.morph` | The shell in the inventory picture and the slots' frames; the picture's sizes, kept |
 
 `Shells` stays the mechanism and knows nothing of these. `Morphing` is not changed except where §4 says.
 
@@ -95,7 +97,8 @@ included. A creative player's stack is dropped when no slot is free, because `In
   `ExtraSlots.has` says no before it asks which armor exists.
 - **D3.** A kind with matching armor: one slot. A kind has it when some registered item is equippable in the body slot,
   names that kind in its allowed entities, and gives armor there. Vanilla's are wolves, the horses that may wear horse armor, and the
-  nautiluses. Modded kinds and armor work by the same test. The answer is kept per kind and forgotten when tags reload.
+  nautiluses. Modded kinds and armor work by the same test. The answer is kept per kind and forgotten when tags or default components
+  reload.
 - A baby shell has no matching slot: Minecraft draws that armor only on adults.
 
 **The menu.** Three slots are appended to `InventoryMenu` at the end of its constructor, on both sides, for every player
