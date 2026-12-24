@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /** Morph spec §4.2, §4.3, §4.4, §4.6, §4.8, §4.9, §4.10. */
@@ -175,6 +176,41 @@ class MorphGridTest {
             assertThatThrownBy(() -> MorphGrid.fitScale(0.0F, 1.0F, 16)).isInstanceOf(IllegalArgumentException.class);
             assertThatThrownBy(() -> MorphGrid.fitScale(1.0F, 0.0F, 16)).isInstanceOf(IllegalArgumentException.class);
             assertThatThrownBy(() -> MorphGrid.fitScale(1.0F, Float.NaN, 16))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    /** Tests for {@link MorphGrid#dollScale}. */
+    @Nested
+    class DollScale {
+        /**
+         * When a mob is fitted into a box, should 0.9 of the smaller of the two ratios decide the scale, held to 60.
+         *
+         * <p>Method under test: {@link MorphGrid#dollScale}
+         */
+        @ParameterizedTest(name = "{0}x{1} in {2}x{3} gives {4}")
+        @CsvSource({"0.6, 1.8, 49, 70, 35", "16, 8, 49, 70, 2.75625", "0.4, 0.3, 49, 70, 60", "1, 1, 60, 30, 27"})
+        void nineTenthsOfTheSmallerRatioUpToSixty(
+                float width, float height, int boxWidth, int boxHeight, float expected) {
+            // Arrange & Act & Assert
+            assertThat(MorphGrid.dollScale(width, height, boxWidth, boxHeight)).isCloseTo(expected, within(1.0e-4F));
+        }
+
+        /**
+         * When a side is zero, negative or not finite, should the scale be refused.
+         *
+         * <p>Method under test: {@link MorphGrid#dollScale}
+         */
+        @Test
+        void refusesSidesThatAreNotPositive() {
+            // Act & Assert
+            assertThatThrownBy(() -> MorphGrid.dollScale(0.0F, 1.0F, 49, 70))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> MorphGrid.dollScale(1.0F, 0.0F, 49, 70))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> MorphGrid.dollScale(1.0F, Float.NaN, 49, 70))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> MorphGrid.dollScale(Float.POSITIVE_INFINITY, 1.0F, 49, 70))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }

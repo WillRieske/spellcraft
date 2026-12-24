@@ -158,6 +158,24 @@ public final class MorphGrid {
     }
 
     /**
+     * The drawing scale of a doll, in pixels a block: 0.9 of the smaller of the box's width over the mob's width and
+     * its height over the mob's height, at most 60. Morph Part 4 spec D5.
+     *
+     * @param width the mob's box width in blocks
+     * @param height the mob's box height in blocks
+     * @param boxWidth the doll box's width in pixels
+     * @param boxHeight the doll box's height in pixels
+     * @return pixels a block
+     * @throws IllegalArgumentException if a side is zero, negative, NaN or infinite
+     */
+    public static float dollScale(float width, float height, int boxWidth, int boxHeight) {
+        if (!(width > 0.0F) || !(height > 0.0F) || !Float.isFinite(width) || !Float.isFinite(height)) {
+            throw new IllegalArgumentException("sides must be positive, got " + width + "x" + height);
+        }
+        return Math.min(60.0F, 0.9F * Math.min(boxWidth / width, boxHeight / height));
+    }
+
+    /**
      * Full health as hearts: half the health, rounded down to a half heart, with no ".0". Morph spec §4.9.
      *
      * @param maxHealth the kind's full health points
