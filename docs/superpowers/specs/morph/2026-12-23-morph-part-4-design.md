@@ -166,7 +166,7 @@ applies whatever potion it finds there at the end, so a copy would give the ride
 All six are filled for every kind (§14 Gear says only the slots the kind uses), because the armor layer needs them on
 every kind.
 
-**What a copy loses:** food, consumable and death-protection data, and the "can be sheared off" flag. **What it gains:**
+**What a copy loses:** food, consumable and death-protection data, what a shulker box or bundle holds, and the "can be sheared off" flag. **What it gains:**
 the marker component `spellcraft:display_copy` (saved with the stack, so a loaded shell's copies carry it), and
 `unbreakable`, so that nothing the shell does wears or breaks a copy. Matching armor stays breakable, because Minecraft
 shows a wolf armor's cracks only then; no hit on a shell reaches it. Everything else stays, so trims, dyes and glint look right.
@@ -206,10 +206,11 @@ of helmet, chestplate and leggings is drawn with the humanoid armor models throu
 `BoundVexArmorLayer` does, so trims, dye and glint are vanilla's. Sleeves, trouser legs and boots are not drawn. Matching
 armor is vanilla's own layer's work.
 
-**Finding the parts** (`GearAnchors`), by name, anywhere in the model, first match wins:
+**Finding the parts** (`GearAnchors`), by name, anywhere in the model; the first name in the
+list wins, then the shortest path:
 
-- Head: `head`, `center_head`. Body: `body`, `ribcage`, `body1`, `body0`.
-- A part with no cubes of its own (the wolf's `head`) hands over to its first descendant that has some.
+- Head: `head`, `center_head`. Body: `body`, `ribcage`, `upper_body`, `body1`, `body0`.
+- A part with no cubes of its own (the wolf's `head`) hands over to its largest descendant that has some.
 - The search is one `ModelPart.visit` of the whole model, which gives each cube with its part's path. The path is kept, and
   each frame the layer walks it from the root with `getChild` and `translateAndRotate`, so a nested part (a phantom's head)
   is found where the animation has put it.
@@ -223,7 +224,7 @@ armor is vanilla's own layer's work.
 **The fit** (`ArmorFit`): the armor cube is scaled on each axis to the part's box plus a padding, and moved onto it.
 Paddings in model pixels: leggings 0.25, chestplate 0.5, helmet 0.75, so pieces that cover the same box do not flicker
 through each other. When a body box is longer front to back than it is tall, the armor lies down along it, collar to the
-front. The chestplate covers the first 70% of a body's length and the leggings all of it, so both can be seen. A part box
+front, unless the model has already turned that part onto its side (a cow's, a wolf's). The chestplate covers the first 70% of a body's length and the leggings all of it, so both can be seen. A part box
 that is flat on an axis counts as at least one pixel there.
 
 **Hand fits** (`KindFits`) name a part, and a box in that part's pixels where the part's own box is wrong. They are first
@@ -238,7 +239,9 @@ guesses from the models' numbers:
 | Enderman | Measured | Its two hands |
 | Wolf (adult) | Chestplate on `upper_body`, all of it; leggings on `body` | Measured |
 | Sheep with wool | Measured, grown by the wool's 1.75 on the body and 0.6 on the head | Measured |
-| Slime, magma cube, sulfur cube | The outer cube's box, so armor is not inside the jelly | Measured |
+| Slime, sulfur cube | The outer cube's box, so armor is not inside the jelly | Measured |
+| Shulker | Helmet on the lid; its head is hidden in the shell | Measured |
+| Guardian, elder guardian | Every piece on `head`, which is the whole fish without its spikes and tail | Measured |
 
 **D10.** §8.5 promises the starter five a fit by hand. For the phantom, dolphin and enderman the measured box is the very
 box a hand fit would name, so they have no row of numbers until the playtest asks for one.
