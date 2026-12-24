@@ -35,8 +35,9 @@ abstract class OwnShellBoatMixin {
                             target =
                                     "Lnet/minecraft/world/entity/EntitySelector;CAN_BE_PICKED:Ljava/util/function/Predicate;"),
             require = 1)
-    @SuppressWarnings({"UnusedMethod", "UnusedVariable"}) // invoked by Mixin at runtime, not by Java code; the
-    // unused level must stay, as Mixin captures the method's parameters in order
+    // Invoked by Mixin at runtime, not by Java code. The unused level must stay: Mixin captures the method's
+    // parameters in order, and player comes after it.
+    @SuppressWarnings({"UnusedMethod", "UnusedVariable"})
     private Predicate<Entity> spellcraft$boatIgnoresOwnShell(Predicate<Entity> pickable, Level level, Player player) {
         return Shells.lookingThroughOwnShell(player, pickable);
     }

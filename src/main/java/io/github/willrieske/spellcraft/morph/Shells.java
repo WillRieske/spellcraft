@@ -711,12 +711,12 @@ public final class Shells {
         if (!(shell.level() instanceof ServerLevel level) || !(riderOf(shell) instanceof ServerPlayer rider)) {
             return;
         }
-        if (rider.equals(event.getSource().getEntity())
-                && rider.equals(event.getSource().getDirectEntity())) {
+        DamageSource source = event.getSource();
+        if (rider.equals(source.getEntity()) && rider.equals(source.getDirectEntity())) {
             event.setCanceled(true); // the rider's own blow; its arrows and explosions have another direct entity
             return;
         }
-        if (event.getSource().is(DamageTypes.FREEZE) && !rider.canFreeze()) {
+        if (source.is(DamageTypes.FREEZE) && !rider.canFreeze()) {
             event.setCanceled(true); // the rider's leather armor keeps the cold out, as for any player
             return;
         }
@@ -724,7 +724,7 @@ public final class Shells {
         passingTo = rider;
         boolean taken;
         try {
-            taken = rider.hurtServer(level, event.getSource(), event.getAmount());
+            taken = rider.hurtServer(level, source, event.getAmount());
         } finally {
             passingTo = wasPassingTo;
         }

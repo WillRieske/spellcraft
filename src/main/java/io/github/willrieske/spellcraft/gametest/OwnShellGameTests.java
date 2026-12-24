@@ -25,6 +25,7 @@ import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
@@ -49,11 +50,17 @@ final class OwnShellGameTests {
     /** Ticks after which a dragon shell's parts sit where its tick puts them. */
     private static final int PARTS_PLACED = 3;
 
+    /** A survival player's reach for blocks, the distance {@code LocalPlayer.pick} searches for entities too. */
+    private static final double REACH = 4.5;
+
     private OwnShellGameTests() {}
 
     /** Registers every test of this class; {@code SpellcraftGameTests} calls it once. */
     static void registerAll() {
         add("the_riders_own_blow_does_nothing", OwnShellGameTests::theRidersOwnBlowDoesNothing);
+        add(
+                "the_riders_own_blow_on_its_dragon_does_nothing",
+                OwnShellGameTests::theRidersOwnBlowOnItsDragonDoesNothing);
         add("the_riders_spear_spares_its_own_dragon", OwnShellGameTests::theRidersSpearSparesItsOwnDragon);
         add(
                 "the_riders_own_arrow_still_hurts",
@@ -116,6 +123,32 @@ final class OwnShellGameTests {
     }
 
     /**
+     * When the rider of a dragon shell attacks the dragon's body, should cost the rider no health. This is its own case
+     * because {@code EnderDragon.hurt} takes a path of its own for a hit on a part, and answers "hit" even for a
+     * canceled hit.
+     *
+     * <p>Method under test: {@link Shells#onShellHurt}
+     *
+     * <p>Morph spec §6.22.
+     */
+    static void theRidersOwnBlowOnItsDragonDoesNothing(GameTestHelper helper) {
+        // Arrange
+        EnderDragon shell = MorphTestSupport.shell(helper, EntityTypes.ENDER_DRAGON);
+        ServerPlayer rider = ridden(helper, shell);
+        EnderDragonPart body = shell.getSubEntities()[2];
+
+        helper.startSequence()
+                .thenExecuteAfter(PARTS_PLACED, () -> {
+                    // Act
+                    rider.attack(body);
+
+                    // Assert
+                    helper.assertValueEqual(rider.getHealth(), 20.0F, "the rider's health");
+                })
+                .thenSucceed();
+    }
+
+    /**
      * When the rider of a dragon shell looks straight down and stabs with a spear, should cost the rider no health. On
      * 26.4 vanilla already spares it ({@code PiercingWeapon.canHitEntity} asks {@code isPartOfSameEntityGraph}, and a
      * dragon part's graph root is its dragon's); the test guards that, and the refusal in {@code onShellHurt} backs it.
@@ -170,9 +203,6 @@ final class OwnShellGameTests {
         helper.assertValueEqual(rider.getHealth(), 16.0F, "the rider's health: 20 - 4");
         helper.succeed();
     }
-
-    /** A survival player's reach for blocks, the distance {@code LocalPlayer.pick} searches for entities too. */
-    private static final double REACH = 4.5;
 
     /** Registers {@link #theRiderLooksThroughItsShell} for one kind, as {@code the_rider_looks_through_<name>}. */
     private static void looksThrough(String name, EntityType<? extends Mob> type) {

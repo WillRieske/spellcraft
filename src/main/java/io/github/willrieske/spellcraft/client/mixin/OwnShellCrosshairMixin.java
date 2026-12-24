@@ -34,8 +34,9 @@ abstract class OwnShellCrosshairMixin {
                             target =
                                     "Lnet/minecraft/world/entity/EntitySelector;CAN_BE_PICKED:Ljava/util/function/Predicate;"),
             require = 1)
-    @SuppressWarnings({"UnusedMethod", "UnusedVariable"}) // invoked by Mixin at runtime, not by Java code; the
-    // unused partialTicks must stay, as Mixin captures the method's parameters in order
+    // Invoked by Mixin at runtime, not by Java code. The unused partialTicks must stay: Mixin captures the
+    // method's parameters in order, and cameraEntity comes after it.
+    @SuppressWarnings({"UnusedMethod", "UnusedVariable"})
     private Predicate<Entity> spellcraft$itemReachLooksThroughOwnShell(
             Predicate<Entity> pickable, float partialTicks, Entity cameraEntity) {
         return Shells.lookingThroughOwnShell(cameraEntity, pickable);
@@ -56,7 +57,8 @@ abstract class OwnShellCrosshairMixin {
                             target =
                                     "Lnet/minecraft/world/entity/EntitySelector;CAN_BE_PICKED:Ljava/util/function/Predicate;"),
             require = 1)
-    @SuppressWarnings("UnusedMethod") // invoked by Mixin at runtime, not by Java code
+    // Invoked by Mixin at runtime, not by Java code.
+    @SuppressWarnings("UnusedMethod")
     private static Predicate<Entity> spellcraft$crosshairLooksThroughOwnShell(
             Predicate<Entity> pickable, Entity cameraEntity) {
         return Shells.lookingThroughOwnShell(cameraEntity, pickable);
