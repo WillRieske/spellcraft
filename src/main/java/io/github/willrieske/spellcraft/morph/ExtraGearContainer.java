@@ -74,10 +74,6 @@ public final class ExtraGearContainer implements Container {
 
     @Override
     public void clearContent() {
-        player.getExistingData(MorphAttachments.EXTRA_GEAR).ifPresent(gear -> {
-            for (int slot = 0; slot < ExtraGear.SIZE; slot++) {
-                gear.set(slot, ItemStack.EMPTY);
-            }
-        });
+        ShellGear.destroy(player);
     }
 }

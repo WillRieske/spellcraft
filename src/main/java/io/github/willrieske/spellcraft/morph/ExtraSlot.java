@@ -15,9 +15,10 @@ import org.jspecify.annotations.Nullable;
  * shape takes, and holds one item. Morph Part 4 spec §4.
  */
 public final class ExtraSlot extends Slot {
-    /** Survival positions, then creative positions, each in {@link ExtraGear} order. */
+    /** The survival screen's positions (x, y), in {@link ExtraGear} order. */
     private static final int[][] SURVIVAL = {{77, 8}, {77, 26}, {77, 44}};
 
+    /** The creative screen's positions (x, y), in {@link ExtraGear} order. */
     private static final int[][] CREATIVE = {{127, 6}, {127, 33}, {127, 20}};
 
     private final Player player;
@@ -48,7 +49,7 @@ public final class ExtraSlot extends Slot {
     /**
      * The x position of this slot in the creative inventory screen.
      *
-     * @return pixels from the screen's left edge of the inventory
+     * @return pixels from the panel's left edge
      */
     public int creativeX() {
         return CREATIVE[gearIndex][0];
@@ -57,7 +58,7 @@ public final class ExtraSlot extends Slot {
     /**
      * The y position of this slot in the creative inventory screen.
      *
-     * @return pixels from the top of the inventory
+     * @return pixels from the panel's top edge
      */
     public int creativeY() {
         return CREATIVE[gearIndex][1];

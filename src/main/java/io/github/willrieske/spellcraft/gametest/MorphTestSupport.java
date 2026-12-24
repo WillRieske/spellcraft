@@ -261,10 +261,7 @@ final class MorphTestSupport {
      */
     static ServerPlayer killAndRespawn(GameTestHelper helper, ServerPlayer player) {
         player.kill(helper.getLevel());
-        ServerPlayer respawned =
-                helper.getLevel().getServer().getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
-        GameTestSupport.whenDone(helper, respawned::discard);
-        return respawned;
+        return respawn(helper, player);
     }
 
     /** Respawns a dead player as a death does, at the middle of this test's structure (the default spawn is far). */

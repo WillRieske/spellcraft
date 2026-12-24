@@ -15,9 +15,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.equine.Horse;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.InventoryMenu;
@@ -28,6 +30,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.phys.AABB;
 
 /**
  * The three extra slots at the end of a player's own menu: where they are, what they show and take, how a shift-click
@@ -54,6 +57,7 @@ final class ExtraSlotGameTests {
         add("binding_stays_on", ExtraSlotGameTests::bindingStaysOn);
         add("shift_click_in", ExtraSlotGameTests::shiftClickIn);
         add("shift_click_in_wolf_armor", ExtraSlotGameTests::shiftClickInWolfArmor);
+        add("shift_click_in_with_a_foreign_slot_ahead", ExtraSlotGameTests::shiftClickInWithAForeignSlotAhead);
         add("shift_click_out", ExtraSlotGameTests::shiftClickOut);
         add("shift_click_out_with_a_full_inventory", ExtraSlotGameTests::shiftClickOutWithAFullInventory);
         add("creative_may_set_an_extra_slot", ExtraSlotGameTests::creativeMaySetAnExtraSlot);
@@ -66,7 +70,7 @@ final class ExtraSlotGameTests {
     }
 
     /** A survival player morphed into a fresh {@code type} mob, with Morphation. */
-    private static ServerPlayer morphedInto(GameTestHelper helper, EntityType<?> type) {
+    static ServerPlayer morphedInto(GameTestHelper helper, EntityType<?> type) {
         ServerPlayer player = MorphTestSupport.morpher(helper);
         MorphTestSupport.morphed(helper, player, new MorphEntry(type, new CompoundTag()));
         return player;
@@ -82,12 +86,12 @@ final class ExtraSlotGameTests {
         return player;
     }
 
-    private static Slot extra(ServerPlayer player, int gearIndex) {
+    static Slot extra(ServerPlayer player, int gearIndex) {
         return player.inventoryMenu.slots.get(FIRST + gearIndex);
     }
 
     /** How many of {@code item} the whole menu holds, counting each slot once. */
-    private static int countInMenu(AbstractContainerMenu menu, Item item) {
+    static int countInMenu(AbstractContainerMenu menu, Item item) {
         int total = 0;
         for (Slot slot : menu.slots) {
             if (slot.getItem().is(item)) {
@@ -97,7 +101,23 @@ final class ExtraSlotGameTests {
         return total;
     }
 
-    private static ItemStack cursed(GameTestHelper helper, Item item) {
+    /**
+     * How many of {@code item} exist around the player: in the whole menu, on the cursor and as dropped item entities
+     * near the player. A click that loses or doubles a stack changes this number.
+     */
+    static int held(GameTestHelper helper, ServerPlayer player, Item item) {
+        int total = countInMenu(player.inventoryMenu, item);
+        ItemStack carried = player.inventoryMenu.getCarried();
+        total += carried.is(item) ? carried.getCount() : 0;
+        for (ItemEntity entity : helper.getLevel()
+                .getEntitiesOfClass(ItemEntity.class, new AABB(player.blockPosition()).inflate(4.0, 6.0, 4.0))) {
+            GameTestSupport.whenDone(helper, entity::discard);
+            total += entity.getItem().is(item) ? entity.getItem().getCount() : 0;
+        }
+        return total;
+    }
+
+    static ItemStack cursed(GameTestHelper helper, Item item) {
         ItemStack stack = new ItemStack(item);
         stack.enchant(
                 helper.getLevel()
@@ -341,6 +361,34 @@ final class ExtraSlotGameTests {
     }
 
     /**
+     * When another mod's slot sits ahead of the extra slots in the menu and a wolf rider shift-clicks wolf armor, should
+     * still put it in the matching slot, found by its class, and leave the foreign slot empty.
+     *
+     * <p>Method under test: {@code ShellInventoryMenuMixin} (quickMoveStack)
+     *
+     * <p>Morph Part 4 spec §4 (The menu: slots are found by class, never by number).
+     */
+    static void shiftClickInWithAForeignSlotAhead(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = morphedInto(helper, EntityTypes.WOLF);
+        // A second menu of its own: the player's ticking menu keeps lists that a hand-inserted slot would unbalance.
+        InventoryMenu menu = new InventoryMenu(player.getInventory(), true, player);
+        Slot foreign = new Slot(new SimpleContainer(1), 0, 0, 0, Slot.Section.EQUIPMENT);
+        menu.slots.add(FIRST, foreign);
+        player.getInventory().setItem(9, new ItemStack(Items.WOLF_ARMOR));
+
+        // Act
+        menu.quickMoveStack(player, 9);
+
+        // Assert
+        helper.assertTrue(foreign.getItem().isEmpty(), "the foreign slot is untouched");
+        helper.assertTrue(ExtraGear.of(player, ExtraGear.MATCHING).is(Items.WOLF_ARMOR), "the matching slot has it");
+        helper.assertValueEqual(countInMenu(menu, Items.WOLF_ARMOR), 1, "one armor afterwards");
+        helper.assertTrue(menu.slots.get(9).getItem().isEmpty(), "nothing is left in the source slot");
+        helper.succeed();
+    }
+
+    /**
      * When a wither rider shift-clicks a helmet in an extra slot, should move it to the inventory and leave the slot
      * empty; no stack is lost or doubled.
      *
@@ -416,11 +464,24 @@ final class ExtraSlotGameTests {
                 FIRST + ExtraGear.LEFT_HELMET, new ItemStack(Items.IRON_HELMET)));
         player.connection.handleSetCreativeModeSlot(
                 new ServerboundSetCreativeModeSlotPacket(past, new ItemStack(Items.DIAMOND)));
+        player.connection.handleSetCreativeModeSlot(
+                new ServerboundSetCreativeModeSlotPacket(past + 1000, new ItemStack(Items.EMERALD)));
+        player.connection.handleSetCreativeModeSlot(
+                new ServerboundSetCreativeModeSlotPacket(-1, new ItemStack(Items.GOLD_INGOT)));
+        player.connection.handleSetCreativeModeSlot(
+                new ServerboundSetCreativeModeSlotPacket(-50, new ItemStack(Items.COPPER_INGOT)));
 
         // Assert
         helper.assertTrue(ExtraGear.of(player, ExtraGear.LEFT_HELMET).is(Items.IRON_HELMET), "the extra slot is set");
-        helper.assertValueEqual(
-                countInMenu(player.inventoryMenu, Items.DIAMOND), 0, "the index past the menu did nothing");
+        helper.assertValueEqual(countInMenu(player.inventoryMenu, Items.DIAMOND), 0, "past the menu: not in it");
+        helper.assertValueEqual(held(helper, player, Items.DIAMOND), 0, "past the menu: nothing dropped");
+        helper.assertValueEqual(countInMenu(player.inventoryMenu, Items.EMERALD), 0, "a far index: not in the menu");
+        helper.assertValueEqual(held(helper, player, Items.EMERALD), 0, "a far index: nothing dropped");
+        helper.assertValueEqual(countInMenu(player.inventoryMenu, Items.GOLD_INGOT), 0, "a negative index is no slot");
+        helper.assertValueEqual(held(helper, player, Items.GOLD_INGOT), 1, "a negative index drops the item (vanilla)");
+        helper.assertValueEqual(held(helper, player, Items.COPPER_INGOT), 1, "so does a far negative one");
+        helper.assertTrue(ExtraGear.of(player, ExtraGear.RIGHT_HELMET).isEmpty(), "the right slot is unchanged");
+        helper.assertTrue(ExtraGear.of(player, ExtraGear.MATCHING).isEmpty(), "the matching slot is unchanged");
         helper.succeed();
     }
 

@@ -148,6 +148,7 @@ public final class SpellcraftGameTests {
         MorphChangeGameTests.registerAll();
         ExtraGearGameTests.registerAll();
         ExtraSlotGameTests.registerAll();
+        ExtraSlotClickGameTests.registerAll();
     }
 
     private SpellcraftGameTests() {}

@@ -11,6 +11,9 @@ import net.minecraft.world.item.ItemStack;
 
 /** Which extra slots the shape a player is in has, and what each takes. Morph Part 4 spec §4. */
 public final class ExtraSlots {
+    /** The menu index of the player's own helmet slot (vanilla's layout; the extra slots are found by class). */
+    private static final int HELMET_MENU_INDEX = 5;
+
     private ExtraSlots() {}
 
     /**
@@ -49,12 +52,6 @@ public final class ExtraSlots {
                 : stack.canEquip(EquipmentSlot.HEAD, player);
     }
 
-    /** The menu index of the first extra slot: vanilla's menu has indices 0 to 45. */
-    private static final int FIRST_MENU_INDEX = 46;
-
-    /** The menu index of the player's own helmet slot. */
-    private static final int HELMET_MENU_INDEX = 5;
-
     /**
      * The three slots to append to a player's own menu, in {@link ExtraGear} order.
      *
@@ -80,28 +77,36 @@ public final class ExtraSlots {
      * @return the menu index to move into, or -1 for vanilla's rules
      */
     public static int target(InventoryMenu menu, Player player, int clicked) {
-        if (clicked < 9 || clicked > 44 || menu.slots.size() < FIRST_MENU_INDEX + ExtraGear.SIZE) {
+        if (clicked < 9 || clicked > 44) {
             return -1;
         }
         ItemStack stack = menu.slots.get(clicked).getItem();
         if (stack.isEmpty()) {
             return -1;
         }
-        if (open(menu, player, ExtraGear.MATCHING, stack)) {
-            return FIRST_MENU_INDEX + ExtraGear.MATCHING;
+        int matching = open(menu, player, ExtraGear.MATCHING, stack);
+        if (matching >= 0) {
+            return matching;
         }
         if (menu.slots.get(HELMET_MENU_INDEX).hasItem()) {
             for (int slot : new int[] {ExtraGear.RIGHT_HELMET, ExtraGear.LEFT_HELMET}) {
-                if (open(menu, player, slot, stack)) {
-                    return FIRST_MENU_INDEX + slot;
+                int index = open(menu, player, slot, stack);
+                if (index >= 0) {
+                    return index;
                 }
             }
         }
         return -1;
     }
 
-    private static boolean open(InventoryMenu menu, Player player, int slot, ItemStack stack) {
-        return !menu.slots.get(FIRST_MENU_INDEX + slot).hasItem() && takes(player, slot, stack);
+    /** The menu index of the extra slot of that gear index when it is empty and takes the stack, else -1. */
+    private static int open(InventoryMenu menu, Player player, int gearIndex, ItemStack stack) {
+        for (int index = 0; index < menu.slots.size(); index++) {
+            if (menu.slots.get(index) instanceof ExtraSlot extra && extra.gearIndex() == gearIndex) {
+                return !extra.hasItem() && takes(player, gearIndex, stack) ? index : -1;
+            }
+        }
+        return -1;
     }
 
     /**
