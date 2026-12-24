@@ -1391,7 +1391,7 @@ function Invoke-WithEnv([hashtable] $Vars, [scriptblock] $Body) {
 }
 
 Describe 'Get-GameTestSelectorSource' {
-    $Clear = @{ ORG_GRADLE_PROJECT_gameTests = $null; GRADLE_OPTS = $null; JAVA_OPTS = $null; GRADLE_USER_HOME = $null }
+    $Clear = @{ ORG_GRADLE_PROJECT_gameTests = $null; ORG_GRADLE_PROJECT_gameTestClasses = $null; GRADLE_OPTS = $null; JAVA_OPTS = $null; GRADLE_USER_HOME = $null }
 
     # A repo root and a Gradle user home, each a directory under $TestDrive, with no properties files.
     function New-Dirs([string] $Name) {
@@ -1420,6 +1420,20 @@ Describe 'Get-GameTestSelectorSource' {
         $r = Invoke-WithEnv $vars { Get-GameTestSelectorSource -RepoRoot $d.Repo -GradleUserHome $d.Home }
         $r | Should Match 'ORG_GRADLE_PROJECT_gameTests'
     }
+    It 'names the environment variable ORG_GRADLE_PROJECT_gameTestClasses' {
+        $d = New-Dirs 'env-project-classes'
+        $vars = $Clear.Clone()
+        $vars.ORG_GRADLE_PROJECT_gameTestClasses = 'TrailGameTests'
+        $r = Invoke-WithEnv $vars { Get-GameTestSelectorSource -RepoRoot $d.Repo -GradleUserHome $d.Home }
+        $r | Should Match 'ORG_GRADLE_PROJECT_gameTestClasses'
+    }
+    It 'names GRADLE_OPTS when it carries -Dorg.gradle.project.gameTestClasses' {
+        $d = New-Dirs 'env-opts-classes'
+        $vars = $Clear.Clone()
+        $vars.GRADLE_OPTS = '-Xmx1g -Dorg.gradle.project.gameTestClasses=TrailGameTests'
+        $r = Invoke-WithEnv $vars { Get-GameTestSelectorSource -RepoRoot $d.Repo -GradleUserHome $d.Home }
+        $r | Should Match 'GRADLE_OPTS'
+    }
     foreach ($name in 'GRADLE_OPTS', 'JAVA_OPTS') {
         It "names $name when it carries -Dorg.gradle.project.gameTests" {
             $d = New-Dirs "env-$name"
@@ -1437,7 +1451,8 @@ Describe 'Get-GameTestSelectorSource' {
         }
     }
     foreach ($line in 'gameTests=spellcraft:x', 'gameTests = spellcraft:x', 'gameTests:spellcraft:x', 'gameTests spellcraft:x',
-        'org.gradle.project.gameTests=spellcraft:x', 'systemProp.org.gradle.project.gameTests=spellcraft:x', '  gameTests=x') {
+        'org.gradle.project.gameTests=spellcraft:x', 'systemProp.org.gradle.project.gameTests=spellcraft:x', '  gameTests=x',
+        'gameTestClasses=TrailGameTests') {
         It "finds '$line' in the repo's gradle.properties and names the file" {
             $d = New-Dirs "repo-$($line.GetHashCode())"
             Set-Text $d.Repo 'gradle.properties' "a=1`r`n$line`r`nb=2"
@@ -1452,7 +1467,8 @@ Describe 'Get-GameTestSelectorSource' {
         }
     }
     foreach ($line in '#gameTests=spellcraft:x', '  # gameTests=x', '!gameTests=x', 'myGameTestsFlag=1', 'gameTestsExtra=1',
-        'gameTests.other=1', 'org.gradle.project.gameTestsExtra=1', 'xgameTests=1', 'a=gameTests=1') {
+        'gameTests.other=1', 'org.gradle.project.gameTestsExtra=1', 'xgameTests=1', 'a=gameTests=1',
+        'gameTestClassesExtra=1', 'allGameTests=1') {
         It "does not take '$line' for a selector" {
             $d = New-Dirs "not-$($line.GetHashCode())"
             Set-Text $d.Repo 'gradle.properties' "a=1`r`n$line"

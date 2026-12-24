@@ -194,3 +194,6 @@ d4c2095 Wave 2 fix round: test, runData, 4 GameTest groups, pitest 913/929 pass
 d4c2095 Final gate: build, runData, full GameTests 1348 pass in 3m07s
 160cefd pvp-off rocket test: bound_vex_firework_* 14, shell_spells_* 2 pass
 8b67481 Own-shell clicks: build, runData, own_shell_* 15, full GameTests 1368 pass in 9m25s (machine under load, 16 min limit for this run)
+736b706 push hook: 11 script tests pass
+df071a0 class selection, guard, deploy script: build pass, 294 Pester pass, 11 GameTests of 2 classes pass
+4927aa6 documents: markdownlint pass

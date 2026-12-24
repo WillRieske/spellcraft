@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -22,7 +23,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-/** Registers Spellcraft's GameTests. Run them with {@code ./gradlew runGameTestServer}. */
+/** Registers Spellcraft's GameTests. {@code CLAUDE.md} says how to run them; {@link GameTestClasses} limits a run. */
 @EventBusSubscriber(modid = Spellcraft.MODID)
 public final class SpellcraftGameTests {
     public static final DeferredRegister<Consumer<GameTestHelper>> TEST_FUNCTIONS =
@@ -57,6 +58,10 @@ public final class SpellcraftGameTests {
      * mutates global state (config, game rules) gets an environment of its own.
      */
     private static final Map<String, List<Registered>> BY_ENVIRONMENT = new LinkedHashMap<>();
+
+    /** The classes this run is limited to ({@code -PgameTestClasses}); empty when every test is registered. */
+    private static final Optional<GameTestClasses> SELECTION =
+            GameTestClasses.of(System.getProperty(GameTestClasses.PROPERTY));
 
     static {
         UpsideDownGameTests.registerAll();
@@ -149,6 +154,10 @@ public final class SpellcraftGameTests {
         MorphChangeGameTests.registerAll();
     }
 
+    static {
+        SELECTION.ifPresent(GameTestClasses::requireAllSeen);
+    }
+
     private SpellcraftGameTests() {}
 
     static void add(String environment, String name, Consumer<GameTestHelper> body) {
@@ -161,6 +170,9 @@ public final class SpellcraftGameTests {
      * would otherwise reach another test's mobs.
      */
     static void add(String environment, String name, int maxTicks, int padding, Consumer<GameTestHelper> body) {
+        if (SELECTION.isPresent() && !SELECTION.get().keepsRegisteringClass()) {
+            return;
+        }
         BY_ENVIRONMENT
                 .computeIfAbsent(environment, e -> new ArrayList<>())
                 .add(new Registered(TEST_FUNCTIONS.register(name, () -> body), maxTicks, padding));

@@ -58,7 +58,7 @@ if ($CheckOnly) {
 # Out-Host keeps Gradle's output on screen and out of the returned value, which is only the exit code.
 $exitCode = Invoke-DeployFlow -RepoRoot $repoRoot `
     -Build { & .\gradlew.bat spotlessCheck build | Out-Host; $LASTEXITCODE } `
-    -RunGameTests { & .\gradlew.bat runGameTestServer | Out-Host; $LASTEXITCODE } `
+    -RunGameTests { & .\gradlew.bat runGameTestServer -PallGameTests | Out-Host; $LASTEXITCODE } `
     -LaunchClient ({ Start-DevClient -RepoRoot $repoRoot }.GetNewClosure()) `
     -WriteSignature $writeSignature -Fingerprint $fingerprint -VerifiedPath $verifiedPath -Force:$Force
 exit $exitCode

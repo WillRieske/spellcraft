@@ -123,7 +123,7 @@ The spell framework knows nothing about the flip, and the flip knows nothing abo
    - `strafe` on each side of the 90° boundary.
    - `ease`: endpoints, monotonicity, no overshoot.
    - `UpsideDownRollState`: every transition, including reversal mid-roll-out, the snap cases, and the 180→360° continuation.
-2. **GameTests (`gradlew runGameTestServer`)** for the server rules:
+2. **GameTests (`gradlew runGameTestServer -PallGameTests`)** for the server rules:
    - Cast grants 180 s.
    - Recast resets to 180 s.
    - Sneak-cast while active removes the effect.
@@ -157,7 +157,7 @@ These follow `~/.claude/development-methodology.md`.
 |---|---|
 | Claude commit gate (`.claude/gate.json`, `gradlew.bat`) | `spotlessCheck` → `build`: Error Prone + `-Xlint:all -Werror`, and JUnit + jqwik + ArchUnit |
 | pre-commit | EOF/whitespace, `check-json`, `check-yaml`, `check-merge-conflict`, gitlint (conventional commits), markdownlint, `spotlessCheck` |
-| pre-push | `runGameTestServer` |
+| pre-push | The GameTest classes edited in the push; CI runs all of them ([design](2026-12-24-ci-first-gametests-design.md)) |
 | CI (GitHub Actions) | All of the above + Gradle wrapper validation |
 | On demand | PIT on the pure classes; JaCoCo report |
 
@@ -185,7 +185,7 @@ These follow `~/.claude/development-methodology.md`.
 
 ### Loop
 
-- `gradlew test` → `gradlew runGameTestServer` → `gradlew runClient` (playtest) → `gradlew build`. The jar goes into `%APPDATA%\.minecraft\mods` for a final check in the real NeoForge 26.3 profile.
+- `gradlew test` → `gradlew runGameTestServer -PallGameTests` → `gradlew runClient` (playtest) → `gradlew build`. The jar goes into `%APPDATA%\.minecraft\mods` for a final check in the real NeoForge 26.3 profile.
 - Claude pipeline: this spec → `writing-plans` → `review-plan` → `executing-plans-will` (TDD for the pure classes) → `verification-before-completion` → `review-will` → `finishing-a-development-branch`. Claude runs tests and builds. Visual checks are handed to Will as "run the playtest checklist" steps.
 - Deferred until needed: the GitHub MCP plugin (`gh` suffices), karellen-lsp-mcp (only if API hunting gets slow), and a project `neoforge-conventions` skill (only once real gotchas accumulate).
 

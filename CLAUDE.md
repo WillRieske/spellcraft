@@ -18,8 +18,9 @@ Run from the repo root. In the Bash tool use `./gradlew`; in PowerShell use `.\g
 | `./gradlew test` | Unit tests: JUnit 5 + jqwik + ArchUnit (seconds) |
 | `./gradlew build` | spotlessCheck + Error Prone/`-Xlint:all,-classfile -Werror` + tests + jar |
 | `./gradlew spotlessApply` | Format (palantir-java-format) |
-| `./gradlew runGameTestServer` | GameTests (server rules and common Mixins); non-zero exit on failure. The task fails after 8 minutes (`build.gradle` `timeout`): a timeout most likely means a hung test (a test whose structure chunks never tick never starts and never times out). A full run took 3 to 6 minutes on 2026-12-23 (1353 tests), depending on the load; raise the limit if the suite outgrows it. On a loaded machine a run can pass and still hit the timeout, so read the log's "All N required tests passed" line before assuming a hung test. |
-| `./gradlew runGameTestServer "-PgameTests=spellcraft:bound_vex_gear_*"` | Only the GameTests whose ID matches the selector (wildcards allowed), for the inner loop while writing a test. A selector that matches nothing fails. Never a substitute for the full run: a name cannot tell which tests a change affects, and the gates run every test. |
+| `./gradlew runGameTestServer "-PgameTestClasses=TrailGameTests,VexGameTests"` | The GameTests (server rules and common Mixins) those classes register: the normal run on this machine, while working and in reviews. An unknown class name fails with `GameTest selection:` in the log. Non-zero exit on failure |
+| `./gradlew runGameTestServer "-PgameTests=spellcraft:bound_vex_gear_*"` | Only the GameTests whose ID matches (wildcards allowed), for the inner loop while writing a test. A selector that matches nothing fails. Never a substitute for the full run: a name cannot tell which tests a change affects |
+| `./gradlew runGameTestServer -PallGameTests` | Every GameTest. CI does this on every push, so do not do it here out of habit; without `-PallGameTests` or a selector the command stops (not in CI). The task fails after 8 minutes (`build.gradle` `timeout`): a timeout most likely means a hung test (a test whose structure chunks never tick never starts and never times out). A full run took 3 to 6 minutes on 2026-12-23 (1353 tests), depending on the load; raise the limit if the suite outgrows it. On a loaded machine a run can pass and still hit the timeout, so read the log's "All N required tests passed" line before assuming a hung test |
 | `./gradlew runData` | Headless client-dist boot (loads client classes and config specs); the only automated check of client code, and it proves the `ArmPose` enum wiring (`EvokingArmPoseCheck`) and that every client Mixin applies (`ClientMixinCheck` loads each target class) and that the renderers, particle providers, screens and item models register (since 26.4 they are entries of client registries, filled at startup); no renderer, layer or model is constructed and no texture is resolved: a green `runData` is no proof of how the renderers draw |
 | `./gradlew runClient` | Dev client, for the tester's playtest only. `/givemorph <player> <kind>` and the Morph Library put the player inside a shell |
 | `powershell -ExecutionPolicy Bypass -File scripts\Deploy-TestEnv.ps1` | Gate checks + GameTests, then launch the dev client (or keep a current one); asks before stopping a stale one. Skips the checks and GameTests when `src/`, the Gradle files, `.gitattributes`, the Evoking functional spec and the compiled classes are identical to the last passing run (`-Force` runs them anyway; use it after a change outside those, such as the JDK). `-CheckOnly`: status only (says whether the next run skips). Exit codes in the script header |
@@ -96,7 +97,13 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   end of a section instead of renumbering. `FunctionalSpecReferencesTest` fails on a number the spec does not have
   and on a paragraph no code under `src/main` names.
 - **Commits:** conventional (gitlint). The commit gate (`.claude/gate.json`) runs
-  `spotlessCheck` and `build`; pre-push runs `runGameTestServer`.
+  `spotlessCheck` and `build`; pre-push runs the GameTest classes edited in the pushed commits
+  (`scripts/push_gametests.py`), and every GameTest when the push goes to `main` or the hook cannot tell what changed
+  (design §4.2). Push `main` on its own, never in one command with another branch: the hook sees only the first.
+- **CI does the full GameTest run.** While working and in reviews, run the related classes with `-PgameTestClasses`, push
+  the branch, and read CI. Say that the full suite passes only when every CI run for that exact commit is green
+  (`gh run list --commit <sha>`). A run that fails and then passes is a flaky test to look at, not a pass.
+  Design: `docs/superpowers/specs/2026-12-24-ci-first-gametests-design.md`.
 
 ## Skills
 
