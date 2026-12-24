@@ -1,7 +1,7 @@
 # Spellcraft: Morph, the player's own shell is not a target (design)
 
 **Date:** 2026-12-23
-**Status:** approved
+**Status:** plan written (`2026-12-24-own-shell-clicks.md`)
 **Target:** Minecraft Java 26.4.1, NeoForge 26.4.1.5-beta, Java 25, ModDevGradle
 **Amends:** [`2026-11-13-morph-core-design.md`](2026-11-13-morph-core-design.md) ("the core spec"): adds §6.22,
 changes a sentence in §6.11, §6.15 and §14 ("Health and damage"), and adds a note in §22. A bare § number below is a paragraph of the core spec; "D2" is a decision of this file.
