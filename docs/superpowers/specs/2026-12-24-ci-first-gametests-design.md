@@ -1,7 +1,7 @@
 # CI-first GameTests (design)
 
 **Date:** 2026-12-24
-**Status:** approved (by Will on 2026-12-24, in conversation; reviewed the same day, fixes applied)
+**Status:** plan written (`../plans/2026-12-24-ci-first-gametests.md`); approved by Will and reviewed on 2026-12-24
 **Amends:** [`2026-10-01-deploy-test-env-design.md`](2026-10-01-deploy-test-env-design.md) (its step 2 command and its
 selector check) and [`2026-09-28-upside-down-design.md`](2026-09-28-upside-down-design.md) (what runs before a push)
 **Related:** the CI-first testing prospectus, `~/.claude/docs/superpowers/specs/2026-12-23-ci-first-testing-prospectus.md`
