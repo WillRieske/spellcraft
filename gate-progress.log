@@ -196,3 +196,4 @@ d4c2095 Final gate: build, runData, full GameTests 1348 pass in 3m07s
 fcf219d unit tests pass; pitest 1003/1020
 efe5d10 extra_gear_* 20, infinity_death_* 15 pass; build passes
 7309484 extra_* 40 pass; build passes
+1944b70 extra_* 59 pass; build passes
