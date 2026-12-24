@@ -1,0 +1,5 @@
+{
+  "runs": [
+    {"name": "gradle", "program": "gradlew", "memory_gb": 2}
+  ]
+}
