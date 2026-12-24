@@ -1,7 +1,7 @@
 # Spellcraft: Morph, Part 4 "gear" (design)
 
 **Date:** 2026-12-23
-**Status:** plan written (`2026-12-24-morph-part-4.md`)
+**Status:** implemented 2026-12-24 via `2026-12-24-morph-part-4.md`
 **Target:** Minecraft Java 26.4.1, NeoForge 26.4.1.5-beta, Java 25, ModDevGradle
 **Amends:** [`2026-11-13-morph-core-design.md`](2026-11-13-morph-core-design.md) ("the core spec"). This is its build
 step 4 (§16): all of §8, plus what §6.8, §7.5 and §22 left for Part 4. It changes §6.8 (the key), §6.11 (dispensers, the
