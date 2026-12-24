@@ -9,6 +9,7 @@ import io.github.willrieske.spellcraft.spell.rules.ArmorFit;
 import io.github.willrieske.spellcraft.spell.rules.ArmorFit.Box;
 import io.github.willrieske.spellcraft.spell.rules.ArmorFit.Piece;
 import io.github.willrieske.spellcraft.spell.rules.ArmorFit.Placement;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -81,6 +82,9 @@ public final class ShellGearDrawing {
     /** The measured anchors by model root; the adult and the baby model are different roots. */
     private final Map<ModelPart, Optional<GearAnchors>> anchors = new WeakHashMap<>();
 
+    /** The kinds a model of which could not be measured, so that the log says so once for each; render thread only. */
+    private final Set<EntityType<?>> unmeasured = new HashSet<>();
+
     /**
      * Remembers the kinds whose drawing failed, and says so once for each.
      *
@@ -132,7 +136,7 @@ public final class ShellGearDrawing {
 
     private static Guard<EntityType<?>> newGuard() {
         return new Guard<>((kind, e) -> LOGGER.error(
-                "Spellcraft: drawing the gear of a {} shell failed; it is drawn without gear from now on",
+                "Morph: drawing the gear of a {} shell failed; it is drawn without gear from now on",
                 BuiltInRegistries.ENTITY_TYPE.getKey(kind),
                 e));
     }
@@ -146,6 +150,7 @@ public final class ShellGearDrawing {
      * @return the new drawing
      */
     public static ShellGearDrawing create(EntityRendererProvider.Context context) {
+        current = null; // a failure below leaves no drawing, not the last reload's
         ArmorModelSet<HumanoidModel<HumanoidRenderState>> models = ArmorModelSet.bake(
                 ModelLayers.ZOMBIE_ARMOR, context.getModelSet(), part -> new HumanoidModel<HumanoidRenderState>(part));
         models.chest().leftArm.visible = false;
@@ -267,6 +272,11 @@ public final class ShellGearDrawing {
         GearAnchors measured =
                 anchors.computeIfAbsent(root, ShellGearDrawing::measure).orElse(null);
         if (measured == null) {
+            if (unmeasured.add(gear.kind())) {
+                LOGGER.warn(
+                        "Morph: the model of a {} shell has no cube to measure; it is drawn without gear",
+                        BuiltInRegistries.ENTITY_TYPE.getKey(gear.kind()));
+            }
             return;
         }
         Outfit outfit = KindFits.outfit(gear.kind(), measured, gear.woolly());
@@ -430,11 +440,12 @@ public final class ShellGearDrawing {
             EntityRenderState state,
             PoseStack own,
             SubmitNodeCollector collector) {
-        if (item.isEmpty()) {
+        // The rule was chosen from the first model drawn; a kind whose baby model has no arms draws nothing here.
+        if (item.isEmpty() || !(model instanceof ArmedModel armed)) {
             return;
         }
         own.pushPose();
-        ((ArmedModel) model).translateToHand(state, arm, own);
+        armed.translateToHand(state, arm, own);
         own.rotateDegrees(Axis.XP, -90.0F);
         own.rotateDegrees(Axis.YP, 180.0F);
         boolean baby = state instanceof LivingEntityRenderState living && living.isBaby;
@@ -490,7 +501,7 @@ public final class ShellGearDrawing {
             EntityRenderState state,
             PoseStack own,
             SubmitNodeCollector collector) {
-        if (item.isEmpty()) {
+        if (item.isEmpty() || !root.hasChild("arms")) { // a modded illager may lay its parts out otherwise
             return;
         }
         own.pushPose();

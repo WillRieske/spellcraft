@@ -10,6 +10,7 @@ import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.social.EntityPortraitWidget;
 import net.minecraft.client.renderer.entity.state.EnderDragonRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
@@ -59,7 +60,7 @@ public final class ShellDoll {
 
     private static Guard<EntityType<?>> newGuard() {
         return new Guard<>((kind, e) -> LOGGER.error(
-                "Spellcraft: drawing the {} shell in the inventory failed; vanilla's doll is drawn from now on",
+                "Morph: drawing the {} shell in the inventory failed; vanilla's doll is drawn from now on",
                 BuiltInRegistries.ENTITY_TYPE.getKey(kind),
                 e));
     }
@@ -123,6 +124,32 @@ public final class ShellDoll {
     }
 
     /**
+     * What both inventory screens do in place of vanilla's doll: the frames behind the extra slots, then the shell, and
+     * vanilla's own doll when the shell cannot be drawn.
+     *
+     * @param graphics the GUI
+     * @param screen the open inventory screen
+     * @param x0 the doll box's left
+     * @param y0 the doll box's top
+     * @param x1 the doll box's right
+     * @param y1 the doll box's bottom
+     * @param vanilla draws vanilla's doll
+     */
+    public static void drawPicture(
+            GuiGraphicsExtractor graphics,
+            AbstractContainerScreen<?> screen,
+            int x0,
+            int y0,
+            int x1,
+            int y1,
+            Runnable vanilla) {
+        drawFrames(graphics, screen.getMenu().slots, screen.leftPos, screen.topPos);
+        if (!draw(graphics, x0, y0, x1, y1)) {
+            vanilla.run();
+        }
+    }
+
+    /**
      * Turns a dragon's drawing state to face the viewer and follow the mouse. Vanilla turns only living states, and
      * a dragon's facing comes from its flight history, so every sample of the history gets the yaw and the healing
      * beam is left out. The state is the picture's own.
@@ -160,25 +187,14 @@ public final class ShellDoll {
             living.yRot = 0.0F;
             living.bodyRot = 180.0F;
         }
-        ModelExtents.Reach reach;
-        try {
-            reach = ModelExtents.measure(Minecraft.getInstance().getEntityRenderDispatcher(), state);
-        } catch (RuntimeException e) {
-            LOGGER.warn("Morph: cannot measure {} for the inventory; sizing its picture by its box", kind, e);
-            return Optional.empty();
-        }
-        if (reach == null) {
-            LOGGER.warn("Morph: {} submitted no model to measure; sizing its picture by its box", kind);
-            return Optional.empty();
-        }
-        try {
-            return Optional.of(new DollFits.Fit(
-                    MorphGrid.dollMeasuredScale(reach.radius(), reach.lowest(), reach.highest(), width, height),
-                    MorphGrid.dollOffsetY(reach.lowest(), reach.highest(), state.boundingBoxHeight)));
-        } catch (IllegalArgumentException e) {
-            LOGGER.warn("Morph: {} measures {}, which no picture fits; sizing it by its box", kind, reach, e);
-            return Optional.empty();
-        }
+        return Optional.ofNullable(ModelExtents.measureAndFit(
+                Minecraft.getInstance().getEntityRenderDispatcher(),
+                state,
+                kind,
+                "the inventory",
+                reach -> new DollFits.Fit(
+                        MorphGrid.dollMeasuredScale(reach.radius(), reach.lowest(), reach.highest(), width, height),
+                        MorphGrid.dollOffsetY(reach.lowest(), reach.highest(), state.boundingBoxHeight))));
     }
 
     /**

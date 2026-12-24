@@ -4,6 +4,7 @@ import java.util.List;
 import net.minecraft.client.renderer.entity.layers.CrossedArmsItemLayer;
 import net.minecraft.client.renderer.entity.layers.DolphinCarryingItemLayer;
 import net.minecraft.client.renderer.entity.layers.FoxHeldItemLayer;
+import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
 import net.minecraft.client.renderer.entity.layers.PandaHoldsItemLayer;
 import net.minecraft.client.renderer.entity.layers.WitchItemLayer;
@@ -56,6 +57,17 @@ public enum HeldRule {
             }
         }
         return armedModel ? ARMS : MOUTH;
+    }
+
+    /**
+     * Whether the shell layer must draw the armor: true unless the renderer already has vanilla's armor layer (or a
+     * subclass of it), which draws the armor of any shell whose equipment slots hold armor.
+     *
+     * @param layers the classes of the renderer's layers, as they are when the first shell is drawn
+     * @return true if the shell layer draws the armor itself
+     */
+    public static boolean drawsArmor(List<Class<?>> layers) {
+        return layers.stream().noneMatch(HumanoidArmorLayer.class::isAssignableFrom);
     }
 
     /**

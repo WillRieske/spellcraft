@@ -1,6 +1,7 @@
 package io.github.willrieske.spellcraft.client.morph;
 
 import com.google.common.reflect.TypeToken;
+import com.mojang.logging.LogUtils;
 import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.morph.Shells;
 import net.minecraft.client.Minecraft;
@@ -18,6 +19,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
+import org.slf4j.Logger;
 
 /**
  * Wires the shell gear into the client: the render-state modifier that fills {@link ShellGearState}, and the layer
@@ -25,6 +27,8 @@ import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEve
  */
 @EventBusSubscriber(modid = Spellcraft.MODID, value = Dist.CLIENT)
 public final class ShellGearEvents {
+    private static final Logger LOGGER = LogUtils.getLogger();
+
     private ShellGearEvents() {}
 
     /**
@@ -51,13 +55,21 @@ public final class ShellGearEvents {
     /**
      * Builds the drawing again and adds the layer to every living renderer but the players'. A client reload makes
      * new renderers and fires this again, so the layers are not doubled; the old drawing, its models and the measured
-     * anchors are dropped. A renderer that already has the layer is left alone.
+     * anchors are dropped. A renderer that already has the layer is left alone. A failure while the drawing is built
+     * (another mod changed the zombie armor definition, say) is logged once and adds no layer, so the game starts with
+     * no gear drawing; it does not stop the reload.
      *
      * @param event the mod-bus event that fires once the renderers exist
      */
     @SubscribeEvent
     public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
-        ShellGearDrawing drawing = ShellGearDrawing.create(event.getContext());
+        ShellGearDrawing drawing;
+        try {
+            drawing = ShellGearDrawing.create(event.getContext());
+        } catch (RuntimeException | LinkageError e) {
+            LOGGER.error("Morph: building the gear drawing failed; shells are drawn without gear", e);
+            return;
+        }
         for (EntityType<?> type : event.getEntityTypes()) {
             EntityRenderer<?, ?> renderer = event.getRenderer(type);
             if (renderer instanceof LivingEntityRenderer<?, ?, ?> living && !(living instanceof AvatarRenderer<?>)) {

@@ -51,10 +51,13 @@ abstract class ShellInventoryScreenMixin {
             float offsetY,
             Entity entity,
             Operation<Void> original) {
-        AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
-        ShellDoll.drawFrames(graphics, screen.getMenu().slots, screen.leftPos, screen.topPos);
-        if (!ShellDoll.draw(graphics, x0, y0, x1, y1)) {
-            original.call(graphics, x0, y0, x1, y1, size, offsetY, entity);
-        }
+        ShellDoll.drawPicture(
+                graphics,
+                (AbstractContainerScreen<?>) (Object) this,
+                x0,
+                y0,
+                x1,
+                y1,
+                () -> original.call(graphics, x0, y0, x1, y1, size, offsetY, entity));
     }
 }

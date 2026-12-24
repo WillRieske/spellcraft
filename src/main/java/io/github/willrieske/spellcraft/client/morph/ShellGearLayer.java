@@ -6,7 +6,6 @@ import net.minecraft.client.model.ArmedModel;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import org.jspecify.annotations.Nullable;
@@ -55,7 +54,7 @@ public final class ShellGearLayer<S extends LivingEntityRenderState, M extends E
             List<Class<?>> classes =
                     renderer.layers.stream().<Class<?>>map(Object::getClass).toList();
             held = HeldRule.of(classes, renderer.getModel() instanceof ArmedModel);
-            armor = renderer.layers.stream().noneMatch(layer -> layer instanceof HumanoidArmorLayer);
+            armor = HeldRule.drawsArmor(classes);
             rule = held;
         }
         drawing.draw(gear, state, getParentModel(), armor, held, poseStack, collector);
