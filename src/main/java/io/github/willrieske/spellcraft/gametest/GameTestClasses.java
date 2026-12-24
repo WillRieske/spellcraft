@@ -76,7 +76,8 @@ final class GameTestClasses {
         Set<String> unknown = new TreeSet<>(requested);
         unknown.removeAll(seen);
         if (!unknown.isEmpty()) {
-            throw new IllegalArgumentException(PREFIX + "no such test class: " + String.join(", ", unknown));
+            throw new IllegalArgumentException(
+                    PREFIX + "no such test class, or it registers no test: " + String.join(", ", unknown));
         }
     }
 }

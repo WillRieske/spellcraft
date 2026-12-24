@@ -1,7 +1,8 @@
 # CI-first GameTests (design)
 
 **Date:** 2026-12-24
-**Status:** implemented 2026-12-24 via `2026-12-24-ci-first-gametests.md`
+**Status:** plan written (`2026-12-24-ci-first-gametests.md`)
+**Open:** 5.3, GitHub's merge rule, waits for Will's go-ahead. Everything else is built.
 **Amends:** [`2026-10-01-deploy-test-env-design.md`](2026-10-01-deploy-test-env-design.md) (its step 2 command and its
 selector check) and [`2026-09-28-upside-down-design.md`](2026-09-28-upside-down-design.md) (what runs before a push)
 **Related:** the CI-first testing prospectus, `~/.claude/docs/superpowers/specs/2026-12-23-ci-first-testing-prospectus.md`
@@ -14,13 +15,13 @@ machine at the end of a review and again on the push, about three minutes each, 
 testing at the time. CI already runs the same suite on every push, for free.
 
 **An example.** You finish a review fix that edits `ShellTargets.java` and `ShellTargetGameTests.java`, and push. The push
-hook runs the tests of `ShellTargetGameTests` only. GitHub runs all of them, and the pull request cannot merge until that
-run passes.
+hook runs the tests of `ShellTargetGameTests` only. GitHub runs all of them. Once the rule of section 5 is on,
+the pull request cannot merge until that run passes.
 
 What changes:
 
 1. The push hook runs only the GameTest classes edited in the commits being pushed.
-2. GitHub blocks a merge to `main` until CI passes.
+2. GitHub blocks a merge to `main` until CI passes (once 5.3 is done).
 3. A full run on the development machine has to be asked for by name, so no one starts one out of habit.
 
 The price: a production change that breaks a test nobody edited shows up in CI, about 3 to 5 minutes after the push, and
@@ -56,8 +57,8 @@ Measured 2026-12-23.
 2.1. `./gradlew runGameTestServer "-PgameTestClasses=ShellTargetGameTests,TrailGameTests"` runs the tests of those
 classes only. Names are simple class names, separated by commas; spaces around a name are ignored.
 
-2.2. A name that is no test class stops the run with a non-zero exit code and a message that lists each such name. So does
-a list with no names in it. A misspelled name must never look like a pass.
+2.2. A name that is no test class stops the run with a non-zero exit code and a message that lists each such name. So do
+a class that registers no test and a list with no names in it. A misspelled name must never look like a pass.
 
 2.3. `-PgameTests=<pattern>`, which matches test IDs, stays as it is. With both given, a test must match both.
 
@@ -192,7 +193,8 @@ command line, only some tests run, so the run is not recorded as verified.
   selector stops; `CI=true` without a selector is accepted; no selector stops again; `-PallGameTests` is accepted; no
   selector stops again; each selector is accepted; `CI=false` stops.
 - **One real run each:** an unknown class fails with the message of 2.5; a known class runs just its tests.
-- **CI:** the pull request's own run is the full run.
+- **CI:** the pull request's own run is the full run. A second, short step runs an unknown class and expects the failure of
+  2.2: no unit test can load `SpellcraftGameTests`, so nothing else would notice if that check were lost.
 - **After 5.3 is on:** GitHub reports `build` and `secrets` as required on an open pull request.
 
 ## 9. Not in this step
@@ -201,5 +203,5 @@ command line, only some tests run, so the run is not recorded as verified.
   worth another look if CI often finds failures that the local tests missed.
 - Making the suite itself faster. Two of its batches take 19 of 166 seconds each.
 - A nightly full run. Nothing on the development machine keeps a backlog that one would clear.
-- Changing the CI workflow. A pull request's commit is tested twice, which costs nothing and can show a flaky test
+- Testing a pull request's commit only once in CI. It is tested twice, which costs nothing and can show a flaky test
   (it may not block on it: 5.1).

@@ -3,6 +3,7 @@
 import contextlib
 import io
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -71,6 +72,23 @@ class PushGameTestsCase(unittest.TestCase):
             "PRE_COMMIT_REMOTE_NAME": "origin",
         }
         return values | {f"PRE_COMMIT_{name}": value for name, value in changes.items()}
+
+
+class TestClassPattern(unittest.TestCase):
+    def test_every_registered_class_and_no_other_is_a_test_class(self):
+        """When the real gametest package is read, TEST_CLASS should match exactly the registered classes.
+
+        Rule under test: a file is a test class if it has a registerAll method (CI-first GameTests design, 4.3).
+        """
+        # Arrange
+        package = Path(__file__).resolve().parent.parent / hook.GAMETESTS
+        texts = {path.stem: path.read_text(encoding="utf-8") for path in package.glob("*.java")}
+        registered = set(re.findall(r"^\s+(\w+)\.registerAll\(\);", texts["SpellcraftGameTests"], re.MULTILINE))
+        # Act
+        matched = {name for name, text in texts.items() if hook.TEST_CLASS.search(text)}
+        # Assert
+        self.assertGreater(len(registered), 80)
+        self.assertEqual(matched, registered)
 
 
 class Choose(PushGameTestsCase):

@@ -24,6 +24,13 @@ class GameTestClassesTest {
         }
     }
 
+    /** Stands for a GameTest class whose registerAll calls that of another class. */
+    private static final class OuterGameTests {
+        static boolean registerAll(GameTestClasses selection) {
+            return TrailGameTests.registerAll(selection);
+        }
+    }
+
     private static boolean throughAHelper(GameTestClasses selection) {
         return selection.keepsRegisteringClass();
     }
@@ -70,6 +77,22 @@ class GameTestClassesTest {
             // Act & Assert
             assertThat(TrailGameTests.registerAll(selection)).isTrue();
             assertThat(MirrorGameTests.registerAll(selection)).isFalse();
+        }
+
+        /**
+         * When a registerAll calls the registerAll of another class, keepsRegisteringClass should go by the inner class:
+         * the tests are written there.
+         *
+         * <p>Method under test: {@link GameTestClasses#keepsRegisteringClass()}
+         */
+        @Test
+        void theInnermostRegisterAllCounts() {
+            // Arrange
+            GameTestClasses inner = GameTestClasses.of("TrailGameTests").orElseThrow();
+            GameTestClasses outer = GameTestClasses.of("OuterGameTests").orElseThrow();
+            // Act & Assert
+            assertThat(OuterGameTests.registerAll(inner)).isTrue();
+            assertThat(OuterGameTests.registerAll(outer)).isFalse();
         }
 
         /**

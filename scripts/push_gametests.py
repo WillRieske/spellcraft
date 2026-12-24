@@ -15,7 +15,7 @@ from pathlib import Path
 GAMETESTS = "src/main/java/io/github/willrieske/spellcraft/gametest"
 MAIN = "refs/heads/main"
 FULL_RUN = "-PallGameTests"
-TEST_CLASS = re.compile(r"^\s*static void registerAll\(\)", re.MULTILINE)
+TEST_CLASS = re.compile(r"\bvoid\s+registerAll\s*\(\s*\)")
 RESULT_LINE = re.compile(r"required tests (passed|failed)| {3}- spellcraft:|GameTest selection:|error:")
 TAIL_LINES = 40
 
