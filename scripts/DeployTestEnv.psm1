@@ -313,9 +313,10 @@ function Get-InputWriteSignature {
 .SYNOPSIS
     Where a GameTest selector is set outside the command line, if anywhere.
 .DESCRIPTION
-    build.gradle runs only the GameTests that match when the Gradle project property gameTests exists,
-    so such a run must not be recorded as a full pass. Gradle reads project properties from the
-    environment variable ORG_GRADLE_PROJECT_gameTests, from -Dorg.gradle.project.gameTests in
+    build.gradle runs only some of the GameTests when the Gradle project property gameTests (a test ID
+    pattern) or gameTestClasses (class names) exists, so such a run must not be recorded as a full
+    pass. Gradle reads project properties from the
+    environment variable ORG_GRADLE_PROJECT_gameTests (or gameTestClasses), from -Dorg.gradle.project.gameTests in
     GRADLE_OPTS or JAVA_OPTS, and from gradle.properties in the repo and in the Gradle user home
     (gameTests, org.gradle.project.gameTests or systemProp.org.gradle.project.gameTests; a line
     starting with # or ! is a comment). A properties file that exists but cannot be read counts as
@@ -336,12 +337,14 @@ function Get-GameTestSelectorSource {
     if (-not $GradleUserHome) {
         $GradleUserHome = if ($env:GRADLE_USER_HOME) { $env:GRADLE_USER_HOME } else { Join-Path $HOME '.gradle' }
     }
-    if ([Environment]::GetEnvironmentVariable('ORG_GRADLE_PROJECT_gameTests')) {
-        return 'the environment variable ORG_GRADLE_PROJECT_gameTests'
+    foreach ($property in 'gameTests', 'gameTestClasses') {
+        if ([Environment]::GetEnvironmentVariable("ORG_GRADLE_PROJECT_$property")) {
+            return "the environment variable ORG_GRADLE_PROJECT_$property"
+        }
     }
     foreach ($name in 'GRADLE_OPTS', 'JAVA_OPTS') {
         $value = [Environment]::GetEnvironmentVariable($name)
-        if ($value -and $value -match '(?<![\w.])-Dorg\.gradle\.project\.gameTests(?![\w.])') {
+        if ($value -and $value -match '(?<![\w.])-Dorg\.gradle\.project\.(gameTests|gameTestClasses)(?![\w.])') {
             return "the environment variable $name"
         }
     }
@@ -355,7 +358,7 @@ function Get-GameTestSelectorSource {
         foreach ($line in $lines) {
             if ($line -match '^\s*[#!]') { continue }
             # A properties file also allows whitespace as the separator; the name must end there.
-            if ($line -match '^\s*(systemProp\.)?(org\.gradle\.project\.)?gameTests(\s*[=:]|\s|$)') { return $path }
+            if ($line -match '^\s*(systemProp\.)?(org\.gradle\.project\.)?(gameTests|gameTestClasses)(\s*[=:]|\s|$)') { return $path }
         }
     }
     $null
