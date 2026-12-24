@@ -150,6 +150,7 @@ public final class SpellcraftGameTests {
         ExtraSlotGameTests.registerAll();
         ExtraSlotClickGameTests.registerAll();
         ExtraArmorGameTests.registerAll();
+        ShellDisplayGameTests.registerAll();
     }
 
     private SpellcraftGameTests() {}

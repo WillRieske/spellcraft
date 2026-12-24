@@ -736,17 +736,20 @@ public final class Shells {
 
     /**
      * Whether {@code source} is damage that hurts {@code rider} directly: a type in {@code spellcraft:reaches_a_rider}
-     * with no causing and no direct entity, or {@code indirect_magic} whose causing and direct entity are both the
-     * rider (a potion the rider drinks). The entity test matters: a hit with another attacker (evoker fangs, a splash
+     * with no causing and no direct entity, {@code thorns} (Morph Part 4 spec D7: it is aimed at the attacker, so a rider
+     * who hit a Thorns wearer or a guardian takes it as any player does, and it never also hits the shell), or
+     * {@code indirect_magic} whose causing and direct entity are both the rider (a potion the rider drinks). The entity
+     * test matters: a hit with another attacker (evoker fangs, a splash
      * potion of harming) also hits the shell, which passes it on, and would otherwise hit the rider twice. Morph spec
      * §6.19.
      */
     private static boolean reachesARider(DamageSource source, Player rider) {
         boolean bare = source.is(REACHES_A_RIDER) && source.getEntity() == null && source.getDirectEntity() == null;
+        boolean thorns = source.is(DamageTypes.THORNS);
         boolean drunk = source.is(DamageTypes.INDIRECT_MAGIC)
                 && rider.equals(source.getEntity())
                 && rider.equals(source.getDirectEntity());
-        return bare || drunk;
+        return bare || thorns || drunk;
     }
 
     /**
