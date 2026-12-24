@@ -51,7 +51,7 @@ public final class ExtraGear {
      * Copies of the stacks whose attribute modifiers are on the player now: not saved and not copied, because the
      * modifiers are transient and a new player object has none. Null until the first refresh.
      */
-    private ItemStack @Nullable [] applied;
+    private @Nullable ItemStack @Nullable [] applied;
 
     /** An empty set. */
     public ExtraGear() {
@@ -95,14 +95,18 @@ public final class ExtraGear {
 
     /**
      * Whether the modifiers of the stack now in a slot are the ones on the player: the same item and components, damage
-     * aside. Nothing is applied before the first refresh, and then an empty slot counts as applied.
+     * aside. Before the first refresh nothing counts as applied, an empty slot included: the first refresh of a new object
+     * sweeps all three slots once, so leftovers of ours on the player are taken off.
      *
      * @param slot the slot
      * @param worn the stack that should be on
      * @return true when the refresh has nothing to change
      */
     public boolean isApplied(int slot, ItemStack worn) {
-        ItemStack on = applied == null ? ItemStack.EMPTY : applied[Objects.checkIndex(slot, SIZE)];
+        ItemStack on = applied == null ? null : applied[Objects.checkIndex(slot, SIZE)];
+        if (on == null) {
+            return false;
+        }
         if (on.isEmpty() || worn.isEmpty()) {
             return on.isEmpty() && worn.isEmpty();
         }
@@ -125,8 +129,7 @@ public final class ExtraGear {
      */
     public void markApplied(int slot, ItemStack worn) {
         if (applied == null) {
-            applied = new ItemStack[SIZE];
-            Arrays.fill(applied, ItemStack.EMPTY);
+            applied = new ItemStack[SIZE]; // a slot not yet refreshed stays null, so its first refresh sweeps
         }
         applied[Objects.checkIndex(slot, SIZE)] = worn.copy();
     }

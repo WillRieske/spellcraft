@@ -2,6 +2,7 @@ package io.github.willrieske.spellcraft.gametest;
 
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
+import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.morph.ExtraGear;
 import io.github.willrieske.spellcraft.morph.MorphAttachments;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
@@ -9,11 +10,14 @@ import io.github.willrieske.spellcraft.morph.Morphing;
 import io.github.willrieske.spellcraft.morph.ShellGear;
 import io.github.willrieske.spellcraft.spell.Spell;
 import io.github.willrieske.spellcraft.spell.Spells;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
@@ -21,13 +25,16 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -53,6 +60,10 @@ final class ExtraArmorGameTests {
                 KEEP_INVENTORY,
                 "extra_armor_modifiers_come_back_after_a_respawn",
                 ExtraArmorGameTests::modifiersComeBackAfterARespawn);
+        add("changed_modifiers_on_the_same_item_refresh", ExtraArmorGameTests::changedModifiersOnTheSameItemRefresh);
+        add("a_damage_only_change_does_not_refresh", ExtraArmorGameTests::aDamageOnlyChangeDoesNotRefresh);
+        add("an_empty_slot_is_left_alone", ExtraArmorGameTests::anEmptySlotIsLeftAlone);
+        add("a_fresh_object_sweeps_leftovers", ExtraArmorGameTests::aFreshObjectSweepsLeftovers);
         add("modifiers_are_put_on_by_the_tick", ExtraArmorGameTests::modifiersArePutOnByTheTick);
         add("aqua_affinity_does_not_stack", ExtraArmorGameTests::aquaAffinityDoesNotStack);
         add("protection_counts", ExtraArmorGameTests::protectionCounts);
@@ -250,6 +261,141 @@ final class ExtraArmorGameTests {
 
         // Assert
         helper.assertValueEqual(armor(player), base + each, "on once, not twice");
+        helper.succeed();
+    }
+
+    /** An iron helmet whose attribute modifiers say {@code armor} points of armor in the head slot. */
+    private static ItemStack helmetGiving(double armor) {
+        ItemStack stack = new ItemStack(Items.IRON_HELMET);
+        stack.set(
+                DataComponents.ATTRIBUTE_MODIFIERS,
+                ItemAttributeModifiers.builder()
+                        .add(
+                                Attributes.ARMOR,
+                                new AttributeModifier(
+                                        Identifier.withDefaultNamespace("armor.helmet"),
+                                        armor,
+                                        AttributeModifier.Operation.ADD_VALUE),
+                                EquipmentSlotGroup.HEAD)
+                        .build());
+        return stack;
+    }
+
+    /** The modifiers of the extra gear (ids under {@code morph_gear/}) on the player's armor attribute. */
+    private static List<AttributeModifier> ours(ServerPlayer player) {
+        return player.getAttribute(Attributes.ARMOR).getModifiers().stream()
+                .filter(modifier -> modifier.id().getPath().startsWith("morph_gear/"))
+                .toList();
+    }
+
+    /**
+     * When the right slot holds an iron helmet and is then given another iron helmet whose attribute modifiers differ,
+     * should have the new amount on and the old one gone: the same item is not the same stack.
+     *
+     * <p>Method under test: {@link ExtraGear#isApplied}
+     *
+     * <p>Morph Part 4 spec D3.
+     */
+    static void changedModifiersOnTheSameItemRefresh(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        double base = armor(player);
+        put(player, ExtraGear.RIGHT_HELMET, helmetGiving(5.0));
+        ShellGear.refreshModifiers(player);
+        helper.assertValueEqual(armor(player), base + 5.0, "setup: the first helmet counts");
+
+        // Act
+        put(player, ExtraGear.RIGHT_HELMET, helmetGiving(9.0));
+        ShellGear.refreshModifiers(player);
+
+        // Assert
+        helper.assertValueEqual(armor(player), base + 9.0, "the new amount is on and the old one is gone");
+        helper.succeed();
+    }
+
+    /**
+     * When the stack in a slot only takes damage and a refresh follows, should leave the very same modifier object on the
+     * player: a re-sweep would have put in a new one.
+     *
+     * <p>Method under test: {@link ExtraGear#isApplied}
+     *
+     * <p>Morph Part 4 spec D3.
+     */
+    static void aDamageOnlyChangeDoesNotRefresh(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        ShellGear.refreshModifiers(player);
+        List<AttributeModifier> before = ours(player);
+        helper.assertValueEqual(before.size(), 1, "setup: one modifier of ours is on");
+
+        // Act
+        ExtraGear.of(player, ExtraGear.RIGHT_HELMET).setDamageValue(7);
+        ShellGear.refreshModifiers(player);
+
+        // Assert
+        List<AttributeModifier> after = ours(player);
+        helper.assertValueEqual(after.size(), 1, "still one modifier of ours");
+        helper.assertTrue(
+                System.identityHashCode(before.get(0)) == System.identityHashCode(after.get(0)),
+                "it is the same object: nothing was swept and put back");
+        helper.succeed();
+    }
+
+    /**
+     * When a slot that was emptied has been refreshed and a modifier of that slot's namespace is on the player afterwards,
+     * should leave it alone on the next refresh: an empty slot that is applied as empty has nothing to change.
+     *
+     * <p>Method under test: {@link ExtraGear#isApplied}
+     *
+     * <p>Morph Part 4 spec D3.
+     */
+    static void anEmptySlotIsLeftAlone(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        ShellGear.refreshModifiers(player);
+        put(player, ExtraGear.RIGHT_HELMET, ItemStack.EMPTY);
+        ShellGear.refreshModifiers(player);
+        double base = armor(player);
+        player.getAttribute(Attributes.ARMOR)
+                .addOrUpdateTransientModifier(new AttributeModifier(
+                        Spellcraft.id("morph_gear/0/test/marker"), 7.0, AttributeModifier.Operation.ADD_VALUE));
+
+        // Act
+        ShellGear.refreshModifiers(player);
+
+        // Assert
+        helper.assertValueEqual(armor(player), base + 7.0, "the marker was not swept: the empty slot needed no change");
+        helper.succeed();
+    }
+
+    /**
+     * When a fresh, empty attachment object is set on a player that has modifiers of ours left on it and a refresh runs,
+     * should sweep them all, in all three slots: before its first refresh an object has applied nothing, not even an empty slot.
+     *
+     * <p>Method under test: {@link ShellGear#refreshModifiers}
+     *
+     * <p>Morph Part 4 spec D3.
+     */
+    static void aFreshObjectSweepsLeftovers(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        double base = armor(player);
+        for (int slot = 0; slot < ExtraGear.SIZE; slot++) {
+            player.getAttribute(Attributes.ARMOR)
+                    .addOrUpdateTransientModifier(new AttributeModifier(
+                            Spellcraft.id("morph_gear/" + slot + "/test/leftover"),
+                            7.0,
+                            AttributeModifier.Operation.ADD_VALUE));
+        }
+        player.setData(MorphAttachments.EXTRA_GEAR, new ExtraGear());
+
+        // Act
+        ShellGear.refreshModifiers(player);
+
+        // Assert
+        helper.assertValueEqual(armor(player), base, "the leftover is gone");
         helper.succeed();
     }
 
@@ -520,7 +666,8 @@ final class ExtraArmorGameTests {
 
     /**
      * When a spider hits a horse shell whose rider has iron horse armor in the matching slot, should leave the armor's
-     * damage as it was: horse armor has no durability.
+     * damage as it was: horse armor has no durability. This is a guard on vanilla's own rule (the armor is not damageable
+     * and its {@code damageOnHurt} is false): it fails only if our code were to use the armor up or remove it.
      *
      * <p>Method under test: {@link ShellGear#wear}
      *
@@ -588,8 +735,7 @@ final class ExtraArmorGameTests {
                 (attribute, modifier) -> helper.assertTrue(
                         player.getAttribute(attribute).hasModifier(modifier.id()),
                         "the real helmet's modifier is still on"));
-        ShellGear.refreshModifiers(player);
-        helper.assertValueEqual(armor(player), base + each, "only the real helmet's armor is left");
+        helper.assertValueEqual(armor(player), base + each, "right after the hit only the real helmet's armor is left");
         helper.succeed();
     }
 }

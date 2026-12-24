@@ -5,6 +5,8 @@ import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import java.util.List;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ItemParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -13,14 +15,17 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -160,7 +165,8 @@ public final class ShellGear {
      * Wears the extra stacks as vanilla wears the worn ones: a helmet when the pass names the head, matching armor when
      * it names the chest, and only a piece that wears out on a hit and can be hurt by the source. Asked after each
      * armor pass of {@code LivingEntity.doHurtEquipment} (a Mixin, {@code ExtraWearMixin}), where the victim is the rider:
-     * a hit on the shell reaches the rider's own {@code hurtServer}. Morph Part 4 spec D4.
+     * a hit on the shell reaches the rider's own {@code hurtServer}. A listener that cancels {@code ArmorHurtEvent} stops
+     * vanilla's wear of the worn pieces only; the extras still wear (the design spec accepts that). Morph Part 4 spec D4.
      *
      * @param victim the one hit
      * @param source the hit
@@ -171,6 +177,9 @@ public final class ShellGear {
         if (!(victim instanceof ServerPlayer player) || !player.hasData(MorphAttachments.EXTRA_GEAR)) {
             return;
         }
+        // Vanilla's falling-block pass over the helmet runs only when a real helmet is worn, so with extra helmets
+        // alone
+        // only the armor pass reaches them.
         List<EquipmentSlot> hit = List.of(slots);
         ExtraGear gear = player.getData(MorphAttachments.EXTRA_GEAR);
         boolean broke = false;
@@ -198,7 +207,12 @@ public final class ShellGear {
         }
     }
 
-    /** What vanilla does for a worn piece that breaks, minus its slot's side effects: the sound and the statistic. */
+    /**
+     * What vanilla does for a worn piece that breaks, minus its slot's side effects: the sound, the item particles and
+     * the statistic. Vanilla sends an entity event per slot and each client draws the particles from the item it holds in
+     * that slot at the rider's eyes; the extras are in no slot and the rider is hidden in its shell, so the particles are
+     * sent as an ordinary particle packet at the shell's eyes instead (no new packet).
+     */
     private static void onBreak(ServerPlayer player, ItemStack broken) {
         Holder<SoundEvent> sound = broken.get(DataComponents.BREAK_SOUND);
         if (sound != null && !player.isSilent()) {
@@ -212,6 +226,21 @@ public final class ShellGear {
                             player.getSoundSource(),
                             0.8F,
                             0.8F + player.getRandom().nextFloat() * 0.4F);
+        }
+        Mob shell = Shells.shellOf(player);
+        Entity at = shell != null ? shell : player;
+        if (!broken.isEmpty()) {
+            player.level()
+                    .sendParticles(
+                            new ItemParticleOption(ParticleTypes.ITEM, ItemStackTemplate.fromNonEmptyStack(broken)),
+                            at.getX(),
+                            at.getEyeY(),
+                            at.getZ(),
+                            5,
+                            0.2,
+                            0.1,
+                            0.2,
+                            0.05);
         }
         player.awardStat(Stats.ITEM_BROKEN.get(broken.getItem()));
     }
