@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.Objects;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
@@ -45,6 +46,12 @@ public final class ExtraGear {
             .apply(instance, ExtraGear::new));
 
     private final ItemStack[] stacks = new ItemStack[SIZE];
+
+    /**
+     * Copies of the stacks whose attribute modifiers are on the player now: not saved and not copied, because the
+     * modifiers are transient and a new player object has none. Null until the first refresh.
+     */
+    private ItemStack @Nullable [] applied;
 
     /** An empty set. */
     public ExtraGear() {
@@ -84,6 +91,44 @@ public final class ExtraGear {
      */
     public boolean isEmpty() {
         return Arrays.stream(stacks).allMatch(ItemStack::isEmpty);
+    }
+
+    /**
+     * Whether the modifiers of the stack now in a slot are the ones on the player: the same item and components, damage
+     * aside. Nothing is applied before the first refresh, and then an empty slot counts as applied.
+     *
+     * @param slot the slot
+     * @param worn the stack that should be on
+     * @return true when the refresh has nothing to change
+     */
+    public boolean isApplied(int slot, ItemStack worn) {
+        ItemStack on = applied == null ? ItemStack.EMPTY : applied[Objects.checkIndex(slot, SIZE)];
+        if (on.isEmpty() || worn.isEmpty()) {
+            return on.isEmpty() && worn.isEmpty();
+        }
+        if (ItemStack.isSameItemSameComponents(on, worn)) {
+            return true;
+        }
+        if (!on.is(worn.getItem()) || on.getDamageValue() == worn.getDamageValue()) {
+            return false;
+        }
+        ItemStack plain = worn.copy();
+        plain.setDamageValue(on.getDamageValue());
+        return ItemStack.isSameItemSameComponents(on, plain);
+    }
+
+    /**
+     * Records which stack's modifiers are on the player now.
+     *
+     * @param slot the slot
+     * @param worn the stack whose modifiers were put on (it is copied)
+     */
+    public void markApplied(int slot, ItemStack worn) {
+        if (applied == null) {
+            applied = new ItemStack[SIZE];
+            Arrays.fill(applied, ItemStack.EMPTY);
+        }
+        applied[Objects.checkIndex(slot, SIZE)] = worn.copy();
     }
 
     /**

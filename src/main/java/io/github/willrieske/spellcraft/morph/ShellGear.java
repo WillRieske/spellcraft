@@ -1,18 +1,38 @@
 package io.github.willrieske.spellcraft.morph;
 
 import io.github.willrieske.spellcraft.Spellcraft;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import java.util.List;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.stats.Stats;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import org.apache.commons.lang3.mutable.MutableFloat;
 
 /** The rules for a player's extra stacks: hand them back when the shape does not take them, and what death does. */
 @EventBusSubscriber(modid = Spellcraft.MODID)
@@ -33,7 +53,167 @@ public final class ShellGear {
                 && player.isAlive()
                 && player.hasData(MorphAttachments.EXTRA_GEAR)) {
             settle(player);
+            refreshModifiers(player);
         }
+    }
+
+    /**
+     * Puts the attribute modifiers of the three stacks on the player, and takes a slot's off when its stack changed or
+     * went (damage aside). The modifiers are transient: a new player object starts with none, and the record of what
+     * is on ({@link ExtraGear#isApplied}) is not saved or copied, so a login, a respawn and a return from the End put
+     * them on again. Only the item's own modifiers count, not the ones its enchantments give: two Aqua Affinity
+     * helmets would otherwise stack. Morph Part 4 spec D3.
+     *
+     * @param player the player
+     */
+    public static void refreshModifiers(ServerPlayer player) {
+        ExtraGear gear = player.getData(MorphAttachments.EXTRA_GEAR);
+        for (int slot = 0; slot < ExtraGear.SIZE; slot++) {
+            ItemStack worn = worn(player, slot);
+            if (gear.isApplied(slot, worn)) {
+                continue;
+            }
+            sweep(player, slot);
+            int index = slot;
+            worn.getAttributeModifiers().forEach(slotOf(slot), (attribute, modifier) -> {
+                AttributeInstance instance = player.getAttribute(attribute);
+                if (instance != null) {
+                    Identifier id = Spellcraft.id(prefix(index) + modifier.id().getNamespace() + "/"
+                            + modifier.id().getPath());
+                    instance.addOrUpdateTransientModifier(
+                            new AttributeModifier(id, modifier.amount(), modifier.operation()));
+                }
+            });
+            gear.markApplied(slot, worn);
+        }
+    }
+
+    private static String prefix(int slot) {
+        return "morph_gear/" + slot + "/";
+    }
+
+    /** Takes off every modifier of ours for a slot, from every attribute the player has. */
+    private static void sweep(ServerPlayer player, int slot) {
+        String prefix = prefix(slot);
+        for (Holder<Attribute> attribute :
+                BuiltInRegistries.ATTRIBUTE.listElements().toList()) {
+            AttributeInstance instance = player.getAttribute(attribute);
+            if (instance == null) {
+                continue;
+            }
+            for (AttributeModifier modifier : List.copyOf(instance.getModifiers())) {
+                Identifier id = modifier.id();
+                if (id.getNamespace().equals(Spellcraft.MODID) && id.getPath().startsWith(prefix)) {
+                    instance.removeModifier(id);
+                }
+            }
+        }
+    }
+
+    /**
+     * The stack in a slot when the player's present shape takes it, else empty. The live stack, never a copy: hand it
+     * only to code that does not keep or change it.
+     */
+    private static ItemStack worn(Player player, int slot) {
+        ItemStack stack = ExtraGear.of(player, slot);
+        return !stack.isEmpty() && ExtraSlots.takes(player, slot, stack) ? stack : ItemStack.EMPTY;
+    }
+
+    /** The equipment slot whose modifiers a gear slot's stack gives: head for the two helmets, body for matching armor. */
+    private static EquipmentSlot slotOf(int slot) {
+        return slot == ExtraGear.MATCHING ? EquipmentSlot.BODY : EquipmentSlot.HEAD;
+    }
+
+    /**
+     * The damage protection the three stacks' enchantments add to a hit, as vanilla adds up a worn piece's. Asked by
+     * {@code EnchantmentHelper.getDamageProtection} (a Mixin, {@code ExtraProtectionMixin}). Morph Part 4 spec D3.
+     *
+     * @param level the level
+     * @param victim the one hit
+     * @param source the hit
+     * @return the points to add, 0 for anyone but a player with the attachment
+     */
+    public static float protection(ServerLevel level, LivingEntity victim, DamageSource source) {
+        if (!(victim instanceof Player player) || !player.hasData(MorphAttachments.EXTRA_GEAR)) {
+            return 0.0F;
+        }
+        MutableFloat points = new MutableFloat();
+        for (int slot = 0; slot < ExtraGear.SIZE; slot++) {
+            ItemStack stack = worn(player, slot);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            EquipmentSlot equipmentSlot = slotOf(slot);
+            ItemEnchantments enchantments =
+                    stack.getAllEnchantments(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT));
+            for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchantments.entrySet()) {
+                Enchantment enchantment = entry.getKey().value();
+                if (enchantment.matchingSlot(equipmentSlot)) {
+                    enchantment.modifyDamageProtection(level, entry.getIntValue(), stack, victim, source, points);
+                }
+            }
+        }
+        return points.floatValue();
+    }
+
+    /**
+     * Wears the extra stacks as vanilla wears the worn ones: a helmet when the pass names the head, matching armor when
+     * it names the chest, and only a piece that wears out on a hit and can be hurt by the source. Asked after each
+     * armor pass of {@code LivingEntity.doHurtEquipment} (a Mixin, {@code ExtraWearMixin}), where the victim is the rider:
+     * a hit on the shell reaches the rider's own {@code hurtServer}. Morph Part 4 spec D4.
+     *
+     * @param victim the one hit
+     * @param source the hit
+     * @param durability the durability damage of the pass
+     * @param slots the slots the pass names
+     */
+    public static void wear(LivingEntity victim, DamageSource source, float durability, EquipmentSlot[] slots) {
+        if (!(victim instanceof ServerPlayer player) || !player.hasData(MorphAttachments.EXTRA_GEAR)) {
+            return;
+        }
+        List<EquipmentSlot> hit = List.of(slots);
+        ExtraGear gear = player.getData(MorphAttachments.EXTRA_GEAR);
+        boolean broke = false;
+        for (int slot = 0; slot < ExtraGear.SIZE; slot++) {
+            ItemStack stack = worn(player, slot);
+            if (stack.isEmpty()
+                    || !hit.contains(slot == ExtraGear.MATCHING ? EquipmentSlot.CHEST : EquipmentSlot.HEAD)) {
+                continue;
+            }
+            Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
+            if (equippable != null
+                    && equippable.damageOnHurt()
+                    && stack.isDamageableItem()
+                    && stack.canBeHurtBy(source)) {
+                // Not the overload with a slot: its break handling takes off the modifiers of the real helmet.
+                stack.hurtAndBreak((int) durability, player.level(), player, broken -> onBreak(player, broken));
+                if (stack.isEmpty()) {
+                    gear.set(slot, ItemStack.EMPTY);
+                    broke = true;
+                }
+            }
+        }
+        if (broke) {
+            refreshModifiers(player);
+        }
+    }
+
+    /** What vanilla does for a worn piece that breaks, minus its slot's side effects: the sound and the statistic. */
+    private static void onBreak(ServerPlayer player, ItemStack broken) {
+        Holder<SoundEvent> sound = broken.get(DataComponents.BREAK_SOUND);
+        if (sound != null && !player.isSilent()) {
+            player.level()
+                    .playSound(
+                            null,
+                            player.getX(),
+                            player.getY(),
+                            player.getZ(),
+                            sound.value(),
+                            player.getSoundSource(),
+                            0.8F,
+                            0.8F + player.getRandom().nextFloat() * 0.4F);
+        }
+        player.awardStat(Stats.ITEM_BROKEN.get(broken.getItem()));
     }
 
     /**
