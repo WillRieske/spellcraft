@@ -106,7 +106,7 @@ the inputs (the JDK, Gradle's caches, a dependency whose published artifact chan
 under `run/` that the GameTest server reads.
 
 A GameTest selector set outside the command line is the one such thing `-Force` cannot fix, so the
-script looks for it: the Gradle property `gameTests` in the environment
+script looks for it: the Gradle property `gameTests` or `gameTestClasses` in the environment
 (`ORG_GRADLE_PROJECT_gameTests`, or `-Dorg.gradle.project.gameTests` in `GRADLE_OPTS` or
 `JAVA_OPTS`) or in a `gradle.properties` file (the repo's or the Gradle user home's). With one set,
 only some GameTests run, so the run is never recorded and a line says where the selector is.
@@ -147,9 +147,10 @@ pass, so an up-to-date instance never skips them; only a matching verified run d
    - every **stale dedicated server**.
 3. If any must stop: print PID, start time and verdict for each, ask `y/N` once. On `y`, stop
    them. On `N`, exit 3.
-4. Run `.\gradlew.bat runGameTestServer`. It starts a headless server and exits non-zero on
+4. Run `.\gradlew.bat runGameTestServer -PallGameTests`. It starts a headless server and exits non-zero on
    failure. A non-zero exit stops the whole script (exit 2); the client never launches over a
-   failing build.
+   failing build. (The flag dates from 2026-12-24: without it a full run stops, see
+   [`2026-12-24-ci-first-gametests-design.md`](2026-12-24-ci-first-gametests-design.md).)
 
 ### Step 3: dev client
 
