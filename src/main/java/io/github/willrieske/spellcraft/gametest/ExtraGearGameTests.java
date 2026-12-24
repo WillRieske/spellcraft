@@ -13,7 +13,6 @@ import io.github.willrieske.spellcraft.morph.ShellGear;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -35,14 +34,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.gamerules.GameRules;
-import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerRespawnPositionEvent;
 
 /**
  * The three extra stacks a shape can take: which slots a shape has, what a slot takes, settle (the hand-back rule) and
@@ -399,7 +395,7 @@ final class ExtraGearGameTests {
         // Act
         player.kill(helper.getLevel());
         List<ItemEntity> items = itemsNear(helper, player);
-        ServerPlayer respawned = respawn(helper, player);
+        ServerPlayer respawned = MorphTestSupport.respawn(helper, player);
         ShellGear.settle(respawned);
 
         // Assert
@@ -446,7 +442,7 @@ final class ExtraGearGameTests {
             // Act
             player.kill(helper.getLevel());
             long dropped = helmetsDropped(helper, player);
-            ServerPlayer respawned = respawn(helper, player);
+            ServerPlayer respawned = MorphTestSupport.respawn(helper, player);
             ShellGear.settle(respawned);
 
             // Assert
@@ -482,7 +478,7 @@ final class ExtraGearGameTests {
         // Act
         player.kill(helper.getLevel());
         long dropped = helmetsDropped(helper, player);
-        ServerPlayer respawned = respawn(helper, player);
+        ServerPlayer respawned = MorphTestSupport.respawn(helper, player);
         ShellGear.settle(respawned);
 
         // Assert
@@ -510,7 +506,7 @@ final class ExtraGearGameTests {
         // Act
         player.kill(helper.getLevel());
         long dropped = helmetsDropped(helper, player);
-        ServerPlayer respawned = respawn(helper, player);
+        ServerPlayer respawned = MorphTestSupport.respawn(helper, player);
         ShellGear.settle(respawned);
 
         // Assert
@@ -545,7 +541,7 @@ final class ExtraGearGameTests {
         // Act
         player.kill(helper.getLevel());
         long dropped = helmetsDropped(helper, player);
-        ServerPlayer respawned = respawn(helper, player);
+        ServerPlayer respawned = MorphTestSupport.respawn(helper, player);
         ShellGear.settle(respawned);
 
         // Assert
@@ -690,7 +686,7 @@ final class ExtraGearGameTests {
         player.kill(helper.getLevel());
 
         // Act
-        ServerPlayer respawned = respawnAtTheStructure(helper, player);
+        ServerPlayer respawned = MorphTestSupport.respawnAtTheStructure(helper, player);
 
         // Assert
         helper.runAfterDelay(3, () -> {
@@ -721,7 +717,7 @@ final class ExtraGearGameTests {
 
             // Act
             player.kill(helper.getLevel());
-            ServerPlayer respawned = respawn(helper, player);
+            ServerPlayer respawned = MorphTestSupport.respawn(helper, player);
             ShellGear.settle(respawned);
 
             // Assert
@@ -757,30 +753,5 @@ final class ExtraGearGameTests {
         helper.assertTrue(loaded.get(ExtraGear.MATCHING).isEmpty(), "the missing slot is empty");
         helper.assertTrue(loaded.get(ExtraGear.LEFT_HELMET).isEmpty(), "the absent left slot is empty");
         helper.succeed();
-    }
-
-    /** Respawns a dead player as a death does, at the middle of this test's structure (the default spawn is far). */
-    private static ServerPlayer respawnAtTheStructure(GameTestHelper helper, ServerPlayer dead) {
-        Vec3 home = helper.absoluteVec(Vec3.atBottomCenterOf(new BlockPos(1, 1, 1)));
-        Consumer<PlayerRespawnPositionEvent> toTheStructure = event -> {
-            if (event.getEntity().getUUID().equals(dead.getUUID())) {
-                event.setTeleportTransition(new TeleportTransition(
-                        helper.getLevel(), home, Vec3.ZERO, 0.0F, 0.0F, TeleportTransition.DO_NOTHING));
-            }
-        };
-        NeoForge.EVENT_BUS.addListener(PlayerRespawnPositionEvent.class, toTheStructure);
-        try {
-            return respawn(helper, dead);
-        } finally {
-            NeoForge.EVENT_BUS.unregister(toTheStructure);
-        }
-    }
-
-    /** Respawns a dead player as the server does after the death screen. */
-    private static ServerPlayer respawn(GameTestHelper helper, ServerPlayer dead) {
-        ServerPlayer respawned =
-                helper.getLevel().getServer().getPlayerList().respawn(dead, false, Entity.RemovalReason.KILLED);
-        GameTestSupport.whenDone(helper, respawned::discard);
-        return respawned;
     }
 }

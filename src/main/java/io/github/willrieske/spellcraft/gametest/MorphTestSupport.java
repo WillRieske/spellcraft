@@ -10,6 +10,8 @@ import io.github.willrieske.spellcraft.spell.Spell;
 import io.github.willrieske.spellcraft.spell.Spells;
 import io.github.willrieske.spellcraft.spell.rules.MorphRules;
 import java.util.Optional;
+import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,7 +19,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerRespawnPositionEvent;
 import org.jspecify.annotations.Nullable;
 
 /** Shells and riders for the Morph GameTests. */
@@ -258,6 +263,31 @@ final class MorphTestSupport {
         player.kill(helper.getLevel());
         ServerPlayer respawned =
                 helper.getLevel().getServer().getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
+        GameTestSupport.whenDone(helper, respawned::discard);
+        return respawned;
+    }
+
+    /** Respawns a dead player as a death does, at the middle of this test's structure (the default spawn is far). */
+    static ServerPlayer respawnAtTheStructure(GameTestHelper helper, ServerPlayer dead) {
+        Vec3 home = helper.absoluteVec(Vec3.atBottomCenterOf(new BlockPos(1, 1, 1)));
+        Consumer<PlayerRespawnPositionEvent> toTheStructure = event -> {
+            if (event.getEntity().getUUID().equals(dead.getUUID())) {
+                event.setTeleportTransition(new TeleportTransition(
+                        helper.getLevel(), home, Vec3.ZERO, 0.0F, 0.0F, TeleportTransition.DO_NOTHING));
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(PlayerRespawnPositionEvent.class, toTheStructure);
+        try {
+            return respawn(helper, dead);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(toTheStructure);
+        }
+    }
+
+    /** Respawns a dead player as the server does after the death screen. */
+    static ServerPlayer respawn(GameTestHelper helper, ServerPlayer dead) {
+        ServerPlayer respawned =
+                helper.getLevel().getServer().getPlayerList().respawn(dead, false, Entity.RemovalReason.KILLED);
         GameTestSupport.whenDone(helper, respawned::discard);
         return respawned;
     }

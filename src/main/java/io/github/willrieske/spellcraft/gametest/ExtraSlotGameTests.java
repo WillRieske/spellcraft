@@ -1,0 +1,457 @@
+package io.github.willrieske.spellcraft.gametest;
+
+import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
+
+import io.github.willrieske.spellcraft.morph.ExtraGear;
+import io.github.willrieske.spellcraft.morph.ExtraSlot;
+import io.github.willrieske.spellcraft.morph.MorphAttachments;
+import io.github.willrieske.spellcraft.morph.MorphEntry;
+import io.github.willrieske.spellcraft.spell.Spell;
+import io.github.willrieske.spellcraft.spell.Spells;
+import java.util.function.Consumer;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.animal.equine.Horse;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.gamerules.GameRules;
+
+/**
+ * The three extra slots at the end of a player's own menu: where they are, what they show and take, how a shift-click
+ * moves a stack in and out, the creative packet, and the mount's screen (Morph Part 4 spec §4, The menu).
+ */
+final class ExtraSlotGameTests {
+    private static final String KEEP_INVENTORY = "keep_inventory";
+
+    /** The menu index of the first extra slot. */
+    private static final int FIRST = 46;
+
+    private ExtraSlotGameTests() {}
+
+    /** Registers every test of this class; {@code SpellcraftGameTests} calls it once. */
+    static void registerAll() {
+        add("the_menu_ends_with_three", ExtraSlotGameTests::theMenuEndsWithThree);
+        add("written_through_the_menu_after_a_load", ExtraSlotGameTests::writtenThroughTheMenuAfterALoad);
+        FangGameTests.addPadded(
+                KEEP_INVENTORY,
+                "extra_slot_written_through_the_menu_after_a_respawn",
+                ExtraSlotGameTests::writtenThroughTheMenuAfterARespawn);
+        add("reading_attaches_nothing", ExtraSlotGameTests::readingAttachesNothing);
+        add("closed_to_the_wrong_item", ExtraSlotGameTests::closedToTheWrongItem);
+        add("binding_stays_on", ExtraSlotGameTests::bindingStaysOn);
+        add("shift_click_in", ExtraSlotGameTests::shiftClickIn);
+        add("shift_click_in_wolf_armor", ExtraSlotGameTests::shiftClickInWolfArmor);
+        add("shift_click_out", ExtraSlotGameTests::shiftClickOut);
+        add("shift_click_out_with_a_full_inventory", ExtraSlotGameTests::shiftClickOutWithAFullInventory);
+        add("creative_may_set_an_extra_slot", ExtraSlotGameTests::creativeMaySetAnExtraSlot);
+        add("the_mount_screen_stays_shut", ExtraSlotGameTests::theMountScreenStaysShut);
+    }
+
+    /** Registers {@code body} as the padded test {@code extra_slot_<name>}, in the shared batch. */
+    private static void add(String name, Consumer<GameTestHelper> body) {
+        FangGameTests.addPadded(SHARED, "extra_slot_" + name, body);
+    }
+
+    /** A survival player morphed into a fresh {@code type} mob, with Morphation. */
+    private static ServerPlayer morphedInto(GameTestHelper helper, EntityType<?> type) {
+        ServerPlayer player = MorphTestSupport.morpher(helper);
+        MorphTestSupport.morphed(helper, player, new MorphEntry(type, new CompoundTag()));
+        return player;
+    }
+
+    /** A creative player morphed into a fresh {@code type} mob, with Morphation. */
+    private static ServerPlayer creativeMorphedInto(GameTestHelper helper, EntityType<?> type) {
+        ServerPlayer player = MockPlayers.inLevel(helper, GameType.CREATIVE);
+        MockPlayers.moveTo(helper, player, MorphTestSupport.HANG);
+        GameTestSupport.whenDone(helper, player::discard);
+        Spells.cast(player, Spells.MORPH, Spell.INFINITE.getAsInt());
+        MorphTestSupport.morphed(helper, player, new MorphEntry(type, new CompoundTag()));
+        return player;
+    }
+
+    private static Slot extra(ServerPlayer player, int gearIndex) {
+        return player.inventoryMenu.slots.get(FIRST + gearIndex);
+    }
+
+    /** How many of {@code item} the whole menu holds, counting each slot once. */
+    private static int countInMenu(AbstractContainerMenu menu, Item item) {
+        int total = 0;
+        for (Slot slot : menu.slots) {
+            if (slot.getItem().is(item)) {
+                total += slot.getItem().getCount();
+            }
+        }
+        return total;
+    }
+
+    private static ItemStack cursed(GameTestHelper helper, Item item) {
+        ItemStack stack = new ItemStack(item);
+        stack.enchant(
+                helper.getLevel()
+                        .registryAccess()
+                        .lookupOrThrow(Registries.ENCHANTMENT)
+                        .getOrThrow(Enchantments.BINDING_CURSE),
+                1);
+        return stack;
+    }
+
+    /**
+     * When a player's own menu is built, should end with three extra slots of gear 0, 1 and 2, after vanilla's 46.
+     *
+     * <p>Method under test: {@code ShellInventoryMenuMixin} (the constructor)
+     *
+     * <p>Morph Part 4 spec §4 (The menu).
+     */
+    static void theMenuEndsWithThree(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MorphTestSupport.player(helper);
+
+        // Act
+        var slots = player.inventoryMenu.slots;
+
+        // Assert
+        helper.assertValueEqual(slots.size(), FIRST + ExtraGear.SIZE, "the menu has 49 slots");
+        for (int index = 0; index < FIRST; index++) {
+            helper.assertFalse(slots.get(index) instanceof ExtraSlot, "slot " + index + " is vanilla's");
+        }
+        for (int gear = 0; gear < ExtraGear.SIZE; gear++) {
+            helper.assertTrue(slots.get(FIRST + gear) instanceof ExtraSlot, "slot " + (FIRST + gear) + " is extra");
+            helper.assertValueEqual(
+                    ((ExtraSlot) slots.get(FIRST + gear)).gearIndex(), gear, "slot " + (FIRST + gear) + "'s gear");
+        }
+        helper.succeed();
+    }
+
+    /**
+     * When a player's attachment is replaced by another object (as a load does) that holds a helmet, should show the
+     * helmet in the slot and hold what is written through the slot in the new object, not the old one.
+     *
+     * <p>Method under test: {@link ExtraSlot} (through {@code ExtraGearContainer})
+     *
+     * <p>Morph Part 4 spec D1.
+     */
+    static void writtenThroughTheMenuAfterALoad(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        ExtraGear old = player.getData(MorphAttachments.EXTRA_GEAR);
+        ExtraGear loaded = new ExtraGear();
+        loaded.set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+
+        // Act
+        player.setData(MorphAttachments.EXTRA_GEAR, loaded);
+        extra(player, ExtraGear.LEFT_HELMET).setByPlayer(new ItemStack(Items.GOLDEN_HELMET));
+
+        // Assert
+        helper.assertTrue(extra(player, ExtraGear.RIGHT_HELMET).getItem().is(Items.IRON_HELMET), "the slot shows it");
+        helper.assertTrue(loaded.get(ExtraGear.LEFT_HELMET).is(Items.GOLDEN_HELMET), "the new object holds the write");
+        helper.assertTrue(old.get(ExtraGear.LEFT_HELMET).isEmpty(), "the old object holds nothing");
+        helper.succeed();
+    }
+
+    /**
+     * When a wither rider with a helmet dies with keepInventory and respawns, should show the helmet in the respawned
+     * player's slot and hold a write through the other slot in the respawned player's own attachment.
+     *
+     * <p>Method under test: {@link ExtraSlot} (through {@code ExtraGearContainer})
+     *
+     * <p>Morph Part 4 spec D1.
+     */
+    static void writtenThroughTheMenuAfterARespawn(GameTestHelper helper) {
+        GameRules rules = helper.getLevel().getGameRules();
+        boolean saved = rules.get(GameRules.KEEP_INVENTORY);
+        rules.set(GameRules.KEEP_INVENTORY, true, helper.getLevel().getServer());
+        try {
+            // Arrange
+            ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+            player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+            player.kill(helper.getLevel());
+
+            // Act
+            ServerPlayer respawned = MorphTestSupport.respawnAtTheStructure(helper, player);
+            extra(respawned, ExtraGear.LEFT_HELMET).setByPlayer(new ItemStack(Items.GOLDEN_HELMET));
+
+            // Assert
+            helper.assertTrue(
+                    extra(respawned, ExtraGear.RIGHT_HELMET).getItem().is(Items.IRON_HELMET), "the slot shows it");
+            helper.assertTrue(
+                    respawned
+                            .getData(MorphAttachments.EXTRA_GEAR)
+                            .get(ExtraGear.LEFT_HELMET)
+                            .is(Items.GOLDEN_HELMET),
+                    "the respawned player's own object holds the write");
+        } finally {
+            rules.set(GameRules.KEEP_INVENTORY, saved, helper.getLevel().getServer());
+        }
+        helper.succeed();
+    }
+
+    /**
+     * When a fresh player's menu is read and broadcast, should attach nothing.
+     *
+     * <p>Method under test: {@code ExtraGearContainer} (reads)
+     *
+     * <p>Morph Part 4 spec D1.
+     */
+    static void readingAttachesNothing(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MorphTestSupport.player(helper);
+
+        // Act
+        player.inventoryMenu.broadcastChanges();
+        extra(player, ExtraGear.MATCHING).getItem();
+        extra(player, ExtraGear.RIGHT_HELMET).hasItem();
+
+        // Assert
+        helper.assertFalse(player.hasData(MorphAttachments.EXTRA_GEAR), "nothing is attached");
+        helper.succeed();
+    }
+
+    /**
+     * When a helmet is offered to the slot of a player in no shell, and of a wither rider, should be refused in the
+     * first and taken in the second, which holds one item at most.
+     *
+     * <p>Method under test: {@link ExtraSlot#mayPlace}
+     *
+     * <p>Morph Part 4 spec §4 (The menu).
+     */
+    static void closedToTheWrongItem(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer outside = MorphTestSupport.player(helper);
+        ServerPlayer wither = morphedInto(helper, EntityTypes.WITHER);
+        ItemStack helmet = new ItemStack(Items.IRON_HELMET);
+
+        // Act and Assert
+        helper.assertFalse(extra(outside, ExtraGear.RIGHT_HELMET).mayPlace(helmet), "no shell: refused");
+        helper.assertFalse(extra(outside, ExtraGear.RIGHT_HELMET).isActive(), "no shell: not shown");
+        helper.assertTrue(extra(wither, ExtraGear.RIGHT_HELMET).mayPlace(helmet), "wither: taken");
+        helper.assertTrue(extra(wither, ExtraGear.RIGHT_HELMET).isActive(), "wither: shown");
+        helper.assertFalse(extra(wither, ExtraGear.MATCHING).mayPlace(helmet), "wither: no matching slot");
+        helper.assertValueEqual(extra(wither, ExtraGear.RIGHT_HELMET).getMaxStackSize(), 1, "one item at most");
+        helper.succeed();
+    }
+
+    /**
+     * When a helmet with Curse of Binding sits in an extra slot, should not be taken out in survival and be taken in
+     * creative, as the armor slots do.
+     *
+     * <p>Method under test: {@link ExtraSlot#mayPickup}
+     *
+     * <p>Morph Part 4 spec §4 (The menu).
+     */
+    static void bindingStaysOn(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer survival = morphedInto(helper, EntityTypes.WITHER);
+        ServerPlayer creative = creativeMorphedInto(helper, EntityTypes.WITHER);
+        survival.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, cursed(helper, Items.IRON_HELMET));
+        survival.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.LEFT_HELMET, new ItemStack(Items.IRON_HELMET));
+        creative.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, cursed(helper, Items.IRON_HELMET));
+
+        // Act and Assert
+        helper.assertFalse(
+                extra(survival, ExtraGear.RIGHT_HELMET).mayPickup(survival), "survival: the curse holds the helmet");
+        helper.assertTrue(
+                extra(survival, ExtraGear.LEFT_HELMET).mayPickup(survival), "survival: a plain helmet comes out");
+        helper.assertTrue(extra(creative, ExtraGear.RIGHT_HELMET).mayPickup(creative), "creative: it comes out");
+        helper.succeed();
+    }
+
+    /**
+     * When a wither rider shift-clicks four helmets from the inventory one after another, should fill the own helmet
+     * slot, then the right slot, then the left slot, and put the fourth in the hotbar; no stack is lost or doubled.
+     *
+     * <p>Method under test: {@code ShellInventoryMenuMixin} (quickMoveStack)
+     *
+     * <p>Morph Part 4 spec §4 (The menu).
+     */
+    static void shiftClickIn(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        Inventory inventory = player.getInventory();
+        for (int index = 9; index < 13; index++) {
+            inventory.setItem(index, new ItemStack(Items.IRON_HELMET));
+        }
+        InventoryMenu menu = player.inventoryMenu;
+        int before = countInMenu(menu, Items.IRON_HELMET);
+
+        // Act
+        for (int index = 9; index < 13; index++) {
+            menu.quickMoveStack(player, index);
+        }
+
+        // Assert
+        helper.assertValueEqual(before, 4, "setup: four helmets");
+        helper.assertValueEqual(countInMenu(menu, Items.IRON_HELMET), 4, "four helmets afterwards");
+        helper.assertTrue(menu.slots.get(5).getItem().is(Items.IRON_HELMET), "the own helmet slot has one");
+        helper.assertTrue(extra(player, ExtraGear.RIGHT_HELMET).getItem().is(Items.IRON_HELMET), "the right has one");
+        helper.assertTrue(extra(player, ExtraGear.LEFT_HELMET).getItem().is(Items.IRON_HELMET), "the left has one");
+        helper.assertTrue(extra(player, ExtraGear.MATCHING).getItem().isEmpty(), "the matching slot is empty");
+        for (int index = 9; index < 13; index++) {
+            helper.assertTrue(menu.slots.get(index).getItem().isEmpty(), "nothing is left in slot " + index);
+        }
+        int hotbar = 0;
+        for (int index = 36; index < 45; index++) {
+            hotbar += menu.slots.get(index).getItem().is(Items.IRON_HELMET) ? 1 : 0;
+        }
+        helper.assertValueEqual(hotbar, 1, "the fourth is in the hotbar");
+        helper.succeed();
+    }
+
+    /**
+     * When a wolf rider shift-clicks wolf armor from the inventory, should put it in the matching slot; a second one
+     * stays in the inventory; no stack is lost or doubled.
+     *
+     * <p>Method under test: {@code ShellInventoryMenuMixin} (quickMoveStack)
+     *
+     * <p>Morph Part 4 spec §4 (The menu).
+     */
+    static void shiftClickInWolfArmor(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = morphedInto(helper, EntityTypes.WOLF);
+        player.getInventory().setItem(9, new ItemStack(Items.WOLF_ARMOR));
+        player.getInventory().setItem(10, new ItemStack(Items.WOLF_ARMOR));
+        InventoryMenu menu = player.inventoryMenu;
+
+        // Act
+        menu.quickMoveStack(player, 9);
+        menu.quickMoveStack(player, 10);
+
+        // Assert
+        helper.assertValueEqual(countInMenu(menu, Items.WOLF_ARMOR), 2, "two armors afterwards");
+        helper.assertTrue(
+                extra(player, ExtraGear.MATCHING).getItem().is(Items.WOLF_ARMOR), "the matching slot has one");
+        helper.assertTrue(menu.slots.get(9).getItem().isEmpty(), "nothing is left in the first source slot");
+        helper.assertTrue(
+                menu.slots.get(10).getItem().isEmpty(),
+                "the second one left slot 10 (to the hotbar), not into the slot");
+        helper.assertValueEqual(extra(player, ExtraGear.MATCHING).getItem().getCount(), 1, "one in the slot");
+        helper.succeed();
+    }
+
+    /**
+     * When a wither rider shift-clicks a helmet in an extra slot, should move it to the inventory and leave the slot
+     * empty; no stack is lost or doubled.
+     *
+     * <p>Method under test: {@code ShellInventoryMenuMixin} (quickMoveStack)
+     *
+     * <p>Morph Part 4 spec §4 (The menu).
+     */
+    static void shiftClickOut(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        InventoryMenu menu = player.inventoryMenu;
+        int before = countInMenu(menu, Items.IRON_HELMET);
+
+        // Act
+        menu.quickMoveStack(player, FIRST + ExtraGear.RIGHT_HELMET);
+
+        // Assert
+        helper.assertValueEqual(before, 1, "setup: one helmet");
+        helper.assertValueEqual(countInMenu(menu, Items.IRON_HELMET), 1, "one helmet afterwards");
+        helper.assertTrue(ExtraGear.of(player, ExtraGear.RIGHT_HELMET).isEmpty(), "nothing is left in the source slot");
+        int inInventory = 0;
+        for (int index = 9; index < 45; index++) {
+            inInventory += menu.slots.get(index).getItem().is(Items.IRON_HELMET) ? 1 : 0;
+        }
+        helper.assertValueEqual(inInventory, 1, "it is in the inventory");
+        helper.succeed();
+    }
+
+    /**
+     * When a wither rider with a full inventory shift-clicks a helmet in an extra slot, should leave it there.
+     *
+     * <p>Method under test: {@code ShellInventoryMenuMixin} (quickMoveStack)
+     *
+     * <p>Morph Part 4 spec §4 (The menu).
+     */
+    static void shiftClickOutWithAFullInventory(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = morphedInto(helper, EntityTypes.WITHER);
+        for (int index = 0; index < Inventory.INVENTORY_SIZE; index++) {
+            player.getInventory().setItem(index, new ItemStack(Items.DIRT, 64));
+        }
+        player.getData(MorphAttachments.EXTRA_GEAR).set(ExtraGear.RIGHT_HELMET, new ItemStack(Items.IRON_HELMET));
+        InventoryMenu menu = player.inventoryMenu;
+        int dirt = countInMenu(menu, Items.DIRT);
+
+        // Act
+        ItemStack moved = menu.quickMoveStack(player, FIRST + ExtraGear.RIGHT_HELMET);
+
+        // Assert
+        helper.assertTrue(moved.isEmpty(), "nothing moved");
+        helper.assertTrue(ExtraGear.of(player, ExtraGear.RIGHT_HELMET).is(Items.IRON_HELMET), "it stays");
+        helper.assertValueEqual(countInMenu(menu, Items.IRON_HELMET), 1, "one helmet");
+        helper.assertValueEqual(countInMenu(menu, Items.DIRT), dirt, "the dirt is as it was");
+        helper.succeed();
+    }
+
+    /**
+     * When a creative player's packet names the index of an extra slot, should set it; when it names the index one
+     * past the menu, should do nothing and not throw.
+     *
+     * <p>Method under test: {@code ShellInventoryPacketsMixin} (handleSetCreativeModeSlot)
+     *
+     * <p>Morph Part 4 spec §4 (The menu).
+     */
+    static void creativeMaySetAnExtraSlot(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = creativeMorphedInto(helper, EntityTypes.WITHER);
+        int past = player.inventoryMenu.slots.size();
+
+        // Act
+        player.connection.handleSetCreativeModeSlot(new ServerboundSetCreativeModeSlotPacket(
+                FIRST + ExtraGear.LEFT_HELMET, new ItemStack(Items.IRON_HELMET)));
+        player.connection.handleSetCreativeModeSlot(
+                new ServerboundSetCreativeModeSlotPacket(past, new ItemStack(Items.DIAMOND)));
+
+        // Assert
+        helper.assertTrue(ExtraGear.of(player, ExtraGear.LEFT_HELMET).is(Items.IRON_HELMET), "the extra slot is set");
+        helper.assertValueEqual(
+                countInMenu(player.inventoryMenu, Items.DIAMOND), 0, "the index past the menu did nothing");
+        helper.succeed();
+    }
+
+    /**
+     * When a tamed horse shell's rider presses the inventory key, should keep the player's own menu open; the rider of
+     * a plain tamed horse should still get the horse menu.
+     *
+     * <p>Method under test: {@code ShellInventoryPacketsMixin} (handlePlayerCommand)
+     *
+     * <p>Morph Part 4 spec §4 (The menu).
+     */
+    static void theMountScreenStaysShut(GameTestHelper helper) {
+        // Arrange
+        Horse shell = MorphTestSupport.shell(helper, EntityTypes.HORSE);
+        shell.setTamed(true);
+        ServerPlayer shellRider = MorphTestSupport.rider(helper, shell);
+        Horse plain = MorphTestSupport.plain(helper, EntityTypes.HORSE);
+        plain.setTamed(true);
+        ServerPlayer plainRider = MorphTestSupport.rider(helper, plain);
+        var open = ServerboundPlayerCommandPacket.Action.OPEN_INVENTORY;
+
+        // Act
+        shellRider.connection.handlePlayerCommand(new ServerboundPlayerCommandPacket(shellRider, open));
+        plainRider.connection.handlePlayerCommand(new ServerboundPlayerCommandPacket(plainRider, open));
+
+        // Assert
+        helper.assertTrue(
+                shellRider.containerMenu.equals(shellRider.inventoryMenu), "the shell's rider keeps the player's menu");
+        helper.assertTrue(
+                !plainRider.containerMenu.equals(plainRider.inventoryMenu),
+                "the rider of a plain horse gets the horse menu");
+        helper.succeed();
+    }
+}

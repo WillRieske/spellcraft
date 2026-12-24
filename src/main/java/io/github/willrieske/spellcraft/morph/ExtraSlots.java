@@ -1,9 +1,12 @@
 package io.github.willrieske.spellcraft.morph;
 
+import java.util.List;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /** Which extra slots the shape a player is in has, and what each takes. Morph Part 4 spec §4. */
@@ -44,5 +47,74 @@ public final class ExtraSlots {
         return slot == ExtraGear.MATCHING
                 ? MatchingArmor.isFor(stack, Shells.shellOf(player).getType())
                 : stack.canEquip(EquipmentSlot.HEAD, player);
+    }
+
+    /** The menu index of the first extra slot: vanilla's menu has indices 0 to 45. */
+    private static final int FIRST_MENU_INDEX = 46;
+
+    /** The menu index of the player's own helmet slot. */
+    private static final int HELMET_MENU_INDEX = 5;
+
+    /**
+     * The three slots to append to a player's own menu, in {@link ExtraGear} order.
+     *
+     * @param owner the player whose menu it is
+     * @return the slots
+     */
+    public static List<ExtraSlot> create(Player owner) {
+        ExtraGearContainer container = new ExtraGearContainer(owner);
+        return List.of(
+                new ExtraSlot(container, owner, ExtraGear.RIGHT_HELMET),
+                new ExtraSlot(container, owner, ExtraGear.LEFT_HELMET),
+                new ExtraSlot(container, owner, ExtraGear.MATCHING));
+    }
+
+    /**
+     * The menu index a shift-click on an inventory slot moves into: the matching slot when it is empty and takes the
+     * stack; else a helmet slot (right, then left) when it is empty, takes the stack and the player's own helmet slot is
+     * taken (vanilla fills that first). Only for clicked indices 9 to 44.
+     *
+     * @param menu the player's own menu
+     * @param player the player
+     * @param clicked the clicked menu index
+     * @return the menu index to move into, or -1 for vanilla's rules
+     */
+    public static int target(InventoryMenu menu, Player player, int clicked) {
+        if (clicked < 9 || clicked > 44 || menu.slots.size() < FIRST_MENU_INDEX + ExtraGear.SIZE) {
+            return -1;
+        }
+        ItemStack stack = menu.slots.get(clicked).getItem();
+        if (stack.isEmpty()) {
+            return -1;
+        }
+        if (open(menu, player, ExtraGear.MATCHING, stack)) {
+            return FIRST_MENU_INDEX + ExtraGear.MATCHING;
+        }
+        if (menu.slots.get(HELMET_MENU_INDEX).hasItem()) {
+            for (int slot : new int[] {ExtraGear.RIGHT_HELMET, ExtraGear.LEFT_HELMET}) {
+                if (open(menu, player, slot, stack)) {
+                    return FIRST_MENU_INDEX + slot;
+                }
+            }
+        }
+        return -1;
+    }
+
+    private static boolean open(InventoryMenu menu, Player player, int slot, ItemStack stack) {
+        return !menu.slots.get(FIRST_MENU_INDEX + slot).hasItem() && takes(player, slot, stack);
+    }
+
+    /**
+     * The upper bound of the creative inventory packet's slot numbers: the slot number itself when it is an extra slot of
+     * the menu, else vanilla's {@code last}.
+     *
+     * @param menu the player's own menu
+     * @param slotNum the packet's slot number
+     * @param last vanilla's bound (45)
+     * @return the bound to compare the slot number with
+     */
+    public static int creativeBound(InventoryMenu menu, int slotNum, int last) {
+        Slot slot = slotNum >= 0 && slotNum < menu.slots.size() ? menu.slots.get(slotNum) : null;
+        return slot instanceof ExtraSlot ? slotNum : last;
     }
 }
