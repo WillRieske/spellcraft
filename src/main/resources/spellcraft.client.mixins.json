@@ -1,7 +1,7 @@
 {
   "required": true,
   "package": "io.github.willrieske.spellcraft.client.mixin",
-  "client": ["MouseHandlerMixin", "EnchantmentScreenMixin", "ShellMountMessageMixin", "ShellDragonGearMixin", "ShellInventoryScreenMixin", "ShellCreativeScreenMixin", "ShellInventoryKeyMixin"],
+  "client": ["MouseHandlerMixin", "EnchantmentScreenMixin", "ShellMountMessageMixin", "ShellDragonGearMixin", "ShellInventoryScreenMixin", "ShellCreativeScreenMixin", "ShellInventoryKeyMixin", "OwnShellCrosshairMixin"],
   "compatibilityLevel": "JAVA_25",
   "minVersion": "0.8"
 }

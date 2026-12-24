@@ -488,6 +488,13 @@ Being the mob:
 - [ ] An allay shell does not heal you by itself; milk and food heal you as a player.
 - [ ] Breath: your bubbles show the shell's. A wolf under water runs out of air and drowns as the wolf does; a cod out of water dries out; a cod in water stays full; a dolphin out of water dries by its moisture.
 - [ ] Mining: with a pickaxe in a wolf shell you mine at a standing player's speed (not five times slower). Mining under water is still slow, like a player's, and not faster.
+- [ ] Clicks (survival, `/gamerule pvp true`): in an iron golem shell, left-click the air: your hearts do not move. Hold
+  left-click on a stone block: it cracks and breaks. Hit a cow in front of you: the cow is hurt, not you. Right-click with a
+  torch and with a boat on the ground two or three blocks ahead: each is placed. Repeat the first three in a wolf shell,
+  with an iron spear (`/give @s minecraft:iron_spear`) too.
+- [ ] Clicks in an ender dragon shell: look straight down and left-click with an empty hand, then with an iron spear: you
+  are not hurt. Known limit: you cannot place a block or a boat (everything in reach is inside the dragon's box).
+  An arrow shot steeply downward does not hit you either.
 - [ ] A second player clicks your shell: shears on a sheep, snow golem or bogged shell shear it; dye colors a sheep; an empty bucket milks a cow, mooshroom or goat; a bowl milks a mooshroom; a brush works on an armadillo; honeycomb and an axe work on a copper golem. Shears on a mooshroom shell do nothing. Feeding, leashing, naming, riding, saddling and trading do nothing.
 - [ ] Two players (Open to LAN + a second client), `/gamerule pvp true`: A becomes a zombie and hits B. B's tamed wolf (feed a wolf bones to tame it) fights A's shell, and B's Bound Vexes (B reads the Evoking scroll and presses V first) may fight it too. Then `/gamerule pvp false`: B's Bound Vexes and Fangs leave A's shell alone.
 - [ ] The End crit (Open to LAN + a second client): both players `/execute in minecraft:the_end run tp @s 100 49 0`; the second one becomes a zombie; the first has the Evoking scroll (`/give @s spellcraft:evoking_scroll`), casts Bound Vexes (V), and `/gamerule pvp true`. When a vex hits the zombie shell, the crit sound and sparks show once, and the second player loses one tripled hit (compare `/data get entity <name> Health` before and after), not nine times a hit.

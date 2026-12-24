@@ -21,6 +21,15 @@ jobs:
         run: test -n "$(ls build/test-results/test/*.xml 2>/dev/null)"
       - name: GameTests
         run: ./gradlew runGameTestServer --console=plain
+      - name: An unknown GameTest class fails the run
+        # Without this check a misspelled -PgameTestClasses could pass with fewer tests than it names.
+        run: |
+          if ./gradlew runGameTestServer -PgameTestClasses=NoSuchClass --console=plain > unknown-class.log 2>&1; then
+            echo "A run with an unknown class passed." >&2
+            exit 1
+          fi
+          grep -m1 "GameTest selection: no such test class" unknown-class.log \
+            || { tail -50 unknown-class.log >&2; exit 1; }
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'

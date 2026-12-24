@@ -25,6 +25,7 @@ public final class ClientMixinCheck {
             "net.minecraft.client.gui.screens.inventory.InventoryScreen",
             "net.minecraft.client.multiplayer.ClientPacketListener",
             "net.minecraft.client.multiplayer.MultiPlayerGameMode",
+            "net.minecraft.client.player.LocalPlayer",
             "net.minecraft.client.renderer.entity.EnderDragonRenderer");
 
     private ClientMixinCheck() {}

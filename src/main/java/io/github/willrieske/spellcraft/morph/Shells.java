@@ -4,6 +4,7 @@ import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.spell.rules.MorphRules;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
 import net.minecraft.resources.Identifier;
@@ -152,6 +153,23 @@ public final class Shells {
      */
     public static @Nullable Mob shellOf(Player player) {
         return player.getVehicle() instanceof Mob mob && isShell(mob) ? mob : null;
+    }
+
+    /**
+     * What {@code viewer} can point at: {@code pickable}, but never the shell it sits in, nor a part of it. The rider's
+     * eyes are inside its shell, and vanilla's searches count a box around the eyes as the nearest thing in sight.
+     * Called by {@code OwnShellCrosshairMixin} and {@code OwnShellBoatMixin}. Morph spec §6.22.
+     *
+     * @param viewer whose eyes the search starts at, or null
+     * @param pickable vanilla's filter
+     * @return {@code pickable} itself for a viewer in no shell
+     */
+    public static Predicate<Entity> lookingThroughOwnShell(@Nullable Entity viewer, Predicate<Entity> pickable) {
+        Mob shell = viewer instanceof Player player ? shellOf(player) : null;
+        if (shell == null) {
+            return pickable;
+        }
+        return entity -> !shell.equals(Collecting.resolve(entity)) && pickable.test(entity);
     }
 
     /**
@@ -679,11 +697,13 @@ public final class Shells {
      * a hit the rider refused is canceled for the shell too. The shell's own invulnerability window is set to 0
      * ticks: without that, vanilla's cooldown test in {@code LivingEntity.hurtServer} (a hit of at most
      * {@code lastHurt} inside the window is dropped) would see the shell's 0-damage hit and answer "not hurt", with no
-     * flinch, to a second hit that the rider did take. Only the rider's own cooldown should count. Runs last, so it
-     * passes the amount other mods settled on. The rider's own event then runs every handler once more with that
-     * amount, so a handler that changes the amount (another mod's, say) works on it twice for a hit on a shell. The
-     * mod's own Bound Vex End crit skips a shell with a rider for this reason. Morph spec §6.11, §6.15, §14 (Health and
-     * damage).
+     * flinch, to a second hit that the rider did take. Only the rider's own cooldown should count. A blow by the
+     * rider's own hand (it is both the causing and the direct entity) is refused. That is asked here and not in
+     * {@code AttackEntityEvent} because a sweep posts no such event for the mobs it reaches. A spear never gets here:
+     * vanilla spares its user's own dragon. Runs last, so it passes the amount other mods settled on. The rider's own
+     * event then runs every handler once more with that amount, so a handler that changes the amount (another mod's,
+     * say) works on it twice for a hit on a shell. The mod's own Bound Vex End crit skips a shell with a rider for this
+     * reason. Morph spec §6.11, §6.15, §6.22, §14 (Health and damage).
      *
      * @param event a hit about to land on any living entity
      */
@@ -693,7 +713,12 @@ public final class Shells {
         if (!(shell.level() instanceof ServerLevel level) || !(riderOf(shell) instanceof ServerPlayer rider)) {
             return;
         }
-        if (event.getSource().is(DamageTypes.FREEZE) && !rider.canFreeze()) {
+        DamageSource source = event.getSource();
+        if (rider.equals(source.getEntity()) && rider.equals(source.getDirectEntity())) {
+            event.setCanceled(true); // the rider's own blow; its arrows and explosions have another direct entity
+            return;
+        }
+        if (source.is(DamageTypes.FREEZE) && !rider.canFreeze()) {
             event.setCanceled(true); // the rider's leather armor keeps the cold out, as for any player
             return;
         }
@@ -701,7 +726,7 @@ public final class Shells {
         passingTo = rider;
         boolean taken;
         try {
-            taken = rider.hurtServer(level, event.getSource(), event.getAmount());
+            taken = rider.hurtServer(level, source, event.getAmount());
         } finally {
             passingTo = wasPassingTo;
         }

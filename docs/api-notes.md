@@ -1,7 +1,7 @@
 # NeoForge API notes (26.3.0.23-beta, with the changes of 26.4.1.5-beta in §33)
 
 **§1-§32 were verified on 26.3 and quote its line numbers. §33 says what 26.4.1 changed; where they disagree, §33 wins.
-§34 was verified on 26.4.1 and quotes its line numbers.**
+§34 and §35 were verified on 26.4.1 and quote its line numbers.**
 
 Verified against the decompiled sources (`build/mc-src`, unpacked from
 `build/moddev/artifacts/minecraft-patched-26.3.0.23-beta-sources.jar`; NeoForge classes from
@@ -1795,7 +1795,7 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   in 26.4.1); the server then opens the vehicle's screen (`ServerGamePacketListenerImpl.java:1844` in 26.3, `:1852` in
   26.4.1). So on a horse, donkey or llama shell the key opened the mob's screen until Part 4; on every other shell it
   already opened the player's inventory. Part 4 changed the answer of `isServerControlledInventory` instead of taking the
-  key in a tick event (§34, "The inventory key").
+  key in a tick event (§35, "The inventory key").
 - **Respawn.** `PlayerList.respawn` (`PlayerList.java:402`) gives the new player the old connection (`:413`) before
   `restoreFrom` (`:414`) fires `PlayerEvent.Clone`, so `addEffect` on the new player inside a Clone handler is safe;
   `sendActivePlayerEffects` (`:445`) sends every effect again after the respawn packet.
@@ -2311,7 +2311,26 @@ compiler, `runData` and the GameTests. Replaces the facts of §1-§32 it contrad
 - **`runData`.** It now fills the client registries, so a missing or doubled renderer, provider, screen or item model
   fails it. `ClientMixinCheck` (was `ShellMountMessageCheck`) covers all three client Mixins.
 
-## 34. Morph, Part 4: gear (2026-12-24)
+## 34. The crosshair from inside a mob (2026-12-24)
+
+Verified on 26.4.1.
+
+- **Two searches.** `LocalPlayer.raycastHitResult` (`client/player/LocalPlayer.java:1318`) first asks
+  `AttackRange.getClosesetHit` when the held item has an `ATTACK_RANGE` (only spears do), then the private static `pick`. Both
+  read `EntitySelector.CAN_BE_PICKED`.
+- **Inside a box.** `ProjectileUtil.getEntityHitResult(Entity, …, double)` (`ProjectileUtil.java:97`) returns an entity
+  whose box holds the eyes at distance 0, before any block. It skips an entity of the viewer's own vehicle only when the eyes
+  are outside its box. `Entity.canBePickedFromInside` is true but for a sulfur cube with an item.
+- **Dragon parts** are entities with no vehicle, so the crosshair search's "same vehicle" test (`getRootVehicle`) misses them.
+  `PiercingWeapon.canHitEntity` and `Projectile.canHitEntity` ask `Entity.isPartOfSameEntityGraph` instead (new in 26.4),
+  and `EnderDragonPart.getGraphRoot` gives its dragon's: a rider's spear spares its own dragon, and
+  so do its shots until they have left the boxes of the rider and the shell (`Projectile.leftOwner`).
+- **`BoatItem.use`** returns `PASS` while the eyes are inside any pickable entity (`BoatItem.java:38-47`).
+- **A spear posts no `AttackEntityEvent`:** `PiercingWeapon.attack` calls `Player.stabAttack`. `Player.attack` posts it.
+- **`EnderDragon.hurt`** returns true for a player's hit even when the damage event was canceled.
+- **No sweep from a mount:** `Player.tick` takes a passenger off the ground (`Player.java:261`), and a sweep needs the ground.
+
+## 35. Morph, Part 4: gear (2026-12-24)
 
 Verified against `build/mc-src` and `build/nf-src` (26.4.1) while building and reviewing Part 4. **The line numbers
 here are 26.4.1's**, unlike those of §1-§32. Paths are under `net/minecraft/` and `net/neoforged/neoforge/`. Spec:
