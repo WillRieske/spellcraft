@@ -677,10 +677,12 @@ public final class Shells {
      * a hit the rider refused is canceled for the shell too. The shell's own invulnerability window is set to 0
      * ticks: without that, vanilla's cooldown test in {@code LivingEntity.hurtServer} (a hit of at most
      * {@code lastHurt} inside the window is dropped) would see the shell's 0-damage hit and answer "not hurt", with no
-     * flinch, to a second hit that the rider did take. Only the rider's own cooldown should count. Runs last, so it
+     * flinch, to a second hit that the rider did take. Only the rider's own cooldown should count. A blow by the rider's own hand (it is both the causing and the direct
+     * entity: an attack, or a spear through a part of its own dragon) is refused. That is asked here and not in
+     * {@code AttackEntityEvent} because a spear posts no such event. Runs last, so it
      * passes the amount other mods settled on. The rider's own event then runs every handler once more with that
      * amount, so a handler that changes the amount (another mod's, say) works on it twice for a hit on a shell. The
-     * mod's own Bound Vex End crit skips a shell with a rider for this reason. Morph spec §6.11, §6.15, §14 (Health and
+     * mod's own Bound Vex End crit skips a shell with a rider for this reason. Morph spec §6.11, §6.15, §6.22, §14 (Health and
      * damage).
      *
      * @param event a hit about to land on any living entity
@@ -689,6 +691,11 @@ public final class Shells {
     public static void onShellHurt(LivingIncomingDamageEvent event) {
         LivingEntity shell = event.getEntity();
         if (!(shell.level() instanceof ServerLevel level) || !(riderOf(shell) instanceof ServerPlayer rider)) {
+            return;
+        }
+        if (rider.equals(event.getSource().getEntity())
+                && rider.equals(event.getSource().getDirectEntity())) {
+            event.setCanceled(true); // the rider's own blow; its arrows and explosions have another direct entity
             return;
         }
         if (event.getSource().is(DamageTypes.FREEZE) && !rider.canFreeze()) {
