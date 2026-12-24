@@ -155,7 +155,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ShellGear#refreshModifiers}
      *
-     * <p>Morph Part 4 spec D3.
+     * <p>Morph Part 4 spec §4 (Protection).
      */
     static void threeHelmetsAddUp(GameTestHelper helper) {
         // Arrange
@@ -182,7 +182,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ShellGear#refreshModifiers}
      *
-     * <p>Morph Part 4 spec D3.
+     * <p>Morph Part 4 spec §4 (Protection).
      */
     static void wolfArmorProtects(GameTestHelper helper) {
         // Arrange
@@ -207,7 +207,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ShellGear#refreshModifiers}
      *
-     * <p>Morph Part 4 spec D3.
+     * <p>Morph Part 4 spec §4 (Protection).
      */
     static void modifiersGoWithTheStack(GameTestHelper helper) {
         // Arrange
@@ -243,7 +243,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ShellGear#refreshModifiers}
      *
-     * <p>Morph Part 4 spec D3.
+     * <p>Morph Part 4 spec §4 (Protection).
      */
     static void modifiersComeBackAfterALogin(GameTestHelper helper) {
         // Arrange
@@ -294,7 +294,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ExtraGear#isApplied}
      *
-     * <p>Morph Part 4 spec D3.
+     * <p>Morph Part 4 spec §4 (Protection).
      */
     static void changedModifiersOnTheSameItemRefresh(GameTestHelper helper) {
         // Arrange
@@ -319,7 +319,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ExtraGear#isApplied}
      *
-     * <p>Morph Part 4 spec D3.
+     * <p>Morph Part 4 spec §4 (Protection).
      */
     static void aDamageOnlyChangeDoesNotRefresh(GameTestHelper helper) {
         // Arrange
@@ -348,7 +348,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ExtraGear#isApplied}
      *
-     * <p>Morph Part 4 spec D3.
+     * <p>Morph Part 4 spec §4 (Protection).
      */
     static void anEmptySlotIsLeftAlone(GameTestHelper helper) {
         // Arrange
@@ -376,7 +376,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ShellGear#refreshModifiers}
      *
-     * <p>Morph Part 4 spec D3.
+     * <p>Morph Part 4 spec §4 (Protection).
      */
     static void aFreshObjectSweepsLeftovers(GameTestHelper helper) {
         // Arrange
@@ -405,7 +405,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ShellGear#refreshModifiers}
      *
-     * <p>Morph Part 4 spec D3.
+     * <p>Morph Part 4 spec §4 (Protection).
      */
     static void modifiersComeBackAfterARespawn(GameTestHelper helper) {
         GameRules rules = helper.getLevel().getGameRules();
@@ -446,7 +446,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ShellGear#onPlayerTick}
      *
-     * <p>Morph Part 4 spec D3.
+     * <p>Morph Part 4 spec §4 (Protection).
      */
     static void modifiersArePutOnByTheTick(GameTestHelper helper) {
         // Arrange
@@ -469,7 +469,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ShellGear#refreshModifiers}
      *
-     * <p>Morph Part 4 spec D3.
+     * <p>Morph Part 4 spec §4 (Protection).
      */
     static void aquaAffinityDoesNotStack(GameTestHelper helper) {
         // Arrange
@@ -505,7 +505,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ShellGear#protection}
      *
-     * <p>Morph Part 4 spec D3.
+     * <p>Morph Part 4 spec §4 (Protection).
      */
     static void protectionCounts(GameTestHelper helper) {
         // Arrange
@@ -534,7 +534,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ShellGear#wear}
      *
-     * <p>Morph Part 4 spec D4. The hit is a mob's because generic damage bypasses armor.
+     * <p>Morph Part 4 spec §4 (Wear). The hit is a mob's because generic damage bypasses armor.
      */
     static void anOrdinaryHitWearsAll(GameTestHelper helper) {
         // Arrange
@@ -565,7 +565,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ShellGear#wear}
      *
-     * <p>Morph Part 4 spec D4.
+     * <p>Morph Part 4 spec §4 (Wear).
      */
     static void noOrdinaryArmorStillWears(GameTestHelper helper) {
         // Arrange
@@ -591,7 +591,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ShellGear#wear}
      *
-     * <p>Morph Part 4 spec D4.
+     * <p>Morph Part 4 spec §4 (Wear).
      */
     static void aHitPastArmorWearsNone(GameTestHelper helper) {
         // Arrange
@@ -619,7 +619,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ShellGear#wear}
      *
-     * <p>Morph Part 4 spec D4.
+     * <p>Morph Part 4 spec §4 (Wear).
      */
     static void anAnvilWearsHelmetsOnly(GameTestHelper helper) {
         // Arrange
@@ -646,7 +646,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ShellGear#wear}
      *
-     * <p>Morph Part 4 spec D4.
+     * <p>Morph Part 4 spec §4 (Wear).
      */
     static void anAnvilWearsWolfArmorOnce(GameTestHelper helper) {
         // Arrange
@@ -699,7 +699,7 @@ final class ExtraArmorGameTests {
      *
      * <p>Method under test: {@link ShellGear#wear}
      *
-     * <p>Morph Part 4 spec D4.
+     * <p>Morph Part 4 spec §4 (Wear).
      */
     static void aBreakLeavesTheRealHelmet(GameTestHelper helper) {
         // Arrange

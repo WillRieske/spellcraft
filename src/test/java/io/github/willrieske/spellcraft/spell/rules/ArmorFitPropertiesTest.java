@@ -15,7 +15,7 @@ import net.jqwik.api.Provide;
 import net.jqwik.api.constraints.FloatRange;
 import net.jqwik.api.constraints.IntRange;
 
-/** Morph Part 4 spec D5 (armor fitted to a measured box). */
+/** Morph Part 4 spec §6 (armor fitted to a measured box). */
 class ArmorFitPropertiesTest {
     private static final float TOLERANCE = 1.0e-3F;
 

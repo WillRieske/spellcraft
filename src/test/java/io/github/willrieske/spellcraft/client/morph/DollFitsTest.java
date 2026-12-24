@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-/** Tests for {@link DollFits}. Morph Part 4 spec D5, §7. */
+/** Tests for {@link DollFits}. Morph Part 4 spec §7. */
 class DollFitsTest {
     private static DollFits.Key<String> slime(float rawWidth, float width) {
         return new DollFits.Key<>("slime", false, rawWidth, rawWidth, width, width, 49, 70);
@@ -21,7 +21,7 @@ class DollFitsTest {
          *
          * <p>Method under test: {@link DollFits#fit}
          *
-         * <p>Morph Part 4 spec D5.
+         * <p>Morph Part 4 spec §7.
          */
         @Test
         void measuresTheSameShapeOnce() {
@@ -47,7 +47,7 @@ class DollFitsTest {
          *
          * <p>Method under test: {@link DollFits#fit}
          *
-         * <p>Morph Part 4 spec D5.
+         * <p>Morph Part 4 spec §7.
          */
         @Test
         void measuresTwoSizesOfOneKindApart() {
@@ -71,7 +71,7 @@ class DollFitsTest {
          *
          * <p>Method under test: {@link DollFits#fit}
          *
-         * <p>Morph Part 4 spec D5.
+         * <p>Morph Part 4 spec §7.
          */
         @Test
         void tellsShapesApartByTheBoxBeforeTheDivisionToo() {
@@ -92,7 +92,7 @@ class DollFitsTest {
          *
          * <p>Method under test: {@link DollFits#fit}
          *
-         * <p>Morph Part 4 spec D5.
+         * <p>Morph Part 4 spec §7.
          */
         @Test
         void staysUnderTheLimit() {
@@ -113,7 +113,7 @@ class DollFitsTest {
          *
          * <p>Method under test: {@link DollFits#clear}
          *
-         * <p>Morph Part 4 spec D5.
+         * <p>Morph Part 4 spec §7.
          */
         @Test
         void clearForgetsEverything() {

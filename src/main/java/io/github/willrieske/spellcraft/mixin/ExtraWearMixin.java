@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * {@code CommonHooks.onArmorHurt} in {@code doHurtEquipment}, which walks the equipment slots only. {@code require = 1}.
  * The handler is thin: {@link ShellGear#wear}.
  *
- * <p>Morph Part 4 spec D4.
+ * <p>Morph Part 4 spec §4 (Wear).
  */
 @Mixin(LivingEntity.class)
 abstract class ExtraWearMixin {

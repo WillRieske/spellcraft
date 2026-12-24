@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Ties {@link Piece}'s cubes to the armor models Minecraft really bakes (the zombie's, which the shell drawing uses), so
- * that a Minecraft change to them fails here and not in a playtest. Morph Part 4 spec D5, §6 ("The fit").
+ * that a Minecraft change to them fails here and not in a playtest. Morph Part 4 spec §6 ("The fit").
  */
 class ArmorModelsTest {
     private static final float TOLERANCE = 0.001F;

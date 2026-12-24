@@ -475,7 +475,7 @@ final class ShellDisplayGameTests {
      *
      * <p>Method under test: {@link ShellDisplay#refresh}
      *
-     * <p>Morph Part 4 spec D6 (the witch).
+     * <p>Morph Part 4 spec §5 (the witch).
      */
     static void aWitchKeepsItsPotion(GameTestHelper helper) {
         // Arrange
@@ -505,7 +505,7 @@ final class ShellDisplayGameTests {
      *
      * <p>Method under test: {@link ShellDisplay#refresh}
      *
-     * <p>Morph Part 4 spec D6 (the witch).
+     * <p>Morph Part 4 spec §5 (the witch).
      */
     static void aWitchDoesNotDrinkARidersPotion(GameTestHelper helper) {
         // Arrange
@@ -1108,7 +1108,7 @@ final class ShellDisplayGameTests {
      *
      * <p>Method under test: {@code Shells.onShellHurt}
      *
-     * <p>Morph Part 4 spec D3, D7.
+     * <p>Morph Part 4 spec §4 (Protection), D7.
      */
     static void dressingTheShellAddsNoProtection(GameTestHelper helper) {
         // Arrange

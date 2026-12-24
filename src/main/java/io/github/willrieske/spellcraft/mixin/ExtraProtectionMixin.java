@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * count walks the equipment slots, and the extra slots are not equipment. {@code require = 1}. The handler is thin:
  * {@link ShellGear#protection}.
  *
- * <p>Morph Part 4 spec D3.
+ * <p>Morph Part 4 spec §4 (Protection).
  */
 @Mixin(EnchantmentHelper.class)
 abstract class ExtraProtectionMixin {

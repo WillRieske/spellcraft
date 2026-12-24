@@ -161,7 +161,7 @@ public final class MorphGrid {
      * The drawing scale of a doll, in pixels a block: 0.9 of the smaller of the box's width over the mob's width and
      * its height over the mob's height, at most 60. A box side that is zero or negative is refused, as
      * {@link #turnedFit} refuses a box with no room; callers pass the box's real size (see {@link #dollBoxScale} for
-     * a mob with no usable size). Morph Part 4 spec D5.
+     * a mob with no usable size). Morph Part 4 spec §7.
      *
      * @param width the mob's box width in blocks
      * @param height the mob's box height in blocks
@@ -196,7 +196,7 @@ public final class MorphGrid {
 
     /**
      * The scale of a doll that is sized by what its model measures, so a wide or tall part (a phantom's wings) stays in
-     * the box: {@link #turnedFit} for the smaller side of the box, held to 60. Morph Part 4 spec D5.
+     * the box: {@link #turnedFit} for the smaller side of the box, held to 60. Morph Part 4 spec §7.
      *
      * @param radius the largest horizontal distance of any point from the upright axis, in blocks
      * @param lowest the lowest point, in blocks up from the feet
@@ -217,7 +217,7 @@ public final class MorphGrid {
      * The vertical offset of a doll sized by its measured model, for vanilla's follow-the-mouse drawing: vanilla puts
      * the entity-frame height {@code boxHeight / 2 + offsetY} (up from the feet, in blocks) at the middle of the doll
      * box, so putting the middle of what the model measures there takes {@code offsetY = middle - boxHeight / 2}.
-     * Morph Part 4 spec D5.
+     * Morph Part 4 spec §7.
      *
      * @param lowest the lowest point of the model, in blocks up from the feet
      * @param highest the highest point, in blocks
@@ -230,7 +230,7 @@ public final class MorphGrid {
 
     /**
      * The scale of a doll whose model could not be measured: {@link #dollScale} from the mob's box, a side that is
-     * zero, negative or not a number read as 1 (a mob that reports no box is still drawn). Morph Part 4 spec D5.
+     * zero, negative or not a number read as 1 (a mob that reports no box is still drawn). Morph Part 4 spec §7.
      *
      * @param width the mob's box width in blocks
      * @param height the mob's box height in blocks

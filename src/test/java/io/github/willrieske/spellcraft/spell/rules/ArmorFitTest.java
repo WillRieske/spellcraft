@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** Morph Part 4 spec D5 (armor fitted to a measured box). */
+/** Morph Part 4 spec §6 (armor fitted to a measured box). */
 class ArmorFitTest {
     private static final float TOLERANCE = 1.0e-4F;
 

@@ -292,7 +292,7 @@ class MorphGridTest {
          *
          * <p>Method under test: {@link MorphGrid#dollMeasuredScale}
          *
-         * <p>Morph Part 4 spec D5.
+         * <p>Morph Part 4 spec §7.
          */
         @Test
         void fitsTheHeightIntoTheSmallerSide() {
@@ -308,7 +308,7 @@ class MorphGridTest {
          *
          * <p>Method under test: {@link MorphGrid#dollMeasuredScale}
          *
-         * <p>Morph Part 4 spec D5.
+         * <p>Morph Part 4 spec §7.
          */
         @Test
         void fitsAWideModelByItsReach() {
@@ -323,7 +323,7 @@ class MorphGridTest {
          *
          * <p>Method under test: {@link MorphGrid#dollMeasuredScale}
          *
-         * <p>Morph Part 4 spec D5.
+         * <p>Morph Part 4 spec §7.
          */
         @Test
         void holdsTheScaleToSixty() {
@@ -336,7 +336,7 @@ class MorphGridTest {
          *
          * <p>Method under test: {@link MorphGrid#dollMeasuredScale}
          *
-         * <p>Morph Part 4 spec D5.
+         * <p>Morph Part 4 spec §7.
          */
         @Test
         void refusesWhatTurnedFitRefuses() {
@@ -357,7 +357,7 @@ class MorphGridTest {
          *
          * <p>Method under test: {@link MorphGrid#dollOffsetY}
          *
-         * <p>Morph Part 4 spec D5.
+         * <p>Morph Part 4 spec §7.
          */
         @Test
         void putsTheModelsMiddleWhereVanillaCentersTheBox() {
@@ -377,7 +377,7 @@ class MorphGridTest {
          *
          * <p>Method under test: {@link MorphGrid#dollOffsetY}
          *
-         * <p>Morph Part 4 spec D5.
+         * <p>Morph Part 4 spec §7.
          */
         @Test
         void isNegativeForAModelThatHangsLow() {
@@ -394,7 +394,7 @@ class MorphGridTest {
          *
          * <p>Method under test: {@link MorphGrid#dollBoxScale}
          *
-         * <p>Morph Part 4 spec D5.
+         * <p>Morph Part 4 spec §7.
          */
         @Test
         void isTheBoxScaleForARealBox() {
@@ -407,7 +407,7 @@ class MorphGridTest {
          *
          * <p>Method under test: {@link MorphGrid#dollBoxScale}
          *
-         * <p>Morph Part 4 spec D5.
+         * <p>Morph Part 4 spec §7.
          */
         @Test
         void readsAnEmptySideAsOne() {

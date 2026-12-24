@@ -67,7 +67,7 @@ public final class ShellGear {
      * went (damage aside). The modifiers are transient: a new player object starts with none, and the record of what
      * is on ({@link ExtraGear#isApplied}) is not saved or copied, so a login, a respawn and a return from the End put
      * them on again. Only the item's own modifiers count, not the ones its enchantments give: two Aqua Affinity
-     * helmets would otherwise stack. Morph Part 4 spec D3.
+     * helmets would otherwise stack. Morph Part 4 spec §4 (Protection).
      *
      * @param player the player
      */
@@ -131,7 +131,7 @@ public final class ShellGear {
 
     /**
      * The damage protection the three stacks' enchantments add to a hit, as vanilla adds up a worn piece's. Asked by
-     * {@code EnchantmentHelper.getDamageProtection} (a Mixin, {@code ExtraProtectionMixin}). Morph Part 4 spec D3.
+     * {@code EnchantmentHelper.getDamageProtection} (a Mixin, {@code ExtraProtectionMixin}). Morph Part 4 spec §4 (Protection).
      *
      * @param level the level
      * @param victim the one hit
@@ -166,7 +166,7 @@ public final class ShellGear {
      * it names the chest, and only a piece that wears out on a hit and can be hurt by the source. Asked after each
      * armor pass of {@code LivingEntity.doHurtEquipment} (a Mixin, {@code ExtraWearMixin}), where the victim is the rider:
      * a hit on the shell reaches the rider's own {@code hurtServer}. A listener that cancels {@code ArmorHurtEvent} stops
-     * vanilla's wear of the worn pieces only; the extras still wear (the design spec accepts that). Morph Part 4 spec D4.
+     * vanilla's wear of the worn pieces only; the extras still wear (the design spec accepts that). Morph Part 4 spec §4 (Wear).
      *
      * @param victim the one hit
      * @param source the hit
@@ -296,7 +296,7 @@ public final class ShellGear {
     /**
      * A death without {@code keepInventory}: the stacks join the player's drops, as the inventory does, and one with
      * Curse of Vanishing is destroyed. Lowest priority: LOWEST skips a canceled event, so then nothing is cleared and
-     * the saved attachment keeps the stacks, which settle returns to the respawned player. Morph Part 4 spec (Death).
+     * the saved attachment keeps the stacks, which settle returns to the respawned player. Morph Part 4 spec §4 (Death).
      *
      * @param event the drops of a dying living entity
      */

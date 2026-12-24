@@ -9,7 +9,7 @@ import java.util.function.Supplier;
  * does not change size from frame to frame (an animated wing would make a measure every frame wobble). A shape is the
  * kind, whether it is a baby, and the mob's box as the drawing state carries it before and after vanilla's division by
  * scale: a slime of another size, a puffed pufferfish or a shell that Morph grows has a different box and gets a new
- * entry. Holds no Minecraft class. Morph Part 4 spec D5, §7.
+ * entry. Holds no Minecraft class. Morph Part 4 spec §7.
  *
  * @param <K> the kind (an entity type in the game)
  */
