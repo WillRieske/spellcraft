@@ -1,6 +1,7 @@
 # NeoForge API notes (26.3.0.23-beta, with the changes of 26.4.1.5-beta in §33)
 
-**§1-§32 were verified on 26.3 and quote its line numbers. §33 says what 26.4.1 changed; where they disagree, §33 wins.**
+**§1-§32 were verified on 26.3 and quote its line numbers. §33 says what 26.4.1 changed; where they disagree, §33 wins.
+§34 was verified on 26.4.1 and quotes its line numbers.**
 
 Verified against the decompiled sources (`build/mc-src`, unpacked from
 `build/moddev/artifacts/minecraft-patched-26.3.0.23-beta-sources.jar`; NeoForge classes from
@@ -1788,12 +1789,13 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   (`network/ConfigurationInitialization.java:54`, `network/ConfigSync.java:55-65`) and again on reload, so a
   `ModConfigSpec` value read on a client connected to a dedicated server is the server's. No screen exists yet to read
   one; Part 5 adds the playtest item.
-- **The inventory key.** `Minecraft.handleKeybinds` (`client/Minecraft.java:1987-1994`) sends `OPEN_INVENTORY` instead
-  of opening the player's inventory only when the vehicle is a `HasCustomInventoryScreen`
-  (`MultiPlayerGameMode.isServerControlledInventory`, `client/multiplayer/MultiPlayerGameMode.java:584`); the server
-  then opens the vehicle's screen (`ServerGamePacketListenerImpl.java:1844`). So on a horse, donkey or llama shell the
-  key opens the mob's screen until Part 4 takes the key first (spec §15); on every other shell it already opens the
-  player's inventory.
+- **The inventory key.** `Minecraft.handleKeybinds` (`client/Minecraft.java:1987-1994` in 26.3; `:2019` in 26.4.1) sends
+  `OPEN_INVENTORY` instead of opening the player's inventory only when the vehicle is a `HasCustomInventoryScreen`
+  (`MultiPlayerGameMode.isServerControlledInventory`, `client/multiplayer/MultiPlayerGameMode.java:584` in 26.3, `:588`
+  in 26.4.1); the server then opens the vehicle's screen (`ServerGamePacketListenerImpl.java:1844` in 26.3, `:1852` in
+  26.4.1). So on a horse, donkey or llama shell the key opened the mob's screen until Part 4; on every other shell it
+  already opened the player's inventory. Part 4 changed the answer of `isServerControlledInventory` instead of taking the
+  key in a tick event (§34, "The inventory key").
 - **Respawn.** `PlayerList.respawn` (`PlayerList.java:402`) gives the new player the old connection (`:413`) before
   `restoreFrom` (`:414`) fires `PlayerEvent.Clone`, so `addEffect` on the new player inside a Clone handler is safe;
   `sendActivePlayerEffects` (`:445`) sends every effect again after the respawn packet.
@@ -2308,3 +2310,138 @@ compiler, `runData` and the GameTests. Replaces the facts of §1-§32 it contrad
 - **Packs.** Resource format 104, data format 129 (97.1 and 121 in 26.3). The mod ships no `pack.mcmeta`.
 - **`runData`.** It now fills the client registries, so a missing or doubled renderer, provider, screen or item model
   fails it. `ClientMixinCheck` (was `ShellMountMessageCheck`) covers all three client Mixins.
+
+## 34. Morph, Part 4: gear (2026-12-24)
+
+Verified against `build/mc-src` and `build/nf-src` (26.4.1) while building and reviewing Part 4. **The line numbers
+here are 26.4.1's**, unlike those of §1-§32. Paths are under `net/minecraft/` and `net/neoforged/neoforge/`. Spec:
+`docs/superpowers/specs/morph/2026-12-23-morph-part-4-design.md` ("P4 spec"). What §29 says about the inventory key is
+corrected here.
+
+- **Wear: the early return in `doHurtEquipment` (P4 spec §4, Wear).** `LivingEntity.doHurtEquipment`
+  (`world/entity/LivingEntity.java:2026-2041`) computes the durability damage (`:2028`), calls `CommonHooks.onArmorHurt`
+  (`:2030`), and then NeoForge's `if (true) return;` (`:2032-2034`) turns vanilla's own loop into dead code. A Mixin
+  after the call (`ExtraWearMixin`, `shift = AFTER`) therefore runs on every pass, and nothing placed after the hook
+  does. `onArmorHurt` (`common/CommonHooks.java:368-381`) builds an entry only for a slot that holds a stack, gives it
+  damage 0 unless the item is `Equippable` with `damageOnHurt`, damageable and hurtable by the source, posts
+  `ArmorHurtEvent`, and returns before any `hurtAndBreak` when the event is canceled (`:378-379`). The event so tells no
+  amount when no ordinary armor is worn, and a mod that cancels it does not stop our Mixin: the extra stacks wear anyway.
+  The passes: `Player.hurtArmor` wears feet, legs, chest and head (`entity/player/Player.java:780`), `hurtHelmet` the head
+  alone (`:785`); a wolf and a horse wear the body (`animal/wolf/Wolf.java:448`, `animal/equine/Horse.java:234`).
+  `getDamageAfterArmorAbsorb` (`LivingEntity.java:2045`) calls `hurtArmor` unless the source `BYPASSES_ARMOR`, so a hit
+  that ignores armor wears nothing.
+- **Protection enchantments (P4 spec §4, Protection).** `EnchantmentHelper.getDamageProtection`
+  (`world/item/enchantment/EnchantmentHelper.java:181-187`) runs `runIterationOnEquipment`, which visits the equipment
+  slots only; its one caller is `LivingEntity.getDamageAfterMagicAbsorb` (`LivingEntity.java:2056`, call at `:2088`),
+  which skips it for `BYPASSES_ENCHANTMENTS` (`:2082`). A `@ModifyReturnValue` adds the extra stacks' points.
+- **Attachments are replaced whole, on load and on a respawn (P4 spec D1).** A load reads the saved attachments with
+  `AttachmentHolder.deserializeAttachments` (`attachment/AttachmentHolder.java:156-180`), called from `Entity.java:2272`;
+  it `put`s a new object into the attachment map (`:175`) and does not sync. A respawn copies them in
+  `AttachmentInternals.onPlayerClone` (`attachment/AttachmentInternals.java:59`) through `copyEntityAttachments`
+  (`:54-55`); after a death only the types marked `copyOnDeath` pass, and `copyAttachments` `put`s the copy that the
+  type's copy handler made (`:38-42`). The player's `InventoryMenu` is built in the `Player` constructor
+  (`entity/player/Player.java:200`), before either happens, so a menu slot must never hold the `ExtraGear` object:
+  `ExtraGearContainer` holds the player and looks the attachment up on every read and write.
+- **The menu's slots (P4 spec §4).** `InventoryMenu`'s constructor (`world/inventory/InventoryMenu.java:50`) adds the
+  result slot, the crafting grid (indexes 1 to 4), the armor (5 to 8), the inventory and hotbar (9 to 44) and the offhand
+  (45). A `@Inject` at `RETURN` of `<init>` appends ours after them; the code finds them by class, not by number.
+- **The creative bound (P4 spec §4, Creative).** `ServerGamePacketListenerImpl.handleSetCreativeModeSlot`
+  (`server/network/ServerGamePacketListenerImpl.java:2136`) takes a slot only when `slotNum >= 1 && slotNum <= 45`
+  (`:2145`); a negative number means "drop" (`:2139`, `:2151-2154`). `ExtraSlots.creativeBound` replaces the literal 45
+  (`@ModifyConstant`) so that a packet naming one of our three slots is accepted.
+- **`showTab` lays the creative tab out (P4 spec §4, Creative).** `CreativeModeInventoryScreen.showTab`
+  (`client/gui/screens/inventory/CreativeModeInventoryScreen.java:622`) clears the menu's slots and, for the inventory
+  tab, wraps every `InventoryMenu` slot from index 5 on in a private `SlotWrapper` (`:652-686`): indexes 5 to 8 go to the
+  armor spots, 45 to the offhand, and the rest to the grid, with every index from 36 on at `y = 112`. Index 46 to 48 would
+  land on the hotbar row, which is why `ShellCreativeScreenMixin` wraps the `SlotWrapper` constructor call (`:684`) and
+  gives ours their own places. The tab's doll is drawn at `:846-849`. Other tabs hold only the item picker's slots.
+- **A slot that is not active (P4 spec §7).** `SlotWidget` draws its item, both highlights and the empty-slot icon
+  inside `if (slot.isActive())` (`client/gui/components/inventory/SlotWidget.java:69-76`), shows a tooltip only for an
+  active slot (`:108-109`), and is itself active only if its slot is (`:149-150`). An inactive extra slot therefore needs
+  no code to stay blank and unclickable; the server ignores `isActive`, so `mayPlace` holds the rule.
+- **`LivingEntityRenderer.layers` is `protected final` (P4 spec §6).** The list (`client/renderer/entity/
+  LivingEntityRenderer.java:47`) is filled by `addLayer` (`:57`) and walked at `:104-107`. An access transformer opens
+  the field so that `ShellGearLayer` can see whether vanilla's `HumanoidArmorLayer` is there. That layer draws chest,
+  legs, feet and head (`layers/HumanoidArmorLayer.java:47-50`), skips a stack its `shouldRender` refuses (`:37`, `:57`)
+  and uses the baby layer type for a baby (`:60`); ours uses the adult one on purpose.
+- **A cube's numbers leave out its growth (P4 spec §6).** `ModelPart.Cube` stores `minX` to `maxZ` as given
+  (`client/model/geom/ModelPart.java:259-264`) and only then grows the corners it builds its polygons from
+  (`:269-278`). An illager's robe, a villager's jacket and every armor layer are grown cubes, so a measure that reads the
+  fields misses them: `GearAnchors` reads the polygon vertices.
+- **`ModelPart.visit`: paths and order (P4 spec §6).** `visit(PoseStack, Visitor)` (`ModelPart.java:146-165`) enters each
+  part with `translateAndRotate` (`:166-175`: position, rotation and scale), calls the visitor for each cube with the
+  part's path and the cube's index, then goes to the children. The root's path is `""` and a child's is its parent's plus
+  `/` and its name. A part with no cube and no child is skipped (`:151`). The children are built from a `HashMap` of `PartDefinition`s (`model/geom/builders/PartDefinition.java:20`)
+  and baked into an `Object2ObjectArrayMap` in that map's order (`:78-86`), so which of two equal candidates comes first
+  is not a promise: `GearAnchors` breaks every tie by the path text. `storePose` (`ModelPart.java:50`) saves position and
+  rotation only; `loadPose` (`:66`) also sets the three scales, so a measure that restores poses must save the scales
+  itself (`GearAnchors` does).
+- **The sun and a helmet (P4 spec D9).** `Mob.aiStep` calls `burnUndead` for the tag `BURN_IN_DAYLIGHT`
+  (`world/entity/Mob.java:506-508`). `burnUndead` (`:534-546`) reads the stack in `sunProtectionSlot()` (`:530`: the head;
+  `ZombieHorse.java:186` and `ZombieNautilus.java:60`: the body). A stack there is hurt (`hurtAndBreak`) only if
+  `isDamageableItem()`; an empty slot sets the mob on fire. So the unbreakable display copy keeps the sun off and takes
+  no wear, and the real piece wears nothing.
+- **A witch drinks what is in its main hand (P4 spec §5).** `Witch.aiStep` (`monster/Witch.java:112`): while
+  `isDrinkingPotion()` (`:121`), at the end of `usingTime` it empties the main hand and applies the potion effects it finds
+  there to itself (`:121-130`). Otherwise it chooses a potion and puts it into the main hand on its own (`:135-154`). A display copy there would
+  give the rider a free potion or take the witch's away, so `ShellDisplay.refresh` leaves a drinking witch's hand alone.
+- **Drops and the toss event (P4 spec §4, Death).** `Player.drop` goes to `CommonHooks.onPlayerTossEvent`
+  (`Player.java:2209-2211`; `CommonHooks.java:433-451`), which starts a drop capture, calls `dropWithoutEvent`, **ends the
+  capture with `captureDrops(null)`** (`:434-436`), and returns `null` without adding the entity when `ItemTossEvent` is
+  canceled. So calling `drop` inside `LivingDropsEvent`'s own capture breaks that capture, and a canceled toss deletes
+  the stack. `ShellGear` makes the drops with `createItemStackToDrop` (`LivingEntity.java:3609`, which also places the
+  item at the eyes minus 0.3) and adds them to the event's list or spawns them itself.
+- **Dispensers (P4 spec §5, "No copy may become an item").** `EquipDispenseBehavior` asks each living entity in the
+  target block `canEquipWithDispenser` (`core/dispenser/EquipDispenseBehavior.java:23`); that method is `final`
+  (`LivingEntity.java:4133`), and an inject at its head still works. It misses three paths: the sulfur cube's
+  (`EquipSulfurCubeDispenseBehavior.java:29` calls `SulfurCube.equipItem`, `monster/cubemob/SulfurCube.java:568`, which
+  puts the item into the body slot), the chest's (`EquipChestBehavior.java:28` calls `AbstractChestedHorse.getSlot(499)`
+  on a tamed donkey, mule or llama, `animal/equine/AbstractChestedHorse.java:113-140`; a shell is tamed by `Shells.own`),
+  and the shears' (`ShearDispenseBehavior`, which hands over loot and never reads a copy). The default behavior list is
+  `equip_sulfur_cube`, then `drop_item` (`data/minecraft/dispense_behavior/default.json`), so **a refused dispenser drops
+  the item into the world**: nothing is lost.
+- **Items a mob picks up (P4 spec §5).** `Mob.aiStep`'s pick-up loop (`Mob.java:510-524`) runs only when
+  `canPickUpLoot()` (`:513`) and `EventHooks.canEntityGrief`; it is the only caller of `pickUpItem`, and no event
+  precedes it. `Shells.apply` clears the flag, but an allay answers from its hand (`animal/allay/Allay.java:264-266`: not
+  on cooldown and `hasItemInHand`, true with a copy there) and a sulfur cube from its body (`SulfurCube.java:697`: it
+  holds nothing), so a Mixin asks the question where the loop does.
+- **A piglin moves an item into its inventory (P4 spec §5).** A hit runs `PiglinAi.wasHurtBy`
+  (`monster/piglin/PiglinAi.java:565-569`), which calls `stopHoldingOffHandItem` (`:383-398`): the off-hand item goes to
+  the main hand if that is free, otherwise `putInInventory`. A copy that lands in the piglin's inventory is saved with it
+  and nothing takes it out, so `ShellDisplay.refresh` removes marked stacks there.
+- **A conversion carries equipment (P4 spec §5).** `Mob.convertTo` (`Mob.java:1286-1310`) runs
+  `ConversionType.convert` (`ConversionType.java:39`: `keepEquipment` copies every slot). Every vanilla caller that
+  starts one asks `EventHooks.canLivingConvert` first (for example `MushroomCow.java:189`, `Tadpole.java:239`,
+  `Pig.java:204`, `ConversionTracker.java:56`, `Hoglin.java:152`, `AbstractPiglin.java:89`), and
+  `Shells.onConversion` cancels it for a shell. A mod's own `convertTo` with no such event would carry marked copies into
+  the new mob (a limit).
+- **Thorns and Frost Walker act on the shell (P4 spec D7).** Enchantments are read from the stack on the entity that acts,
+  and the shell is that entity, so the copies' enchantments work. Two consequences are not the player's. The
+  `thorns` damage type scales `when_caused_by_living_non_player` (`data/minecraft/damage_type/thorns.json`;
+  `DamageSource.scalesWithDifficulty`, `world/damagesource/DamageSource.java:92-97`, applied to a player victim at
+  `Player.java:732`), and the shell is a mob, so Thorns from a morphed wearer hurts more on a higher difficulty.
+  `ReplaceDisk.apply` (`item/enchantment/effects/ReplaceDisk.java:44`) acts for a `Mob` only while the `MOB_GRIEFING`
+  rule is on, so Frost Walker on a shell obeys that rule.
+- **The ender dragon has no layers (P4 spec D8).** `EnderDragonRenderer.submit` (`client/renderer/entity/
+  EnderDragonRenderer.java:49-76`) pushes the model's pose at `:49`, pushes and pops once for the death rays
+  (`:70`, `:73`) and pops the model's pose at `:76`. `@At(INVOKE, "popPose", ordinal = 1)` is that last pop, with the
+  model still posed; ordinal 0 would draw inside the rays. The dragon's facing comes from `state.getHistoricalPos(7).yRot()`
+  (`:50`), not from a body angle, which is why `ShellDoll` fills the history itself.
+- **The inventory picture (P4 spec §7).** `EntityPortraitWidget.extractRenderState` (`client/gui/screens/social/
+  EntityPortraitWidget.java:89-104`, private) builds the state with `createRenderState(entity, 1.0F)`, clears
+  `shadowPieces` and `outlineColor`, and divides the living state's width, height and eye height by `scale` before it sets
+  `scale = 1`. The `Entity` overload (`:82-86`) calls the follow-the-mouse drawing with the factor `0.025F`; the widget's
+  own use passes `0.0625F` (`:45`). `GuiGraphicsExtractor` sets `lightCoords = 15728880` itself (`:1001`), so a value the
+  mod sets is overwritten. `EntityRenderDispatcher.submit` draws the flames of a burning entity whenever
+  `displayFireAnimation` is set (`client/renderer/entity/EntityRenderDispatcher.java:162`), the doll's included.
+- **A render state's own data (P4 spec §6).** NeoForge calls `resetRenderData()` before the state modifiers run
+  (`client/renderstate/RenderStateExtensions.java:39`), so `ShellGearState` never leaks from an earlier entity; the
+  modifier clears its key again.
+- **The inventory key (replaces §29, "The inventory key"; P4 spec §7).** `Minecraft.handleKeybinds`
+  (`client/Minecraft.java:2019-2031`) sends `OPEN_INVENTORY` instead of opening the player's screen when
+  `MultiPlayerGameMode.isServerControlledInventory` (`client/multiplayer/MultiPlayerGameMode.java:588-590`) is true: the
+  player is a passenger and the vehicle is a `HasCustomInventoryScreen`. That is its only caller, in vanilla, NeoForge
+  and the mod. The server then opens the vehicle's screen (`ServerGamePacketListenerImpl.java:1852-1856`). A
+  `@ModifyReturnValue` makes the answer false for a shell, so the key opens the player's own screen (the creative one
+  with infinite materials), and `ShellInventoryPacketsMixin` also stops the server from opening a shell's mount screen
+  whatever a client sends.

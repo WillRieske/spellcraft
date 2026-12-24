@@ -5,8 +5,10 @@ Spec: `docs/superpowers/specs/2026-09-28-upside-down-design.md`.
 Evoking: `docs/superpowers/specs/evoking/evoking-functional-spec.md` says what the spell does, in numbered
 paragraphs; the design specs beside it say how and why.
 Morph: `docs/superpowers/specs/morph/2026-11-13-morph-core-design.md` (Part A says what the spell does; §20 holds what build
-step 1 found, §21 step 2, §22 step 3). Code and tests cite it as `Morph spec §6.14`.
-Verified API facts: `docs/api-notes.md` (§1-§32 were verified on 26.3 and their line numbers are 26.3's; §33 lists what 26.4 changed and wins). Read that before touching hooks, events or the Mixin.
+step 1 found, §21 step 2, §22 step 3, §23 step 4). Code and tests cite it as `Morph spec §6.14`.
+Part 4 (gear): `docs/superpowers/specs/morph/2026-12-23-morph-part-4-design.md` ("the P4 spec"). Code cites it as
+`Morph Part 4 spec D5` or `Morph Part 4 spec §5`.
+Verified API facts: `docs/api-notes.md` (§1-§32 were verified on 26.3 and their line numbers are 26.3's; §33 lists what 26.4 changed and wins; §34, Part 4's, quotes 26.4.1's). Read that before touching hooks, events or the Mixin.
 Methodology: `~/.claude/development-methodology.md`.
 
 ## Commands
@@ -20,7 +22,7 @@ Run from the repo root. In the Bash tool use `./gradlew`; in PowerShell use `.\g
 | `./gradlew spotlessApply` | Format (palantir-java-format) |
 | `./gradlew runGameTestServer` | GameTests (server rules and common Mixins); non-zero exit on failure. The task fails after 8 minutes (`build.gradle` `timeout`): a timeout most likely means a hung test (a test whose structure chunks never tick never starts and never times out). A full run took 3 to 6 minutes on 2026-12-23 (1353 tests), depending on the load; raise the limit if the suite outgrows it. On a loaded machine a run can pass and still hit the timeout, so read the log's "All N required tests passed" line before assuming a hung test. |
 | `./gradlew runGameTestServer "-PgameTests=spellcraft:bound_vex_gear_*"` | Only the GameTests whose ID matches the selector (wildcards allowed), for the inner loop while writing a test. A selector that matches nothing fails. Never a substitute for the full run: a name cannot tell which tests a change affects, and the gates run every test. |
-| `./gradlew runData` | Headless client-dist boot (loads client classes and config specs); the only automated check of client code, and it proves the `ArmPose` enum wiring (`EvokingArmPoseCheck`) and that every client Mixin applies (`ClientMixinCheck` loads each target class) and that the renderers, particle providers, screens and item models register (since 26.4 they are entries of client registries, filled at startup); no renderer, layer or model is constructed and no texture is resolved: a green `runData` is no proof of how the renderers draw |
+| `./gradlew runData` | Headless client-dist boot (loads client classes and config specs); the only automated check of client code, and it proves the `ArmPose` enum wiring (`EvokingArmPoseCheck`) and that every client Mixin applies (`ClientMixinCheck` loads each target class) and that every row of the hand-fit table `KindFits` names a real entity type and gives the right row to its kind (`KindFitsCheck`; a unit test cannot load the entity types) and that the renderers, particle providers, screens and item models register (since 26.4 they are entries of client registries, filled at startup); no renderer, layer or model is constructed and no texture is resolved: a green `runData` is no proof of how the renderers draw |
 | `./gradlew runClient` | Dev client, for the tester's playtest only. `/givemorph <player> <kind>` and the Morph Library put the player inside a shell |
 | `powershell -ExecutionPolicy Bypass -File scripts\Deploy-TestEnv.ps1` | Gate checks + GameTests, then launch the dev client (or keep a current one); asks before stopping a stale one. Skips the checks and GameTests when `src/`, the Gradle files, `.gitattributes`, the Evoking functional spec and the compiled classes are identical to the last passing run (`-Force` runs them anyway; use it after a change outside those, such as the JDK). `-CheckOnly`: status only (says whether the next run skips). Exit codes in the script header |
 | `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Deploy-ToMinecraft.ps1` | Build, then put `spellcraft-<mod_version>.jar` into the mods folder of the launcher profile for this NeoForge version (`%APPDATA%\.minecraft\instances\neoforge-<neo_version>\mods`), replacing older Spellcraft jars; never launches. Refuses off `main` or with uncommitted changes (`-Force`), while Minecraft holds a jar, and when a probe shows its writes landing in the Claude app's private copy (run it from a normal PowerShell window). A failed install keeps the old jar. `-SkipBuild`, `-WhatIf`, `-ModsDir`; exit codes in the script header. A jar loads only on the exact Minecraft version it was built for, so after a NeoForge bump set up a profile with that game folder first (the script stops when the folder is missing), or give `-ModsDir` |
@@ -83,6 +85,24 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   `ShellHealthBarMixin` (`Entity.showVehicleHealth`: the food bar asks it, and canceling the hearts layer would not bring
   the food bar back). One is client: `ShellMountMessageMixin` (the "Press Shift to dismount" line and its narration in
   `ClientPacketListener.handleSetEntityPassengersPacket`: no event covers them). Part 3 adds no synced attachment.
+  Morph Part 4 adds twelve Mixins and no packet class and no synced attachment. Eight are common.
+  `ShellInventoryMenuMixin` (`InventoryMenu`: it appends the three extra slots and the shift-click rules; no event adds a
+  slot to the player's menu). `ShellInventoryPacketsMixin` (`ServerGamePacketListenerImpl`: the creative slot bound is a
+  literal, and opening a mount's screen posts no cancelable event; it changes how two existing packets are handled, so
+  the packet rule stands). `ExtraProtectionMixin` (`EnchantmentHelper.getDamageProtection`: it walks the equipment slots
+  only, and a damage modifier does not run when the sum is 0). `ExtraWearMixin` (`LivingEntity.doHurtEquipment`, after
+  `CommonHooks.onArmorHurt`: `ArmorHurtEvent` tells no amount when no ordinary armor is worn). `ShellDispenserMixin`
+  (`LivingEntity.canEquipWithDispenser`: a dispenser's choice of who to dress posts no event). `ShellSulfurCubeMixin`
+  (`SulfurCube.equipItem`: the dispenser's cube behavior calls it past `canEquipWithDispenser`) and `ShellChestMixin`
+  (`AbstractChestedHorse.getSlot`: the chest behavior puts a chest in through slot 499, also past it). `ShellPickupMixin`
+  (the `canPickUpLoot` call in `Mob.aiStep`: an allay and a sulfur cube answer it from their own state, and the loop
+  posts no event). Four are client. `ShellInventoryScreenMixin` (`InventoryScreen`) and `ShellCreativeScreenMixin`
+  (`CreativeModeInventoryScreen`) wrap the doll's call and draw the slot frames; the creative one also places the extra
+  slots, because the tab lays out every slot from index 5 by a fixed rule. `ShellInventoryKeyMixin`
+  (`MultiPlayerGameMode.isServerControlledInventory`: the key loop reads it and posts no event). `ShellDragonGearMixin`
+  (`EnderDragonRenderer.submit`: that renderer has no layers and posts no event). Part 4 also adds four access
+  transformer lines (`LivingEntityRenderer.layers`, the creative screen's `SlotWrapper`, and `AbstractContainerScreen`'s
+  `leftPos` and `topPos`).
 - **Error Prone runs with `-Werror`.** Suppress a check only with `@SuppressWarnings("<Check>")`
   plus a comment saying why (e.g. Mixin handlers → `UnusedMethod`). The `classfile` lint is off because JOML's
   class files are an old version, an annotation cannot suppress it, and `InventionItemModel.bake` must name `Matrix4fc`.

@@ -9,6 +9,10 @@ sun), §8.2 (limits of wear), §8.5 (what "by hand" covers), §8.6 (wear), §13 
 live), §14 (Gear, Death) and §15 (the key, the extra slots). A bare § number is a paragraph of the core spec;
 "D7" is a decision of this file. Where the two disagree, this file wins over Part B of the core spec.
 
+**As built.** On 2026-12-24 this file was corrected in place to what the code does; the core spec's §23 lists where
+the build differs from the design as first written. The limits are in §11. Nothing here has been seen in a running
+game: `docs/playtest-checklist.md` ("Morph (Part 4: gear)") says what to look at.
+
 ## Summary
 
 Part 3 turned you into the mob. Part 4 dresses it. What you hold shows in the mob's hands, or at its mouth when it has
@@ -86,7 +90,9 @@ included. A creative player's stack is dropped when no slot is free, because `In
 
 **Which slots a shape has:**
 
-- A wither shell: a right and a left helmet slot. They take what the player's own helmet slot takes.
+- A wither shell: a right and a left helmet slot. They take what the player's own helmet slot takes. A wither never
+  has the matching slot, not even for armor a mod makes for it: its body slot shows the right helmet (§5), and
+  `ExtraSlots.has` says no before it asks which armor exists.
 - **D3.** A kind with matching armor: one slot. A kind has it when some registered item is equippable in the body slot,
   names that kind in its allowed entities, and gives armor there. Vanilla's are wolves, the horses that may wear horse armor, and the
   nautiluses. Modded kinds and armor work by the same test. The answer is kept per kind and forgotten when tags reload.
@@ -114,7 +120,9 @@ stacks against the slot, and settle hands back a wrong one on the next tick.
 | Matching armor | 77, 44 | 127, 20 |
 
 The frame is vanilla's `container/slot` sprite, drawn only for a slot the shape has, by the two screen Mixins of §10 right
-after the panel's background.
+after the panel's background. In the creative tab the matching slot shares a column with the two helmet slots and
+overlaps them; that is allowed because a shape never has both (a wither has no matching slot). The survival frames touch
+one another and the offhand's frame and overlap nothing. In the creative screen the extra slots appear on the inventory tab only; the survival screen has them too.
 
 **Protection.** The items' own attribute modifiers (for the head slot, or the body slot for matching armor) go on the
 player while the shape takes them, with ids of our own (`spellcraft:morph_gear/<slot>/<the modifier's id>`), because a
@@ -129,8 +137,10 @@ do nothing, and neither do the knockback and burning-time parts of its Blast and
 early, so its tail is not reached by a real hit), wears the extra stacks by the same amount and rules as the vanilla slots
 of that hit: helmets when the head slot is worn, matching armor when the chest slot is. `ArmorHurtEvent`
 cannot do this, because it does not tell the amount when no ordinary armor is worn; a mod that cancels that event does not
-spare the extra stacks. A stack that breaks plays its break sound at the player and awards `ITEM_BROKEN` itself. It does not go through `onEquippedItemBroken`: that would take
-away the attribute modifiers of the player's real helmet.
+spare the extra stacks. A stack that breaks plays its break sound at the player, sends break particles (the item's, as an ordinary particle
+packet at the shell's eyes: vanilla draws them from the item in a slot, and an extra stack is in none) and awards
+`ITEM_BROKEN` itself. It does not go through `onEquippedItemBroken`: that would take
+away the attribute modifiers of the player's real helmet. The broken slot is emptied and its modifiers go at once.
 
 **D4. Horse and nautilus armor never wear out.** Those items have no durability in Minecraft. §8.6's "it wears out" holds
 for wolf armor, and for modded armor that has durability.
@@ -166,7 +176,15 @@ applies whatever potion it finds there at the end, so a copy would give the ride
 All six are filled for every kind (§14 Gear says only the slots the kind uses), because the armor layer needs them on
 every kind.
 
-**What a copy loses:** food, consumable and death-protection data, what a shulker box or bundle holds, and the "can be sheared off" flag. **What it gains:**
+A copy is also taken out when its slot has nothing to show: a *marked* copy in the body slot of a shape with no matching
+armor (the armor was taken off, or the shape changed), and one in the saddle slot of a shell that is no wither. A stack
+that is no copy is left alone. The extra stacks are read through `ExtraSlots.takes`, so matching armor that the shape
+does not take for the one tick before settle is not shown. A piglin that is hit moves what it holds in its off hand to
+its main hand, or into its inventory when the main hand is taken, where a copy would stay for good: the refresh deletes
+marked stacks from a piglin shell's inventory.
+
+**What a copy loses:** food, consumable and death-protection data, what a shulker box or bundle holds, the saved data of
+a block it would place (`BLOCK_ENTITY_DATA`), and the "can be sheared off" flag. **What it gains:**
 the marker component `spellcraft:display_copy` (saved with the stack, so a loaded shell's copies carry it), and
 `unbreakable`, so that nothing the shell does wears or breaks a copy. Matching armor stays breakable, because Minecraft
 shows a wolf armor's cracks only then; no hit on a shell reaches it. Everything else stays, so trims, dyes and glint look right.
@@ -186,8 +204,17 @@ zombie horse or zombie nautilus, as they do for the mob (§6.11). The real piece
 - Clicks on a shell are refused already (§6.20), and a shell drops nothing (Part 1).
 - The horse and nautilus screens show the body slot. The server refuses to open a mount screen for a shell, whatever the
   client sends.
-- A dispenser may not dress a shell. It then treats the shell as it does a mob that cannot wear the item. This ends the
+- A dispenser may not dress a shell (`ShellDispenserMixin`). It then treats the shell as it does a mob that cannot wear
+  the item, and a dispenser's default list ends in dropping the item, so a refused item lies in the world. This ends the
   limit of §6.11 (the item was lost with the morph).
+- Two dispenser behaviors skip that question and get their own guard: a sulfur cube shell swallows nothing a dispenser
+  offers (`ShellSulfurCubeMixin`), and a donkey, mule or llama shell takes no chest from one (`ShellChestMixin`; the same
+  slot answers `/item`, which a shell refuses there too).
+- A shell picks up nothing lying on the ground (`ShellPickupMixin`). `Shells.apply` clears the pick-up flag, but an allay
+  answers from its hand, which a copy fills, and a sulfur cube from its empty body. Without the Mixin an allay shell took
+  real items from the ground and the next refresh destroyed them.
+- Every vanilla conversion asks for a `LivingConversionEvent.Pre` first, and a shell cancels it, so no copy moves into a
+  new mob.
 - The last guard: an item entity whose stack carries `spellcraft:display_copy` never joins a level.
 
 A shell saved with copies loads with them, and the next tick compares again.
@@ -232,16 +259,21 @@ guesses from the models' numbers:
 
 | Kind | Fit | Hand spot |
 |---|---|---|
-| Ender dragon | Head: `head`, the skull without the snout, -8,-8,-10 to 8,8,6. Body: `body` without the back plates, -12,-16,-16 to 12,8,48 | Under the snout's tip |
+| Ender dragon | Head: `head`, the skull without the snout, -8,-8,-10 to 8,8,6. Body: `body` without the back plates, -12,-16,-16 to 12,8,48 | Under the snout: the box -6,-1,-24 to 6,8,-8 spans the upper lip and the jaw, so its bottom edge is below the jaw |
 | Wither | Heads: `center_head`, `right_head`, `left_head`. Body: `ribcage` | Under the middle head's chin |
 | Phantom | Measured | Under the head's front edge |
 | Dolphin | Measured | Vanilla's own |
 | Enderman | Measured | Its two hands |
 | Wolf (adult) | Chestplate on `upper_body`, all of it; leggings on `body` | Measured |
 | Sheep with wool | Measured, grown by the wool's 1.75 on the body and 0.6 on the head | Measured |
-| Slime, sulfur cube | The outer cube's box, so armor is not inside the jelly | Measured |
-| Shulker | Helmet on the lid; its head is hidden in the shell | Measured |
+| Slime | The outer cube's box, so armor is not inside the jelly | Measured |
+| Shulker | Helmet on the lid; its head is hidden in the shell | The lid, so the item can be seen |
 | Guardian, elder guardian | Every piece on `head`, which is the whole fish without its spikes and tail | Measured |
+
+The magma cube and the sulfur cube have no row. The magma cube has no outer cube. The sulfur cube's renderer draws the
+larger, outer cube (and its small one for a baby), and the cube inside belongs to another layer, so the measured whole
+box is already right at both sizes. `KindFitsCheck` (`runData`) checks that each row names a real kind and that no other
+kind has one.
 
 **D10.** §8.5 promises the starter five a fit by hand. For the phantom, dolphin and enderman the measured box is the very
 box a hand fit would name, so they have no row of numbers until the playtest asks for one.
@@ -251,7 +283,8 @@ box a hand fit would name, so they have no row of numbers until the playtest ask
 1. A renderer that always draws the held item itself (vanilla's hand layer, fox, dolphin, witch, villager, wandering
    trader) is left alone.
 2. Vindicator, evoker and illusioner hide it while their arms are crossed, and a panda unless it sits. While vanilla
-   hides it, the main-hand item is drawn at the crossed arms (illagers) or the mouth (panda).
+   hides it, the main-hand item is drawn at the crossed arms (illagers) or the mouth (panda). An illager's item is drawn
+   only while its arm pose is crossed: any other pose (a raid win, a spell) draws nothing of ours.
 3. A model with arms and no hand layer (the enderman) holds both items at its hands.
 4. Every other kind shows the main-hand item at the bottom front edge of its head box, or of the body or whole box when
    it has no head, lying as a fox carries it. Its size follows the head's width, from half to three times normal.
@@ -260,7 +293,7 @@ box a hand fit would name, so they have no row of numbers until the playtest ask
 end of `EnderDragonRenderer.submit`'s model pose, after posing the model itself.
 
 **Failure.** A kind whose parts cannot be measured, or whose drawing throws, is drawn without gear from then on, with one
-log line. It never crashes a frame.
+log line. It never crashes a frame. A resource reload (F3+T) makes a new drawing and gives a failed kind a fresh chance.
 
 ## 7. The inventory screen and key
 
@@ -269,7 +302,11 @@ log line. It never crashes a frame.
   turned by the mouse, and the healing beam is left out.
 - **The picture** (§8.8): in the survival and creative screens the doll is the shell, following the mouse as the doll
   does, sized to fit its frame. `ShellDoll` swaps the entity in a `WrapOperation` on vanilla's call in each screen. The
-  gear shows on it, because it is the shell itself.
+  gear shows on it, because it is the shell itself. The size comes from what the shell's own model measures, so a wide
+  part (a phantom's wings) stays inside the frame (`MorphGrid.dollMeasuredScale`), and the picture's middle is the middle
+  of what was measured, not of the mob's box (`MorphGrid.dollOffsetY`). The measure is made once for each kind, baby
+  flag, box and frame (`DollFits`, at most 64 entries, forgotten on a reload), never per frame. A model that cannot be
+  measured is sized from its box (`dollBoxScale`) and keeps vanilla's offset. The picture has no name tag.
 - **The key** (§6.8): `MultiPlayerGameMode.isServerControlledInventory` answers false for a shell, so vanilla's own key
   code opens the player's screen. The core spec's §15 took the key in a tick event instead; that would copy vanilla's
   code for opening each screen.
@@ -304,7 +341,9 @@ Strider and Respiration work on a shell; a wolf shell's armor copy takes no wear
 sword and with a strength potion in the rider's hand; a zombie shell with and without a helmet by day; Thorns reaches a
 morphed attacker.
 
-**`runData`** proves that every client Mixin applies and the layer class loads. Nothing automated proves how gear looks.
+**`runData`** proves that every client Mixin applies and the layer class loads, and (`KindFitsCheck`) that each row of the
+hand-fit table names a real kind and that each kind has the row it should: a unit test cannot load the entity types.
+Nothing automated proves how gear looks.
 
 **Docs.** `docs/api-notes.md` (new section), `docs/mutation-testing.md`, `docs/playtest-checklist.md` ("Morph (Part 4:
 gear)"), README, the mod description, `CLAUDE.md` (Mixin list, status), the core spec (its Status line, §6.8, §6.11, §8.2, §8.5, §8.6, §13, §14,
@@ -328,9 +367,41 @@ gear)"), README, the mod description, `CLAUDE.md` (Mixin list, status), the core
 | `ExtraProtectionMixin` (`EnchantmentHelper`) | common | A damage modifier can scale the enchantment reduction, but does not run when it is 0 |
 | `ExtraWearMixin` (`LivingEntity`) | common | `ArmorHurtEvent` hides the amount when no ordinary armor is worn |
 | `ShellDispenserMixin` (`LivingEntity`) | common | Dispensing equipment posts no event |
+| `ShellSulfurCubeMixin` (`SulfurCube`) | common | The dispenser's sulfur cube behavior calls `equipItem` itself, past `canEquipWithDispenser` |
+| `ShellChestMixin` (`AbstractChestedHorse`) | common | The dispenser's chest behavior puts a chest in through `getSlot(499)`, past `canEquipWithDispenser` |
+| `ShellPickupMixin` (`Mob`) | common | Picking up an item is `Mob.aiStep`'s own loop and posts no event; some kinds ignore the flag that `Shells.apply` clears |
 | `ShellInventoryScreenMixin` (`InventoryScreen`), `ShellCreativeScreenMixin` (`CreativeModeInventoryScreen`) | client | The doll's entity, the panel's slot frames and the creative tab's layout are fixed in code |
 | `ShellInventoryKeyMixin` (`MultiPlayerGameMode`) | client | The key is taken inside vanilla's key loop |
 | `ShellDragonGearMixin` (`EnderDragonRenderer`) | client | That renderer has no layers and posts no event |
 
-Access transformers: `LivingEntityRenderer.layers` and the creative screen's `SlotWrapper`. No packet and no synced
+Twelve Mixins, eight common and four client. Access transformers: `LivingEntityRenderer.layers`, the creative screen's
+`SlotWrapper`, and `AbstractContainerScreen`'s `leftPos` and `topPos` (`@Shadow` cannot reach a field a superclass
+declares). `ShellInventoryPacketsMixin` changes how two packets that exist are handled. No packet and no synced
 attachment is added.
+
+## 11. Limits
+
+What was built and is left as it is. A row here wins over the text above.
+
+- **Thorns scales with difficulty.** The thorns damage type scales when a living non-player caused it, and the shell is a
+  mob, so Thorns on a morphed wearer's armor hurts the attacker more on a higher difficulty than it would a player's
+  (D7).
+- **Frost Walker obeys the mob-griefing rule.** Its effect acts for a mob only while that rule is on, and the shell is a
+  mob (D7).
+- **A mod's own conversion.** A mod that turns one mob into another with `convertTo` and posts no conversion event would
+  carry the display copies into the new mob. They are unbreakable, hold nothing and cannot be eaten, and an item entity
+  made of one never joins a level.
+- **A refused dispenser drops the item.** Its default behavior list ends in dropping, so the item lies in the world.
+- **A dying dragon's gear does not fade** with its body.
+- **The helmet's hat cube.** The helmet model's second cube overshoots the padding; its texture is normally empty there.
+- **A held item and the dragon's jaw.** The swinging jaw may clip the item below it.
+- **The ghast's tentacle tips** can be clipped by a few pixels in the inventory picture when the mouse is at an
+  extreme, and **the dragon's picture is tiny**.
+- **Extra gear wears when another mod cancels `ArmorHurtEvent`.** The Mixin runs after the hook whatever the event did.
+- **Mending** does not repair a stack in an extra slot, and `/clear` does not remove one (§4).
+- **Pumpkins and heads.** A carved pumpkin or a mob head is drawn only on kinds Minecraft already draws it on (§1).
+- **Babies in adult armor.** Where our layer draws, a baby wears the adult armor model fitted to its own, smaller box;
+  vanilla's baby armor models are used only where vanilla's layer draws.
+- **A parrot's head** is tiny, and so is its helmet.
+- **Not seen.** No fit, hand spot, picture or slot frame has been seen on screen. The fits are first guesses from the
+  models' numbers; the tester judges each.

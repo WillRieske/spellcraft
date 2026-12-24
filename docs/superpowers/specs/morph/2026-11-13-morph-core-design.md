@@ -1,8 +1,8 @@
 # Spellcraft: Morph, piece 1 "Morph core" (design)
 
 **Date:** 2026-11-13
-**Status:** plan written (`2026-12-22-morph-part-3.md`); phase 4 plan not yet written
-<!-- child-plans: 2026-11-18-morph-part-1.md, 2026-12-20-morph-part-2.md, 2026-12-22-morph-part-3.md -->
+**Status:** plan written (`2026-12-24-morph-part-4.md`); phase 5 plan not yet written
+<!-- child-plans: 2026-11-18-morph-part-1.md, 2026-12-20-morph-part-2.md, 2026-12-22-morph-part-3.md, 2026-12-24-morph-part-4.md -->
 **Review:** Part A is waiting for Will's review
 **Target:** Minecraft Java 26.3, NeoForge 26.3.0.23-beta, Java 25, ModDevGradle
 **Builds on:** [`2026-09-29-infinity-design.md`](../2026-09-29-infinity-design.md) (the shared spell
@@ -273,7 +273,8 @@ starving hurts as it does for a player.
 mine, build, eat and fight with held items. Mining runs at a standing player's speed: Minecraft
 would mine a fifth as fast for anyone who is riding, and a morphed player is not slowed (water still slows them, as
 it does a player; Morph Part 3 spec D12). In piece 1 a morphed player's hits are a player's hits. The inventory key opens the player's own inventory, never the shell's (a horse or donkey
-shell has no saddlebag screen).
+shell has no saddlebag screen). It is vanilla's own key code: a shell answers "no" to "is this a server-controlled
+inventory", and the server also refuses to open a shell's mount screen (Morph Part 4 spec §7, §4).
 
 **6.9** The camera sits at the shell's eyes. The third-person view shows the shell. In first person
 the player does not see their own shell, as no player sees their own body there; other players
@@ -284,9 +285,10 @@ name.
 
 **6.11** The world treats the shell as the mob it is. Mobs that leave that kind alone leave the
 player alone; mobs that hunt that kind hunt the player. What the kind does by nature still
-happens: a zombie shell burns in daylight, a fish shell out of water dries out, a chicken shell
-lays eggs, a dispenser with shears shears a sheep shell. A dispenser can also put armor, a saddle or a carpet on a shell, and the item
-is lost when the morph ends (a limit: the click rule of §6.20 is for players). An ender dragon shell is hurt only by
+happens: a zombie shell burns in daylight unless a helmet is on it (the shell's copy takes the sun, and the real
+helmet wears nothing; matching armor does the same for a zombie horse or zombie nautilus; Morph Part 4 spec D9), a fish shell out of water dries out, a chicken shell
+lays eggs, a dispenser with shears shears a sheep shell. A dispenser puts nothing on a shell: it treats the shell as a mob that cannot wear the item and drops it
+(Morph Part 4 spec §5; it was a limit before Part 4). An ender dragon shell is hurt only by
 players and explosions, as the dragon is. A mob the player hits
 fights back, against the shell, since it cannot hunt the hidden player; a mob that was not provoked leaves the player
 alone (Morph Part 3 spec D8). A pet joins when its owner is in a fight with the player. An iron golem that defends a
@@ -379,7 +381,9 @@ one hand spot, for the main hand only: hand-picked for the starter five, and for
 guess (the front of the head). The shell never uses, eats or spends what it shows.
 
 **8.2** A shell of any kind can wear a helmet, chestplate, leggings and boots. They are the
-player's own armor slots: they protect and wear out exactly as they do on a player.
+player's own armor slots: they protect and wear out as they do on a player, except that Thorns and Soul Speed do not
+wear the real piece (the shell is hit and walks, so their copies are what those enchantments read), and neither does
+the sun on a helmet (Morph Part 4 spec D7, D9).
 
 **8.3** Armor is drawn on the shell. Kinds Minecraft already draws armor on (zombie, skeleton,
 piglin and their like) use that. For every other kind the helmet is fitted to the mob's head and
@@ -389,12 +393,14 @@ kinds Minecraft already draws them on.
 **8.4** A kind with no separate head or body part (slime, ghast) gets each armor piece
 stretched over its whole body.
 
-**8.5** The starter five have their armor fitted by hand. Any kind Will reports as looking
-wrong gets a hand fit, which wins over the measured one.
+**8.5** The starter five have their armor fitted by hand, except that for the phantom, dolphin and enderman the
+measured box is the very box a hand fit would name, so they have no row of numbers until the playtest asks for one
+(Morph Part 4 spec D10). Any kind Will reports as looking wrong gets a hand fit, which wins over the measured one.
 
 **8.6** A kind that has matching armor in Minecraft (wolf, horse) gets one more slot that takes
-only that armor. It is drawn as Minecraft draws it on that mob, it protects, and it wears out
-when the player is hurt, as worn armor does.
+only that armor. It is drawn as Minecraft draws it on that mob, it protects, and, if it has durability, it wears out
+when the player is hurt, as worn armor does. Only wolf armor and modded armor with durability have any: horse and
+nautilus armor never wear out, as in Minecraft (Morph Part 4 spec D4). A wither never has this slot.
 
 **8.7** A wither shell has three helmet slots, one for each head. All three helmets are drawn
 and all three protect and wear, each as much as a helmet does.
@@ -488,7 +494,7 @@ Everything else in this part is design, not yet checked against the sources. Bui
 | `ShellGear` | `morph` | Display copies on the shell; the extra slots' protection and wear | shell |
 | `MorphNetwork`, `MorphRequest`, `MorphSpawns` | `morph` | The serverbound request; the owner-only library payload; the spawn-dimension map | library |
 | Screens | `client.morph` | `MorphLibraryScreen`, `ConfirmMorphScreen`, `MorphInfoScreen` (type, hearts and rank computed here through `MorphRules`), the inventory changes, the inventory key | synced library, server config |
-| Drawing | `client.morph` | `ShellArmorLayer` and `ShellHeldItemLayer` (one `KindFit` table: hand spot and armor fit per kind, measured by default), `AcquiredOverlay` (rainbow words), rider hiding, camera, vehicle health bar hidden | synced state |
+| Drawing | `client.morph` | `ShellGearLayer` (armor and held items; `KindFits`: hand spot and armor fit per kind, measured by default; Part 4 built it and names its other units), `AcquiredOverlay` (rainbow words), rider hiding, camera, vehicle health bar hidden | synced state |
 
 Client-only code stays under `client` (ArchUnit rule 1). The pure core imports no Minecraft
 (rule 2); it gets TDD, jqwik properties and a pitest run.
@@ -543,16 +549,21 @@ login, respawn, dimension change and every change. It carries what the screens n
 name tag, owner text, appearance details), never raw saved data. It is also kept far under the 1 MiB a clientbound
 payload may hold (§21, "Changed by the review of 2026-12-20").
 
+**Extra gear (player attachment `extra_gear`, serialized, copied on death, not synced).** The three extra slot stacks
+(right and left helmet of a wither, matching armor), in one attachment of their own, not in the morph state: the morph
+state is rewritten and removed on every change, and each such place would have to carry the stacks along (Morph Part 4
+spec D1). The codec is lenient: a stack that cannot be read is dropped with a warning and the others load. The
+attachment is replaced as a whole object on load and on a respawn, so nothing keeps it.
+
 **Morph state (player attachment, serialized, not copied on death).** The kind the player is
-in; the extra slot stacks (two more wither helmets, the matching armor), which live only here;
-and, during a change, the **change record**: phase, ticks done, the kind changed from, the
+in; and, during a change, the **change record**: phase, ticks done, the kind changed from, the
 slide's start scale, and the entry of the old shape (a mob-to-mob change keeps the old shell as an entry taken when
 the change starts, never as a second live entity or the shell's full saved data; Morph Part 3 spec D1).
 
 **Shell marker (entity attachment on the shell, serialized, synced to every tracking client).**
-Only that the mob is a shell, plus display copies of the wither's two extra helmets. The rider
-is the shell's first passenger, not a stored UUID. Matching armor (§8.6) is shown in the shell's
-own body slot (`EquipmentSlot.BODY`), so vanilla draws it.
+Only that the mob is a shell. The rider is the shell's first passenger, not a stored UUID. Matching armor (§8.6) is
+shown in the shell's own body slot (`EquipmentSlot.BODY`), so vanilla draws it; a wither's two extra helmets are shown
+in its body and saddle slots, which it does not use (Morph Part 4 spec D6).
 
 **Just acquired (player attachment, not serialized, synced to the owner).** The kind and the game
 time of the last collect. Only `Collecting` sets it. The client shows the rainbow words when that
@@ -651,25 +662,28 @@ rider's own drowning and suffocation are refused (§6.15, §6.18). Step 1 picks 
 before armor and checks that a zero-damage hit still flinches.
 
 **Gear.** The player's inventory keeps the real items, and the player's armor is the armor that
-counts. `ShellGear` gives the shell display copies in its hand and armor slots, one way only
-(real to copy, never back), refreshed when they differ: copies with no death-protection, food or
-consumable parts, so the shell never uses or eats them. Only the slots the kind uses are filled
-(§8.1). Extra slots (§8.6, §8.7): their stacks live in the morph state; their protection is an
-armor modifier on the player, and their wear is applied from the player's damage taken, as
-vanilla wears armor.
+counts. `ShellDisplay` gives the shell display copies in its two hands and four armor slots, one way only
+(real to copy, never back), refreshed when they differ: copies with no death-protection, food, consumable, container or
+block-data parts, so the shell never uses or eats them, and unbreakable (matching armor stays breakable), with the
+component `spellcraft:display_copy`, so that no copy can become an item. All six slots are filled for every kind,
+because the armor layer needs them on every kind (§8.1 says only what is drawn). Extra slots (§8.6, §8.7): their stacks
+live in the `extra_gear` attachment (§13); their items' attribute modifiers go on the player with ids of our own, their
+protection enchantments are added to vanilla's count by a Mixin, and their wear is applied by a Mixin in
+`doHurtEquipment`, by the amount and rules of the ordinary slots (Morph Part 4 spec §4). **Settle:** at the end of
+every tick of a player who has the attachment, each extra stack the present shape does not take moves to the
+inventory, or drops at the feet (§8.9).
 
-**Death.** On the player's `LivingDeathEvent`, at a priority above Infinity's `LOWEST`, and keyed
-on the morph state (not on the shell): the extra slot stacks move into the player's inventory,
-then the shell is discarded with no drops. If the inventory is full, overflow is dropped at the
-player under normal rules; under `keepInventory` it is held in a small death-copied attachment
-and given back on respawn. A `PlayerEvent.Clone` handler drops any stacks still left in the old
-morph state at the death spot, so no path loses them. On respawn the morph state starts empty and
-Morphation is re-granted (§12).
+**Death.** The shell is discarded with no drops. Without `keepInventory`, the extra stacks join the player's drops in
+`LivingDropsEvent` (lowest priority, so a drop another handler canceled keeps them in the attachment's copy), and a
+Curse of Vanishing destroys its stack. With `keepInventory`, or when the drops were canceled, the attachment copied on
+death holds them, and settle gives them to the respawned player. Infinity without `keepInventory` destroys worn armor,
+so it destroys the extra stacks too (Morph Part 4 spec D5). On respawn Morphation is re-granted (§12).
 
 **Change back.** Remove the rider, discard the shell, place the player (nearest free spot if
-needed), remove the health and armor modifiers keeping the share, return extra-slot items, spawn
+needed), remove the health and armor modifiers keeping the share, spawn
 the smoke: a vanilla `AreaEffectCloud` at the spot with a smoke particle, a radius that hides a
-player, no effects, for `smokeSeconds` (15 seconds, 300 ticks, by default).
+player, no effects, for `smokeSeconds` (15 seconds, 300 ticks, by default). Extra-slot items come back by settle, on the
+next tick (§8.9).
 
 **The change.** The change record in the morph state drives it. A saved scale modifier on the
 shell slides from the start scale to 1 over the first two thirds of `changeSeconds` (40 ticks by default), then is set
@@ -715,16 +729,16 @@ the same drawing tinted black. Type, hearts and rank are computed on the client 
 comes from `MorphSpawns`, which lists biome spawns plus structure spawn overrides; kinds that
 neither covers (phantom, raid mobs, wandering trader, golems, warden, creaking, wither, dragon)
 get a special note in the shipped config (§5.7). The inventory changes (§8.8) are the one place a
-menu changes: extra slots backed by the morph state. The inventory key while morphed is taken
-in a `ClientTickEvent.Pre` handler before vanilla reads it, and opens the player's inventory
-(§6.8).
+menu changes: three extra slots appended to the player's menu on both sides, backed by the `extra_gear` attachment
+(§13). The inventory key is vanilla's own: a Mixin makes `isServerControlledInventory` answer no for a shell, so
+vanilla's key code opens the player's screen (§6.8; Morph Part 4 spec §7).
 
-**Drawing.** A layer added to every living renderer through `EntityRenderersEvent.AddLayers`
-draws armor on shells only: vanilla's equipment renderer with humanoid armor models, posed at the
-model's `head` and `body` parts when present and scaled by `MorphRules` from those parts' boxes;
-whole-model bounds when the parts are missing; the `KindFit` table for hand fits. Shell state
-reaches the render state through `RegisterRenderStateModifiersEvent`. A second layer draws the
-held items at the hand spots. The rider is never drawn, and in first person a shell is not drawn
+**Drawing.** `ShellGearLayer`, added to every living renderer (the players' excepted) through
+`EntityRenderersEvent.AddLayers`, draws armor on shells only: vanilla's equipment renderer with humanoid armor models,
+posed at the model's `head` and `body` parts when present and scaled by `ArmorFit` (`spell.rules`) from those parts'
+boxes; whole-model bounds when the parts are missing; the `KindFits` table for hand fits. Shell state reaches the render
+state through `RegisterRenderStateModifiersEvent`. The same layer draws the held items at the hand spots where the
+renderer's own layers do not. The ender dragon has no layers: a client Mixin draws its gear. The rider is never drawn, and in first person a shell is not drawn
 for its own rider (§6.9): mob models are drawn from both sides (`RenderPipelines.ENTITY_CUTOUT`
 turns culling off), so from the eyes the inside of the head would fill the view. Vanilla's mount
 health bar is hidden for
@@ -763,7 +777,7 @@ was not made for; a failure there goes back to Will before anything else is buil
 3. (Built: Part 3 plan; §22.) Morphing, the change, block breaking, health and damage, death, changing back, smoke,
    travel; the rider hidden (§6.2), the own shell hidden in first person (§6.9), sleeping (§6.17), breath (§6.18), effects that follow the kind
    (§6.19), other players' clicks on a shell (§6.20), the copper golem's freeze (§6.21), the cube kinds' shift (§6.5).
-4. Gear: held items, armor on every kind, extra slots, the inventory screen.
+4. (Built: Part 4 plan; §23.) Gear: held items, armor on every kind, extra slots, the inventory screen and key.
 5. Info page, ranks, family tree, hints, spawn map.
 
 ## 17. Error handling
@@ -1125,7 +1139,7 @@ minutes). Nothing here has been seen in a running game: the playtest list is `do
   player by village reputation, and `ShellTargets.onTarget` cancels it because `isProvoked` knows nothing of a village);
   a rider gets no Bound Vex rescue, no void catch, and Ghostrail records no start spot for it (a design decision: a shell
   cannot use them yet); a dispenser can dress a shell with armor, a saddle or a carpet and the item is lost with the morph
-  (§6.11); `/effect clear <effect>` in the middle of a change does not stop that effect from coming back at a reversal;
+  (§6.11; closed by Part 4, §23); `/effect clear <effect>` in the middle of a change does not stop that effect from coming back at a reversal;
   a restart or a logout in the middle of a fight loses the return of grudges; amount modifiers of other mods run twice on a
   hit on a shell.
 
@@ -1169,3 +1183,82 @@ minutes). Nothing here has been seen in a running game: the playtest list is `do
 - **Tests.** Several tests were written after the code and shown to bite by switching the handler off (the change, the
   check, the effects, the hunters). A mock player's instant effects do not tick, so the splash test applies the effect
   as the potion's loop does. Docs: `CLAUDE.md` names four packets and the five Mixins of Part 3.
+
+## 23. Step 4 notes
+
+Build step 4 (§16) was built by `docs/superpowers/plans/2026-12-24-morph-part-4.md` from
+`2026-12-23-morph-part-4-design.md` ("the Part 4 spec"; a "D" number is one of its decisions, and its §11 lists the
+limits). This section records the decisions, what is left for later parts, and where what was built differs from Part B,
+the Part 4 spec as first written or the plan. Part B above is corrected where a numbered paragraph or a Part B sentence
+said something the code now does differently; elsewhere it is left as written, and a row here wins. The Part 4 spec was
+corrected in place to what was built. The facts and their line numbers are in `docs/api-notes.md` §34. The full
+GameTest run on the finished code ended with "All 1439 required tests passed" (2026-12-24, about 5 minutes).
+Nothing here has been seen in a running game: the playtest list is `docs/playtest-checklist.md`, "Morph (Part 4:
+gear)", and a shorter one for children is `docs/superpowers/specs/morph/morph-part-4-kids-playtest.md`.
+
+### Decided in the Part 4 spec
+
+1. **D1.** The three extra stacks live in a player attachment of their own, `extra_gear`, not in the morph state (§13).
+2. **D2.** Settle: at the end of every tick, each extra stack the present shape does not take goes to the inventory or
+   drops at the feet. This one rule is §8.9 for every way a shape can change.
+3. **D3.** A kind has a matching slot when some registered item is equippable in the body slot, names that kind and gives
+   armor there. The answer is kept per kind and forgotten when tags or default components reload. A baby has none.
+4. **D4.** Horse and nautilus armor never wear out: they have no durability in Minecraft (§8.6).
+5. **D5.** With Infinity and no `keepInventory`, the extra stacks are destroyed with the worn armor (§14, Death).
+6. **D6.** A wither's two extra helmets are shown in its body and saddle slots, not in the shell marker (§13).
+7. **D7.** Display copies keep their enchantments, so Depth Strider, Frost Walker, Soul Speed, Respiration and Thorns on
+   the player's armor work while morphed. A thorns hit reaches a rider (`Shells.reachesARider` accepts `minecraft:thorns`).
+8. **D8.** The ender dragon, which has no layers, gets its gear from a client Mixin at the end of its model pose.
+9. **D9.** A helmet keeps the sun off a zombie or skeleton shell, and matching armor does so for a zombie horse or zombie
+   nautilus (§6.11).
+10. **D10.** Phantom, dolphin and enderman have no row in the hand-fit table: the measured box is the box a row would
+    name (§8.5).
+
+### Closed from earlier steps
+
+- A dispenser dressing a shell (§6.11, §22): refused, and the item is dropped by the dispenser.
+- The inventory key on a horse, donkey or llama shell (§20, Other findings; §6.8): it opens the player's screen.
+- Thorns and other post-attack effects on the rider's armor (§20, Other findings): Thorns works, through the copy on
+  the shell (D7).
+
+### Left for later parts
+
+- **Part 5 (info page):** §4.11, §5, the rank item of §4.4.
+- **Piece 2:** flying, swimming and the mobs' own attacks.
+- **Limits** (the Part 4 spec's §11 has each in full): Mending does not repair a stack in an extra slot and `/clear` does
+  not remove one; a carved pumpkin or a mob head is drawn only where Minecraft already draws it; where our layer draws, a
+  baby wears the adult armor model fitted to its smaller box; a parrot's head, and so its helmet, is tiny; Thorns from a
+  morphed wearer scales with the difficulty and Frost Walker obeys the mob-griefing rule, both because the shell is a
+  mob; a mod's own conversion that posts no event would carry the copies into the new mob; a refused dispenser drops the
+  item; a dying dragon's gear does not fade with its body; the helmet model's hat cube overshoots its padding; the
+  dragon's jaw may clip a held item; a ghast's tentacle tips can clip in the inventory picture at the mouse's extremes,
+  and the dragon's picture is tiny; extra gear wears even when another mod cancels `ArmorHurtEvent`. No fit, hand spot,
+  picture or frame has been seen on screen.
+
+### As built, where it differs from Part B, the Part 4 spec or the plan
+
+- **Twelve Mixins, not nine.** The plan counted nine. The review of Task 5 found that the hand copy made an allay shell
+  pick up the player's items off the ground and destroy them, and that a dispenser could feed a sulfur cube shell or put
+  a chest on a donkey, mule or llama shell, so `ShellPickupMixin`, `ShellSulfurCubeMixin` and `ShellChestMixin` were
+  added (`CLAUDE.md` lists all twelve). A shell now picks up no item, whatever its kind says.
+- **Copies.** They also lose `BLOCK_ENTITY_DATA`. `refresh` removes a stale marked copy from the body and saddle slots,
+  and every marked stack from a piglin shell's inventory, where a hit moves a copy.
+- **Death.** The drops are made with `createItemStackToDrop` and added to the event, and settle's hand-back spawns its
+  item itself: NeoForge's toss event ends the drop capture and a canceled toss deletes the stack.
+- **The menu.** `ExtraSlot` takes the container, the player and an index; shift-click finds the slots by their class,
+  never by number; a wither never has the matching slot, even for modded armor, so the creative tab's overlap of the
+  matching slot with the helmet slots never shows.
+- **Wear.** A break also sends item particles at the shell's eyes; `ExtraGear` starts with no applied modifiers, so the
+  first refresh sweeps all three slots.
+- **Drawing.** `ShellGearEvents` holds the state modifier and the layer wiring; one layer, `ShellGearLayer`, draws both
+  armor and held items. A reload (F3+T) renews the failure guard, so a failed kind gets a fresh chance. An illager's
+  hidden item is drawn only while its arms are crossed. `ArmorModelsTest` ties the fitted cubes to the real armor
+  models.
+- **The table.** The hand fits are a table by registry path, checked in `runData` by `KindFitsCheck`. The magma cube and
+  sulfur cube have no row, because the measured whole box is already right. The shulker's held item hangs on its lid,
+  because its head is hidden. The dragon's mouth box ends at y 8, below the jaw.
+- **The inventory picture.** The size comes from the model's own measure (`DollFits`, kept for each kind, baby flag, box
+  and frame), and the picture's middle is the measured middle (`MorphGrid.dollOffsetY`). Two access transformer lines
+  more than the plan: `AbstractContainerScreen.leftPos` and `topPos`, because Mixin cannot shadow an inherited field. The
+  picture shows no name tag.
+- **Docs.** `CLAUDE.md` names the twelve Mixins and `KindFitsCheck`; the Part 4 spec was corrected in place.
