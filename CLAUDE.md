@@ -101,8 +101,9 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   (`SulfurCube.equipItem`: the dispenser's cube behavior calls it past `canEquipWithDispenser`) and `ShellChestMixin`
   (`AbstractChestedHorse.getSlot`: the chest behavior puts a chest in through slot 499, also past it). `ShellPickupMixin`
   (the `canPickUpLoot` call in `Mob.aiStep`: an allay and a sulfur cube answer it from their own state, and the loop
-  posts no event). `ShellAllayEquipmentMixin` (`Allay.equipmentHasChanged`: an allay calls two stacks of one item equal, so a
-  changed copy of the same item would send no equipment packet, and the method has no event). Four are client. `ShellInventoryScreenMixin` (`InventoryScreen`) and `ShellCreativeScreenMixin`
+  posts no event). `ShellAllayEquipmentMixin` (`Allay.equipmentHasChanged`: an allay calls two stacks of one item equal,
+  so a changed copy of the same item would send no equipment packet, and the method has no event). Four are client.
+  `ShellInventoryScreenMixin` (`InventoryScreen`) and `ShellCreativeScreenMixin`
   (`CreativeModeInventoryScreen`) wrap the doll's call and draw the slot frames; the creative one also places the extra
   slots, because the tab lays out every slot from index 5 by a fixed rule. `ShellInventoryKeyMixin`
   (`MultiPlayerGameMode.isServerControlledInventory`: the key loop reads it and posts no event). `ShellDragonGearMixin`

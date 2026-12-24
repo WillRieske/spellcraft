@@ -184,7 +184,8 @@ armor (the armor was taken off, or the shape changed), and one in the saddle slo
 that is no copy is left alone. The extra stacks are read through `ExtraSlots.takes`, so matching armor that the shape
 does not take for the one tick before settle is not shown. A piglin that is hit moves what it holds in its off hand to
 its main hand, or into its inventory when the main hand is taken, where a copy would stay for good: the refresh deletes
-marked stacks from a piglin shell's inventory.
+marked stacks from a piglin shell's inventory. An allay treats two stacks of the same item as equal, so for an allay
+shell a Mixin compares them in full; otherwise a newly enchanted or dyed item would not reach other clients.
 
 **What a copy loses:** food, consumable and death-protection data, what a shulker box or bundle holds, the saved data of
 a block it would place (`BLOCK_ENTITY_DATA`), and the "can be sheared off" flag. **What it gains:**
