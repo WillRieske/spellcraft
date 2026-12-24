@@ -31,12 +31,12 @@ repos:
         language: system
         pass_filenames: false
         files: \.(java|gradle)$
-      - id: spell-icon-tests
-        name: spell icon tests
+      - id: python-script-tests
+        name: Python script tests
         entry: python -m unittest discover -s scripts -p "test_*.py"
         language: system
         pass_filenames: false
-        files: ^(scripts/(spell_icons|test_spell_icons)\.py|src/main/resources/assets/spellcraft/textures/)
+        files: ^(scripts/(test_)?(spell_icons|robe_texture|push_gametests)\.py|src/main/resources/assets/spellcraft/textures/)
       # The Java files are in scope because one test checks that every path a Java file reads is a fingerprint input.
       - id: deploy-script-tests
         name: deploy script tests (Pester)
@@ -44,13 +44,15 @@ repos:
         language: system
         pass_filenames: false
         files: ^(scripts/(Deploy-TestEnv\.ps1|DeployTestEnv\.psm1|Deploy-ToMinecraft\.ps1|DeployToMinecraft\.psm1|pester-hook\.sh|tests/.*)|src/.*\.java)$
+      # Runs only the GameTest classes edited in the pushed commits; CI runs every GameTest. `verbose`, because
+      # pre-commit otherwise hides what a passing hook prints, and this one says what it left to CI.
       - id: gametests
-        name: runGameTestServer
-        entry: sh ./gradlew
-        args: [runGameTestServer, --console=plain]
+        name: GameTests of the edited test classes
+        entry: python scripts/push_gametests.py
         language: system
         pass_filenames: false
         always_run: true
+        verbose: true
         stages: [pre-push]
       - id: gitleaks
         name: gitleaks (staged changes)
