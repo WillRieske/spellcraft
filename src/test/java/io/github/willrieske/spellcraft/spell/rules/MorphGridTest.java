@@ -213,6 +213,24 @@ class MorphGridTest {
             assertThatThrownBy(() -> MorphGrid.dollScale(Float.POSITIVE_INFINITY, 1.0F, 49, 70))
                     .isInstanceOf(IllegalArgumentException.class);
         }
+
+        /**
+         * When a box side is zero or negative, should the scale be refused.
+         *
+         * <p>Method under test: {@link MorphGrid#dollScale}
+         */
+        @Test
+        void refusesBoxSidesThatAreNotPositive() {
+            // Act & Assert
+            assertThatThrownBy(() -> MorphGrid.dollScale(1.0F, 1.0F, 0, 70))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> MorphGrid.dollScale(1.0F, 1.0F, 49, 0))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> MorphGrid.dollScale(1.0F, 1.0F, -49, 70))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> MorphGrid.dollScale(1.0F, 1.0F, 49, -70))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
     }
 
     /** Tests for {@link MorphGrid#dragonYaw}. */

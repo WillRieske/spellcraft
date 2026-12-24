@@ -13,6 +13,7 @@ import net.jqwik.api.Group;
 import net.jqwik.api.Property;
 import net.jqwik.api.Provide;
 import net.jqwik.api.constraints.FloatRange;
+import net.jqwik.api.constraints.IntRange;
 
 /** Morph Part 4 spec D5 (armor fitted to a measured box). */
 class ArmorFitPropertiesTest {
@@ -132,7 +133,12 @@ class ArmorFitPropertiesTest {
          */
         @Property
         void staysInTheRange(@ForAll @FloatRange(min = 0.0F, max = 64.0F) float width) {
-            assertThat(ArmorFit.itemScale(new Box(0, 0, 0, width, 1, 1))).isBetween(0.5F, 3.0F);
+            // Arrange
+            Box head = new Box(0, 0, 0, width, 1, 1);
+            // Act
+            float scale = ArmorFit.itemScale(head);
+            // Assert
+            assertThat(scale).isBetween(0.5F, 3.0F);
         }
     }
 
@@ -148,13 +154,15 @@ class ArmorFitPropertiesTest {
         void fitsTheBoxAndStaysBelowTheCap(
                 @ForAll @FloatRange(min = 0.05F, max = 64.0F) float width,
                 @ForAll @FloatRange(min = 0.05F, max = 64.0F) float height,
-                @ForAll @net.jqwik.api.constraints.IntRange(min = 1, max = 400) int boxWidth,
-                @ForAll @net.jqwik.api.constraints.IntRange(min = 1, max = 400) int boxHeight) {
+                @ForAll @IntRange(min = 1, max = 400) int boxWidth,
+                @ForAll @IntRange(min = 1, max = 400) int boxHeight) {
+            // Arrange
+            float cap = 60.0F;
             // Act
             float scale = MorphGrid.dollScale(width, height, boxWidth, boxHeight);
             // Assert
             assertThat(Float.isFinite(scale)).isTrue();
-            assertThat(scale).isPositive().isLessThanOrEqualTo(60.0F);
+            assertThat(scale).isPositive().isLessThanOrEqualTo(cap);
             assertThat(width * scale).isLessThanOrEqualTo(boxWidth * (1.0F + TOLERANCE));
             assertThat(height * scale).isLessThanOrEqualTo(boxHeight * (1.0F + TOLERANCE));
         }

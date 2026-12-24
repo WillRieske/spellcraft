@@ -121,7 +121,8 @@ public final class ArmorFit {
     }
 
     /**
-     * How to draw a piece: apply in this order, move by the shift, turn +90 degrees about x when lying, scale.
+     * How to draw a piece (vertices are scaled first, then turned, then shifted): scale, turn +90 degrees about x when
+     * lying, then move by the shift.
      *
      * @param lying whether the piece is turned
      * @param scaleX the scale on x
@@ -179,18 +180,21 @@ public final class ArmorFit {
 
     /** Widens each side shorter than one pixel to one, about its middle. */
     private static Box atLeastOnePixel(Box b) {
-        float[] x = side(b.minX(), b.maxX());
-        float[] y = side(b.minY(), b.maxY());
-        float[] z = side(b.minZ(), b.maxZ());
-        return new Box(x[0], y[0], z[0], x[1], y[1], z[1]);
+        Span x = side(b.minX(), b.maxX());
+        Span y = side(b.minY(), b.maxY());
+        Span z = side(b.minZ(), b.maxZ());
+        return new Box(x.min(), y.min(), z.min(), x.max(), y.max(), z.max());
     }
 
-    private static float[] side(float min, float max) {
+    /** One side of a box: its smallest and largest value. */
+    private record Span(float min, float max) {}
+
+    private static Span side(float min, float max) {
         if (max - min >= 1.0F) {
-            return new float[] {min, max};
+            return new Span(min, max);
         }
         float mid = (min + max) / 2.0F;
-        return new float[] {mid - 0.5F, mid + 0.5F};
+        return new Span(mid - 0.5F, mid + 0.5F);
     }
 
     /**

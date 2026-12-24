@@ -301,16 +301,36 @@ class ArmorFitTest {
         }
 
         /**
-         * When a number is NaN or infinite, a box is reversed, or a share is outside 0 (exclusive) to 1, fit and the
-         * box should refuse it.
+         * When a share is outside 0 (exclusive) to 1, or is not a number, fit should refuse it.
          *
          * <p>Method under test: {@link ArmorFit#fit(Box, Piece, float, boolean)}
          */
         @ParameterizedTest(name = "{0}")
-        @CsvSource({"nan side", "infinite side", "max below min", "share 0", "share 1.1", "share nan"})
-        void refusesBadInput(String what) {
+        @CsvSource({"share 0", "share 1.1", "share nan"})
+        void refusesBadShare(String what) {
             // Arrange
             Box good = new Box(0, 0, 0, 1, 1, 1);
+            float share = switch (what) {
+                case "share 0" -> 0.0F;
+                case "share 1.1" -> 1.1F;
+                default -> Float.NaN;
+            };
+            // Act, Assert
+            assertThatThrownBy(() -> ArmorFit.fit(good, Piece.HELMET, share, true))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Nested
+    class BoxMethods {
+        /**
+         * When a number is NaN or infinite, or a maximum is below its minimum, the box should refuse it.
+         *
+         * <p>Method under test: {@link Box}
+         */
+        @ParameterizedTest(name = "{0}")
+        @CsvSource({"nan side", "infinite side", "max below min"})
+        void refusesBadBox(String what) {
             // Act, Assert
             switch (what) {
                 case "nan side" ->
@@ -319,23 +339,11 @@ class ArmorFitTest {
                 case "infinite side" ->
                     assertThatThrownBy(() -> new Box(0, 0, 0, 1, Float.POSITIVE_INFINITY, 1))
                             .isInstanceOf(IllegalArgumentException.class);
-                case "max below min" ->
-                    assertThatThrownBy(() -> new Box(0, 0, 1, 1, 1, 0.5F)).isInstanceOf(IllegalArgumentException.class);
-                case "share 0" ->
-                    assertThatThrownBy(() -> ArmorFit.fit(good, Piece.HELMET, 0.0F, true))
-                            .isInstanceOf(IllegalArgumentException.class);
-                case "share 1.1" ->
-                    assertThatThrownBy(() -> ArmorFit.fit(good, Piece.HELMET, 1.1F, true))
-                            .isInstanceOf(IllegalArgumentException.class);
                 default ->
-                    assertThatThrownBy(() -> ArmorFit.fit(good, Piece.HELMET, Float.NaN, true))
-                            .isInstanceOf(IllegalArgumentException.class);
+                    assertThatThrownBy(() -> new Box(0, 0, 1, 1, 1, 0.5F)).isInstanceOf(IllegalArgumentException.class);
             }
         }
-    }
 
-    @Nested
-    class BoxMethods {
         /**
          * When a box is grown, grown should move every face out by the amount.
          *

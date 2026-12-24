@@ -34,6 +34,9 @@ final class MorphTestSupport {
      */
     static final Vec3 HANG = new Vec3(1.5, 8.0, 1.5);
 
+    /** The menu index of the first extra slot, after vanilla's 46 (the player's inventory and armor slots). */
+    static final int FIRST_EXTRA_SLOT = 46;
+
     private MorphTestSupport() {}
 
     /**

@@ -25,8 +25,8 @@ import net.minecraft.world.item.Items;
  * the cursor and the dropped items (Morph Part 4 spec §4, The menu).
  */
 final class ExtraSlotClickGameTests {
-    private static final int RIGHT = 46 + ExtraGear.RIGHT_HELMET;
-    private static final int LEFT = 46 + ExtraGear.LEFT_HELMET;
+    private static final int RIGHT = MorphTestSupport.FIRST_EXTRA_SLOT + ExtraGear.RIGHT_HELMET;
+    private static final int LEFT = MorphTestSupport.FIRST_EXTRA_SLOT + ExtraGear.LEFT_HELMET;
     private static final int OUTSIDE = -999;
 
     private ExtraSlotClickGameTests() {}

@@ -125,6 +125,18 @@ final class ExtraGearGameTests {
         return false;
     }
 
+    /** How many stacks of the inventory are exactly {@code wanted}. */
+    private static int countInInventory(ServerPlayer player, ItemStack wanted) {
+        Inventory inventory = player.getInventory();
+        int count = 0;
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (ItemStack.matches(inventory.getItem(i), wanted)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     private static void assertGearEmpty(GameTestHelper helper, ServerPlayer player) {
         for (int slot = 0; slot < ExtraGear.SIZE; slot++) {
             helper.assertTrue(ExtraGear.of(player, slot).isEmpty(), "extra slot " + slot + " is empty");
@@ -546,8 +558,8 @@ final class ExtraGearGameTests {
 
         // Assert
         helper.assertValueEqual(dropped, 0L, "nothing lies on the ground");
-        helper.assertTrue(inInventory(respawned, right), "the right helmet is in the inventory");
-        helper.assertTrue(inInventory(respawned, left), "the left helmet is in the inventory");
+        helper.assertValueEqual(countInInventory(respawned, right), 1, "exactly one right helmet is in the inventory");
+        helper.assertValueEqual(countInInventory(respawned, left), 1, "exactly one left helmet is in the inventory");
         helper.succeed();
     }
 

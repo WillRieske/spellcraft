@@ -41,9 +41,6 @@ import net.minecraft.world.phys.AABB;
 final class ExtraSlotGameTests {
     private static final String KEEP_INVENTORY = "keep_inventory";
 
-    /** The menu index of the first extra slot. */
-    private static final int FIRST = 46;
-
     private ExtraSlotGameTests() {}
 
     /** Registers every test of this class; {@code SpellcraftGameTests} calls it once. */
@@ -91,7 +88,7 @@ final class ExtraSlotGameTests {
     }
 
     static Slot extra(ServerPlayer player, int gearIndex) {
-        return player.inventoryMenu.slots.get(FIRST + gearIndex);
+        return player.inventoryMenu.slots.get(MorphTestSupport.FIRST_EXTRA_SLOT + gearIndex);
     }
 
     /** How many of {@code item} the whole menu holds, counting each slot once. */
@@ -147,14 +144,19 @@ final class ExtraSlotGameTests {
         var slots = player.inventoryMenu.slots;
 
         // Assert
-        helper.assertValueEqual(slots.size(), FIRST + ExtraGear.SIZE, "the menu has 49 slots");
-        for (int index = 0; index < FIRST; index++) {
+        helper.assertValueEqual(
+                slots.size(), MorphTestSupport.FIRST_EXTRA_SLOT + ExtraGear.SIZE, "the menu has 49 slots");
+        for (int index = 0; index < MorphTestSupport.FIRST_EXTRA_SLOT; index++) {
             helper.assertFalse(slots.get(index) instanceof ExtraSlot, "slot " + index + " is vanilla's");
         }
         for (int gear = 0; gear < ExtraGear.SIZE; gear++) {
-            helper.assertTrue(slots.get(FIRST + gear) instanceof ExtraSlot, "slot " + (FIRST + gear) + " is extra");
+            helper.assertTrue(
+                    slots.get(MorphTestSupport.FIRST_EXTRA_SLOT + gear) instanceof ExtraSlot,
+                    "slot " + (MorphTestSupport.FIRST_EXTRA_SLOT + gear) + " is extra");
             helper.assertValueEqual(
-                    ((ExtraSlot) slots.get(FIRST + gear)).gearIndex(), gear, "slot " + (FIRST + gear) + "'s gear");
+                    ((ExtraSlot) slots.get(MorphTestSupport.FIRST_EXTRA_SLOT + gear)).gearIndex(),
+                    gear,
+                    "slot " + (MorphTestSupport.FIRST_EXTRA_SLOT + gear) + "'s gear");
         }
         helper.succeed();
     }
@@ -378,7 +380,7 @@ final class ExtraSlotGameTests {
         // A second menu of its own: the player's ticking menu keeps lists that a hand-inserted slot would unbalance.
         InventoryMenu menu = new InventoryMenu(player.getInventory(), true, player);
         Slot foreign = new Slot(new SimpleContainer(1), 0, 0, 0, Slot.Section.EQUIPMENT);
-        menu.slots.add(FIRST, foreign);
+        menu.slots.add(MorphTestSupport.FIRST_EXTRA_SLOT, foreign);
         player.getInventory().setItem(9, new ItemStack(Items.WOLF_ARMOR));
 
         // Act
@@ -408,7 +410,7 @@ final class ExtraSlotGameTests {
         int before = countInMenu(menu, Items.IRON_HELMET);
 
         // Act
-        menu.quickMoveStack(player, FIRST + ExtraGear.RIGHT_HELMET);
+        menu.quickMoveStack(player, MorphTestSupport.FIRST_EXTRA_SLOT + ExtraGear.RIGHT_HELMET);
 
         // Assert
         helper.assertValueEqual(before, 1, "setup: one helmet");
@@ -440,7 +442,7 @@ final class ExtraSlotGameTests {
         int dirt = countInMenu(menu, Items.DIRT);
 
         // Act
-        ItemStack moved = menu.quickMoveStack(player, FIRST + ExtraGear.RIGHT_HELMET);
+        ItemStack moved = menu.quickMoveStack(player, MorphTestSupport.FIRST_EXTRA_SLOT + ExtraGear.RIGHT_HELMET);
 
         // Assert
         helper.assertTrue(moved.isEmpty(), "nothing moved");
@@ -465,7 +467,7 @@ final class ExtraSlotGameTests {
 
         // Act
         player.connection.handleSetCreativeModeSlot(new ServerboundSetCreativeModeSlotPacket(
-                FIRST + ExtraGear.LEFT_HELMET, new ItemStack(Items.IRON_HELMET)));
+                MorphTestSupport.FIRST_EXTRA_SLOT + ExtraGear.LEFT_HELMET, new ItemStack(Items.IRON_HELMET)));
         player.connection.handleSetCreativeModeSlot(
                 new ServerboundSetCreativeModeSlotPacket(past, new ItemStack(Items.DIAMOND)));
         player.connection.handleSetCreativeModeSlot(

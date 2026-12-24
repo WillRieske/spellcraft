@@ -178,8 +178,7 @@ public final class ShellGear {
             return;
         }
         // Vanilla's falling-block pass over the helmet runs only when a real helmet is worn, so with extra helmets
-        // alone
-        // only the armor pass reaches them.
+        // alone only the armor pass reaches them.
         List<EquipmentSlot> hit = List.of(slots);
         ExtraGear gear = player.getData(MorphAttachments.EXTRA_GEAR);
         boolean broke = false;
@@ -296,8 +295,8 @@ public final class ShellGear {
 
     /**
      * A death without {@code keepInventory}: the stacks join the player's drops, as the inventory does, and one with
-     * Curse of Vanishing is destroyed. Lowest priority and not for canceled drops: those stay in the copied attachment
-     * and settle returns them to the respawned player. Morph Part 4 spec (Death).
+     * Curse of Vanishing is destroyed. Lowest priority: LOWEST skips a canceled event, so then nothing is cleared and
+     * the saved attachment keeps the stacks, which settle returns to the respawned player. Morph Part 4 spec (Death).
      *
      * @param event the drops of a dying living entity
      */

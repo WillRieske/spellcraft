@@ -159,18 +159,24 @@ public final class MorphGrid {
 
     /**
      * The drawing scale of a doll, in pixels a block: 0.9 of the smaller of the box's width over the mob's width and
-     * its height over the mob's height, at most 60. Morph Part 4 spec D5.
+     * its height over the mob's height, at most 60. A box side that is zero or negative is refused, as
+     * {@link #turnedFit} refuses a box with no room; callers pass the box's real size (see {@link #dollBoxScale} for
+     * a mob with no usable size). Morph Part 4 spec D5.
      *
      * @param width the mob's box width in blocks
      * @param height the mob's box height in blocks
-     * @param boxWidth the doll box's width in pixels
-     * @param boxHeight the doll box's height in pixels
+     * @param boxWidth the doll box's width in pixels, above 0
+     * @param boxHeight the doll box's height in pixels, above 0
      * @return pixels a block
-     * @throws IllegalArgumentException if a side is zero, negative, NaN or infinite
+     * @throws IllegalArgumentException if a mob side is zero, negative, NaN or infinite, or a box side is zero or
+     *     negative
      */
     public static float dollScale(float width, float height, int boxWidth, int boxHeight) {
         if (!(width > 0.0F) || !(height > 0.0F) || !Float.isFinite(width) || !Float.isFinite(height)) {
             throw new IllegalArgumentException("sides must be positive, got " + width + "x" + height);
+        }
+        if (boxWidth <= 0 || boxHeight <= 0) {
+            throw new IllegalArgumentException("box must be positive, got " + boxWidth + "x" + boxHeight);
         }
         return Math.min(60.0F, 0.9F * Math.min(boxWidth / width, boxHeight / height));
     }
