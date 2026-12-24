@@ -194,3 +194,4 @@ d4c2095 Wave 2 fix round: test, runData, 4 GameTest groups, pitest 913/929 pass
 d4c2095 Final gate: build, runData, full GameTests 1348 pass in 3m07s
 160cefd pvp-off rocket test: bound_vex_firework_* 14, shell_spells_* 2 pass
 fcf219d unit tests pass; pitest 1003/1020
+efe5d10 extra_gear_* 20, infinity_death_* 15 pass; build passes
