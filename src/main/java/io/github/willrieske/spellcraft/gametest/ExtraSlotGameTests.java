@@ -4,6 +4,8 @@ import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARE
 
 import io.github.willrieske.spellcraft.morph.ExtraGear;
 import io.github.willrieske.spellcraft.morph.ExtraSlot;
+import io.github.willrieske.spellcraft.morph.ExtraSlots;
+import io.github.willrieske.spellcraft.morph.MatchingArmor;
 import io.github.willrieske.spellcraft.morph.MorphAttachments;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
 import io.github.willrieske.spellcraft.spell.Spell;
@@ -62,6 +64,8 @@ final class ExtraSlotGameTests {
         add("shift_click_out_with_a_full_inventory", ExtraSlotGameTests::shiftClickOutWithAFullInventory);
         add("creative_may_set_an_extra_slot", ExtraSlotGameTests::creativeMaySetAnExtraSlot);
         add("the_mount_screen_stays_shut", ExtraSlotGameTests::theMountScreenStaysShut);
+        add("a_shape_has_one_group_of_slots", ExtraSlotGameTests::aShapeHasOneGroupOfSlots);
+        add("a_wither_has_no_matching_slot_for_modded_armor", ExtraSlotGameTests::aWitherHasNoMatchingSlot);
     }
 
     /** Registers {@code body} as the padded test {@code extra_slot_<name>}, in the shared batch. */
@@ -514,5 +518,73 @@ final class ExtraSlotGameTests {
                 !plainRider.containerMenu.equals(plainRider.inventoryMenu),
                 "the rider of a plain horse gets the horse menu");
         helper.succeed();
+    }
+
+    /**
+     * When a player is inside a wither, a wolf, a horse or a cow, should the shape have the two helmet slots or the
+     * matching slot, never both: the creative screen draws them in one column.
+     *
+     * <p>Method under test: {@code ExtraSlots.has}
+     *
+     * <p>Morph Part 4 spec §4.
+     */
+    static void aShapeHasOneGroupOfSlots(GameTestHelper helper) {
+        // Arrange
+        java.util.List<EntityType<? extends net.minecraft.world.entity.Mob>> kinds =
+                java.util.List.of(EntityTypes.WITHER, EntityTypes.WOLF, EntityTypes.HORSE, EntityTypes.COW);
+
+        for (EntityType<? extends net.minecraft.world.entity.Mob> kind : kinds) {
+            // Act
+            net.minecraft.world.entity.Mob shell = MorphTestSupport.shell(helper, kind);
+            ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+            boolean helmets =
+                    ExtraSlots.has(rider, ExtraGear.RIGHT_HELMET) || ExtraSlots.has(rider, ExtraGear.LEFT_HELMET);
+            boolean matching = ExtraSlots.has(rider, ExtraGear.MATCHING);
+
+            // Assert
+            helper.assertFalse(helmets && matching, kind + " has both groups of extra slots");
+        }
+        helper.succeed();
+    }
+
+    /**
+     * When armor for a wither exists (a mod made it: here the kind is told so), should a player inside a wither still
+     * have no matching slot, and that slot take nothing.
+     *
+     * <p>Method under test: {@code ExtraSlots.has}
+     *
+     * <p>Morph Part 4 spec §4.
+     */
+    static void aWitherHasNoMatchingSlot(GameTestHelper helper) {
+        // Arrange: matching armor "exists" for the wither, as it would with a modded item
+        java.util.Map<EntityType<?>, Boolean> known = knownMatchingArmor();
+        known.put(EntityTypes.WITHER, true);
+        try {
+            net.minecraft.world.entity.Mob shell = MorphTestSupport.shell(helper, EntityTypes.WITHER);
+            ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+            ItemStack armor = new ItemStack(Items.WOLF_ARMOR);
+
+            // Act & Assert
+            helper.assertTrue(
+                    MatchingArmor.existsFor(EntityTypes.WITHER), "the setup makes matching armor exist for a wither");
+            helper.assertFalse(ExtraSlots.has(rider, ExtraGear.MATCHING), "a wither has no matching slot");
+            helper.assertFalse(ExtraSlots.takes(rider, ExtraGear.MATCHING, armor), "and it takes nothing");
+            helper.assertTrue(ExtraSlots.has(rider, ExtraGear.RIGHT_HELMET), "the helmet slots stay");
+        } finally {
+            known.remove(EntityTypes.WITHER);
+        }
+        helper.succeed();
+    }
+
+    /** The private per-kind answers of {@code MatchingArmor.existsFor}, which a test fills to stand for a mod's armor. */
+    @SuppressWarnings("unchecked") // the field is declared as exactly this map
+    private static java.util.Map<EntityType<?>, Boolean> knownMatchingArmor() {
+        try {
+            java.lang.reflect.Field exists = MatchingArmor.class.getDeclaredField("EXISTS");
+            exists.setAccessible(true);
+            return (java.util.Map<EntityType<?>, Boolean>) exists.get(null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("MatchingArmor.EXISTS moved", e);
+        }
     }
 }

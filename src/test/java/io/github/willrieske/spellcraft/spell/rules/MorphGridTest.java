@@ -330,6 +330,44 @@ class MorphGridTest {
         }
     }
 
+    /** Tests for {@link MorphGrid#dollOffsetY}. */
+    @Nested
+    class DollOffsetY {
+        /**
+         * When a model's middle is above the box's middle (a dragon's wings and head over a low box), should the
+         * offset be positive by the difference, so that vanilla's {@code boxHeight / 2 + offsetY} is the model's middle.
+         *
+         * <p>Method under test: {@link MorphGrid#dollOffsetY}
+         *
+         * <p>Morph Part 4 spec D5.
+         */
+        @Test
+        void putsTheModelsMiddleWhereVanillaCentersTheBox() {
+            // Arrange: model from -1 to 5 (middle 2), box 3 high (middle 1.5)
+
+            // Act
+            float offset = MorphGrid.dollOffsetY(-1.0F, 5.0F, 3.0F);
+
+            // Assert
+            assertThat(offset).isCloseTo(0.5F, within(1.0e-6F));
+            assertThat(3.0F / 2.0F + offset).isCloseTo(2.0F, within(1.0e-6F));
+        }
+
+        /**
+         * When a model's middle is below the box's middle (a ghast's tentacles hang under its box), should the offset
+         * be negative.
+         *
+         * <p>Method under test: {@link MorphGrid#dollOffsetY}
+         *
+         * <p>Morph Part 4 spec D5.
+         */
+        @Test
+        void isNegativeForAModelThatHangsLow() {
+            // Arrange & Act & Assert: model from -2 to 2.5 (middle 0.25), box 4 high (middle 2)
+            assertThat(MorphGrid.dollOffsetY(-2.0F, 2.5F, 4.0F)).isCloseTo(-1.75F, within(1.0e-6F));
+        }
+    }
+
     /** Tests for {@link MorphGrid#dollBoxScale}. */
     @Nested
     class DollBoxScale {

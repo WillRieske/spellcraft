@@ -18,7 +18,9 @@ public final class ExtraSlots {
 
     /**
      * Whether the player's present shape has a slot: a wither has the two helmet slots; an adult kind with matching
-     * armor has the matching slot; nothing else has any.
+     * armor has the matching slot; nothing else has any. A wither never has the matching slot, even if a mod makes
+     * armor for it: its body slot shows the right helmet, so a shape has one group of slots or the other, never both
+     * (the creative screen puts the two groups in the same column).
      *
      * @param player the player
      * @param slot {@link ExtraGear#RIGHT_HELMET}, {@link ExtraGear#LEFT_HELMET} or {@link ExtraGear#MATCHING}
@@ -30,7 +32,7 @@ public final class ExtraSlots {
             return false;
         }
         return slot == ExtraGear.MATCHING
-                ? !shell.isBaby() && MatchingArmor.existsFor(shell.getType())
+                ? !(shell instanceof WitherBoss) && !shell.isBaby() && MatchingArmor.existsFor(shell.getType())
                 : shell instanceof WitherBoss;
     }
 

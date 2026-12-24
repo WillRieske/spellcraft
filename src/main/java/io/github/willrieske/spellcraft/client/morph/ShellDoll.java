@@ -5,9 +5,7 @@ import io.github.willrieske.spellcraft.client.morph.ShellGearDrawing.Guard;
 import io.github.willrieske.spellcraft.morph.ExtraGearContainer;
 import io.github.willrieske.spellcraft.morph.Shells;
 import io.github.willrieske.spellcraft.spell.rules.MorphGrid;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -32,7 +30,9 @@ import org.slf4j.Logger;
  * picture alone ({@code createRenderState} builds a new one every call), so neither the shell nor a state the world
  * draws in the same frame is touched; the gear shows on it because the gear's render-state modifier runs for it as for
  * any state of a shell. The world's hiding of the shell in first person works on the world's list of states and does
- * not reach this picture. Failures fall back to vanilla's doll. No number here was ever seen on screen. Morph Part 4
+ * not reach this picture. A failure while the picture is built and handed to the GUI falls back to vanilla's doll; a
+ * throw while the picture is rendered into its texture later, after {@link #draw} has returned, is not caught (vanilla's
+ * own doll has the same gap). No number here was ever seen on screen. Morph Part 4
  * spec §7.
  */
 public final class ShellDoll {
@@ -41,7 +41,7 @@ public final class ShellDoll {
     /** Vanilla's slot frame, as {@code HorseInventoryScreen} names it. */
     private static final Identifier SLOT_SPRITE = Identifier.withDefaultNamespace("container/slot");
 
-    /** Vanilla's follow-the-mouse offset and turning rate for a doll (the {@code Entity} overload's own). */
+    /** Vanilla's follow-the-mouse offset, used when nothing could be measured, and the turning rate of a doll. */
     private static final float OFFSET_Y = 0.0625F;
 
     private static final float ROTATION_SCALE = 0.025F;
@@ -49,8 +49,8 @@ public final class ShellDoll {
     /** The kinds whose picture threw; replaced when the client reloads, which gives a failed kind a fresh chance. */
     private static Guard<EntityType<?>> guard = newGuard();
 
-    /** What each kind's picture is sized by, for a box; worked out once so the size is the same in every frame. */
-    private static final Map<SizeKey, Float> SIZES = new HashMap<>();
+    /** What each shape's picture is sized and placed by, for a box; worked out once, so it is the same in every frame. */
+    private static final DollFits<EntityType<?>> FITS = new DollFits<>();
 
     /** The gear drawing of the reload the guard and the sizes belong to. */
     private static @Nullable ShellGearDrawing reload;
@@ -70,7 +70,7 @@ public final class ShellDoll {
         if (now != reload) {
             reload = now;
             guard = newGuard();
-            SIZES.clear();
+            FITS.clear();
         }
     }
 
@@ -102,6 +102,8 @@ public final class ShellDoll {
             state.lightCoords = LightCoordsUtil.FULL_BRIGHT;
             state.nameTag = null;
             state.scoreText = null;
+            float rawWidth = state.boundingBoxWidth;
+            float rawHeight = state.boundingBoxHeight;
             if (state instanceof LivingEntityRenderState living) {
                 // As vanilla's extractRenderState: the doll is drawn at scale 1, so the box and eye are scaled down
                 living.boundingBoxWidth = living.boundingBoxWidth / living.scale;
@@ -112,9 +114,9 @@ public final class ShellDoll {
             if (state instanceof EnderDragonRenderState dragon) {
                 faceViewer(dragon, graphics.mouseX(), (x0 + x1) / 2.0F);
             }
-            float size = size(shell.getType(), state, x1 - x0, y1 - y0);
+            DollFits.Fit fit = fit(shell.getType(), state, rawWidth, rawHeight, x1 - x0, y1 - y0);
             EntityPortraitWidget.extractEntityInInventoryFollowsMouse(
-                    graphics, x0, y0, x1, y1, size, OFFSET_Y, ROTATION_SCALE, state);
+                    graphics, x0, y0, x1, y1, fit.size(), fit.offsetY(), ROTATION_SCALE, state);
             drawn[0] = true;
         });
         return drawn[0];
@@ -132,23 +134,32 @@ public final class ShellDoll {
         dragon.beamOffset = null;
     }
 
-    /** One cached size: the kind, whether it is a baby (a different model), and the box. */
-    private record SizeKey(EntityType<?> kind, boolean baby, int width, int height) {}
-
     /**
-     * The doll's size, in pixels a block: what the model measures turned about its upright axis fits the box, else the
-     * mob's own box does. Kept per kind and box so it does not change from frame to frame.
+     * The doll's size, in pixels a block, and its vertical offset: what the model measures, turned about its upright
+     * axis, fits the box and has its middle at the box's middle, else the mob's own box does and vanilla's offset
+     * stays. Kept per shape and box, so the picture does not change from frame to frame.
      */
-    private static float size(EntityType<?> kind, EntityRenderState state, int width, int height) {
+    private static DollFits.Fit fit(
+            EntityType<?> kind, EntityRenderState state, float rawWidth, float rawHeight, int width, int height) {
         boolean baby = state instanceof LivingEntityRenderState living && living.isBaby;
-        return SIZES.computeIfAbsent(
-                new SizeKey(kind, baby, width, height),
-                key -> measured(kind, state, width, height)
-                        .orElseGet(() -> MorphGrid.dollBoxScale(
-                                state.boundingBoxWidth, state.boundingBoxHeight, width, height)));
+        DollFits.Key<EntityType<?>> key = new DollFits.Key<>(
+                kind, baby, rawWidth, rawHeight, state.boundingBoxWidth, state.boundingBoxHeight, width, height);
+        return FITS.fit(
+                key,
+                () -> measured(kind, state, width, height)
+                        .orElseGet(() -> new DollFits.Fit(
+                                MorphGrid.dollBoxScale(state.boundingBoxWidth, state.boundingBoxHeight, width, height),
+                                OFFSET_Y)));
     }
 
-    private static Optional<Float> measured(EntityType<?> kind, EntityRenderState state, int width, int height) {
+    private static Optional<DollFits.Fit> measured(EntityType<?> kind, EntityRenderState state, int width, int height) {
+        if (state instanceof LivingEntityRenderState living) {
+            // A neutral look, as the picture is drawn: the mouse sets these when it is drawn, and a phantom that looks
+            // down must not be measured differently from how it is drawn.
+            living.xRot = 0.0F;
+            living.yRot = 0.0F;
+            living.bodyRot = 180.0F;
+        }
         ModelExtents.Reach reach;
         try {
             reach = ModelExtents.measure(Minecraft.getInstance().getEntityRenderDispatcher(), state);
@@ -161,8 +172,9 @@ public final class ShellDoll {
             return Optional.empty();
         }
         try {
-            return Optional.of(
-                    MorphGrid.dollMeasuredScale(reach.radius(), reach.lowest(), reach.highest(), width, height));
+            return Optional.of(new DollFits.Fit(
+                    MorphGrid.dollMeasuredScale(reach.radius(), reach.lowest(), reach.highest(), width, height),
+                    MorphGrid.dollOffsetY(reach.lowest(), reach.highest(), state.boundingBoxHeight)));
         } catch (IllegalArgumentException e) {
             LOGGER.warn("Morph: {} measures {}, which no picture fits; sizing it by its box", kind, reach, e);
             return Optional.empty();

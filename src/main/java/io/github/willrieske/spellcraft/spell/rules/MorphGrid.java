@@ -208,6 +208,21 @@ public final class MorphGrid {
     }
 
     /**
+     * The vertical offset of a doll sized by its measured model, for vanilla's follow-the-mouse drawing: vanilla puts
+     * the entity-frame height {@code boxHeight / 2 + offsetY} (up from the feet, in blocks) at the middle of the doll
+     * box, so putting the middle of what the model measures there takes {@code offsetY = middle - boxHeight / 2}.
+     * Morph Part 4 spec D5.
+     *
+     * @param lowest the lowest point of the model, in blocks up from the feet
+     * @param highest the highest point, in blocks
+     * @param boxHeight the mob's box height in blocks, as the drawing state carries it
+     * @return the offset in blocks (negative when the model's middle is below the box's)
+     */
+    public static float dollOffsetY(float lowest, float highest, float boxHeight) {
+        return (lowest + highest) / 2.0F - boxHeight / 2.0F;
+    }
+
+    /**
      * The scale of a doll whose model could not be measured: {@link #dollScale} from the mob's box, a side that is
      * zero, negative or not a number read as 1 (a mob that reports no box is still drawn). Morph Part 4 spec D5.
      *

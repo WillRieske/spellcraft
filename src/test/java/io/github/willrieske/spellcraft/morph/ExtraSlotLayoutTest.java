@@ -176,5 +176,28 @@ class ExtraSlotLayoutTest {
             assertThat(frames.get(ExtraGear.RIGHT_HELMET).overlaps(frames.get(ExtraGear.LEFT_HELMET)))
                     .isFalse();
         }
+
+        /**
+         * When the creative tab lays out the matching slot, should it overlap both helmet slots: they share a column.
+         * That is allowed only because a shape never has both groups ({@code ExtraSlots.has}: a wither has the
+         * helmets and never the matching slot; the game test {@code extra_slot_a_shape_has_one_group_of_slots} and
+         * {@code extra_slot_a_wither_has_no_matching_slot_for_modded_armor} hold that). If this fails because the
+         * places moved apart, the rule may be relaxed; if it passes, the rule must stay.
+         *
+         * <p>Method under test: {@link ExtraSlot#creativeX}
+         *
+         * <p>Morph Part 4 spec §4 ("Creative").
+         */
+        @Test
+        void theMatchingSlotSharesAColumnWithTheHelmets() {
+            // Arrange
+            List<Box> slots = extras(true, false);
+
+            // Act & Assert
+            assertThat(slots.get(ExtraGear.MATCHING).overlaps(slots.get(ExtraGear.RIGHT_HELMET)))
+                    .isTrue();
+            assertThat(slots.get(ExtraGear.MATCHING).overlaps(slots.get(ExtraGear.LEFT_HELMET)))
+                    .isTrue();
+        }
     }
 }
