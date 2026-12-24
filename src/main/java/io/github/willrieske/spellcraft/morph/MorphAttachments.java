@@ -99,5 +99,19 @@ public final class MorphAttachments {
                             .serialize(MorphState.CODEC)
                             .build());
 
+    /**
+     * A player's three extra stacks (two helmets, matching armor). Saved, copied on death (what the drops did not take:
+     * {@code keepInventory}, or drops another mod canceled), never synced: the owner's client gets them as menu slots.
+     * Attachments are replaced as whole objects on load and on a respawn, so never keep the object. Read it with
+     * {@code getExistingData} where it must not be created. Morph Part 4 spec D1.
+     */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<ExtraGear>> EXTRA_GEAR =
+            ATTACHMENT_TYPES.register(
+                    "extra_gear",
+                    () -> AttachmentType.builder(() -> new ExtraGear())
+                            .serialize(ExtraGear.MAP_CODEC, gear -> !gear.isEmpty())
+                            .copyOnDeath()
+                            .build());
+
     private MorphAttachments() {}
 }

@@ -3,6 +3,7 @@ package io.github.willrieske.spellcraft.infinity;
 import com.mojang.logging.LogUtils;
 import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.effect.ModEffects;
+import io.github.willrieske.spellcraft.morph.ShellGear;
 import io.github.willrieske.spellcraft.spell.rules.DeathRule;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +59,9 @@ public final class InfinityDeath {
         if (keepInventory) {
             return; // vanilla keeps everything; DeathRule sorts nothing
         }
+        // Worn armor goes with Infinity, so a shape's extra armor does too, before any drop is worked out (Morph Part 4
+        // spec D5).
+        ShellGear.destroy(player);
         DeathRule.Sorted sorted = DeathRule.sort(slots, false);
         List<DeathStash.Entry> entries = sorted.stash().stream()
                 .map(slot -> new DeathStash.Entry(slot, inventory.getItem(slot).copy()))
