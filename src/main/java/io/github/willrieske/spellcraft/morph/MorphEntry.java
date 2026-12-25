@@ -176,7 +176,7 @@ public record MorphEntry(EntityType<?> kind, CompoundTag appearance, String owne
             "Temper");
 
     /** The appearance's own key for "this mob is a baby". Not a vanilla save key. */
-    static final String BABY = "Baby";
+    public static final String BABY = "Baby";
 
     /** Vanilla's save key that stops a baby from growing up (docs/api-notes.md §29). */
     private static final String AGE_LOCKED = "AgeLocked";

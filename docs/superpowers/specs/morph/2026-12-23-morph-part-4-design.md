@@ -269,12 +269,14 @@ guesses from the models' numbers:
 | Phantom | Measured | Under the head's front edge |
 | Dolphin | Measured | Vanilla's own |
 | Enderman | Measured | Its two hands |
-| Wolf (adult) | Chestplate on `upper_body`, all of it; leggings on `body` | Measured |
+| Wolf (adult) | Helmet on the head's own cube, without the snout and the ears; chestplate on `upper_body`, all of it; leggings on `body` | Measured |
+| Wolf (baby) | Helmet on the head's own cube, without the snout; the rest measured | Measured |
 | Sheep with wool | Measured, grown by the wool's 1.75 on the body and 0.6 on the head | Measured |
 | Slime | The outer cube's box, so armor is not inside the jelly | The outer cube, for the same reason |
 | Shulker | Helmet on the lid; its head is hidden in the shell | The lid, so the item can be seen |
 | Guardian, elder guardian | Every piece on `head`, which is the whole fish without its spikes and tail | Measured |
 | Horse, donkey, mule, skeleton horse, zombie horse (adult) | Measured | Under the tip of `upper_mouth`: the snout is a part beside the head, and at the head's own front edge the item was inside it |
+| The same, as babies | Helmet on the back of the head, as deep as the head is wide: the snout is in the same cube | Measured |
 | Camel, camel husk, llama, trader llama | Helmet on the skull: the snout and, behind it, as much as the head is wide. The head part holds the neck too | Under the snout |
 | Nautilus, zombie nautilus | Measured | Between the lips, at the back: it swims shell first, and the body's front edge is inside the shell |
 
@@ -411,5 +413,6 @@ What was built and is left as it is. A row here wins over the text above.
 - **Babies in adult armor.** Where our layer draws, a baby wears the adult armor model fitted to its own, smaller box;
   vanilla's baby armor models are used only where vanilla's layer draws.
 - **A parrot's head** is tiny, and so is its helmet.
-- **Not judged.** The fits come from the models' numbers. `./gradlew runPictures` has photographed some twenty kinds from
-  one side each (2026-12-24); nobody has seen the gear move, or the other kinds at all. The tester judges each.
+- **Not judged.** The fits come from the models' numbers. `./gradlew runPictures` has photographed some thirty kinds, nine
+  of them as babies, and nine frames each of a walking wolf, horse, zombie and dragon (2026-12-24, 2026-12-25). Nobody
+  has seen the other kinds, or the gear in play. The tester judges each.

@@ -108,7 +108,7 @@ neoForge {
 // The game ends normally even when a scene failed, so the task itself looks for the pictures.
 var pictureDirectory = layout.buildDirectory.dir('pictures')
 var pictureNames = (project.findProperty('pictureKinds') ?: null)?.toString()?.split(',')?.collect { it.replace('@', '_') }
-        ?: ['wolf', 'horse', 'zombie', 'wither', 'ender-dragon', 'inventory']
+        ?: ['wolf', 'horse', 'zombie', 'wolf-walking', 'wither', 'ender-dragon', 'inventory']
 tasks.matching { it.name == 'runPictures' }.configureEach {
     // About 3 minutes on a quiet machine; with other test runs beside it, loading alone took over 5.
     timeout = java.time.Duration.ofMinutes(10)

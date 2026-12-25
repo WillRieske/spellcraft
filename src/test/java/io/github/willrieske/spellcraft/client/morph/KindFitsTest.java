@@ -138,8 +138,8 @@ class KindFitsTest {
         }
 
         /**
-         * When an adult wolf is fitted, should the chestplate cover all of {@code upper_body} and the leggings the
-         * {@code body}.
+         * When an adult wolf is fitted, should the chestplate cover all of {@code upper_body}, the leggings the
+         * {@code body}, and the helmet the head without the snout and the ears.
          *
          * <p>Method under test: {@link KindFits#outfit}
          */
@@ -154,17 +154,18 @@ class KindFitsTest {
                 assertThat(outfit.chestShare()).isEqualTo(1.0F);
                 assertThat(outfit.legs().path()).containsExactly("body");
                 assertThat(outfit.head().path()).containsExactly("head", "real_head");
+                assertBox(outfit.head().box(), -2, -3, -2, 4, 3, 2);
             }
         }
 
         /**
-         * When a baby wolf is fitted, should it get the measured anchors and the usual share: it has no {@code
-         * upper_body}.
+         * When a baby wolf is fitted, should the helmet cover the head without the snout, and everything else be
+         * measured, with the usual share: it has no {@code upper_body}.
          *
          * <p>Method under test: {@link KindFits#outfit}
          */
         @Test
-        void aBabyWolfFallsBackToTheMeasuredAnchors() {
+        void aBabyWolfIsMeasuredButForItsHelmet() {
             // Arrange
             GearAnchors anchors = BakedModels.anchors(ModelLayers.WOLF_BABY);
 
@@ -173,7 +174,12 @@ class KindFitsTest {
 
             // Assert
             assertThat(anchors.part("upper_body")).isNull();
-            assertMeasured(outfit, anchors);
+            assertThat(outfit.head().path()).isEqualTo(anchors.head().path());
+            assertBox(outfit.head().box(), -3, -3.25F, -3, 3, 1.75F, 2);
+            assertThat(outfit.chest()).isEqualTo(anchors.body());
+            assertThat(outfit.legs()).isEqualTo(anchors.body());
+            assertThat(outfit.mouth()).isEqualTo(anchors.head());
+            assertThat(outfit.chestShare()).isEqualTo(DEFAULT_CHEST_SHARE);
         }
 
         /**
@@ -342,12 +348,13 @@ class KindFitsTest {
         }
 
         /**
-         * When a baby horse is fitted, should it get the measured anchors: its snout is no part of its own.
+         * When a baby horse of any kind is fitted, should the helmet cover as much of the back of the head as the head
+         * is wide, and not the snout, which is in the same cube, and everything else be measured.
          *
          * <p>Method under test: {@link KindFits#outfit}
          */
         @Test
-        void aBabyHorseIsMeasured() {
+        void aBabyHorseWearsItsHelmetBehindItsSnout() {
             for (ModelLayerLocation layer : List.of(
                     ModelLayers.HORSE_BABY,
                     ModelLayers.DONKEY_BABY,
@@ -357,8 +364,18 @@ class KindFitsTest {
                 // Arrange
                 GearAnchors anchors = BakedModels.anchors(layer);
 
-                // Act & Assert
-                assertMeasured(KindFits.outfit(KindFits.Row.HORSE, anchors, false), anchors);
+                Box head = anchors.head().box();
+
+                // Act
+                KindFits.Outfit outfit = KindFits.outfit(KindFits.Row.HORSE, anchors, false);
+
+                // Assert
+                Box helmet = outfit.head().box();
+                assertThat(helmet.maxZ() - helmet.minZ()).as(layer.toString()).isEqualTo(6, within(PIXEL_TOLERANCE));
+                assertThat(helmet.maxZ()).isEqualTo(head.maxZ());
+                assertThat(helmet.minZ()).as("behind the snout's tip").isGreaterThan(head.minZ() + 2);
+                assertThat(outfit.mouth()).isEqualTo(anchors.head());
+                assertThat(outfit.chest()).isEqualTo(anchors.body());
             }
         }
 

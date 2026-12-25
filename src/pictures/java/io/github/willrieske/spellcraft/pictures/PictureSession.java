@@ -67,6 +67,16 @@ public final class PictureSession {
     /** Ticks a scene may take in all. */
     private static final int SCENE_LIMIT = 600;
 
+    /** Frames of a walk, and the ticks between two of them. */
+    private static final int WALK_FRAMES = 9;
+
+    private static final int WALK_EVERY = 2;
+
+    /** How far a walking shape nods, in degrees, and how fast, in radians a tick. */
+    private static final float NOD = 25;
+
+    private static final float NOD_SPEED = 0.35F;
+
     /** Pixels of the finished pictures of the world: 4:3. */
     private static final int WIDTH = 800;
 
@@ -88,6 +98,9 @@ public final class PictureSession {
     private static int sceneTicks;
     private static int settled;
     private static @Nullable Entity camera;
+
+    /** The frames of the present walk, or null between walks. */
+    private static @Nullable ContactSheet walk;
 
     /** The height of the ground, read at the first scene. Only the server's thread uses it. */
     private static double ground = Double.NaN;
@@ -205,9 +218,40 @@ public final class PictureSession {
         if (settled == SCENE_SETTLE / 2 && scene.inventory()) {
             minecraft.gui.setScreen(new InventoryScreen(player));
         }
-        if (settled == SCENE_SETTLE) {
+        if (scene.walking()) {
+            walk(minecraft, player, scene);
+        } else if (settled == SCENE_SETTLE) {
             save(minecraft, scene);
             minecraft.gui.setScreen(null);
+            index++;
+            sceneTicks = 0;
+        }
+    }
+
+    /** One tick of a walk: forward and nodding, a frame every {@link #WALK_EVERY} ticks once it is in full stride. */
+    private static void walk(Minecraft minecraft, LocalPlayer player, Scene scene) {
+        player.setXRot(NOD * (float) Math.sin(settled * NOD_SPEED));
+        player.zza = 1; // the walk key does nothing while the camera is not the player's own
+        int since = settled - SCENE_SETTLE;
+        if (since < 0 || since % WALK_EVERY != 0) {
+            return;
+        }
+        if (walk == null) {
+            walk = new ContactSheet(WALK_FRAMES);
+        }
+        ContactSheet frames = walk;
+        boolean last = since / WALK_EVERY == WALK_FRAMES - 1;
+        capture(minecraft, scene, picture -> {
+            frames.add(picture);
+            if (last) {
+                SHEET.add(picture);
+                frames.save(OUTPUT.resolve(scene.name() + ".png"));
+                LOGGER.info("Saved the walk {}", scene.name());
+            }
+        });
+        if (last) {
+            player.zza = 0;
+            walk = null;
             index++;
             sceneTicks = 0;
         }
@@ -236,7 +280,11 @@ public final class PictureSession {
         player.addEffect(
                 // No swirls: they would cover the gear.
                 new MobEffectInstance(ModEffects.MORPHATION, MobEffectInstance.INFINITE_DURATION, 0, false, false));
-        player.getData(MorphAttachments.LIBRARY).put(new MorphEntry(scene.kind(), new CompoundTag(), ""));
+        CompoundTag details = new CompoundTag();
+        if (scene.baby()) {
+            details.putBoolean(MorphEntry.BABY, true);
+        }
+        player.getData(MorphAttachments.LIBRARY).put(new MorphEntry(scene.kind(), details, ""));
         Morphing.request(player, Optional.of(BuiltInRegistries.ENTITY_TYPE.getKey(scene.kind())));
     }
 
@@ -271,10 +319,10 @@ public final class PictureSession {
         double away = size * scene.distance() + 0.5;
         Vec3 place = middle.add(Math.sin(angle) * away, size * scene.height(), Math.cos(angle) * away);
         Vec3 look = middle.subtract(place);
+        camera.setOldPosAndRot(); // it moves between two ticks as the mob does
         camera.setPos(place.subtract(0, camera.getEyeHeight(), 0));
         camera.setYRot((float) Math.toDegrees(Math.atan2(-look.x, look.z)));
         camera.setXRot((float) -Math.toDegrees(Math.atan2(look.y, look.horizontalDistance())));
-        camera.setOldPosAndRot();
         if (!camera.equals(minecraft.getCameraEntity())) {
             minecraft.setCameraEntity(camera);
         }
@@ -283,24 +331,36 @@ public final class PictureSession {
         }
     }
 
-    /** Saves the middle of the last frame, or the inventory's panel with a small margin. */
+    /** Saves the picture of a scene that stands still. */
     private static void save(Minecraft minecraft, Scene scene) {
+        Path file = OUTPUT.resolve(scene.name() + ".png");
+        capture(minecraft, scene, picture -> {
+            picture.writeToFile(file);
+            SHEET.add(picture);
+            LOGGER.info("Saved {}", file);
+        });
+    }
+
+    /** What to do with a picture; it is freed afterward. */
+    private interface Use {
+        void accept(NativeImage picture) throws IOException;
+    }
+
+    /** Takes the middle of the last frame, or the inventory's panel with a small margin. */
+    private static void capture(Minecraft minecraft, Scene scene, Use use) {
         pending++;
         Screenshot.takeScreenshot(minecraft.gameRenderer.mainRenderTarget(), frame -> {
             int height = scene.inventory() ? 172 * GUI_SCALE : Math.round(frame.getHeight() * SHOWN);
             int width = scene.inventory() ? 180 * GUI_SCALE : height * WIDTH / HEIGHT;
-            Path file = OUTPUT.resolve(scene.name() + ".png");
             try (frame;
                     NativeImage picture = new NativeImage(
                             scene.inventory() ? width : WIDTH, scene.inventory() ? height : HEIGHT, false)) {
                 frame.resizeSubRectTo(
                         (frame.getWidth() - width) / 2, (frame.getHeight() - height) / 2, width, height, picture);
                 Files.createDirectories(OUTPUT);
-                picture.writeToFile(file);
-                SHEET.add(picture);
-                LOGGER.info("Saved {}", file);
+                use.accept(picture);
             } catch (IOException e) {
-                LOGGER.error("Could not save {}", file, e);
+                LOGGER.error("Could not save the picture {}", scene.name(), e);
             } finally {
                 pending--; // whatever went wrong, the run must end
             }

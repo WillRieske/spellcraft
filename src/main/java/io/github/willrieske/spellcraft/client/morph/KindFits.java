@@ -199,11 +199,19 @@ public final class KindFits {
                 legs = ribcage;
             }
         } else if (row == Row.WOLF) {
-            // The baby wolf has no upper_body: it keeps the measured anchors and the usual share.
+            // The helmet goes on the head's own cube: the measured box has the snout (and the grown wolf's ears) in it,
+            // so
+            // a helmet on it hung over the snout with a gap below. The baby wolf has no upper_body: it keeps the
+            // measured
+            // chest and the usual share.
             Anchor upper = anchors.part("upper_body");
             if (upper != null) {
                 chest = upper;
                 share = 1.0F;
+            }
+            if (head != null) {
+                helmet = withBox(
+                        head, upper != null ? new Box(-2, -3, -2, 4, 3, 2) : new Box(-3, -3.25F, -3, 3, 1.75F, 2));
             }
         } else if (row == Row.SHEEP) {
             if (woolly) {
@@ -238,7 +246,8 @@ public final class KindFits {
             }
         } else if (row == Row.HORSE) {
             // The snout is a part beside the head, in the same space: at the head's own front edge the item would be
-            // inside the snout. The baby has no such part and keeps the measured head.
+            // inside the snout. The baby's head is one long cube with the snout in it:
+            // the item hangs at its front, and the helmet covers as much of its back as it is wide.
             Anchor snout = anchors.part("upper_mouth");
             if (head != null && snout != null) {
                 Box skull = head.box();
@@ -251,6 +260,11 @@ public final class KindFits {
                                 skull.maxX(),
                                 skull.maxY(),
                                 skull.maxZ()));
+            }
+            if (head != null && snout == null) {
+                Box box = head.box();
+                float front = Math.max(box.minZ(), box.maxZ() - (box.maxX() - box.minX()));
+                helmet = withBox(head, new Box(box.minX(), box.minY(), front, box.maxX(), box.maxY(), box.maxZ()));
             }
         } else if (row == Row.LONG_NECK) {
             // The head part holds the neck too. The skull is taken as the snout and, behind it, as much as the head is
