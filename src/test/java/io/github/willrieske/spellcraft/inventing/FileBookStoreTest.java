@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -132,6 +133,34 @@ class FileBookStoreTest {
 
             // Act & Assert
             assertThat(names(first)).containsExactly("Sunblade", "Pie");
+        }
+
+        /**
+         * When the file cannot be opened, read should really wait between its tries, so that a program holding the
+         * file has time to let go. The rename that ends a write uses the same wait.
+         *
+         * <p>Only a least time is checked, which a loaded machine cannot break: three quarters of all the waits, which
+         * leaves room for a sleep that ends a little early.
+         *
+         * <p>Method under test: {@link FileBookStore#read()}
+         */
+        @Test
+        void waitsBetweenItsTries() {
+            // Arrange
+            new FileBookStore(file).add(page(1, "Sunblade", LIAM), 1000, 50, false);
+            FileBookStore store = new FileBookStore(file, path -> {
+                throw new IOException("in use by another process");
+            });
+            long leastMillis = (FileBookStore.TRIES - 1) * FileBookStore.WAIT_MILLIS * 3 / 4;
+            long start = System.nanoTime();
+
+            // Act
+            BookStore.Snapshot snapshot = store.read();
+            long elapsedMillis = (System.nanoTime() - start) / 1_000_000;
+
+            // Assert
+            assertThat(snapshot.state()).isEqualTo(BookStore.Outcome.NOT_READ);
+            assertThat(elapsedMillis).isGreaterThanOrEqualTo(leastMillis);
         }
 
         /**
@@ -396,41 +425,46 @@ class FileBookStoreTest {
         }
 
         /**
-         * When another program holds the book open for a moment, add should retry the rename, wait for it, and still
-         * save. The holder lets go after 60 ms and a try waits 40 ms, so a save that took under 50 ms did not retry.
+         * When another program holds the book open for a moment, add should wait, retry the rename, and still save.
+         *
+         * <p>The holder lets go inside the store's second wait, not after a time: a holder on a timer could wake after
+         * the last try on a loaded machine, and the save then failed (seen on 2026-12-24).
          *
          * <p>The book is held with a legacy {@link FileInputStream}; on Windows a rename over a file held open by
          * either that or {@link Files#newInputStream} fails with an access-denied error (probed on 2026-12-15).
+         *
+         * <p>The wait closes the holder by hand, and the try closes it if the test fails before that: -Xlint:try would
+         * warn about the first.
          *
          * <p>Method under test: {@link FileBookStore#add}
          */
         @Test
         @EnabledOnOs(OS.WINDOWS)
-        void waitsAndRetriesTheRenameWhileAnotherProgramHoldsTheBook() throws Exception {
+        @SuppressWarnings("try")
+        void waitsAndRetriesTheRenameWhileAnotherProgramHoldsTheBook() throws IOException {
             // Arrange
-            FileBookStore store = new FileBookStore(file);
-            store.add(page(1, "Sunblade", LIAM), 1000, 50, false);
-            FileInputStream holder = new FileInputStream(file.toFile());
-            Thread closer = new Thread(() -> {
-                try {
-                    Thread.sleep(60);
-                    holder.close();
-                } catch (IOException | InterruptedException e) {
-                    throw new IllegalStateException(e);
-                }
-            });
-            closer.start();
-            long start = System.nanoTime();
+            new FileBookStore(file).add(page(1, "Sunblade", LIAM), 1000, 50, false);
+            int[] waits = {0};
+            try (FileInputStream holder = new FileInputStream(file.toFile())) {
+                FileBookStore store = new FileBookStore(file, Files::readString, System::nanoTime, () -> {
+                    waits[0]++;
+                    if (waits[0] == 2) {
+                        try {
+                            holder.close();
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                    }
+                });
 
-            // Act
-            BookStore.Outcome outcome = store.add(page(2, "Pie", WILL), 1000, 50, false);
-            long elapsedMillis = (System.nanoTime() - start) / 1_000_000;
-            closer.join();
+                // Act
+                BookStore.Outcome outcome = store.add(page(2, "Pie", WILL), 1000, 50, false);
 
-            // Assert
-            assertThat(outcome).isEqualTo(BookStore.Outcome.DONE);
-            assertThat(elapsedMillis).isGreaterThanOrEqualTo(50);
-            assertThat(names(new FileBookStore(file))).containsExactly("Sunblade", "Pie");
+                // Assert
+                assertThat(outcome).isEqualTo(BookStore.Outcome.DONE);
+                assertThat(waits[0]).isEqualTo(2);
+                assertThat(names(new FileBookStore(file))).containsExactly("Sunblade", "Pie");
+            }
         }
 
         /**
