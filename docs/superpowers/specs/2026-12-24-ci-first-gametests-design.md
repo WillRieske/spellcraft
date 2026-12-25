@@ -1,8 +1,7 @@
 # CI-first GameTests (design)
 
 **Date:** 2026-12-24
-**Status:** plan written (`2026-12-24-ci-first-gametests.md`)
-**Open:** 5.3, GitHub's merge rule, waits for Will's go-ahead. Everything else is built.
+**Status:** implemented 2026-12-24 via `2026-12-24-ci-first-gametests.md`
 **Amends:** [`2026-10-01-deploy-test-env-design.md`](2026-10-01-deploy-test-env-design.md) (its step 2 command and its
 selector check) and [`2026-09-28-upside-down-design.md`](2026-09-28-upside-down-design.md) (what runs before a push)
 **Related:** the CI-first testing prospectus, `~/.claude/docs/superpowers/specs/2026-12-23-ci-first-testing-prospectus.md`
@@ -15,13 +14,13 @@ machine at the end of a review and again on the push, about three minutes each, 
 testing at the time. CI already runs the same suite on every push, for free.
 
 **An example.** You finish a review fix that edits `ShellTargets.java` and `ShellTargetGameTests.java`, and push. The push
-hook runs the tests of `ShellTargetGameTests` only. GitHub runs all of them. Once the rule of section 5 is on,
-the pull request cannot merge until that run passes.
+hook runs the tests of `ShellTargetGameTests` only. GitHub runs all of them, and
+the pull request cannot merge until that run passes (section 5).
 
 What changes:
 
 1. The push hook runs only the GameTest classes edited in the commits being pushed.
-2. GitHub blocks a merge to `main` until CI passes (once 5.3 is done).
+2. GitHub blocks a merge to `main` until CI passes, and refuses a push straight to `main`. This binds the owner too.
 3. A full run on the development machine has to be asked for by name, so no one starts one out of habit.
 
 The price: a production change that breaks a test nobody edited shows up in CI, about 3 to 5 minutes after the push, and
@@ -50,7 +49,7 @@ Measured 2026-12-23.
 - In CI the GameTest step took 2 min 32 s for Part 3, and the whole job about 4 minutes. The repository is public, so CI
   is free.
 - CI runs on every push to any branch, and once more for each pull request.
-- `main` has no protection: GitHub would merge a pull request with failing checks.
+- `main` had no protection before this design: GitHub would merge a pull request with failing checks.
 
 ## 2. Selecting test classes
 
@@ -132,7 +131,9 @@ tests. Later pushes cover only the new commits, except after a rebase or a merge
 4.7. The tests run on the files in the folder, as before. When the pushed commit is not the one checked out there, the
 script says so.
 
-4.8. Why `main` keeps the full run: the owner can push to `main` directly, and nothing on GitHub stops a red commit there.
+4.8. Why `main` keeps the full run: when this was built, the owner could push to `main` directly, and nothing on GitHub
+stopped a red commit there. Since 5.3 GitHub refuses such a push, so this row is only a backup for a time when the rule is
+off. The rest of this paragraph is about that case.
 pre-commit tells the hook about only the first branch of a push that has new commits. `git push origin feature main` could
 then update `main` after the tests of `feature` alone. Until now that did not matter, because every push ran everything. So
 the hook also does a full run whenever the local `main` is ahead. One gap stays: a push that sends some other branch to
@@ -140,18 +141,21 @@ the hook also does a full run whenever the local `main` is ahead. One gap stays:
 
 ## 5. Merging
 
-5.1. `main` on GitHub gets a branch protection rule: the checks `build` and `secrets` must pass before a pull request
-merges. The branch need not be up to date with `main` first.
+5.1. `main` on GitHub has a branch protection rule: every change comes in through a pull request, and the checks `build`
+and `secrets` must pass before it merges. No approval is needed, because the owner cannot approve their own pull request.
+The branch need not be up to date with `main` first. Force pushes to `main` and deleting it are off.
 
 A pull request's commit has two CI runs, one for the push and one for the pull request, and each has a job named `build`.
 GitHub's documentation says that required checks look at the latest run of a workflow, so a red run followed by a green one
 may not block. The one for the pull request tests the merge with `main`. Rule 6.2 covers the other.
 
-5.2. The rule does not bind the owner as administrator: release commits can still go straight to `main` (4.2 checks them
-locally), and the owner can override a red check on purpose. This matches decision 5 of the prospectus.
+5.2. The rule binds the owner as administrator too (Will's decision, 2026-12-24): no direct pushes and no overrides. A
+release therefore also takes a pull request: bump the version on a branch, merge it, then tag the merge commit on `main`
+and push the tag. This is stricter than decision 5 of the prospectus, which leaves the owner free. If CI itself is broken
+and a merge cannot wait, the owner has to switch the rule off in the repository's settings first.
 
-5.3. This is a setting of the repository, not a file. It is switched on once, with Will's go-ahead, after the pull request
-for this design has merged.
+5.3. This is a setting of the repository, not a file. It was switched on 2026-12-24, after the pull request for this design
+had merged. To read it: `gh api repos/{owner}/{repo}/branches/main/protection`.
 
 ## 6. Reviews and reports
 

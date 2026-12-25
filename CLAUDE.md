@@ -99,7 +99,10 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
 - **Commits:** conventional (gitlint). The commit gate (`.claude/gate.json`) runs
   `spotlessCheck` and `build`; pre-push runs the GameTest classes edited in the pushed commits
   (`scripts/push_gametests.py`), and every GameTest when the push goes to `main` or the hook cannot tell what changed
-  (design §4.2). Push `main` on its own, never in one command with another branch: the hook sees only the first.
+  (design §4.2).
+- **Nothing goes straight to `main`.** GitHub refuses a direct push, the owner's included, and merges a pull request only
+  when `build` and `secrets` are green (design §5). A release too: bump `mod_version` on a branch, merge its pull
+  request, then tag the merge commit on `main` and push the tag.
 - **CI does the full GameTest run.** While working and in reviews, run the related classes with `-PgameTestClasses`, push
   the branch, and read CI. Say that the full suite passes only when every CI run for that exact commit is green
   (`gh run list --commit <sha>`). A run that fails and then passes is a flaky test to look at, not a pass.
