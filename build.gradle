@@ -71,7 +71,7 @@ neoForge {
             programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
         }
         // Opens a window, takes the documentation's pictures in a flat world of its own and quits.
-        // -PpictureKinds=nautilus,cow takes one of each of these kinds instead, to look at how the gear fits.
+        // -PpictureKinds=nautilus,cow takes these instead, to look at how the gear fits (docs/pictures.md).
         pictures {
             client()
             sourceSet = sourceSets.pictures
@@ -105,32 +105,31 @@ neoForge {
     addModdingDependenciesTo(sourceSets.pictures)
 }
 
-// The game ends normally even when a scene failed, so the task itself looks for the pictures.
+// Reads the entries of -PpictureKinds before the game opens: a slip of the pen would otherwise cost a minute.
+var checkPictureKinds = tasks.register('checkPictureKinds', JavaExec) {
+    classpath = sourceSets.pictures.output
+    mainClass = 'io.github.willrieske.spellcraft.pictures.Choice'
+    args((project.findProperty('pictureKinds') ?: '').toString())
+}
+
+// The game ends normally even when a scene failed. It saves the sheet last, and writes down why a run failed.
 var pictureDirectory = layout.buildDirectory.dir('pictures')
-var pictureNames = (project.findProperty('pictureKinds') ?: null)?.toString()?.split(',')?.collect { it.replace('@', '_') }
-        ?: ['wolf', 'horse', 'zombie', 'wolf-walking', 'wither', 'ender-dragon', 'inventory']
-var pictureChoices = (project.findProperty('pictureKinds') ?: '').toString()
 tasks.matching { it.name == 'runPictures' }.configureEach {
-    // A request for the shape the player already has is ignored, so the second picture would show the first mob.
-    var choices = pictureChoices
-    doFirst {
-        var kinds = choices.split(',').collect { it.split('@')[0].replaceFirst('^walking_', '').replaceFirst('^baby_', '') }
-        for (int i = 1; i < kinds.size(); i++) {
-            if (kinds[i] == kinds[i - 1]) {
-                throw new GradleException("pictureKinds names ${kinds[i]} twice in a row, and the second picture would "
-                        + 'show the first mob. Put another kind between them (docs/pictures.md).')
-            }
-        }
-    }
+    dependsOn checkPictureKinds
     // About 3 minutes on a quiet machine; with other test runs beside it, loading alone took over 5.
     timeout = java.time.Duration.ofMinutes(10)
     var directory = pictureDirectory
-    var names = pictureNames
-    doFirst { (names + ['sheet']).each { new File(directory.get().asFile, "${it}.png").delete() } }
+    // Old pictures go too: one that the present code did not take must not reach the documentation.
+    doFirst {
+        directory.get().asFile.listFiles()?.findAll { it.name.endsWith('.png') || it.name == 'failed.txt' }?.each { it.delete() }
+    }
     doLast {
-        var missing = (names + ['sheet']).findAll { !new File(directory.get().asFile, "${it}.png").isFile() }
-        if (!missing.isEmpty()) {
-            throw new GradleException("No picture of: ${missing.join(', ')}. See run/pictures/logs/latest.log.")
+        var reason = new File(directory.get().asFile, 'failed.txt')
+        if (reason.isFile()) {
+            throw new GradleException("${reason.text}. See run/pictures/logs/latest.log.")
+        }
+        if (!new File(directory.get().asFile, 'sheet.png').isFile()) {
+            throw new GradleException('The game closed before the last picture. See run/pictures/logs/latest.log.')
         }
     }
 }
@@ -177,6 +176,8 @@ dependencies {
         exclude group: 'org.slf4j', module: 'slf4j-api'
     }
     testImplementation 'org.assertj:assertj-core:3.27.7'
+    // For the test of the picture tool's Choice; ArchitectureTest leaves this source set out.
+    testImplementation sourceSets.pictures.output
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {

@@ -1092,7 +1092,7 @@ decisions, what the plan left for later parts, and where what was built differs 
 plan. Part B above is corrected where a numbered paragraph or a Part B sentence said something the code now does
 differently; elsewhere it is left as written, and a row here wins. The facts and their line numbers are in
 `docs/api-notes.md` §32. The full GameTest run ends with "All 1349 required tests passed" (2026-12-23, 3 to 6
-minutes). Nothing here has been seen in a running game: the playtest list is `docs/playtest-checklist.md`, "Morph
+minutes). No tester has seen this step in play: the playtest list is `docs/playtest-checklist.md`, "Morph
 (Part 3: morphing)".
 
 ### Decided in the Part 3 spec
@@ -1205,8 +1205,8 @@ said something the code now does differently; elsewhere it is left as written, a
 corrected in place to what was built. The facts and their line numbers are in `docs/api-notes.md` §35. The full
 GameTest run before main was merged in (at `949cbad`, 2026-12-24) ended with "All 1439 required tests passed"; CI runs
 the merged code.
-Nothing here has been seen in a running game: the playtest list is `docs/playtest-checklist.md`, "Morph (Part 4:
-gear)", and a shorter one for children is `docs/superpowers/specs/morph/morph-part-4-kids-playtest.md`.
+No tester has seen it in play; stills of some kinds were taken with `runPictures` (`docs/pictures.md`). The playtest
+list is `docs/playtest-checklist.md`, "Morph (Part 4: gear)", and a shorter one for children is `docs/superpowers/specs/morph/morph-part-4-kids-playtest.md`.
 
 ### Decided in the Part 4 spec
 
@@ -1236,13 +1236,13 @@ gear)", and a shorter one for children is `docs/superpowers/specs/morph/morph-pa
 ### Left for later parts
 
 - **Part 5 (info page):** §4.11, §5, the rank item of §4.4.
-- **Piece 2:** flying, swimming and the mobs' own attacks.
+- **Piece 2:** flying, swimming and the mobs' own attacks. Until then a dragon shape's wings and jaw stay still.
 - **Limits** (the Part 4 spec's §11 has each in full): Mending does not repair a stack in an extra slot and `/clear` does
   not remove one; a carved pumpkin or a mob head is drawn only where Minecraft already draws it; where our layer draws, a
   baby wears the adult armor model fitted to its smaller box; a parrot's head, and so its helmet, is tiny; Thorns from a
   morphed wearer scales with the difficulty and Frost Walker obeys the mob-griefing rule, both because the shell is a
   mob; a mod's own conversion that posts no event would carry the copies into the new mob; a refused dispenser drops the
-  item; a dying dragon's gear does not fade with its body; the helmet model's hat cube overshoots its padding; the
+  item; a dying dragon's gear does not fade with its body; the helmet model's hat cube overshoots its padding;
   a ghast's tentacle tips can clip in the inventory picture at the mouse's extremes,
   and the dragon's picture is tiny; extra gear wears even when another mod cancels `ArmorHurtEvent`. No fit, hand spot,
   picture or frame has been judged by the tester; stills of some kinds exist ("Pictures", below).
@@ -1273,8 +1273,12 @@ gear)", and a shorter one for children is `docs/superpowers/specs/morph/morph-pa
 - **Pictures.** `./gradlew runPictures` photographs shapes in gear. Its first pictures (2026-12-24) showed the horses' item
   inside the snout and the slime's inside the jelly, the camels' and llamas' in the air with a helmet that reached down the
   neck, the nautiluses' inside the shell and the dragon's inside its half-open jaw. A zombie also caught fire in its first
-  tick, before the helmet copy arrived; `Morphing` now dresses a new shell at once. `HeldSpotTest` now searches every model for such spots. The horses, long-necked
-  mobs and nautiluses got rows.
+  tick, before the helmet copy arrived; `Morphing` now dresses a new shell at once. The horses, long-necked mobs and
+  nautiluses got rows. Later pictures (2026-12-25) showed the wolf's and the baby horse's helmet over the snout, and the
+  slime's item hidden by its own armor; all three were fitted again. `FitGeometryTest` now searches every mob model but
+  a few listed ones for such item spots, and for helmets around air. It found the grown goat (its helmet sat on the ears
+  and the beard, its item below the beard), the creaking (a helmet as wide as its branches) and the copper golem (a
+  helmet as tall as its lightning rod); each got a row.
 - **The inventory picture.** The size comes from the model's own measure (`DollFits`, kept for each kind, baby flag, box
   and frame), and the picture's middle is the measured middle (`MorphGrid.dollOffsetY`). Two access transformer lines
   more than the plan: `AbstractContainerScreen.leftPos` and `topPos`, because Mixin cannot shadow an inherited field. The

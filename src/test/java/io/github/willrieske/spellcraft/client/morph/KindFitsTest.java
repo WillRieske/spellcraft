@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests for {@link KindFits}: every row names parts that exist in the baked model of every layer its renderer can use.
- * No number here was ever seen on screen. Morph Part 4 spec §6.
+ * No tester has seen the numbers in play; stills of some kinds were taken (docs/pictures.md). Morph Part 4 spec §6.
  */
 class KindFitsTest {
     private static final float PIXEL_TOLERANCE = 0.001F;
@@ -84,7 +84,10 @@ class KindFitsTest {
                             Map.entry("llama", KindFits.Row.LONG_NECK),
                             Map.entry("trader_llama", KindFits.Row.LONG_NECK),
                             Map.entry("nautilus", KindFits.Row.NAUTILUS),
-                            Map.entry("zombie_nautilus", KindFits.Row.NAUTILUS)));
+                            Map.entry("zombie_nautilus", KindFits.Row.NAUTILUS),
+                            Map.entry("goat", KindFits.Row.GOAT),
+                            Map.entry("creaking", KindFits.Row.CREAKING),
+                            Map.entry("copper_golem", KindFits.Row.COPPER_GOLEM)));
         }
     }
 
@@ -227,7 +230,7 @@ class KindFitsTest {
 
         /**
          * When a slime is fitted, should every piece go on the outer jelly's box in the root's space, so armor is not
-         * inside the jelly.
+         * inside the jelly, and the item at half its height and in front, where the armor does not cover it.
          *
          * <p>Method under test: {@link KindFits#outfit}
          */
@@ -239,7 +242,8 @@ class KindFitsTest {
             // Assert
             assertThat(outfit.head().path()).isEmpty();
             assertBox(outfit.head().box(), -4, 16, -4, 4, 24, 4);
-            assertThat(outfit.mouth()).isEqualTo(outfit.head());
+            assertThat(outfit.mouth().path()).isEmpty();
+            assertBox(outfit.mouth().box(), -4, 16, -5.75F, 4, 20, 4);
             assertThat(outfit.chest()).isEqualTo(outfit.head());
             assertThat(outfit.legs()).isEqualTo(outfit.head());
         }
@@ -377,6 +381,47 @@ class KindFitsTest {
                 assertThat(outfit.mouth()).isEqualTo(anchors.head());
                 assertThat(outfit.chest()).isEqualTo(anchors.body());
             }
+        }
+
+        /**
+         * When a grown goat is fitted, should the helmet go on the back of the skull and the held item at its tip, and
+         * not on the head part, which holds only the ears and the beard; a kid should keep the measured head.
+         *
+         * <p>Method under test: {@link KindFits#outfit}
+         */
+        @Test
+        void aGoatIsFittedOnItsSkull() {
+            // Arrange & Act
+            KindFits.Outfit grown = outfit(KindFits.Row.GOAT, ModelLayers.GOAT);
+            KindFits.Outfit kid = outfit(KindFits.Row.GOAT, ModelLayers.GOAT_BABY);
+
+            // Assert
+            assertThat(grown.head().path()).containsExactly("head", "nose");
+            assertBox(grown.head().box(), -3, -4, -3, 2, 3, 2);
+            assertThat(grown.mouth().path()).containsExactly("head", "nose");
+            assertBox(grown.mouth().box(), -3, -4, -9.5F, 2, -2, 2);
+            assertMeasured(kid, BakedModels.anchors(ModelLayers.GOAT_BABY));
+        }
+
+        /**
+         * When a creaking or a copper golem is fitted, should the helmet go on the skull, without the branches and the
+         * lightning rod that are in the same part.
+         *
+         * <p>Method under test: {@link KindFits#outfit}
+         */
+        @Test
+        void aHeadWithBranchesOrARodIsFittedOnTheSkull() {
+            assertBox(outfit(KindFits.Row.CREAKING, ModelLayers.CREAKING).head().box(), -3, -13, -3, 3, 0, 3);
+            assertBox(
+                    outfit(KindFits.Row.COPPER_GOLEM, ModelLayers.COPPER_GOLEM)
+                            .head()
+                            .box(),
+                    -4,
+                    -5,
+                    -5,
+                    4,
+                    0,
+                    5);
         }
 
         /**

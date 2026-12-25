@@ -25,7 +25,7 @@ Run from the repo root. In the Bash tool use `./gradlew`; in PowerShell use `.\g
 | `./gradlew runGameTestServer -PallGameTests` | Every GameTest. CI does this on every push, so do not do it here out of habit; without `-PallGameTests` or a selector the command stops (not in CI). The task fails after 8 minutes (`build.gradle` `timeout`): a timeout most likely means a hung test (a test whose structure chunks never tick never starts and never times out). A full run took 3 to 6 minutes on 2026-12-23 (1353 tests), depending on the load; raise the limit if the suite outgrows it. On a loaded machine a run can pass and still hit the timeout, so read the log's "All N required tests passed" line before assuming a hung test |
 | `./gradlew runData` | Headless client-dist boot (loads client classes and config specs); the only automated check of client code, and it proves the `ArmPose` enum wiring (`EvokingArmPoseCheck`) and that every client Mixin applies (`ClientMixinCheck` loads each target class) and that every row of the hand-fit table `KindFits` names a real entity type and gives the right row to its kind (`KindFitsCheck`; a unit test cannot load the entity types) and that the renderers, particle providers, screens and item models register (since 26.4 they are entries of client registries, filled at startup); no renderer, layer or model is constructed and no texture is resolved: a green `runData` is no proof of how the renderers draw |
 | `./gradlew runClient` | Dev client, for the tester's playtest only. `/givemorph <player> <kind>` and the Morph Library put the player inside a shell |
-| `./gradlew runPictures` | Photographs morphed players in gear: opens a game window for 2 to 5 minutes, saves to `build/pictures` (all of them small on `sheet.png`) and quits. `"-PpictureKinds=cow,nautilus@150@-0.2,baby_wolf,walking_horse"` takes any kinds instead of the documentation's pictures: use it after changing how gear is drawn. Guide, with angles, babies, walks, adding a picture and what to do when a run fails: `docs/pictures.md` |
+| `./gradlew runPictures` | Photographs morphed players in gear: opens a game window for 2 to 5 minutes, saves to `build/pictures` and quits. `"-PpictureKinds=cow,baby_wolf"` takes any kinds instead of the documentation's. Everything else is in `docs/pictures.md` |
 | `powershell -ExecutionPolicy Bypass -File scripts\Deploy-TestEnv.ps1` | Gate checks + GameTests, then launch the dev client (or keep a current one); asks before stopping a stale one. Skips the checks and GameTests when `src/`, the Gradle files, `.gitattributes`, the Evoking functional spec and the compiled classes are identical to the last passing run (`-Force` runs them anyway; use it after a change outside those, such as the JDK). `-CheckOnly`: status only (says whether the next run skips). Exit codes in the script header |
 | `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Deploy-ToMinecraft.ps1` | Build, then put `spellcraft-<mod_version>.jar` into the mods folder of the launcher profile for this NeoForge version (`%APPDATA%\.minecraft\instances\neoforge-<neo_version>\mods`), replacing older Spellcraft jars; never launches. Refuses off `main` or with uncommitted changes (`-Force`), while Minecraft holds a jar, and when a probe shows its writes landing in the Claude app's private copy (run it from a normal PowerShell window). A failed install keeps the old jar. `-SkipBuild`, `-WhatIf`, `-ModsDir`; exit codes in the script header. A jar loads only on the exact Minecraft version it was built for, so after a NeoForge bump set up a profile with that game folder first (the script stops when the folder is missing), or give `-ModsDir` |
 | `powershell -NoProfile -ExecutionPolicy Bypass -Command "Import-Module Pester -RequiredVersion 3.4.0; Invoke-Pester -Path scripts/tests -EnableExit"` | Deploy-script unit tests (Pester 3.4, pinned because a newer Pester on the module path rejects `-EnableExit`; also a pre-commit hook on Windows, skipped in CI) |
@@ -59,8 +59,9 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   point to an item in `docs/playtest-checklist.md` and hand it over.
 - **Pictures in every review and pull request that changes how something looks** (a renderer, layer, screen, HUD
   element, model, texture, particle, or a server rule that decides what is shown).
-  - *Before the review:* add or change a scene in `src/pictures` if none shows the change, run `./gradlew runPictures`
-    (with `-PpictureKinds` for each kind the change touches, and the odd-shaped ones), and open every picture. Compare it
+  - *Before the review:* run `./gradlew runPictures` with `-PpictureKinds` for each kind the change touches and the
+    odd-shaped ones (add a scene, or extend `PictureSession.step`, only for a new standard picture or a new sort of
+    picture), and open every picture. Compare it
     with the spec: is each thing there, on the right part, not inside or away from it? For something that moves with a
     mob, take a `walking_` picture too: does it sit on the same spot in every frame? A thing that is missing from a
     picture is a finding until it is explained.
@@ -69,8 +70,8 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   - *In the pull request:* a **Pictures** section near the top of the body, with the key pictures from
     `docs/images/<feature>` linked by commit SHA (so they do not change later), and one line on what only the tester can
     judge. Commit a new picture only when the look changed: pictures stay in the history for good.
-  - CI cannot take them (it has no screen), so this step is the author's. Pictures are stills: they never replace the
-    playtest, and the rule above stands.
+  - CI cannot take them (it has no screen), so this step is the author's. A picture can show a fault; it never shows
+    that a look is right. Write "I found no fault in these pictures", and leave "it looks right" to the tester's playtest.
 - **Server owns state; the client renders it.** The client reads vanilla-synced state (effects, the
   effect-particle list) and never decides anything. Four custom packets: three client→server, which the server
   validates in full (Evoking's `EvokingRequest`, "this key was pressed", two request kinds: cast, team move; the

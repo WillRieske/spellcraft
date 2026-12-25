@@ -11,7 +11,8 @@ pull request") says when pictures are needed.
 ```
 
 - A game window opens for 2 to 5 minutes. You need a screen; do not type or click in the window.
-- The pictures land in `build/pictures`. `sheet.png` shows all of them, small, in the order taken.
+- The pictures land in `build/pictures`, and the pictures of the run before are deleted. `sheet.png` shows all of them,
+  small, in the order taken; of a walk it shows the last frame only.
 - The run uses its own game folder, `run/pictures`. It does not touch the dev client's worlds or options.
 
 ## Take pictures of other mobs
@@ -32,8 +33,9 @@ Keep the quotation marks. Each entry is one picture:
 | `walking_baby_cow@80@0.1` | All of it together |
 
 - The names are Minecraft's ids without `minecraft:`.
-- Two neighbors must not be the same kind (`wolf,baby_wolf`): the player already is that mob, so nothing would change. The
-  run stops with a message before the game opens. Put another kind between them.
+- Write commas and no spaces between the entries, and no entry twice. The run stops with a message before the game opens
+  if it cannot read an entry.
+- `cow,cow@90` is fine: a second angle of the same mob takes less time than a new mob.
 - The file is named after the entry, with `_` for `@`: `cow_90_-0.2.png`.
 - These pictures show the ordinary gear only: a golden helmet, a diamond chestplate, golden leggings and a diamond sword.
   The extra slots are filled only in the documentation's pictures.
@@ -57,9 +59,8 @@ Pictures show single moments. They do not show feel or quick flicker, so they do
 ## Add a picture to the standard set
 
 1. Add a `Scene` to `DOCUMENTATION` in
-   [`Scene.java`](../src/pictures/java/io/github/willrieske/spellcraft/pictures/Scene.java). Two neighbors must not share
-   a kind.
-2. Add its name to `pictureNames` in [`build.gradle`](../build.gradle), so that the run fails when it is missing.
+   [`Scene.java`](../src/pictures/java/io/github/willrieske/spellcraft/pictures/Scene.java).
+2. Run `runPictures` and copy the new picture as above.
 
 The tool photographs shapes in gear, and the inventory. For something else (a particle, another screen), extend
 `PictureSession.step`, which runs once each client tick.
@@ -68,7 +69,10 @@ The tool photographs shapes in gear, and the inventory. For something else (a pa
 
 | You see | Do this |
 |---|---|
-| `No picture of: ...` | Read `run/pictures/logs/latest.log`. `did not get ready` means that the morph was refused |
+| `pictureKinds has an entry that cannot be read` | Correct the entry. The table above shows the forms |
+| `Minecraft has no such mob` | Check the id: `polar_bear`, not `polarbear` |
+| `No picture of ...` | The reason stands behind it: no player can become this mob, or this mob has no baby |
+| `did not get ready in time`, or `The game closed before the last picture` | Read `run/pictures/logs/latest.log` |
 | `non-zero exit value -1073740771` | The graphics driver crashed at the start. It happened once, with little free memory. Run it again |
 | `Timeout has been exceeded` | The limit is 10 minutes. Other test runs were using the machine. Wait for them, then run it again |
 | Another non-zero exit value | Read the newest file in `run/pictures/crash-reports` |
@@ -80,6 +84,5 @@ The tool photographs shapes in gear, and the inventory. For something else (a pa
 `src/pictures` is a small mod of its own, `spellcraft_pictures`. Only `runPictures` loads it, and it is never in the
 released jar. `check` compiles it, so CI notices when a change breaks it; CI cannot run it, because it has no screen.
 
-`PictureSession` makes a fresh flat world, gives the player the gear, and asks for the shape through the same door as the
-Morph Library. It waits until the change has ended, puts a camera beside the mob, and saves the frame. A dragon hangs 5
-blocks up, because its head droops below its feet.
+`PictureSession` makes a fresh flat world, gives the player the gear, and puts the player in the shape. It waits until the change has ended, puts a camera beside the mob, and saves the frame. A dragon hangs 5
+blocks up, because its head droops below its feet. `Choice` reads the entries; `ChoiceTest` tests it.

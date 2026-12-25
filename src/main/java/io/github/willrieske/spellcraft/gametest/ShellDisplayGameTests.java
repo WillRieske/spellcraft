@@ -85,7 +85,7 @@ final class ShellDisplayGameTests {
         add("a_witch_keeps_its_potion", ShellDisplayGameTests::aWitchKeepsItsPotion);
         add("a_witch_does_not_drink_a_riders_potion", ShellDisplayGameTests::aWitchDoesNotDrinkARidersPotion);
         add("a_helmet_keeps_the_sun_off", ShellDisplayGameTests::aHelmetKeepsTheSunOff);
-        add("a_new_shell_is_dressed_before_its_first_tick", ShellDisplayGameTests::aNewShellIsDressedAtOnce);
+        add("a_new_shell_is_dressed_at_once", ShellDisplayGameTests::aNewShellIsDressedAtOnce);
         add("a_new_shell_shows_its_extra_gear_at_once", ShellDisplayGameTests::aNewShellShowsItsExtraGearAtOnce);
         add("a_shell_that_comes_back_is_dressed_at_once", ShellDisplayGameTests::aShellThatComesBackIsDressedAtOnce);
         add("armor_magic_works_on_the_shell", ShellDisplayGameTests::armorMagicWorksOnTheShell);
@@ -577,7 +577,7 @@ final class ShellDisplayGameTests {
 
     /**
      * When a player with two extra helmets becomes a wither, should the new shell show both before it has ticked once:
-     * the display must read the new shape's slots, not the old one's.
+     * the player already sits in it, and the ridden shell decides the extra slots.
      *
      * <p>Method under test: {@link Morphing#morph}
      *

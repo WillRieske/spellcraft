@@ -537,6 +537,67 @@ class GearAnchorsTest {
     }
 
     @Nested
+    class HeadFront {
+        /**
+         * When a camel is measured, should the front of its head be the snout and not the neck, which is the same part.
+         *
+         * <p>Method under test: {@link GearAnchors#headFront}
+         */
+        @Test
+        void aCamelsHeadFrontIsItsSnout() {
+            assertBox(BakedModels.anchors(ModelLayers.CAMEL).headFront(), -2.5F, -21, -21, 2.5F, -16, -15);
+        }
+
+        /**
+         * When a mob has no head, should there be no front.
+         *
+         * <p>Method under test: {@link GearAnchors#headFront}
+         */
+        @Test
+        void aBeeHasNoHeadFront() {
+            assertThat(BakedModels.anchors(ModelLayers.BEE).headFront()).isNull();
+        }
+
+        /**
+         * When the head's cube is in a part below the head (a baby donkey's), should the front be found there.
+         *
+         * <p>Method under test: {@link GearAnchors#headFront}
+         */
+        @Test
+        void aHeadThatHandsOverStillHasItsFront() {
+            GearAnchors anchors = BakedModels.anchors(ModelLayers.DONKEY_BABY);
+
+            assertThat(anchors.head().path()).endsWith("head_r1");
+            assertThat(anchors.headFront()).isEqualTo(anchors.head().box());
+        }
+
+        /**
+         * When two cubes reach equally far forward, should the first one of the model win, each time it is measured.
+         *
+         * <p>Method under test: {@link GearAnchors#headFront}
+         */
+        @Test
+        void theFirstOfTwoEqualFrontsWins() {
+            // Arrange
+            MeshDefinition mesh = new MeshDefinition();
+            mesh.getRoot()
+                    .addOrReplaceChild(
+                            "head",
+                            CubeListBuilder.create().addBox(0, 0, -4, 1, 1, 1).addBox(5, 0, -4, 1, 1, 1),
+                            PartPose.ZERO);
+            ModelPart root = LayerDefinition.create(mesh, 64, 64).bakeRoot();
+
+            // Act
+            Box first = GearAnchors.of(root).headFront();
+            Box second = GearAnchors.of(root).headFront();
+
+            // Assert
+            assertBox(first, 0, 0, -4, 1, 1, -3);
+            assertThat(second).isEqualTo(first);
+        }
+    }
+
+    @Nested
     class Enter {
         /**
          * When an anchor is entered, should the pose stack hold the root's offset and then each named child's, in

@@ -10,8 +10,8 @@ live), §14 (Gear, Death) and §15 (the key, the extra slots). A bare § number 
 "D7" is a decision of this file. Where the two disagree, this file wins over Part B of the core spec.
 
 **As built.** On 2026-12-24 this file was corrected in place to what the code does; the core spec's §23 lists where
-the build differs from the design as first written. The limits are in §11. Nothing here has been seen in a running
-game: `docs/playtest-checklist.md` ("Morph (Part 4: gear)") says what to look at.
+the build differs from the design as first written. The limits are in §11. No tester has seen it in play; stills
+of some kinds were taken with `runPictures` (`docs/pictures.md`). `docs/playtest-checklist.md` ("Morph (Part 4: gear)") says what to look at.
 
 ## Summary
 
@@ -272,13 +272,16 @@ guesses from the models' numbers:
 | Wolf (adult) | Helmet on the head's own cube, without the snout and the ears; chestplate on `upper_body`, all of it; leggings on `body` | Measured |
 | Wolf (baby) | Helmet on the head's own cube, without the snout; the rest measured | Measured |
 | Sheep with wool | Measured, grown by the wool's 1.75 on the body and 0.6 on the head | Measured |
-| Slime | The outer cube's box, so armor is not inside the jelly | The outer cube, for the same reason |
+| Slime | The outer cube's box, so armor is not inside the jelly | Half way up the outer cube and 1.75 in front of it: at its edge the armor covered the item |
 | Shulker | Helmet on the lid; its head is hidden in the shell | The lid, so the item can be seen |
 | Guardian, elder guardian | Every piece on `head`, which is the whole fish without its spikes and tail | Measured |
 | Horse, donkey, mule, skeleton horse, zombie horse (adult) | Measured | Under the tip of `upper_mouth`: the snout is a part beside the head, and at the head's own front edge the item was inside it |
 | The same, as babies | Helmet on the back of the head, as deep as the head is wide: the snout is in the same cube | Measured |
 | Camel, camel husk, llama, trader llama | Helmet on the skull: the snout and, behind it, as much as the head is wide. The head part holds the neck too | Under the snout |
 | Nautilus, zombie nautilus | Measured | Between the lips, at the back: it swims shell first, and the body's front edge is inside the shell |
+| Goat (adult) | Helmet on the back of `nose`, as deep as it is wide: that cube is the skull and the snout, and `head` holds only the ears and the beard | Just ahead of `nose`, under the tip of the snout |
+| Creaking | Helmet on the skull, -3,-13,-3 to 3,0,3, without the branches | Measured |
+| Copper golem | Helmet on the skull, -4,-5,-5 to 4,0,5, without the lightning rod | Its hands |
 
 The magma cube and the sulfur cube have no row. The magma cube has no outer cube. The sulfur cube's renderer draws the
 larger, outer cube (and its small one for a baby), and the cube inside belongs to another layer, so the measured whole
@@ -336,7 +339,9 @@ log line. It never crashes a frame. A resource reload (F3+T) makes a new drawing
 **Unit tests.** `ArmorFit`: exact values for a cube, a lying and a standing body; jqwik properties: a fitted piece never
 passes its box by more than its padding, and always covers its share of it; item size stays in its limits. The picture
 size. `GearAnchors` over **every** model Minecraft bakes (`LayerDefinitions.createRoots`): it never throws, and every fit
-is finite. The named hand-fit parts exist in the five models. The pure core gets a pitest run.
+is finite. `headFront` (the foremost cube of a head) is tested apart. Every row of `KindFits` names parts that exist in each
+baked layer its kinds use. `FitGeometryTest` checks every mob model but a few listed ones: no held item's spot lies inside
+a part or away from the model, and no helmet's box is mostly air. The pure core gets a pitest run.
 
 **GameTests.** Which slots each of wither, wolf, baby wolf, horse, cow and no shell has; what each takes; settle into a
 full and an open inventory, on wither to wolf, on changing back, in creative; attribute protection with the same helmet
@@ -348,14 +353,15 @@ this order; shift-click both ways; the creative bound; drops canceled by another
 respawn with stacks, read and written through the menu slots after the load; a Binding item; modifiers gone when a slot
 empties; Aqua Affinity in all three slots mines no faster than one; settle waits while the state has no shell; Depth
 Strider and Respiration work on a shell; a wolf shell's armor copy takes no wear from a hit; a burning witch shell with a
-sword and with a strength potion in the rider's hand; a zombie shell with and without a helmet by day; Thorns reaches a
-morphed attacker.
+sword and with a strength potion in the rider's hand; a zombie shell with and without a helmet by day; a new shell, and
+one that comes back after a reversal, is dressed at once, extra slots included; Thorns reaches a morphed attacker.
 
 **`runData`** proves that every client Mixin applies and the layer class loads, and (`KindFitsCheck`) that each row of the
 hand-fit table names a real kind and that each kind has the row it should: a unit test cannot load the entity types.
-Nothing automated proves how gear looks.
+Nothing automated proves how gear looks. `runPictures` takes stills for a person to look at (`docs/pictures.md`); its
+`-PpictureKinds` entries are read by `Choice`, which `ChoiceTest` tests.
 
-**Docs.** `docs/api-notes.md` (new section), `docs/mutation-testing.md`, `docs/playtest-checklist.md` ("Morph (Part 4:
+**Docs.** `docs/api-notes.md` (new section), `docs/mutation-testing.md`, `docs/pictures.md`, `docs/playtest-checklist.md` ("Morph (Part 4:
 gear)"), README, the mod description, `CLAUDE.md` (Mixin list, status), the core spec (its Status line, §6.8, §6.11, §8.2, §8.5, §8.6, §13, §14,
 §15, §16, and a new §23 with what was built).
 
@@ -366,7 +372,8 @@ gear)"), README, the mod description, `CLAUDE.md` (Mixin list, status), the core
 - `morph-part-4-kids-playtest.md`: a short playtest a child can do alone once a grown-up has set it up. A "for the
   grown-up" box at the top holds the commands. Each step is one thing to do and one yes-or-no question about what they
   see, with room to write what looked funny. It covers a held item, armor on several mobs, the wolf's own armor, the
-  wither's three helmets, the picture in the inventory, and getting everything back.
+  wither's three helmets, the llama's and the dragon's item, the baby wolf, gear on a mob that runs, the picture in the
+  inventory, and getting everything back.
 
 ## 10. Mixins this part adds
 
@@ -413,6 +420,7 @@ What was built and is left as it is. A row here wins over the text above.
 - **Babies in adult armor.** Where our layer draws, a baby wears the adult armor model fitted to its own, smaller box;
   vanilla's baby armor models are used only where vanilla's layer draws.
 - **A parrot's head** is tiny, and so is its helmet.
-- **Not judged.** The fits come from the models' numbers. `./gradlew runPictures` has photographed some thirty kinds, nine
-  of them as babies, and nine frames each of a walking wolf, horse, zombie and dragon (2026-12-24, 2026-12-25). Nobody
-  has seen the other kinds, or the gear in play. The tester judges each.
+- **Not judged.** The fits come from the models' numbers. `./gradlew runPictures` has photographed some kinds, some
+  of them as babies and in a walk (2026-12-24, 2026-12-25). Nobody has seen the other kinds, or the gear in play. The
+  tester judges each.
+- **A still dragon.** A dragon shape's wings and jaw do not move until piece 2 (flying); the jaw stays half open.

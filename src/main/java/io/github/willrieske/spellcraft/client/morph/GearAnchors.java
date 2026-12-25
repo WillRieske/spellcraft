@@ -16,7 +16,8 @@ import org.jspecify.annotations.Nullable;
  * Where the head and the body of a mob's model are, measured once per baked model: the part's names from the root, and
  * the box around its own cubes in the part's own pixels. Morph Part 4 spec §6 ("Finding the parts"). The model is
  * measured in its initial pose, with the root given no offset, turn or scale, so the answer does not depend on how the
- * model was posed; its pose is put back as it was. No box here was ever seen on screen.
+ * model was posed; its pose is put back as it was. No
+ * tester has seen the boxes in play; stills of some kinds were taken (docs/pictures.md).
  */
 public final class GearAnchors {
     /** Head names, the first name in the list winning. */
