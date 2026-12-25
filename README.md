@@ -150,6 +150,7 @@ anything. Exit codes are listed in the script header.
 | `./gradlew runGameTestServer "-PgameTests=spellcraft:trail_*"` | Only the GameTests whose ID matches (wildcards allowed) |
 | `./gradlew runGameTestServer -PallGameTests` | Every GameTest (3 to 6 minutes; CI does this on every push) |
 | `./gradlew runClient` | Dev client, without the checks |
+| `./gradlew runPictures` | Takes the pictures in `docs/images/morph` again (saved to `build/pictures`) |
 
 The first build downloads and decompiles Minecraft and takes 5-15 minutes.
 

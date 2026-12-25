@@ -28,6 +28,15 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
+// The developer-only mod that takes the documentation's pictures (runPictures). The jar holds the main source set only,
+// so this never ships.
+sourceSets {
+    pictures {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
 neoForge {
     version = project.neo_version
 
@@ -61,6 +70,17 @@ neoForge {
             clientData()
             programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
         }
+        // Opens a window, takes the documentation's pictures in a flat world of its own and quits.
+        // -PpictureKinds=nautilus,cow takes one of each of these kinds instead, to look at how the gear fits.
+        pictures {
+            client()
+            sourceSet = sourceSets.pictures
+            gameDirectory = file('run/pictures')
+            systemProperty 'spellcraft.pictures.output', layout.buildDirectory.dir('pictures').get().asFile.absolutePath
+            systemProperty 'spellcraft.pictures.kinds', project.findProperty('pictureKinds') ?: ''
+            jvmArgument '-Xmx2G'
+            programArguments.addAll '--username', 'Tester', '--width', '1280', '--height', '720'
+        }
         configureEach {
             systemProperty 'forge.logging.markers', 'REGISTRIES'
             logLevel = org.slf4j.event.Level.DEBUG
@@ -71,10 +91,40 @@ neoForge {
         "${mod_id}" {
             sourceSet(sourceSets.main)
         }
+        spellcraft_pictures {
+            sourceSet(sourceSets.pictures)
+        }
+    }
+
+    // Only the picture run loads the picture mod.
+    runs.configureEach { run ->
+        run.loadedMods = run.name == 'pictures' ? mods.toSet() : [mods.named(project.mod_id).get()]
     }
 
     addModdingDependenciesTo(sourceSets.test)
+    addModdingDependenciesTo(sourceSets.pictures)
 }
+
+// The game ends normally even when a scene failed, so the task itself looks for the pictures.
+var pictureDirectory = layout.buildDirectory.dir('pictures')
+var pictureNames = project.findProperty('pictureKinds')?.toString()?.split(',')?.collect { it.replace('@', '_') }
+        ?: ['wolf', 'horse', 'zombie', 'wither', 'ender-dragon', 'inventory']
+tasks.matching { it.name == 'runPictures' }.configureEach {
+    // About 3 minutes on a quiet machine; with other test runs beside it, loading alone took over 5.
+    timeout = java.time.Duration.ofMinutes(10)
+    var directory = pictureDirectory
+    var names = pictureNames
+    doFirst { names.each { new File(directory.get().asFile, "${it}.png").delete() } }
+    doLast {
+        var missing = names.findAll { !new File(directory.get().asFile, "${it}.png").isFile() }
+        if (!missing.isEmpty()) {
+            throw new GradleException("No picture of: ${missing.join(', ')}. See run/pictures/logs/latest.log.")
+        }
+    }
+}
+
+// The build compiles the picture mod too, so that a change of the main code cannot break it unseen.
+tasks.named('check') { dependsOn 'picturesClasses' }
 
 // A full GameTest run takes about 3 minutes. A test whose structure chunks never start ticking never starts and
 // never times out (GameTestInfo.tick waits for them before it counts ticks), so the server ticks forever and logs a

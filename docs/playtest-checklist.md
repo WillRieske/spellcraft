@@ -518,8 +518,8 @@ Tools to give yourself (each `/give @s`): `minecraft:iron_sword`, `minecraft:iro
 
 Held items (F5; hold the iron sword in the main hand unless the item says more):
 
-- [ ] Ender dragon (`ender_dragon`): hold the sword and look at the dragon from the side. Is the sword under the snout's tip?
-- [ ] Ender dragon again: watch the jaw swing open and shut. Does it cut through the sword or hide it? (It may; a fix is yours to decide.)
+- [ ] Ender dragon (`ender_dragon`): hold the sword and look at the dragon from the side. Is the sword under the jaw's tip? (Fly: on the ground the head droops into the floor.)
+- [ ] Ender dragon again: watch the jaw swing open and shut. Does the sword move with it, never inside it?
 - [ ] Wither (`wither`): hold the sword. Is it under the middle head's chin?
 - [ ] Phantom (`phantom`): hold the sword. Is it under the front edge of the head?
 - [ ] Dolphin (`dolphin`): hold the sword. Is it held the way vanilla holds an item in a dolphin's mouth, and only once?
@@ -529,11 +529,15 @@ Held items (F5; hold the iron sword in the main hand unless the item says more):
 - [ ] Panda (`panda`): hold the sword and stand still. Is it at the panda's mouth? (Vanilla draws a panda's item only while it sits; a shell cannot sit.)
 - [ ] Vindicator (`vindicator`): hold the sword. Is it at the crossed arms, once, and never also in a hand?
 - [ ] Evoker (`evoker`): hold the sword. Is the item drawn at the crossed arms and gone again while the arms are not crossed?
+- [ ] Horse (`horse`), camel (`camel`) and llama (`llama`): hold the sword. Is it at the snout, not inside it and not in the air?
+- [ ] Nautilus (`nautilus`), in water: hold the sword. It swims shell first: is the sword between the lips at the back?
 - [ ] Shulker (`shulker`): hold the sword. Can you see it, hanging on the lid?
 - [ ] Bee (`bee`): hold the diamond axe. Is it small, but still easy to see? (The item's size follows the head's width, from half to three times normal.)
 - [ ] Ravager (`ravager`): hold the diamond axe. Is it big, but not huge?
 - [ ] Zombie (`zombie`): sword in the main hand, shield in the off hand. Are both held as a zombie holds them, once each?
 - [ ] Wolf (`wolf`): switch the main hand from the sword to the axe, then to an empty hand. Does the drawn item change at once and vanish when the hand is empty?
+
+Pictures of six of these are in `docs/images/morph`, and `./gradlew runPictures "-PpictureKinds=cow,bee"` takes one of any kind. They are stills from one side: the questions below still need your eyes.
 
 Armor fits, the most doubtful first. For each kind: `/givemorph @s minecraft:<kind>`, wear the iron helmet, chestplate and leggings (and boots), look from the front, side and back in F5. One question each: does every piece sit on the right part of the mob, not inside it, not floating, not flickering through another piece? Write a number for each piece you would move. Boots are drawn only on kinds that vanilla already dresses (zombie, skeleton, piglin and the like), so none on the others is expected.
 
