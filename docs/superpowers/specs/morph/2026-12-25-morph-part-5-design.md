@@ -1,14 +1,18 @@
 # Spellcraft: Morph, Part 5 "info page" (design)
 
 **Date:** 2026-12-25
-**Status:** design approved in conversation; waiting for Will's review of this file; no plan yet.
-Build only after Part 4 has merged.
+**Status:** approved
 **Target:** Minecraft Java 26.4.1, NeoForge 26.4.1.5-beta, Java 25, ModDevGradle
 **Amends:** [`2026-11-13-morph-core-design.md`](2026-11-13-morph-core-design.md) ("the core spec"). This is its build
-step 5 (§16): §4.11, all of §5, and the rank item of §4.4. It changes §5.4 (no rare list), §5.6 (clickable, and what a
-cousin is), §5.7 (how many notes), §5.8 (where the lists live) and §14 (Config). A bare § number is a
-paragraph of the core spec; "D7" is a decision of this file. Where the two disagree, this file wins. The build
-updates the core spec's paragraphs to match.
+step 5 (§16): §4.11, all of §5, and the rank item of §4.4. It changes:
+
+- §5.1 (Hearts is the entry's, not the kind's), §5.2 (a relative the player has shows its picture), §5.4 (no rare list),
+  §5.6 (clickable; what a cousin is), §5.7 (how many notes), §5.8 (where the lists live);
+- §11 (the units), §14 (Config), §15 (the shape of `MorphSpawns`; the notes are not config), §17 (no config list names
+  kinds), §18 (no rare boost), and the glossary's "Hint" (a hint can be a whole text).
+
+A bare § number is a paragraph of the core spec; "D7" is a decision of this file. Where the two disagree, this file wins.
+The build updates the core spec's paragraphs to match. Build only after Part 4 has merged.
 
 ## Summary
 
@@ -60,7 +64,7 @@ same. M closes the page and the library. The library keeps its search text and s
 | Picture | The entry's exact mob, slowly turning; its spawn egg if it cannot be drawn |
 | Type | Friendly, Neutral, Hostile or Boss (section 3.2) |
 | Name | The name tag, or "No name" |
-| Hearts | The entry's full health in hearts, the same number as the grid's label |
+| Hearts | The entry's full health in hearts, as the grid's label shows it. If the mob cannot be built (a monster on Peaceful), the kind's default full health |
 | Rank | The rank's name and its item: leather, gold ingot, emerald, diamond, netherite ingot |
 | Owner | The owner's name, or "Nobody" |
 | Spawns in | The dimensions, or the spawn note (section 4) |
@@ -72,9 +76,9 @@ item. The picture is the black shape, turning; if it cannot be drawn the box sta
 give the kind away. Type and Spawns in show hints (section 3.3). The family tree is shown as in 2.5.
 
 **2.5 Family pictures.** Each relative is a small square like the grid's: blue with its picture when the player has it,
-dark with a black shape when not. Pointing at one shows its name, or "???". Left-clicking one opens its page. A row shows
-at most five pictures. When there are more, the fifth place shows "+3" (the number left), and pointing at it lists the
-names, with "???" for kinds the player does not have.
+dark with a black shape when not. Pointing at one shows its name, or "???". Left-clicking one opens its page. The second
+click of a double-click does nothing, because the squares have the same places on every page and it would open a relative
+of the relative. A row shows its first five pictures; the longest shipped row has four.
 
 **2.6 Rank items in the grid.** Each kind the player has shows its rank's item, half size, in the bottom right corner of
 its square. A kind the player does not have, and Yourself, show none.
@@ -89,13 +93,14 @@ page updates in place.
 |---|---|
 | Title | Top, 7 down |
 | Picture | 72 square, at the left, 20 down |
-| Type, Name, Hearts, Rank, Owner | Right of the picture, 5 lines of 14 |
+| Type, Name, Hearts, Rank, Owner | Right of the picture: four lines of 14, and 16 for Rank, whose item is 16 high |
 | Spawns in | Full width, 96 down, at most 2 lines of 10 |
-| Family tree | Left, 118 down, up to 4 rows of 20: a label of 56, then 5 squares of 18 |
+| Family tree | Left, 118 down, no heading, up to 4 rows of 20: a label of 56, then 5 squares of 18 |
 | Abilities | Right of the family tree, 76 wide, 80 high |
 | Back | Bottom, 200 down, 60 by 18 |
 
-A text that is too long for its place is cut with "...", and pointing at it shows all of it.
+A text that is too long for its place is cut with "...", and pointing at it shows all of it. For a cut hint that is
+the whole hint, never the real text.
 
 ## 3. Rank, type and hints
 
@@ -116,13 +121,22 @@ numbers are replaced by the defaults, with one log warning.
 5. Friendly.
 
 Rules 3 and 4 need a mob to look at; the page's picture already has one. When it cannot be built, the kind's spawn
-category decides instead: monster is Hostile, anything else Friendly. "Neutral" means the mob fights a player only when
+category decides instead: monster is Hostile, anything else Friendly. That happens to every monster on Peaceful, so the
+hand list also names the two neutral ones among them (6.2). "Neutral" means the mob fights a player only when
 the player starts it. The hand list marks the kinds whose class does not say so.
 
-**3.3 Hints.** A hint keeps the length, spaces and punctuation of the text, and never hides the first letter. Of the
-text's letters it hides half, rounded down. Which ones depends only on the kind's id, the line and the number of letters,
-so a page shows the same hint every time and in every session. "Hostile" can become "H?s?i?e". For "Overworld, Nether"
-the whole text is one hint. A spawn note is hidden the same way.
+**3.3 Hints.** A hint keeps the length, spaces and punctuation of the text. It never hides the first letter of the whole
+text. Of the text's `n` letters it hides `n / 2`, rounded down. "Hostile" can become "H?s?i?e". "Overworld, Nether" is
+one text with one hint. A spawn note is hidden the same way. The two texts of 4.4 are never hidden.
+
+Which letters are hidden depends only on the kind's id, the line and `n`, so a hint is the same every time and for every
+player:
+
+1. The seed is the 64-bit FNV-1a hash of the UTF-8 text `<kind id>|<line>|<n>`. The line is `type` or `spawns`.
+2. SplitMix64, started from that seed, gives the random numbers.
+3. A partial Fisher-Yates shuffle over the letters after the first picks the `n / 2` letters to hide.
+
+A letter is a Unicode letter, taken as a whole code point, so names in other languages are not broken.
 
 ## 4. Spawns in
 
@@ -134,17 +148,23 @@ the whole text is one hint. A spawn note is hidden the same way.
   attribute `NATURAL_MOB_SPAWNS`: the dimension type's value, changed by the biome's. The biome's is read with
   `Biome.getModifiedEnvironmentAttributes()`, so NeoForge biome modifiers count;
 - the spawn overrides of every structure the dimension can generate (a wither skeleton is only in the fortress's list).
+  Each structure of a set is checked against the dimension's biomes, because one set can serve several dimensions.
 
-**4.3** The dimensions are listed in the order Overworld, Nether, The End, then others by id. A dimension of another mod
-shows its translated name if it has one, else its id's path in plain words ("deep_dark" is "Deep Dark").
+**4.3** The dimensions are listed in the order Overworld, Nether, The End, then others by id. A name is
+the translation of `dimension.<namespace>.<path>`, NeoForge's own convention (`ILevelExtension`). Nobody ships names for
+the three vanilla dimensions, so Spellcraft adds them. A dimension without a translation shows its id's path in plain
+words ("deep_dark" is "Deep Dark").
 
-**4.4** A kind with neither a note nor a dimension shows "Unknown". No vanilla kind may end up there (section 8).
+**4.4** Until the lists arrive, a kind without a note shows "Unknown". After that, a kind with neither a note nor a
+dimension shows "Not in this world": a superflat or one-biome world really has no place for most kinds. In a normal world
+no vanilla kind may end up there (section 8).
 
 **4.5 Sending it.** `MorphSpawns` is one server-to-client payload, allowed by §15: spawn lists live only on the server.
-It holds, for each dimension, the ids of the kinds that spawn there. It goes to each player once, at login: `/reload`
+It holds, for each dimension, the kinds that spawn there, as registry numbers. It goes to each player once, at login: `/reload`
 does not change biomes, structures or dimensions. The server works the lists out at the first login and keeps them until
-it stops. The payload holds at most 256 dimensions and 4096 kinds in each; more are left out
-with a log warning. `MorphNetwork`'s version becomes "3". The client forgets the lists on leaving a server.
+it stops. A dimension that would take the payload past 512 KiB is left out with a log warning, as
+`MorphLibraryPayload.BUDGET_BYTES` does for the library. `MorphNetwork`'s version becomes "3". The client forgets the
+lists on leaving a server.
 
 **4.6 Limits.** Not covered: spawns another mod adds in code while the game runs (NeoForge's potential-spawns event),
 spawn lists that change with the time of day, and spawner blocks. Such a kind needs a spawn note.
@@ -177,7 +197,8 @@ it never refuses a connection by itself. Every field is optional:
 
 **5.2 Datapacks.** A datapack's file with the same path is merged field by field: a field it gives wins, and a field it
 leaves out keeps the mod's value. So a pack that only sets the ghast's rank keeps the ghast's family. An empty list
-clears a row. This needs a merger of our own, because the default one replaces a kind's whole entry.
+clears a row. This needs a merger of our own, because the default one replaces a kind's whole entry. To drop a rank, type,
+note or family, a pack gives the kind's entry with NeoForge's `"replace": true` and repeats the fields it keeps.
 
 **5.3 Unknown kinds.** Relatives are kept as ids and looked up when a page is drawn. An id that names no kind, or a kind
 that cannot be collected, is skipped, with one log warning for each id. A kind never appears in its own Cousins row.
@@ -202,7 +223,10 @@ The dragon and the wither reach CRAZY by score too. They are listed so that chan
 
 ### 6.2 Types
 
-Neutral: spider, cave_spider, piglin, goat, llama, trader_llama, dolphin, panda, nautilus, zombie_nautilus.
+Neutral: spider, cave_spider, piglin, goat, llama, trader_llama, dolphin, panda, nautilus, zombie_nautilus, enderman,
+zombified_piglin.
+
+The last two are here only for Peaceful (3.2).
 
 A spider hunts players in the dark, and a piglin attacks a player who wears no gold. Both are called Neutral because
 there is a common case in which they leave the player alone.
@@ -304,7 +328,8 @@ These 33 kinds are in no spawn list of 26.4.1.
 | vindicator | Rides | ravager |
 | evoker | Rides | ravager |
 
-"Rides" lists what the kind rides, not who rides it, so the chicken's page has no such row.
+"Rides" lists what the kind rides, not who rides it, so the chicken's page has no such row. A baby strider can ride a
+strider; that is left out, because the kind would list itself.
 
 ## 7. How to build it
 
@@ -312,57 +337,78 @@ These 33 kinds are in no spawn list of 26.4.1.
 |---|---|---|
 | `MorphRank`, `MorphType` | `spell.rules` (pure core) | The five ranks and the score rule (3.1); the four types and the order of the rules (3.2) |
 | `MorphHints` | `spell.rules` | The hint of a text (3.3) |
-| `MorphPages` | `spell.rules` | The page history (2.2), which pictures a row shows (2.5) |
+| `MorphDimensions` | `spell.rules` | The order of dimensions and the plain-words name (4.3) |
+| `MorphPages` | `spell.rules` | The page history (2.2), the first five of a row (2.5) |
 | `MorphFacts` | `morph` | The data map: its codec, merger, registration, and the lookups of 5.3 and 5.4 |
 | `MorphSpawns` | `morph` | Works out the spawn dimensions; the payload |
 | `MorphInfoScreen` | `client.morph` | The page. Reads the library copy, the facts, the spawn lists and the config; decides nothing |
 | `ClientMorphSpawns` | `client.morph` | The spawn lists as last sent |
 | `MorphLibraryScreen` (grows) | `client.morph` | The right-click and the rank items |
 | `MobPictures` (grows) | `client.morph` | A turning picture as a black shape |
+| `Scene`, `PictureSession` (grow) | `src/pictures` | Scenes of a screen: its library entries and its crop |
 
 - **The page is one screen layer** over the library, as the confirm box is. The history lives inside it, so following ten
   relatives does not stack ten screens. Like the confirm box it draws no blur of its own, because a frame allows one.
 - **The history** is a list of kinds. Opening the page already shown does nothing.
 - **M** must work on the page as in the library: it closes every layer.
-- **Letters** in hints are Unicode letters, taken as whole code points, so names in other languages are not broken. The
-  choice of letters uses a small mixing function written here, not `Random` or `hashCode`, whose results are not ours.
-- **Rank items over pictures.** The grid's mobs are drawn as pictures in pictures. The plan first checks that an item
-  drawn after one lands on top of it.
-- **No new Mixin.** The only new packet is `MorphSpawns`. `CLAUDE.md`'s packet rule changes to five packets and names it.
+- **Hints** use the mixing functions of 3.3, not `Random` or `hashCode`, whose results are not ours.
+- **Rank items** land on top of the mob when they are drawn after it: `GuiRenderState` puts a later item above any picture
+  it overlaps, and an item's bounds follow the pose, so half size works.
+- **`MorphSpawns` works from its inputs, not from a level:** the dimension type, the biome source and the structures. The
+  server passes each level's; the tests pass others (section 8).
+- **No new Mixin.** The only new packet is `MorphSpawns`. `CLAUDE.md`'s packet rule changes to five packets and names it, and so does
+  its Networking link line.
 
 ## 8. Errors and tests
 
 | Risk | Handling |
 |---|---|
 | A mistake in a datapack's facts file (a misspelled rank, broken JSON) | NeoForge logs an error and skips that whole file (`DataMapLoader`); the mod's own facts still apply |
-| The mod's own facts file has a mistake | The GameTest of the shipped facts fails, so it cannot be released |
+| The mod's own facts file has a mistake | The GameTests of the shipped facts fail. One reads the JSON file itself, because NeoForge drops a misspelled kind with only a log line and ignores a misspelled field |
 | A kind's mob cannot be built or drawn | The spawn egg when owned, an empty box when not; the other lines still show |
-| The spawn lists have not arrived | "Spawns in" shows "Unknown" until they do |
+| The spawn lists have not arrived | "Spawns in" shows "Unknown" until they do (4.4) |
 | Working out the spawn lists throws for one dimension | That dimension is left out with a log warning; a login never fails |
 | The client has no channel for the payload | Nothing is sent, as `sendLibrary` does |
 
 **Unit tests and properties (pure core).** Every score limit from both sides; a hand rank wins; bad limits fall back. The
-type rules in order. Hints: same input, same hint; first letter kept; half hidden, rounded down; length, spaces and
-punctuation kept; one-letter and empty texts; letters outside the basic plane. History: back from each depth, the same
-page twice. A row of 0, 5, 6 and 20 relatives.
+type rules in order. Hints: two pinned hints; same input, same hint; first letter kept; half hidden, rounded down; length,
+spaces and punctuation kept; one-letter and empty texts; letters outside the basic plane. History: back from each depth,
+the same page twice. A row of 0, 5 and 6 relatives. The order of dimensions, and a name without a translation.
 
-**GameTests.** The shipped facts: every id names a collectable kind; every collectable vanilla kind has a spawn dimension
-or a note; no kind has both; the 33 noted kinds are exactly those without a spawn list. This fails when a
-Minecraft update adds a kind, which is its purpose. Ranks and types of a sample from each rule. Spawns: a cow is in the Overworld, a ghast in the
-Nether, an enderman in all three, a wither skeleton in the Nether through its structure. The merger: a field given, left
-out, and an empty list. The payload's round trip and its caps.
+**GameTests.**
 
-GameTests run in their own world. If its dimensions cannot place vanilla's biomes, the spawn tests work from the
-registries through the same code; the plan checks this first.
+- *The mod's own JSON file, read as a file:* each key under `values` is a collectable kind, each field name is one of the
+  seven of 5.1, each relative is a collectable kind.
+- *The shipped facts as loaded,* with the spawn lists of the `minecraft:normal` world preset: every collectable vanilla
+  kind has a spawn dimension or a note, and no kind has both. This fails when a Minecraft update adds a kind, which is its
+  purpose.
+- *Types:* a sample from each rule. For every vanilla kind that cannot be built on Peaceful, the category fallback with the
+  hand list gives the same type as the class rules.
+- *Ranks:* a sample by score and by hand.
+- *Relatives:* an unknown and an uncollectable id are skipped; a kind is not its own cousin; the order of 5.4.
+- *The merger:* a field given, a field left out, an empty list.
+- *Spawns,* normal preset: a cow is in the Overworld, a ghast in the Nether, an enderman in all three, a wither skeleton in
+  the Nether through its structure. A dimension that throws is left out and the others stay.
+- *Spawns, the live path:* the test world's flat Nether is basalt deltas, and the ghast is found there.
+- *The payload:* its round trip, its byte budget, and a player without the channel, who gets nothing and still logs in.
+
+The GameTest world is flat, with one biome in each dimension (desert, basalt deltas, the End), so its own levels cannot
+answer for the normal world. The tests build the normal preset's dimensions from the registries.
 
 **`runData`** loads the new client classes. It draws nothing.
 
 **Pictures.** `./gradlew runPictures` gets scenes of the page: a kind the player has, one the player does not have, the
-zombie's (the fullest tree), and the grid with rank items, all at the smallest screen size.
+zombie's (the fullest tree), and the grid with rank items, all at the smallest screen size. The picture world is flat too,
+so its scenes use kinds with a note or kinds that spawn there; the zombie does (desert).
 
 **Playtest (Will).** The page's look and size; hints that are fun and not too easy; every rank and note reads right;
-clicking through relatives and back; the rank items at a glance. Core §20 left one item for this part: on a dedicated
-server, changed `rankLimits` reach the player's screen.
+clicking through relatives and back; the rank items at a glance. Also:
+
+- Back and Escape step back one page, M closes both screens, and the library keeps its search and scroll.
+- A right-click on Yourself does nothing. A double-click on a relative opens one page.
+- The page updates after `/givemorph`. A cut text shows in full when pointed at. The page works on Peaceful.
+- On a dedicated server: changed `rankLimits` (left for this part by core §20), a datapack's change to the facts, and the
+  spawn lists reach the player. After a switch to another server the old lists are gone.
 
 ## 9. Decisions
 
@@ -386,4 +432,4 @@ server, changed `rankLimits` reach the player's screen.
   `docs/playtest-checklist.md` a section "Morph (Part 5: info page)"; the README and the kids' guide the page; the core
   spec the changed paragraphs and a §24 "Step 5 notes".
 - Language keys for every text above, the notes included.
-- Code cites `Morph spec §5.4` for core paragraphs and `Morph Part 5 spec 3.3` for this file.
+- Code cites `Morph spec §5.4` for core paragraphs and `Morph Part 5 spec §3.3` for this file.
