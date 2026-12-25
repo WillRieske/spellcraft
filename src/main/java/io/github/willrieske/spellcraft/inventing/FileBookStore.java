@@ -139,6 +139,9 @@ public final class FileBookStore implements BookStore {
     /** The time source for the back-off, in nanoseconds. Tests pass one they can move. */
     private final LongSupplier clock;
 
+    /** The wait between two tries of an open or a rename. Tests pass one that lets go of the file. */
+    private final Runnable pause;
+
     /** The file stamp whose "not a book" warning was already logged, so one broken file is logged once. */
     private Stamp warnedFor = Stamp.MISSING;
 
@@ -157,7 +160,13 @@ public final class FileBookStore implements BookStore {
 
     /** A store on {@code file} that reads through {@code reader} and times its back-off on {@code clock}. */
     FileBookStore(Path file, TextReader reader, LongSupplier clock) {
+        this(file, reader, clock, FileBookStore::sleepBetweenTries);
+    }
+
+    /** As above, and runs {@code pause} between two tries of an open or a rename. */
+    FileBookStore(Path file, TextReader reader, LongSupplier clock, Runnable pause) {
         this.clock = clock;
+        this.pause = pause;
         this.file = file.toAbsolutePath().normalize();
         this.lockFile = this.file.resolveSibling(this.file.getFileName() + ".lock");
         this.reader = reader;
@@ -306,7 +315,7 @@ public final class FileBookStore implements BookStore {
                 return Loaded.BROKEN;
             } catch (IOException e) {
                 if (attempt < TRIES - 1) {
-                    pause();
+                    pause.run();
                 }
             }
         }
@@ -438,7 +447,7 @@ public final class FileBookStore implements BookStore {
     }
 
     /** Renames {@code from} over {@code to}, trying again while another program holds either. */
-    private static void move(Path from, Path to) throws IOException {
+    private void move(Path from, Path to) throws IOException {
         IOException last = null;
         for (int attempt = 0; attempt < TRIES; attempt++) {
             try {
@@ -447,7 +456,7 @@ public final class FileBookStore implements BookStore {
             } catch (IOException e) {
                 last = e;
                 if (attempt < TRIES - 1) {
-                    pause();
+                    pause.run();
                 }
             }
         }
@@ -455,7 +464,7 @@ public final class FileBookStore implements BookStore {
     }
 
     /** Waits a moment before the next try. */
-    private static void pause() {
+    private static void sleepBetweenTries() {
         try {
             Thread.sleep(WAIT_MILLIS);
         } catch (InterruptedException e) {
