@@ -53,15 +53,6 @@ class FileBookStoreTest {
         return store.read().pages().stream().map(p -> p.cover().name()).toList();
     }
 
-    /** Closes {@code stream} where a checked exception cannot be thrown. */
-    private static void close(FileInputStream stream) {
-        try {
-            stream.close();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
     /** Every file in the book's folder. */
     private List<Path> files() throws IOException {
         try (Stream<Path> listed = Files.list(file.getParent())) {
@@ -146,10 +137,10 @@ class FileBookStoreTest {
 
         /**
          * When the file cannot be opened, read should really wait between its tries, so that a program holding the
-         * file has time to let go.
+         * file has time to let go. The rename that ends a write uses the same wait.
          *
-         * <p>Only a least time is checked, which a loaded machine cannot break: four waits of 40 ms, with room for a
-         * sleep that ends a little early.
+         * <p>Only a least time is checked, which a loaded machine cannot break: three quarters of all the waits, which
+         * leaves room for a sleep that ends a little early.
          *
          * <p>Method under test: {@link FileBookStore#read()}
          */
@@ -160,6 +151,7 @@ class FileBookStoreTest {
             FileBookStore store = new FileBookStore(file, path -> {
                 throw new IOException("in use by another process");
             });
+            long leastMillis = (FileBookStore.TRIES - 1) * FileBookStore.WAIT_MILLIS * 3 / 4;
             long start = System.nanoTime();
 
             // Act
@@ -168,7 +160,7 @@ class FileBookStoreTest {
 
             // Assert
             assertThat(snapshot.state()).isEqualTo(BookStore.Outcome.NOT_READ);
-            assertThat(elapsedMillis).isGreaterThanOrEqualTo(120);
+            assertThat(elapsedMillis).isGreaterThanOrEqualTo(leastMillis);
         }
 
         /**
@@ -441,10 +433,14 @@ class FileBookStoreTest {
          * <p>The book is held with a legacy {@link FileInputStream}; on Windows a rename over a file held open by
          * either that or {@link Files#newInputStream} fails with an access-denied error (probed on 2026-12-15).
          *
+         * <p>The wait closes the holder by hand, and the try closes it if the test fails before that: -Xlint:try would
+         * warn about the first.
+         *
          * <p>Method under test: {@link FileBookStore#add}
          */
         @Test
         @EnabledOnOs(OS.WINDOWS)
+        @SuppressWarnings("try")
         void waitsAndRetriesTheRenameWhileAnotherProgramHoldsTheBook() throws IOException {
             // Arrange
             new FileBookStore(file).add(page(1, "Sunblade", LIAM), 1000, 50, false);
@@ -453,7 +449,11 @@ class FileBookStoreTest {
                 FileBookStore store = new FileBookStore(file, Files::readString, System::nanoTime, () -> {
                     waits[0]++;
                     if (waits[0] == 2) {
-                        close(holder);
+                        try {
+                            holder.close();
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
                     }
                 });
 

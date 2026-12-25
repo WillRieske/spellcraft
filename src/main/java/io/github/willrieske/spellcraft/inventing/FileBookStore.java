@@ -54,10 +54,10 @@ public final class FileBookStore implements BookStore {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     /** How many times an open or a rename is tried before giving up. */
-    private static final int TRIES = 5;
+    static final int TRIES = 5;
 
     /** The wait between tries, in milliseconds. */
-    private static final long WAIT_MILLIS = 40;
+    static final long WAIT_MILLIS = 40;
 
     /** One monitor per book file in this JVM: the operating system's lock cannot be taken twice by one process. */
     private static final Map<Path, Object> MONITORS = new ConcurrentHashMap<>();
