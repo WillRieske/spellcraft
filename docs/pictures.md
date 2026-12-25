@@ -1,0 +1,85 @@
+# Taking pictures: `runPictures`
+
+`runPictures` opens the game, turns a player into mobs in full gear, saves a picture of each, and quits. Use it to look at
+a change before a review, and to keep the pictures in `docs/images` up to date. `CLAUDE.md` ("Pictures in every review and
+pull request") says when pictures are needed.
+
+## Take the documentation's pictures
+
+```powershell
+.\gradlew.bat runPictures
+```
+
+- A game window opens for 2 to 5 minutes. You need a screen; do not type or click in the window.
+- The pictures land in `build/pictures`. `sheet.png` shows all of them, small, in the order taken.
+- The run uses its own game folder, `run/pictures`. It does not touch the dev client's worlds or options.
+
+## Take pictures of other mobs
+
+```powershell
+.\gradlew.bat runPictures "-PpictureKinds=cow,nautilus@150@-0.2,baby_wolf,walking_horse@80@0.1"
+```
+
+Keep the quotation marks. Each entry is one picture:
+
+| Write | You get |
+|---|---|
+| `cow` | A cow, from the front and a little to the side (40 degrees, a little above) |
+| `cow@90` | The camera 90 degrees from the front: the side. `0` is the front, `180` the back |
+| `cow@90@-0.2` | Also the camera's height above the mob's middle, in lengths of the mob. Below 0 looks up at it |
+| `baby_cow` | A calf |
+| `walking_cow` | Nine frames of a walk, two game ticks apart, in one file. The mob nods as it walks |
+| `walking_baby_cow@80@0.1` | All of it together |
+
+- The names are Minecraft's ids without `minecraft:`.
+- Two neighbors must not be the same kind (`wolf,baby_wolf`): the player already is that mob, so nothing would change. The
+  run stops with a message before the game opens. Put another kind between them.
+- The file is named after the entry, with `_` for `@`: `cow_90_-0.2.png`.
+- These pictures show the ordinary gear only: a golden helmet, a diamond chestplate, golden leggings and a diamond sword.
+  The extra slots are filled only in the documentation's pictures.
+
+## What to look for
+
+1. Is each piece there: the helmet, the chestplate, the leggings and the item? A thing you cannot find is a mistake until
+   you can explain it. Take another angle.
+2. Is it on the right part of the mob, not inside it and not in the air?
+3. In a walk: does each piece sit on the same spot of the mob in every frame? Does a leg or the head cut through it?
+
+Pictures show single moments. They do not show feel or quick flicker, so they do not replace the playtest.
+
+## Put a picture in the documentation
+
+1. Copy it from `build/pictures` to `docs/images/<feature>`. Copy only pictures whose look changed: every version stays in
+   the history for good.
+2. In a pull request, link it by commit SHA, so that it does not change later:
+   `https://raw.githubusercontent.com/WillRieske/spellcraft/<sha>/docs/images/morph/wolf.png`
+
+## Add a picture to the standard set
+
+1. Add a `Scene` to `DOCUMENTATION` in
+   [`Scene.java`](../src/pictures/java/io/github/willrieske/spellcraft/pictures/Scene.java). Two neighbors must not share
+   a kind.
+2. Add its name to `pictureNames` in [`build.gradle`](../build.gradle), so that the run fails when it is missing.
+
+The tool photographs shapes in gear, and the inventory. For something else (a particle, another screen), extend
+`PictureSession.step`, which runs once each client tick.
+
+## When a run fails
+
+| You see | Do this |
+|---|---|
+| `No picture of: ...` | Read `run/pictures/logs/latest.log`. `did not get ready` means that the morph was refused |
+| `non-zero exit value -1073740771` | The graphics driver crashed at the start. It happened once, with little free memory. Run it again |
+| `Timeout has been exceeded` | The limit is 10 minutes. Other test runs were using the machine. Wait for them, then run it again |
+| Another non-zero exit value | Read the newest file in `run/pictures/crash-reports` |
+| A zombie horse or a zombie nautilus burns | That is right. Only its own kind of armor keeps the sun off |
+| The dragon's wings and jaw never move | That is right for now. A dragon shape has no flight animation yet |
+
+## How it works
+
+`src/pictures` is a small mod of its own, `spellcraft_pictures`. Only `runPictures` loads it, and it is never in the
+released jar. `check` compiles it, so CI notices when a change breaks it; CI cannot run it, because it has no screen.
+
+`PictureSession` makes a fresh flat world, gives the player the gear, and asks for the shape through the same door as the
+Morph Library. It waits until the change has ended, puts a camera beside the mob, and saves the frame. A dragon hangs 5
+blocks up, because its head droops below its feet.

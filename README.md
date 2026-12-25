@@ -150,7 +150,7 @@ anything. Exit codes are listed in the script header.
 | `./gradlew runGameTestServer "-PgameTests=spellcraft:trail_*"` | Only the GameTests whose ID matches (wildcards allowed) |
 | `./gradlew runGameTestServer -PallGameTests` | Every GameTest (3 to 6 minutes; CI does this on every push) |
 | `./gradlew runClient` | Dev client, without the checks |
-| `./gradlew runPictures` | Takes the pictures in `docs/images/morph` again (saved to `build/pictures`) |
+| `./gradlew runPictures` | Photographs mobs in gear for the docs and for reviews; see [`docs/pictures.md`](docs/pictures.md) |
 
 The first build downloads and decompiles Minecraft and takes 5-15 minutes.
 
@@ -163,6 +163,7 @@ The first build downloads and decompiles Minecraft and takes 5-15 minutes.
 - [`docs/superpowers/specs/2026-11-22-inventing-table-design.md`](docs/superpowers/specs/2026-11-22-inventing-table-design.md):
   the Inventing Table's design.
 - [`docs/playtest-checklist.md`](docs/playtest-checklist.md): what to check by hand in game.
+- [`docs/pictures.md`](docs/pictures.md): how to take pictures of the mod with `runPictures`.
 
 ## License
 

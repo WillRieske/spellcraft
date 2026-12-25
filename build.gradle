@@ -109,7 +109,19 @@ neoForge {
 var pictureDirectory = layout.buildDirectory.dir('pictures')
 var pictureNames = (project.findProperty('pictureKinds') ?: null)?.toString()?.split(',')?.collect { it.replace('@', '_') }
         ?: ['wolf', 'horse', 'zombie', 'wolf-walking', 'wither', 'ender-dragon', 'inventory']
+var pictureChoices = (project.findProperty('pictureKinds') ?: '').toString()
 tasks.matching { it.name == 'runPictures' }.configureEach {
+    // A request for the shape the player already has is ignored, so the second picture would show the first mob.
+    var choices = pictureChoices
+    doFirst {
+        var kinds = choices.split(',').collect { it.split('@')[0].replaceFirst('^walking_', '').replaceFirst('^baby_', '') }
+        for (int i = 1; i < kinds.size(); i++) {
+            if (kinds[i] == kinds[i - 1]) {
+                throw new GradleException("pictureKinds names ${kinds[i]} twice in a row, and the second picture would "
+                        + 'show the first mob. Put another kind between them (docs/pictures.md).')
+            }
+        }
+    }
     // About 3 minutes on a quiet machine; with other test runs beside it, loading alone took over 5.
     timeout = java.time.Duration.ofMinutes(10)
     var directory = pictureDirectory

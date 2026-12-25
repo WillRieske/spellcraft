@@ -85,10 +85,11 @@ The thing you hold shows on your mob.
 |---|---|
 | Hands (a zombie, a skeleton, a piglin, a vex) | It holds your things in its hands, like they do. |
 | Two arms and no other way to hold things (an enderman) | It holds both of your things, one in each hand. |
-| No hands (a wolf, a cow, a bee) | It holds your main thing in its mouth, near the front of its head. |
+| No hands (a wolf, a cow, a bee) | It holds your main thing at its mouth. |
 
 - A few mobs have their own way. A fox holds it in its mouth. An illager holds it at its arms while
   they are crossed.
+- A nautilus swims backward, so its mouth is at the back. Look for your thing there!
 - Only your main hand shows on a mob with no hands.
 - The mob never uses, eats or drinks what it shows. Your things stay yours.
 
@@ -96,12 +97,15 @@ The thing you hold shows on your mob.
 
 Put on a helmet, a chestplate and leggings, and your mob wears them. This works on every mob.
 
+![A wolf in a gold helmet, a diamond chestplate and gold leggings, with a sword at its mouth](../../../images/morph/wolf.png)
+
 - The armor changes its size to match that mob's head and body.
 - Boots only show on mobs that Minecraft already puts boots on, like a zombie.
 - A mob with no separate head or body, like a slime, gets the armor all around its body.
 - Your armor keeps its trim, its color and its sparkle.
 - It keeps you safe, and it wears out, just like your own armor.
-- A helmet keeps the sun off a zombie or a skeleton, so they do not burn.
+- A helmet keeps the sun off a zombie or a skeleton, so they do not burn. A zombie horse and a zombie nautilus need
+  their own kind of armor for that.
 
 ## Extra slots
 
@@ -110,6 +114,8 @@ some mobs give you.
 
 When you press **E**, the little picture shows your mob instead of you, and it follows your mouse. Extra slots
 show up next to the picture.
+
+![The inventory of a player who is a wolf, with wolf armor in the extra slot](../../../images/morph/inventory.png)
 
 | Mob | Extra slots |
 |---|---|

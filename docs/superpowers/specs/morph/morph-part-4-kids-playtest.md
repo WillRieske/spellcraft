@@ -3,7 +3,7 @@
 <!-- organize-docs: pinned -->
 
 This is a game test, and you are the tester! You will turn into mobs and dress them up. You will tell us what
-you see. There are 12 steps. Read the guide first if you like: [`morph-kids-guide.md`](morph-kids-guide.md).
+you see. There are 16 steps. You can stop and finish another day. Read the guide first if you like: [`morph-kids-guide.md`](morph-kids-guide.md).
 
 There are no wrong answers. If something looks silly, that is good news for us. Write it down!
 
@@ -17,7 +17,7 @@ Before you start:
 
 1. Start the game: `./gradlew runClient` in the Spellcraft folder.
 2. Make a new world. Game mode **Survival**, difficulty **Easy**, cheats (Allow Commands) **on**. A **Superflat**
-   world is best: it is flat and open. A horse and a wither need room, and a big mob breaks blocks around it.
+   world is best: it is flat and open. A horse, a wither and a dragon need room, and a big mob breaks blocks around it.
    Do not use Peaceful: monsters, like the slime and the wither, cannot be made there.
 3. Type the commands below, one at a time, in the chat (press T). Order matters for the hotbar keys.
 4. Read the scroll once: hold it, right-click. (It is used up.)
@@ -40,7 +40,9 @@ Before you start:
 /givemorph @s minecraft:sheep
 /givemorph @s minecraft:slime
 /givemorph @s minecraft:horse
+/givemorph @s minecraft:llama
 /givemorph @s minecraft:wither
+/givemorph @s minecraft:ender_dragon
 ```
 
 After the scroll is read, the hotbar (the number keys) holds:
@@ -58,13 +60,17 @@ After the scroll is read, the hotbar (the number keys) holds:
 heart, so stay near and keep the kid on flat ground. With `keep_inventory` a death costs nothing: the kid comes
 back as themself, with all the items. In a Superflat world there is no cave or lava to fall into.
 
+**At step 15** the kid needs a baby wolf. Type `/summon minecraft:wolf ~3 ~ ~ {Age:-24000}` when they get there.
+
+**Not finished yet, so not a mistake:** the dragon's wings do not flap and its mouth stays half open.
+
 **While they play:** the change takes 3 seconds. If the kid is stuck, M, then **Yourself**, then **Yes**. Do not
 fix anything that looks wrong. Write it down.
 
 **After:** copy the answers under **Findings** in `docs/playtest-checklist.md`, with the date and "Morph Part 4,
 kids' playtest".
 
-## The 12 steps
+## The 16 steps
 
 You will use these keys:
 
@@ -120,6 +126,16 @@ Funny thing I saw: ______________________________________________
 
 ### Step 5
 
+**Do this:** Stay a wolf. See it from outside (**F5**). Run around. Turn, jump, and look up and down.
+
+**Look:** Does everything stay on the wolf, without sliding or blinking?
+
+[ ] Yes  [ ] No
+
+Funny thing I saw: ______________________________________________
+
+### Step 6
+
 **Do this:** Press **E**. Shift-click the chestplate and the leggings. Press **E** to close. Now press **M**,
 click the cow, and click **Yes**. Wait 3 seconds.
 
@@ -129,7 +145,7 @@ click the cow, and click **Yes**. Wait 3 seconds.
 
 Funny thing I saw: ______________________________________________
 
-### Step 6
+### Step 7
 
 **Do this:** Press **E**. Look in your hotbar and in your bag.
 
@@ -139,7 +155,7 @@ Funny thing I saw: ______________________________________________
 
 Funny thing I saw: ______________________________________________
 
-### Step 7
+### Step 8
 
 **Do this:** Press **M**. Click the sheep. Click **Yes**. Wait 3 seconds. Look at the sheep from all sides.
 
@@ -149,7 +165,7 @@ Funny thing I saw: ______________________________________________
 
 Funny thing I saw: ______________________________________________
 
-### Step 8
+### Step 9
 
 **Do this:** Press **M**. Click the slime. Click **Yes**. Wait 3 seconds. Be careful: a slime is tiny and has only
 a little bit of health. Stay on flat ground.
@@ -160,7 +176,7 @@ a little bit of health. Stay on flat ground.
 
 Funny thing I saw: ______________________________________________
 
-### Step 9
+### Step 10
 
 **Do this:** Press **M**. Click the horse. Click **Yes**. Wait 3 seconds. Then press **E**. Shift-click the horse
 armor to put it in the extra slot.
@@ -171,7 +187,17 @@ armor to put it in the extra slot.
 
 Funny thing I saw: ______________________________________________
 
-### Step 10
+### Step 11
+
+**Do this:** Press **M**. Click the llama. Click **Yes**. Wait 3 seconds. Press **2** to hold the sword.
+
+**Look:** Is the sword at the llama's mouth, and not floating in the air?
+
+[ ] Yes  [ ] No
+
+Funny thing I saw: ______________________________________________
+
+### Step 12
 
 **Do this:** Stand where there is lots of room and nothing over your head. Press **M**. Click the wither. Click
 **Yes**. Wait 3 seconds. The wither is big and has three heads. It will not hurt you: you are inside it! Press
@@ -184,7 +210,19 @@ Press **F5** until you see the wither from behind.
 
 Funny thing I saw: ______________________________________________
 
-### Step 11
+### Step 13
+
+**Do this:** Stay where there is lots of room. Press **M**. Click the ender dragon. Click **Yes**. Wait 3 seconds. Look up a
+little and hold **W** to fly. Press **2** to hold the sword. Look at your dragon with **F5**. Before the next step,
+fly down low, so you do not fall.
+
+**Look:** Is the sword under the dragon's mouth?
+
+[ ] Yes  [ ] No
+
+Funny thing I saw: ______________________________________________
+
+### Step 14
 
 **Do this:** Press **M**. Click **Yourself**. Click **Yes**. Wait for the smoke. Then press **E**. Look at your head
 and in your hotbar and bag.
@@ -195,11 +233,21 @@ and in your hotbar and bag.
 
 Funny thing I saw: ______________________________________________
 
-### Step 12
+### Step 15
+
+**Do this:** Ask the grown-up for the baby wolf. Press **1** to hold nothing. Hold **Shift** and right-click the baby wolf. Then
+press **M**, click the wolf, and click **Yes**. Wait 3 seconds. Press **2** to hold the sword.
+
+**Look:** Are you a baby wolf, with a helmet that fits its head?
+
+[ ] Yes  [ ] No
+
+Funny thing I saw: ______________________________________________
+
+### Step 16
 
 **Do this:** Press **E**. Check that you still wear a helmet, a chestplate and leggings. Press **E** to close.
-Press **M**. Turn into the mob you like best. Look at it from
-outside with **F5**.
+Press **M**. Turn into the mob you like best. Look at it from outside with **F5**.
 
 **Look:** Does it look good?
 
