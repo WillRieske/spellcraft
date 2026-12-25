@@ -167,10 +167,9 @@ public final class KindFits {
         float share = CHEST_SHARE;
 
         if (row == Row.ENDER_DRAGON) {
-            // The skull without the snout, and the body without the back plates. The item hangs just under the jaw,
-            // half
-            // of it past the tip, in the jaw's own space: the jaw is half open at rest, and a spot fixed to the head
-            // was inside it.
+            // The skull without the snout, and the body without the back plates. The item hangs just under the jaw, its
+            // spot four pixels past the tip, in the jaw's own space: the jaw is half open at rest, and a spot fixed to
+            // the head was inside it.
             Anchor dragonHead = anchors.part("head");
             Anchor dragonBody = anchors.part("body");
             if (dragonHead != null) {

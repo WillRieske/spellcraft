@@ -5,7 +5,9 @@ import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARE
 import io.github.willrieske.spellcraft.morph.ExtraGear;
 import io.github.willrieske.spellcraft.morph.MorphComponents;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
+import io.github.willrieske.spellcraft.morph.Morphing;
 import io.github.willrieske.spellcraft.morph.ShellDisplay;
+import io.github.willrieske.spellcraft.morph.Shells;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -31,6 +33,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.animal.equine.Donkey;
+import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.monster.cubemob.SulfurCube;
@@ -83,6 +86,8 @@ final class ShellDisplayGameTests {
         add("a_witch_does_not_drink_a_riders_potion", ShellDisplayGameTests::aWitchDoesNotDrinkARidersPotion);
         add("a_helmet_keeps_the_sun_off", ShellDisplayGameTests::aHelmetKeepsTheSunOff);
         add("a_new_shell_is_dressed_before_its_first_tick", ShellDisplayGameTests::aNewShellIsDressedAtOnce);
+        add("a_new_shell_shows_its_extra_gear_at_once", ShellDisplayGameTests::aNewShellShowsItsExtraGearAtOnce);
+        add("a_shell_that_comes_back_is_dressed_at_once", ShellDisplayGameTests::aShellThatComesBackIsDressedAtOnce);
         add("armor_magic_works_on_the_shell", ShellDisplayGameTests::armorMagicWorksOnTheShell);
         add("thorns_hurts_the_attacker", ShellDisplayGameTests::thornsHurtsTheAttacker);
         add("a_loaded_shell_keeps_marked_copies", ShellDisplayGameTests::aLoadedShellKeepsMarkedCopies);
@@ -567,6 +572,58 @@ final class ShellDisplayGameTests {
                     shell.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.IRON_SWORD),
                     "the new " + kind + " shell holds the sword");
         }
+        helper.succeed();
+    }
+
+    /**
+     * When a player with two extra helmets becomes a wither, should the new shell show both before it has ticked once:
+     * the display must read the new shape's slots, not the old one's.
+     *
+     * <p>Method under test: {@link Morphing#morph}
+     *
+     * <p>Morph Part 4 spec §5, D6.
+     */
+    static void aNewShellShowsItsExtraGearAtOnce(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.COW);
+        MorphTestSupport.put(player, ExtraGear.RIGHT_HELMET, new ItemStack(Items.GOLDEN_HELMET));
+        MorphTestSupport.put(player, ExtraGear.LEFT_HELMET, new ItemStack(Items.DIAMOND_HELMET));
+
+        // Act
+        Mob shell = MorphTestSupport.morphed(helper, player, new MorphEntry(EntityTypes.WITHER, new CompoundTag()));
+
+        // Assert
+        helper.assertValueEqual(shell.tickCount, 0, "the ticks the new shell has had");
+        helper.assertTrue(
+                shell.getItemBySlot(EquipmentSlot.BODY).is(Items.GOLDEN_HELMET), "the right helmet is on the body");
+        helper.assertTrue(
+                shell.getItemBySlot(EquipmentSlot.SADDLE).is(Items.DIAMOND_HELMET), "the left helmet is on the saddle");
+        helper.succeed();
+    }
+
+    /**
+     * When a change is reversed and the old shape, a wolf, comes back, should its new shell show the player's helmet
+     * and the wolf armor before it has ticked once.
+     *
+     * <p>Method under test: {@link Morphing#restore}
+     *
+     * <p>Morph Part 4 spec §5.
+     */
+    static void aShellThatComesBackIsDressedAtOnce(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MorphTestSupport.morphedInto(helper, EntityTypes.COW);
+        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        MorphTestSupport.put(player, ExtraGear.MATCHING, new ItemStack(Items.WOLF_ARMOR));
+
+        // Act
+        Morphing.restore(player, new MorphEntry(EntityTypes.WOLF, new CompoundTag()));
+
+        // Assert
+        Mob shell = Shells.shellOf(player);
+        helper.assertTrue(shell instanceof Wolf, "the player is a wolf again");
+        helper.assertValueEqual(shell.tickCount, 0, "the ticks the wolf shell has had");
+        helper.assertTrue(shell.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET), "it wears the helmet");
+        helper.assertTrue(shell.getItemBySlot(EquipmentSlot.BODY).is(Items.WOLF_ARMOR), "it wears the wolf armor");
         helper.succeed();
     }
 

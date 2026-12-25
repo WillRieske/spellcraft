@@ -107,16 +107,16 @@ neoForge {
 
 // The game ends normally even when a scene failed, so the task itself looks for the pictures.
 var pictureDirectory = layout.buildDirectory.dir('pictures')
-var pictureNames = project.findProperty('pictureKinds')?.toString()?.split(',')?.collect { it.replace('@', '_') }
+var pictureNames = (project.findProperty('pictureKinds') ?: null)?.toString()?.split(',')?.collect { it.replace('@', '_') }
         ?: ['wolf', 'horse', 'zombie', 'wither', 'ender-dragon', 'inventory']
 tasks.matching { it.name == 'runPictures' }.configureEach {
     // About 3 minutes on a quiet machine; with other test runs beside it, loading alone took over 5.
     timeout = java.time.Duration.ofMinutes(10)
     var directory = pictureDirectory
     var names = pictureNames
-    doFirst { names.each { new File(directory.get().asFile, "${it}.png").delete() } }
+    doFirst { (names + ['sheet']).each { new File(directory.get().asFile, "${it}.png").delete() } }
     doLast {
-        var missing = names.findAll { !new File(directory.get().asFile, "${it}.png").isFile() }
+        var missing = (names + ['sheet']).findAll { !new File(directory.get().asFile, "${it}.png").isFile() }
         if (!missing.isEmpty()) {
             throw new GradleException("No picture of: ${missing.join(', ')}. See run/pictures/logs/latest.log.")
         }

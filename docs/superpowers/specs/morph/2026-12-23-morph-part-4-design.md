@@ -201,7 +201,8 @@ directly, since it is aimed at the attacker and never also hits the shell; so a 
 a guardian is hurt as any player is.
 
 **D9. A helmet keeps the sun off** a zombie, skeleton or other shell that burns by day, and matching armor does so for a
-zombie horse or zombie nautilus, as they do for the mob (§6.11). The real piece does not wear from it (a limit).
+zombie horse or zombie nautilus, as they do for the mob (§6.11). The real piece does not wear from it (a limit). A new
+shell is dressed when it is made (`Morphing.dress`), not at the end of its first tick: the sun could light it before that.
 
 **No copy may become an item:**
 

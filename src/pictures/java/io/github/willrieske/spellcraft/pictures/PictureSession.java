@@ -301,8 +301,9 @@ public final class PictureSession {
                 LOGGER.info("Saved {}", file);
             } catch (IOException e) {
                 LOGGER.error("Could not save {}", file, e);
+            } finally {
+                pending--; // whatever went wrong, the run must end
             }
-            pending--;
         });
     }
 }

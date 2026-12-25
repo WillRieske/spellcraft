@@ -114,17 +114,23 @@ class HeldSpotTest {
          */
         @Test
         void noHeldItemHangsInTheAir() {
+            // Arrange
+            Map<String, Float> hanging = new TreeMap<>();
+
+            // Act
             for (ModelLayerLocation layer : mobs()) {
-                // Arrange
                 ModelPart root = BakedModels.bake(layer);
                 Anchor mouth = mouth(layer);
-
-                // Act
                 float gap = distance(root, spot(root, mouth, 0.0F, 0.0F)) / ArmorFit.itemScale(mouth.box());
-
-                // Assert
-                assertThat(gap).as("pixels between the item and " + layer).isLessThanOrEqualTo(FARTHEST);
+                if (gap > FARTHEST) {
+                    hanging.put(layer.toString(), gap);
+                }
             }
+
+            // Assert
+            assertThat(hanging)
+                    .as("the models the item hangs away from, and how far")
+                    .isEmpty();
         }
 
         /**

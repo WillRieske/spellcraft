@@ -537,7 +537,7 @@ Held items (F5; hold the iron sword in the main hand unless the item says more):
 - [ ] Zombie (`zombie`): sword in the main hand, shield in the off hand. Are both held as a zombie holds them, once each?
 - [ ] Wolf (`wolf`): switch the main hand from the sword to the axe, then to an empty hand. Does the drawn item change at once and vanish when the hand is empty?
 
-Pictures of six of these are in `docs/images/morph`, and `./gradlew runPictures "-PpictureKinds=cow,bee"` takes one of any kind. They are stills from one side: the questions below still need your eyes.
+Pictures of five of these and of the inventory are in `docs/images/morph`, and `./gradlew runPictures "-PpictureKinds=cow,bee"` takes one of any kind. They are stills from one side: the questions below still need your eyes.
 
 Armor fits, the most doubtful first. For each kind: `/givemorph @s minecraft:<kind>`, wear the iron helmet, chestplate and leggings (and boots), look from the front, side and back in F5. One question each: does every piece sit on the right part of the mob, not inside it, not floating, not flickering through another piece? Write a number for each piece you would move. Boots are drawn only on kinds that vanilla already dresses (zombie, skeleton, piglin and the like), so none on the others is expected.
 
