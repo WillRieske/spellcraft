@@ -197,3 +197,13 @@ d4c2095 Final gate: build, runData, full GameTests 1348 pass in 3m07s
 736b706 push hook: 11 script tests pass
 df071a0 class selection, guard, deploy script: build pass, 294 Pester pass, 11 GameTests of 2 classes pass
 4927aa6 documents: markdownlint pass
+fcf219d unit tests pass; pitest 1003/1020
+efe5d10 extra_gear_* 20, infinity_death_* 15 pass; build passes
+7309484 extra_* 40 pass; build passes
+1944b70 extra_* 59 pass; build passes
+c940881 full GameTests 1437 pass in 5m05s; build passes
+3feb3bc GearAnchors and KindFits 36 pass; runData and build pass
+b878dd3 client unit tests, runData and build pass
+b7f749d extra_* 61 pass; client unit tests, runData and build pass
+d871458 full GameTests 1439 pass in 4m56s; runData, pitest 1023/1039, script tests pass (at 949cbad, only comments and docs since)
+a423d1e branch review fixes: unit tests, 209 related GameTests, runData pass; full GameTests are CI's

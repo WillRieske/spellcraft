@@ -20,9 +20,13 @@ public final class ClientMixinCheck {
     /** The target of every Mixin in {@code spellcraft.client.mixins.json}; {@code ClientMixinCheckTest} keeps it whole. */
     static final List<String> TARGETS = List.of(
             "net.minecraft.client.MouseHandler",
+            "net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen",
             "net.minecraft.client.gui.screens.inventory.EnchantmentScreen",
+            "net.minecraft.client.gui.screens.inventory.InventoryScreen",
             "net.minecraft.client.multiplayer.ClientPacketListener",
-            "net.minecraft.client.player.LocalPlayer");
+            "net.minecraft.client.multiplayer.MultiPlayerGameMode",
+            "net.minecraft.client.player.LocalPlayer",
+            "net.minecraft.client.renderer.entity.EnderDragonRenderer");
 
     private ClientMixinCheck() {}
 

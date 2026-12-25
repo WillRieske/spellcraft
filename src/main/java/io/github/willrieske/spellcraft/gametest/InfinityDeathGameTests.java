@@ -9,7 +9,6 @@ import io.github.willrieske.spellcraft.infinity.InfinityAttachments;
 import io.github.willrieske.spellcraft.infinity.InfinityDeath;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
@@ -144,12 +143,7 @@ public final class InfinityDeathGameTests {
     static void g5Vanishing(GameTestHelper helper) {
         ServerPlayer player = kitted(helper);
         ItemStack cursed = new ItemStack(Items.GOLDEN_SWORD);
-        cursed.enchant(
-                helper.getLevel()
-                        .registryAccess()
-                        .lookupOrThrow(Registries.ENCHANTMENT)
-                        .getOrThrow(Enchantments.VANISHING_CURSE),
-                1);
+        MorphTestSupport.enchanted(helper, cursed, Enchantments.VANISHING_CURSE, 1);
         player.getInventory().setItem(1, cursed);
         player.kill(helper.getLevel());
         helper.assertValueEqual(itemsNear(player), 0, "vanishing item not dropped");

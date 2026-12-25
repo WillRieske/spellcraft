@@ -10,14 +10,27 @@ import io.github.willrieske.spellcraft.spell.Spell;
 import io.github.willrieske.spellcraft.spell.Spells;
 import io.github.willrieske.spellcraft.spell.rules.MorphRules;
 import java.util.Optional;
+import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.spider.Spider;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerRespawnPositionEvent;
 import org.jspecify.annotations.Nullable;
 
 /** Shells and riders for the Morph GameTests. */
@@ -28,6 +41,9 @@ final class MorphTestSupport {
      * {@code FangGameTests.addPadded}, which clears the air around it.
      */
     static final Vec3 HANG = new Vec3(1.5, 8.0, 1.5);
+
+    /** The menu index of the first extra slot, after vanilla's 46 (the player's inventory and armor slots). */
+    static final int FIRST_EXTRA_SLOT = 46;
 
     private MorphTestSupport() {}
 
@@ -232,6 +248,77 @@ final class MorphTestSupport {
     }
 
     /**
+     * A survival player with Morphation, morphed into a fresh {@code type} mob ({@link #morpher}, {@link #morphed}).
+     *
+     * @param helper the test's helper
+     * @param type the kind of mob
+     * @return the player, in its shell
+     */
+    static ServerPlayer morphedInto(GameTestHelper helper, EntityType<?> type) {
+        ServerPlayer player = morpher(helper);
+        morphed(helper, player, new MorphEntry(type, new CompoundTag()));
+        return player;
+    }
+
+    /**
+     * Sets one of the player's three extra stacks.
+     *
+     * @param player the player, with the extra gear attachment
+     * @param slot the gear index ({@code ExtraGear.RIGHT_HELMET} and the like)
+     * @param stack the stack to hold
+     */
+    static void put(ServerPlayer player, int slot, ItemStack stack) {
+        player.getData(MorphAttachments.EXTRA_GEAR).set(slot, stack);
+    }
+
+    /**
+     * Adds an enchantment to a stack.
+     *
+     * @param helper the test's helper
+     * @param stack the stack, changed
+     * @param key the enchantment
+     * @param level its level
+     * @return {@code stack}
+     */
+    static ItemStack enchanted(GameTestHelper helper, ItemStack stack, ResourceKey<Enchantment> key, int level) {
+        stack.enchant(
+                helper.getLevel()
+                        .registryAccess()
+                        .lookupOrThrow(Registries.ENCHANTMENT)
+                        .getOrThrow(key),
+                level);
+        return stack;
+    }
+
+    /**
+     * A hit from a spider that is nobody's shell (a wither refuses its undead friends' hits).
+     *
+     * @param helper the test's helper
+     * @return the damage source
+     */
+    static DamageSource mobHit(GameTestHelper helper) {
+        Spider spider = plain(helper, EntityTypes.SPIDER);
+        return helper.getLevel().damageSources().mobAttack(spider);
+    }
+
+    /**
+     * What a hit of {@code amount} from a mob comes to on the server's difficulty ({@code Player.hurtServer} scales
+     * it).
+     *
+     * @param helper the test's helper
+     * @param amount the hit
+     * @return the scaled hit
+     */
+    static float scaled(GameTestHelper helper, float amount) {
+        return switch (helper.getLevel().getDifficulty()) {
+            case PEACEFUL -> 0.0F;
+            case EASY -> Math.min(amount / 2.0F + 1.0F, amount);
+            case NORMAL -> amount;
+            case HARD -> amount * 3.0F / 2.0F;
+        };
+    }
+
+    /**
      * Ends a running change as it would end on its own: the shell's scale cleared, the state without a change.
      *
      * @param player a morphed player
@@ -256,8 +343,30 @@ final class MorphTestSupport {
      */
     static ServerPlayer killAndRespawn(GameTestHelper helper, ServerPlayer player) {
         player.kill(helper.getLevel());
+        return respawn(helper, player);
+    }
+
+    /** Respawns a dead player as a death does, at the middle of this test's structure (the default spawn is far). */
+    static ServerPlayer respawnAtTheStructure(GameTestHelper helper, ServerPlayer dead) {
+        Vec3 home = helper.absoluteVec(Vec3.atBottomCenterOf(new BlockPos(1, 1, 1)));
+        Consumer<PlayerRespawnPositionEvent> toTheStructure = event -> {
+            if (event.getEntity().getUUID().equals(dead.getUUID())) {
+                event.setTeleportTransition(new TeleportTransition(
+                        helper.getLevel(), home, Vec3.ZERO, 0.0F, 0.0F, TeleportTransition.DO_NOTHING));
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(PlayerRespawnPositionEvent.class, toTheStructure);
+        try {
+            return respawn(helper, dead);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(toTheStructure);
+        }
+    }
+
+    /** Respawns a dead player as the server does after the death screen. */
+    static ServerPlayer respawn(GameTestHelper helper, ServerPlayer dead) {
         ServerPlayer respawned =
-                helper.getLevel().getServer().getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
+                helper.getLevel().getServer().getPlayerList().respawn(dead, false, Entity.RemovalReason.KILLED);
         GameTestSupport.whenDone(helper, respawned::discard);
         return respawned;
     }

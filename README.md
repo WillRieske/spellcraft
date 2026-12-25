@@ -93,8 +93,11 @@ A NeoForge mod for Minecraft that adds spells cast from scrolls, and an Inventin
   you have are shown on blue, the rest as black shapes. Operators can add a kind with `/givemorph <player> <kind>`.
   Click a mob you have and say yes to become it over three seconds (configurable): you sit hidden inside a real mob of
   that kind and steer it, and your hearts are the mob's hearts. Blocks in its way break, unless you could not break them yourself (spawn protection, adventure mode) or they never break; then the change
-  runs backward and you are told there is not enough room. Click Yourself to change back, in a cloud of smoke. Armor and
-  held items are not drawn on the mob yet, and flying, swimming and the mob's own attacks are still to come.
+  runs backward and you are told there is not enough room. Click Yourself to change back, in a cloud of smoke. The mob
+  holds what you hold and wears your helmet, chestplate and leggings, fitted to its shape; a wolf, a horse or a nautilus
+  has one more slot for the armor made for it, and a wither has two more helmet slots, one for each extra head. Your
+  inventory screen shows the mob instead of you, with those slots, and the inventory key always opens your own inventory.
+  Flying, swimming and the mob's own attacks are still to come.
 
 Each scroll is single-use. Scribe one by putting paper and lapis in an enchanting table: you get
 a random scroll, and more lapis raises the odds of an extreme-tier spell. Creative players can
@@ -147,6 +150,7 @@ anything. Exit codes are listed in the script header.
 | `./gradlew runGameTestServer "-PgameTests=spellcraft:trail_*"` | Only the GameTests whose ID matches (wildcards allowed) |
 | `./gradlew runGameTestServer -PallGameTests` | Every GameTest (3 to 6 minutes; CI does this on every push) |
 | `./gradlew runClient` | Dev client, without the checks |
+| `./gradlew runPictures` | Photographs mobs in gear for the docs and for reviews; see [`docs/pictures.md`](docs/pictures.md) |
 
 The first build downloads and decompiles Minecraft and takes 5-15 minutes.
 
@@ -159,6 +163,7 @@ The first build downloads and decompiles Minecraft and takes 5-15 minutes.
 - [`docs/superpowers/specs/2026-11-22-inventing-table-design.md`](docs/superpowers/specs/2026-11-22-inventing-table-design.md):
   the Inventing Table's design.
 - [`docs/playtest-checklist.md`](docs/playtest-checklist.md): what to check by hand in game.
+- [`docs/pictures.md`](docs/pictures.md): how to take pictures of the mod with `runPictures`.
 
 ## License
 

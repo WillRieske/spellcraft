@@ -1,17 +1,21 @@
 package io.github.willrieske.spellcraft.client.morph;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.logging.LogUtils;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.function.Function;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.world.entity.EntityType;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 
 /**
  * How far a mob's model reaches: the largest horizontal distance of any point from the upright axis, and the lowest and
@@ -21,6 +25,8 @@ import org.jspecify.annotations.Nullable;
  * geometry are ignored. Morph spec §4.10.
  */
 final class ModelExtents {
+    private static final Logger LOGGER = LogUtils.getLogger();
+
     /**
      * What was measured.
      *
@@ -46,6 +52,46 @@ final class ModelExtents {
         ModelExtents extents = new ModelExtents();
         dispatcher.submit(state, new CameraRenderState(), 0.0, 0.0, 0.0, new PoseStack(), extents.collector());
         return extents.result();
+    }
+
+    /**
+     * Measures a prepared render state for a picture, and says once why when it cannot be measured. A state that
+     * throws, a state that submits no model, and a reach that {@code fit} refuses are all answered with null, and the
+     * caller sizes its picture by the mob's box instead.
+     *
+     * @param dispatcher the entity render dispatcher
+     * @param state the render state, set up as it will be drawn
+     * @param kind the kind of mob, for the log line
+     * @param label what the picture is for ("the inventory"), for the log line
+     * @param fit sizes the picture from what the model reaches; it throws {@link IllegalArgumentException} for a reach
+     *     no picture fits
+     * @param <T> what {@code fit} makes
+     * @return what {@code fit} made, or null
+     */
+    static <T> @Nullable T measureAndFit(
+            EntityRenderDispatcher dispatcher,
+            EntityRenderState state,
+            EntityType<?> kind,
+            String label,
+            Function<Reach, T> fit) {
+        Reach reach;
+        try {
+            reach = measure(dispatcher, state);
+        } catch (RuntimeException e) {
+            LOGGER.warn("Morph: cannot measure {} for {}; sizing its picture by its box", kind, label, e);
+            return null;
+        }
+        if (reach == null) {
+            LOGGER.warn("Morph: {} submitted no model to measure for {}; sizing its picture by its box", kind, label);
+            return null;
+        }
+        try {
+            return fit.apply(reach);
+        } catch (IllegalArgumentException e) {
+            LOGGER.warn(
+                    "Morph: {} measures {}, which no picture of {} fits; sizing it by its box", kind, reach, label, e);
+            return null;
+        }
     }
 
     /**

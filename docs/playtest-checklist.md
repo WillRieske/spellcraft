@@ -362,7 +362,7 @@ Dev client (`./gradlew runClient`), a world with cheats on. Get the Scroll of Mo
 - [ ] Take a hit in a wolf shell: `/damage @e[type=wolf,distance=..3,limit=1] 4` (name the shell's own kind), a fall, or lit TNT. Your hearts go down, the shell flashes red, your armor wears. A zombie, skeleton or creeper beside you does nothing: mobs hunt the shell as the mob it is, never you, and a wolf is not their prey. In a villager shell a zombie does come for you.
 - [ ] In a wolf shell, starve (`/effect give @s minecraft:hunger 200 255`, then wait: your hearts drop one at a time), then `/effect give @s minecraft:poison 10` and `/effect give @s minecraft:wither 10`: each hurts you as it does a player (poison stops at half a heart). Standing under water in a wolf shell drowns you only as the wolf's own breath runs out (see Part 3, breath).
 - [ ] Only if you have a few minutes: in an oxidized copper golem shell (become a copper golem, then `/data merge entity @e[type=copper_golem,limit=1,sort=nearest] {weather_state:"oxidized"}`), stand in the open for two minutes: you stay in the shell (a normal oxidized golem beside you turns into a statue within about nine seconds on average), the keys do not move it, and it still falls if you dig the block away.
-- [ ] The inventory key: on a horse, donkey or llama shell it opens the mob's screen; on a wolf shell your own (Part 4 changes the first).
+- [ ] The inventory key: Part 4 made it open your own inventory on every shell, a horse, donkey or llama shell too (it never opens the mob's screen). The items are in the Part 4 section, "The key".
 - [ ] A strider shell on lava and on land, and a horse shell: does the camera bob, or sit off the mob's eyes?
 - [ ] A cod shell in water swims; a pig shell under water keeps you in (you drown only as the pig does).
 - [ ] A squid, glow squid or shulker shell turns with you but does not move (expected in this part).
@@ -429,7 +429,7 @@ The "Are You Sure?" box:
 - [ ] Every one of these in the box through a full turn: wolf, pig, spider, ravager, dolphin, ghast, ender dragon, and a vindicator holding its axe. At every angle the mob stays fully inside the picture square, with a similar margin on each side, and keeps one size the whole time (it is measured from the mob's own model; the measuring was never run on the real renderers). A kind drawn as a spawn egg stays put.
 - [ ] Which way do the pictures spin, and is the turn slow and smooth? A zombie is the same size in the box as in the grid, and the grid's pictures themselves do not turn.
 - [ ] Click Yourself while morphed: the box says "Change back into yourself?" and shows a normal standing player (not tiny, not sitting, not crouching), and Yes changes you back.
-- [ ] The library screen and the inventory still show the mob pictures and your own doll.
+- [ ] The library screen still shows the mob pictures, and the inventory shows your own doll while you are yourself (while you are a mob it shows the mob: Part 4).
 - [ ] Click the lowest pixel rows of a bottom-row square, then click the same spot again at once (a double-click): the box opens and the second click presses neither Yes nor No. Try it at two window heights (resize the window).
 - [ ] After opening the box for a wolf, a dolphin, a ghast and an ender dragon, search the game log (`logs/latest.log`) for "cannot measure": there is none for a common kind.
 
@@ -440,7 +440,7 @@ The change:
 - [ ] The swirl: in the last second, portal and enchant particles ring the mob. Does it look like a change, from outside and from inside?
 - [ ] From a mob to another mob (a wolf, then a cow): the wolf goes with no smoke, the cow starts no bigger than the wolf and slides to its size, your hearts keep their share, and a fall carries over.
 - [ ] Breaking out of a house: become an iron golem or a ravager in a one-block room of dirt or planks. The blocks around you break and drop as items.
-- [ ] The same in a room with a bedrock corner (or a barrier block), or with `/gamerule mobGriefing false`: the change runs backward, you are told "Not enough room to morph into Iron Golem.", and you are yourself again (or the old mob comes back, in the nearest free spot if you walked into a low gap meanwhile). Nothing was broken.
+- [ ] The same in a room with a bedrock corner (or a barrier block), or with `/gamerule mob_griefing false`: the change runs backward, you are told "Not enough room to morph into Iron Golem.", and you are yourself again (or the old mob comes back, in the nearest free spot if you walked into a low gap meanwhile). Nothing was broken.
 - [ ] You may not break it: (a) `/gamemode adventure`, then become an iron golem in a one-block room of dirt: the change runs backward with "Not enough room to morph into Iron Golem." and the dirt stays. (b) On a dedicated server, as a player who is not an operator, standing just outside the spawn protection radius (`spawn-protection` in `server.properties`, default 16) with an ender dragon or iron golem in your library (give it as an operator, then `/deop` yourself): become it facing the protected blocks. The change runs backward and the protected blocks stay. Spawn protection has no automated test.
 - [ ] Effects come back: `/effect give @s minecraft:regeneration 600`, then become a zombie (undead kinds ignore regeneration, so it is taken off you). Pick Yourself: Regeneration is back (look at the effect icons, or the hearts' flash). Then do it in the room with the bedrock corner, so the change reverses: Regeneration is back there too. Last, drink milk while the change is still sliding and let it reverse: the effect does not come back.
 - [ ] `/difficulty peaceful`, then `/givemorph @s minecraft:zombie`, press M, click the zombie and say yes: nothing changes and the chat says "You cannot morph into Zombie here." On `/difficulty normal` it works.
@@ -500,7 +500,7 @@ Being the mob:
 - [ ] The End crit (Open to LAN + a second client): both players `/execute in minecraft:the_end run tp @s 100 49 0`; the second one becomes a zombie; the first has the Evoking scroll (`/give @s spellcraft:evoking_scroll`), casts Bound Vexes (V), and `/gamerule pvp true`. When a vex hits the zombie shell, the crit sound and sparks show once, and the second player loses one tripled hit (compare `/data get entity <name> Health` before and after), not nine times a hit.
 - [ ] Enderman shell with the Mirror scroll (`/give @s spellcraft:mirror_scroll`): the images stand on the floor around the shell, not in the air above it.
 - [ ] Trailing (`/give @s spellcraft:trailing_scroll`): as a cow or a zombie, walk: a flame trail lies behind the shell, at its feet. As a bat or a ghast: no flames.
-- [ ] Known limits, nothing to check: an iron golem that defends a village does not answer a morphed player who angered it; a morphed player gets no vex rescue and no void catch, and Ghostrail records no start spot for it; a dispenser can dress a shell with armor and the item is lost with the morph.
+- [ ] Known limits, nothing to check: an iron golem that defends a village does not answer a morphed player who angered it; a morphed player gets no vex rescue and no void catch, and Ghostrail records no start spot for it; a dispenser no longer dresses a shell (Part 4).
 - [ ] Your own bound vexes and mirror images treat your shell as you; a golem does not spare a villager shell of a stranger. Ghostrail while morphed still protects you from hits but does not carry the shell through blocks.
 
 Sleeping:
@@ -509,6 +509,158 @@ Sleeping:
 - [ ] Lying down and getting up as seen on screen: where is the camera while the mob lies in the bed, and does the mob lie in the bed on a second player's screen? When you get up, does the mob or the view jump?
 - [ ] Hit your sleeping shell: both wake together. Sleep in a second bed after getting up from the first: the shell lies in the second.
 - [ ] Log out in bed and in again, in a real log out and not a command: you are awake, the mob stands beside the bed, nothing is stuck, and the bed is free.
+
+## Morph (Part 4: gear)
+
+Dev client (`./gradlew runClient`), a Survival world with cheats on, in an open flat place (a Superflat world is easiest: a horse, a wither and the dragon need room, and a growing mob breaks blocks around it). Read the Scroll of Morph (`/give @s spellcraft:morph_scroll`), `/givemorph @s minecraft:<kind>` for each kind an item names, press M, click the mob, say yes, and wait three seconds. Set the scene once: `/difficulty easy` (Peaceful refuses slime, wither and every other monster), `/time set noon`, `/gamerule advance_time false`, `/gamerule spawn_mobs false`, `/gamerule keep_inventory true` (set it back to false for the death items). Turn the view to third person (F5) for anything about looks: first person hides your own mob. A slime has one point of health, a half heart, so stay on flat ground in it. A second player is needed only for the item that says so. No tester has seen this part in play yet: the code is checked by tests, stills of some kinds were taken (`docs/pictures.md`), and every item asks what you see. Write it under Findings. For a kind that looks wrong, write the fix you would make with a number (move it up 2 pixels, make it 1.5 times wider). A child's playtest in 18 steps is `docs/superpowers/specs/morph/morph-part-4-kids-playtest.md` (a grown-up sets it up); copy its answers under Findings too.
+
+Tools to give yourself (each `/give @s`): `minecraft:iron_sword`, `minecraft:iron_helmet`, `minecraft:iron_chestplate`, `minecraft:iron_leggings`, `minecraft:iron_boots`, `minecraft:wolf_armor`, `minecraft:iron_horse_armor`, `minecraft:iron_nautilus_armor`, `minecraft:shield`, `minecraft:diamond_axe`. Put armor on in the inventory screen (E) or with shift-click.
+
+Held items (F5; hold the iron sword in the main hand unless the item says more):
+
+- [ ] Ender dragon (`ender_dragon`): hold the sword and look at the dragon from the side. Is the sword under the jaw's tip? (Fly: on the ground the head droops into the floor.)
+- [ ] Ender dragon again: the jaw is half open and still (it does not move until piece 2). Is the sword under its tip and clear of the jaw?
+- [ ] Wither (`wither`): hold the sword. Is it under the middle head's chin?
+- [ ] Phantom (`phantom`): hold the sword. Is it under the front edge of the head?
+- [ ] Dolphin (`dolphin`): hold the sword. Is it held the way vanilla holds an item in a dolphin's mouth, and only once?
+- [ ] Enderman (`enderman`): hold the sword in the main hand and a shield in the off hand. Is one at each hand?
+- [ ] Cow (`cow`): hold the sword. Is it at the front, low on the head, lying as a fox carries it?
+- [ ] Fox (`fox`): hold the sword. Is it in the fox's mouth and drawn once, not twice?
+- [ ] Panda (`panda`): hold the sword and stand still. Is it at the panda's mouth? (Vanilla draws a panda's item only while it sits; a shell cannot sit.)
+- [ ] Vindicator (`vindicator`): hold the sword. Is it at the crossed arms, once, and never also in a hand?
+- [ ] Evoker (`evoker`): hold the sword. Is the item drawn at the crossed arms and gone again while the arms are not crossed?
+- [ ] Horse (`horse`), camel (`camel`) and llama (`llama`): hold the sword. Is it at the snout, not inside it and not in the air?
+- [ ] Nautilus (`nautilus`), in water: hold the sword. It swims shell first: is the sword between the lips at the back?
+- [ ] Goat (`goat`): hold the sword. Is it at the mouth, not in the beard and not inside the snout?
+- [ ] Slime (`slime`), in full armor: hold the sword. Can you see it in front of the armor, without it floating away from the slime?
+- [ ] Shulker (`shulker`): hold the sword. Can you see it, hanging on the lid?
+- [ ] Bee (`bee`): hold the diamond axe. Is it small, but still easy to see? (The item's size follows the head's width, from half to three times normal.)
+- [ ] Ravager (`ravager`): hold the diamond axe. Is it big, but not huge?
+- [ ] Zombie (`zombie`): sword in the main hand, shield in the off hand. Are both held as a zombie holds them, once each?
+- [ ] Wolf (`wolf`): switch the main hand from the sword to the axe, then to an empty hand. Does the drawn item change at once and vanish when the hand is empty?
+
+Pictures of five of these, a walking wolf and the inventory are in `docs/images/morph`, and `./gradlew runPictures "-PpictureKinds=cow,bee"` takes one of any kind. `walking_wolf` as the kind gives nine frames of a walk. They show no more than single moments: the questions below still need your eyes.
+
+Armor fits, the most doubtful first. For each kind: `/givemorph @s minecraft:<kind>`, wear the iron helmet, chestplate and leggings (and boots), look from the front, side and back in F5. One question each: does every piece sit on the right part of the mob, not inside it, not floating, not flickering through another piece? Write a number for each piece you would move. Boots are drawn only on kinds that vanilla already dresses (zombie, skeleton, piglin and the like), so none on the others is expected.
+
+- [ ] Ender dragon (`ender_dragon`): the helmet on the skull, the chestplate and leggings along the 64-pixel body lying along the flight line (the hand boxes and the snout are first guesses). Numbers: ____
+- [ ] Wither (`wither`): a helmet on the center head, then one in each extra helmet slot (E, shift-click): one on each of the three heads? The chestplate on the turned ribcage? Numbers: ____
+- [ ] Wolf, adult (`wolf`): helmet on the head behind the snout, with the ears out; chestplate on the upper body (turned), leggings on the hind body. Numbers: ____
+- [ ] Wolf, baby: `/summon minecraft:wolf ~3 ~ ~ {Age:-24000}`, sneak and right-click it with an empty hand (that swaps it for your adult wolf), become it. Do the pieces fit the small model, the helmet behind the snout? Numbers: ____
+- [ ] Sheep with wool (`sheep`): the pieces sit over the wool, not inside it, and the helmet over the head (the wool grows the body by 1.75 and the head by 0.6). Numbers: ____
+- [ ] Sheep without wool: `/summon minecraft:sheep ~3 ~ ~ {Sheared:1b}`, sneak-click it, become it. Do the pieces fit the bare body? Numbers: ____
+- [ ] Slime (`slime`), then a size-4 slime (`/summon minecraft:slime ~3 ~ ~ {Size:3}`, sneak-click it): is each piece outside the jelly, not inside, at both sizes? Numbers: ____
+- [ ] Magma cube (`magma_cube`) and sulfur cube (`sulfur_cube`): same question. Neither has a hand fit: the measured box is used. Numbers: ____
+- [ ] Shulker (`shulker`): the helmet on the lid; do the chestplate and leggings cover the box below it? Numbers: ____
+- [ ] Guardian (`guardian`) and elder guardian (`elder_guardian`, 2.35 times bigger): every piece on the head, which is the whole fish without its spikes and tail. Numbers: ____
+- [ ] Horse (`horse`), cow (`cow`) and pig (`pig`): the body lies along its length, so the armor lies down with its collar to the front. Is the collar at the front on each, and does the chestplate cover the first 70% of the body? Numbers: ____
+- [ ] Baby horse, donkey and mule (`/summon minecraft:horse ~2 ~ ~ {Age:-24000}` and so on, sneak-click it, become it): is the helmet on the back of the head, and the snout free? Numbers: ____
+- [ ] Camel (`camel`) and llama (`llama`): is the helmet on the skull and not down the neck? Is it too tall on the llama, whose ears it covers? Numbers: ____
+- [ ] Nautilus (`nautilus`): does each piece sit on the body, and none deep in the shell? Numbers: ____
+- [ ] Goat (`goat`): the helmet is tilted with the skull. Are the horns and the snout free? Numbers: ____
+- [ ] Creaking (`creaking`) and copper golem (`copper_golem`): is the helmet on the skull, with the branches and the lightning rod sticking out? Numbers: ____
+- [ ] Villager (`villager`), witch (`witch`) and illager (`vindicator`): the jacket or robe is a grown cube. Does the chestplate sit outside the robe? Numbers: ____
+- [ ] Bee (`bee`): a body with no head: the helmet on the body? Numbers: ____
+- [ ] Breeze (`breeze`), phantom (`phantom`), enderman (`enderman`), dolphin (`dolphin`): the measured fits, no hand numbers. Do the pieces sit right on each? Numbers: ____
+- [ ] Zombie (`zombie`): vanilla draws the armor, boots too. Is it the same as on a player?
+- [ ] Silverfish (`silverfish`): no head or body part: each piece over the whole box. Numbers: ____
+- [ ] Ghast (`ghast`): each piece over the whole body. Numbers: ____
+- [ ] Parrot (`parrot`): the head is tiny. Is the helmet a speck, and is that fine? Numbers: ____
+
+Trims, dye and glint, in the wolf (our layer) and the zombie (vanilla's layer):
+
+- [ ] `/give @s minecraft:iron_chestplate[trim={material:"minecraft:gold",pattern:"minecraft:coast"}]`, wear it. Does the trim show on the wolf, and look the same as on the zombie?
+- [ ] `/give @s minecraft:leather_helmet[dyed_color=16711680]` (red). Is the helmet red on a cow?
+- [ ] `/give @s minecraft:iron_helmet[enchantments={"minecraft:protection":4}]`. Does the helmet glint on a cow?
+- [ ] `/give @s minecraft:wolf_armor[dyed_color=255]` (blue), in the wolf's matching slot. Is it blue?
+
+Matching armor and its cracks, in the wolf (slot at the bottom of the three beside the picture):
+
+- [ ] `/give @s minecraft:wolf_armor[damage=10]`, then `[damage=30]`, then `[damage=50]` (it lasts 64). Does the armor show light, medium and heavy cracks?
+- [ ] Wear the plain wolf armor and your iron helmet, and take a hit: `/damage @e[type=wolf,distance=..3,limit=1] 10 minecraft:mob_attack`. Does the armor's durability bar show in the matching slot (hover it; F3 + H shows the numbers)?
+- [ ] Horse (`horse`): put `minecraft:iron_horse_armor` in the matching slot, take the same hit. Does the armor stay as it is (horse and nautilus armor never wear out)?
+- [ ] Nautilus (`nautilus`): put `minecraft:iron_nautilus_armor` in the matching slot. Is it drawn, and does it protect?
+- [ ] Break sound and particles of an extra piece: wear your iron helmet, put `/give @s minecraft:iron_helmet[damage=164]` into a wither's right helmet slot, then hit as above (`type=wither`). Do you hear an item break and see item particles at the shell's eyes?
+- [ ] After that break, `/attribute @s minecraft:armor get` is 2 lower than before, not 4: does your real helmet still count?
+- [ ] `/give @s minecraft:wolf_armor[damage=63]` in a wolf, with your own helmet on: the same hit. Does it break the same way, and is the slot empty at once in the open screen?
+- [ ] Three helmets (a wither): read `/attribute @s minecraft:armor get` with no helmet, with one in your own slot, and with the two extras too. Does it rise by 2 each time?
+
+The screens (E):
+
+- [ ] Wolf, survival screen: is the little picture the wolf, following the mouse, with one new square (lowest of the three, right of the picture) and a frame around it, and no frame for the other two?
+- [ ] Wither: two frames (the upper two) and the wither in the picture, with a helmet on each of three heads.
+- [ ] Cow: are there no extra frames at all?
+- [ ] Pick Yourself, press E: is it your own doll with no extra frames, as vanilla?
+- [ ] Open the recipe book (the button beside the crafting grid), with a wolf: do the frames move with the panel, and does the book overlap nothing?
+- [ ] Hover an extra square the shape does not have (for a cow, where it would be): no highlight, no tooltip, no empty-slot icon, and a click does nothing.
+- [ ] Phantom: is the picture the phantom with its wings, and are the wings in the picture where they are in the world?
+- [ ] Dragon: does the picture face you and follow the mouse (the picture is small)? Move the mouse to each corner of the panel: does it stay whole?
+- [ ] Slime at size 1 and at size 4, in turn: is the picture the right size each time (not tiny, not past the box) and the same each time you open it?
+- [ ] Pufferfish puffed: `/summon minecraft:pufferfish ~3 ~ ~ {PuffState:2}`, right-click it with an empty hand (sneak-click if you already own one), become it. Is the picture the puffed fish, whole?
+- [ ] Bat (`bat`), in the air: is the picture a flying bat, not a hanging one?
+- [ ] Ghast (`ghast`), mouse at the far left, far right, top and bottom of the screen: do the tentacle tips clip by more than a few pixels?
+- [ ] First person, wolf: press E. Is the doll there (your own shell is hidden only in the world)?
+- [ ] A named wolf: `/summon minecraft:wolf ~3 ~ ~ {CustomName:"Rex"}`, sneak-click it, become it, press E. Is there no name above the picture?
+- [ ] A zombie shell burning in the sun with no helmet (see The sun), then E. Does the picture show flames, as the vanilla doll does for a burning player?
+- [ ] F3 + T (reload), then E and look in the world, with armor on a wolf: do the gear and the picture still draw, and is there no "Spellcraft: drawing ..." error in `logs/latest.log`?
+- [ ] Creative: `/gamemode creative`, E. Is the doll the shell on the inventory tab, with the extra squares at the right of the doll (wither: two; wolf: the one in the middle), and no overlap with vanilla's squares? Other tabs and the search tab show no extra frames.
+- [ ] Creative, wither: take an iron helmet from the picker into an extra helmet square. Does it stay? Put a stick there: does it come back to your inventory within a tick?
+- [ ] Creative, wolf with the matching slot: the matching square sits in the same column as the two helmet squares; a wither never has both. Is it clear and unclipped?
+
+The key (E):
+
+- [ ] Press E in a horse (`horse`), then a donkey (`donkey`), a llama (`llama`) and a nautilus (`nautilus`). Does your own inventory open each time, with the mob in the picture, and never a horse screen?
+- [ ] A real tamed horse: `/summon minecraft:horse ~3 ~ ~ {Tame:1b}`, as yourself give it a saddle (`/give @s minecraft:saddle`, right-click the horse), mount it, press E. Does the horse's own screen open?
+- [ ] On foot, press E. Does your own inventory open, as always, with your own doll?
+- [ ] As a wolf, press E. Does your own inventory open, with the wolf in the picture?
+
+Moving items:
+
+- [ ] Shift-click the wolf armor from the hotbar while a wolf. Does it jump into the matching square?
+- [ ] Shift-click a helmet from the hotbar with your own helmet slot empty. Does it go to your head slot?
+- [ ] Shift-click a second helmet from the hotbar as a wither, with your own helmet on. Does it go to an extra helmet square?
+- [ ] Shift-click an item in an extra square: does it go to your inventory?
+- [ ] Wolf with wolf armor in its square, then pick the cow: is the wolf armor back in your inventory within a moment?
+- [ ] Wither with two extra helmets, then the wolf: are both helmets back in your inventory, each once?
+- [ ] The same with a full inventory (fill it with `/give @s minecraft:dirt 64` over and over): does the item drop at your feet, and is it still yours to pick up?
+- [ ] Put a cursed helmet (`/give @s minecraft:iron_helmet[enchantments={"minecraft:binding_curse":1}]`) in an extra square: can you not take it out, and does a change of shape still hand it back?
+
+Death:
+
+- [ ] `/gamerule keep_inventory false`, a wither with two extra helmets, `/kill @s`. Do all three helmets drop where you died, and do you respawn as yourself?
+- [ ] `/gamerule keep_inventory true`, the same. Are the extra helmets in your inventory after you respawn?
+- [ ] A helmet with `minecraft:vanishing_curse` in an extra square, `keep_inventory false`, `/kill @s`: is it gone and the others dropped?
+
+The sun:
+
+- [ ] Zombie shell (`zombie`) at noon in the open, no helmet: does it burn? (It should: the control.)
+- [ ] The same with an iron helmet on: does it not burn?
+- [ ] Zombie horse (`zombie_horse`) at noon with `minecraft:iron_horse_armor` in its matching square: does it not burn? (Without the armor it does.)
+
+No gear becomes a real item:
+
+- [ ] Allay (`allay`): `/summon minecraft:item ~2 ~ ~ {Item:{id:"minecraft:cobblestone",count:5}}` and walk over it. Is the cobblestone in your inventory once, nothing doubled or lost when you change back, and does the allay not fly to it?
+- [ ] Sulfur cube (`sulfur_cube`): `/summon minecraft:item ~2 ~ ~ {Item:{id:"minecraft:dirt",count:5}}`. Does the shell swallow nothing?
+- [ ] Donkey (`donkey`) in front of a dispenser holding a chest: `/setblock ~2 ~ ~ minecraft:dispenser[facing=west]{Items:[{Slot:0b,id:"minecraft:chest",count:1}]}` then `/setblock ~2 ~1 ~ minecraft:redstone_block`, standing in the block it faces. Does the donkey stay without a chest, and the chest drop to the ground?
+- [ ] Zombie (`zombie`) in front of a dispenser holding an iron helmet (the same, with `minecraft:iron_helmet`): does the zombie stay bare, and the helmet drop?
+- [ ] A wolf with a sword, helmet and wolf armor: pick Yourself. Is there no extra sword, helmet or armor lying on the ground, only the ones you had?
+
+A second player:
+
+- [ ] A second client on the same world watches you in a wolf holding the sword, with helmet, chestplate, leggings and wolf armor. Does the second player see them all, as you do?
+- [ ] The same as a wither with three helmets, and as the dragon with a helmet and a sword. Does the second player see the three helmets and the dragon's gear?
+- [ ] The second player right-clicks your armored wolf with shears. Does nothing come off it?
+
+Limits, nothing to check:
+
+- Mending does not repair a stack in an extra slot, and `/clear` does not remove one.
+- A carved pumpkin or a mob head is not drawn on kinds Minecraft does not already dress with them; llama carpets and happy ghast harnesses get no slot.
+- A baby in adult armor, and a parrot's tiny head, look as they look.
+- A dying dragon's gear does not fade with its body. The helmet's hat cube overshoots a little; its texture is normally empty there.
+- Thorns on a morphed wearer scales with the difficulty, like a mob's. Frost Walker on a shell obeys the mob griefing rule.
+- Another mod that cancels `ArmorHurtEvent` does not spare the extra pieces. A mod's own `convertTo` carries copies into the new mob; they are harmless and never become items.
+- `/item replace` on slot 499 of a donkey shell is refused; other slot commands are admin tools and are not guarded.
+- A dispenser that is refused drops the item into the world; that is how Minecraft's list ends.
 
 ## Evoking corrections (2026-12-21)
 

@@ -210,23 +210,12 @@ final class MobPictures {
 
     /** Measures {@code kind}'s model and sizes it for {@code box}, or logs why it could not and answers null. */
     private static MorphGrid.@Nullable TurnedFit measureFit(EntityType<?> kind, EntityRenderState state, int box) {
-        ModelExtents.Reach reach;
-        try {
-            reach = ModelExtents.measure(Minecraft.getInstance().getEntityRenderDispatcher(), state);
-        } catch (RuntimeException e) {
-            LOGGER.warn("Morph Library: cannot measure {}; sizing its picture by its box", kind, e);
-            return null;
-        }
-        if (reach == null) {
-            LOGGER.warn("Morph Library: {} submitted no model to measure; sizing its picture by its box", kind);
-            return null;
-        }
-        try {
-            return MorphGrid.turnedFit(reach.radius(), reach.lowest(), reach.highest(), box);
-        } catch (IllegalArgumentException e) {
-            LOGGER.warn("Morph Library: {} measures {}, which no picture fits; sizing it by its box", kind, reach, e);
-            return null;
-        }
+        return ModelExtents.measureAndFit(
+                Minecraft.getInstance().getEntityRenderDispatcher(),
+                state,
+                kind,
+                "the Morph Library",
+                reach -> MorphGrid.turnedFit(reach.radius(), reach.lowest(), reach.highest(), box));
     }
 
     /** One cached fit: the kind and the box it was sized for. */

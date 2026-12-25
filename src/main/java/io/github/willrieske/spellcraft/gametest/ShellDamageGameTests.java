@@ -76,6 +76,7 @@ final class ShellDamageGameTests {
         add(
                 "a_hit_on_another_rider_inside_a_passed_hit_is_refused",
                 ShellDamageGameTests::aHitOnAnotherRiderInsideAPassedHitIsRefused);
+        add("thorns_reaches_a_morphed_attacker", ShellDamageGameTests::thornsReachesAMorphedAttacker);
     }
 
     /** Registers {@code body} as the padded test {@code shell_damage_<name>}, in the shared batch. */
@@ -642,6 +643,32 @@ final class ShellDamageGameTests {
         // Assert
         helper.assertValueEqual(rider.getHealth(), 16.0F, "setup: the first rider took its hit");
         helper.assertValueEqual(other.getHealth(), 20.0F, "the other rider took no hit");
+        helper.succeed();
+    }
+
+    /**
+     * When thorns damage from a zombie that wears the Thorns is aimed at a rider, should the rider lose the whole
+     * amount once and its shell stay unhurt: thorns damage is aimed at the attacker and never also hits the shell.
+     *
+     * <p>Method under test: {@link Shells#onRiderHurt}
+     *
+     * <p>Morph Part 4 spec D7.
+     */
+    static void thornsReachesAMorphedAttacker(GameTestHelper helper) {
+        // Arrange
+        Wolf shell = MorphTestSupport.shell(helper, EntityTypes.WOLF);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shell);
+        Zombie wearer = MorphTestSupport.plain(helper, EntityTypes.ZOMBIE);
+        float shellHealth = shell.getHealth();
+
+        // Act
+        boolean hurt = rider.hurtServer(
+                helper.getLevel(), helper.getLevel().damageSources().thorns(wearer), 3.0F);
+
+        // Assert
+        helper.assertTrue(hurt, "the rider takes the thorns");
+        helper.assertValueEqual(rider.getHealth(), 17.0F, "the rider's health");
+        helper.assertValueEqual(shell.getHealth(), shellHealth, "the shell's health");
         helper.succeed();
     }
 }

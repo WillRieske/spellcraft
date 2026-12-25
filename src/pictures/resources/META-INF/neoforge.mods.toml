@@ -1,0 +1,15 @@
+# The developer-only mod behind `gradlew runPictures`. It is never packed into a released jar.
+license="GPL-3.0-or-later"
+
+[[mods]]
+modId="spellcraft_pictures"
+version="1"
+displayName="Spellcraft Pictures"
+description='''Takes the pictures of the documentation in a flat test world, then quits.'''
+
+[[dependencies.spellcraft_pictures]]
+    modId="spellcraft"
+    type="required"
+    versionRange="*"
+    ordering="AFTER"
+    side="CLIENT"

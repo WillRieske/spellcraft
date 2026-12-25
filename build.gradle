@@ -28,6 +28,15 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
+// The developer-only mod that takes the documentation's pictures (runPictures). The jar holds the main source set only,
+// so this never ships.
+sourceSets {
+    pictures {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
 neoForge {
     version = project.neo_version
 
@@ -61,6 +70,17 @@ neoForge {
             clientData()
             programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
         }
+        // Opens a window, takes the documentation's pictures in a flat world of its own and quits.
+        // -PpictureKinds=nautilus,cow takes these instead, to look at how the gear fits (docs/pictures.md).
+        pictures {
+            client()
+            sourceSet = sourceSets.pictures
+            gameDirectory = file('run/pictures')
+            systemProperty 'spellcraft.pictures.output', layout.buildDirectory.dir('pictures').get().asFile.absolutePath
+            systemProperty 'spellcraft.pictures.kinds', project.findProperty('pictureKinds') ?: ''
+            jvmArgument '-Xmx2G'
+            programArguments.addAll '--username', 'Tester', '--width', '1280', '--height', '720'
+        }
         configureEach {
             systemProperty 'forge.logging.markers', 'REGISTRIES'
             logLevel = org.slf4j.event.Level.DEBUG
@@ -71,10 +91,51 @@ neoForge {
         "${mod_id}" {
             sourceSet(sourceSets.main)
         }
+        spellcraft_pictures {
+            sourceSet(sourceSets.pictures)
+        }
+    }
+
+    // Only the picture run loads the picture mod.
+    runs.configureEach { run ->
+        run.loadedMods = run.name == 'pictures' ? mods.toSet() : [mods.named(project.mod_id).get()]
     }
 
     addModdingDependenciesTo(sourceSets.test)
+    addModdingDependenciesTo(sourceSets.pictures)
 }
+
+// Reads the entries of -PpictureKinds before the game opens: a slip of the pen would otherwise cost a minute.
+var checkPictureKinds = tasks.register('checkPictureKinds', JavaExec) {
+    classpath = sourceSets.pictures.output
+    mainClass = 'io.github.willrieske.spellcraft.pictures.Choice'
+    args((project.findProperty('pictureKinds') ?: '').toString())
+}
+
+// The game ends normally even when a scene failed. It saves the sheet last, and writes down why a run failed.
+var pictureDirectory = layout.buildDirectory.dir('pictures')
+tasks.matching { it.name == 'runPictures' }.configureEach {
+    dependsOn checkPictureKinds
+    // About 3 minutes on a quiet machine; with other test runs beside it, loading alone took over 5.
+    timeout = java.time.Duration.ofMinutes(10)
+    var directory = pictureDirectory
+    // Old pictures go too: one that the present code did not take must not reach the documentation.
+    doFirst {
+        directory.get().asFile.listFiles()?.findAll { it.name.endsWith('.png') || it.name == 'failed.txt' }?.each { it.delete() }
+    }
+    doLast {
+        var reason = new File(directory.get().asFile, 'failed.txt')
+        if (reason.isFile()) {
+            throw new GradleException("${reason.text}. See run/pictures/logs/latest.log.")
+        }
+        if (!new File(directory.get().asFile, 'sheet.png').isFile()) {
+            throw new GradleException('The game closed before the last picture. See run/pictures/logs/latest.log.')
+        }
+    }
+}
+
+// The build compiles the picture mod too, so that a change of the main code cannot break it unseen.
+tasks.named('check') { dependsOn 'picturesClasses' }
 
 // A full GameTest run takes about 3 minutes. A test whose structure chunks never start ticking never starts and
 // never times out (GameTestInfo.tick waits for them before it counts ticks), so the server ticks forever and logs a
@@ -115,6 +176,8 @@ dependencies {
         exclude group: 'org.slf4j', module: 'slf4j-api'
     }
     testImplementation 'org.assertj:assertj-core:3.27.7'
+    // For the test of the picture tool's Choice; ArchitectureTest leaves this source set out.
+    testImplementation sourceSets.pictures.output
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {

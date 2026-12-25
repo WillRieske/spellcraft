@@ -14,6 +14,8 @@ class ArchitectureTest {
 
     static final JavaClasses PRODUCTION = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            // The picture tool is a client-only mod of its own and never ships.
+            .withImportOption(location -> !location.contains("/spellcraft/pictures/"))
             .importPackages(ROOT);
 
     @Test

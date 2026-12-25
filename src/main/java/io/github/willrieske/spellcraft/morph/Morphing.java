@@ -167,6 +167,9 @@ public final class Morphing {
                         Optional.of(new MorphState.Change(
                                 0, start, false, from, became.get().removed())),
                         became.get().lift()));
+        // At once, not at the end of the shell's first tick: in that tick a zombie with no helmet yet can catch fire in
+        // the sun. The rider already sits in the shell, which is what decides the extra slots. Morph Part 4 spec §5.
+        ShellDisplay.refresh(shell, player);
         return true;
     }
 
@@ -212,6 +215,7 @@ public final class Morphing {
         player.setData(
                 MorphAttachments.MORPH_STATE,
                 new MorphState(entry.kind(), Optional.empty(), became.get().lift()));
+        ShellDisplay.refresh(shell, player); // at once, as in morph
         giveBack(
                 player,
                 state.flatMap(MorphState::change)

@@ -5,8 +5,10 @@ Spec: `docs/superpowers/specs/2026-09-28-upside-down-design.md`.
 Evoking: `docs/superpowers/specs/evoking/evoking-functional-spec.md` says what the spell does, in numbered
 paragraphs; the design specs beside it say how and why.
 Morph: `docs/superpowers/specs/morph/2026-11-13-morph-core-design.md` (Part A says what the spell does; §20 holds what build
-step 1 found, §21 step 2, §22 step 3). Code and tests cite it as `Morph spec §6.14`.
-Verified API facts: `docs/api-notes.md` (§1-§32 were verified on 26.3 and their line numbers are 26.3's; §33 lists what 26.4 changed and wins). Read that before touching hooks, events or the Mixin.
+step 1 found, §21 step 2, §22 step 3, §23 step 4). Code and tests cite it as `Morph spec §6.14`.
+Part 4 (gear): `docs/superpowers/specs/morph/2026-12-23-morph-part-4-design.md` ("the P4 spec"). Code cites it as
+`Morph Part 4 spec D5` or `Morph Part 4 spec §5`.
+Verified API facts: `docs/api-notes.md` (§1-§32 were verified on 26.3 and their line numbers are 26.3's; §33 lists what 26.4 changed and wins; §34 and §35 quote 26.4.1's). Read that before touching hooks, events or the Mixin.
 Methodology: `~/.claude/development-methodology.md`.
 
 ## Commands
@@ -21,8 +23,9 @@ Run from the repo root. In the Bash tool use `./gradlew`; in PowerShell use `.\g
 | `./gradlew runGameTestServer "-PgameTestClasses=TrailGameTests,VexGameTests"` | The GameTests (server rules and common Mixins) those classes register: the normal run on this machine, while working and in reviews. An unknown class name fails with `GameTest selection:` in the log. Non-zero exit on failure |
 | `./gradlew runGameTestServer "-PgameTests=spellcraft:bound_vex_gear_*"` | Only the GameTests whose ID matches (wildcards allowed), for the inner loop while writing a test. A selector that matches nothing fails. Never a substitute for the full run: a name cannot tell which tests a change affects |
 | `./gradlew runGameTestServer -PallGameTests` | Every GameTest. CI does this on every push, so do not do it here out of habit; without `-PallGameTests` or a selector the command stops (not in CI). The task fails after 8 minutes (`build.gradle` `timeout`): a timeout most likely means a hung test (a test whose structure chunks never tick never starts and never times out). A full run took 3 to 6 minutes on 2026-12-23 (1353 tests), depending on the load; raise the limit if the suite outgrows it. On a loaded machine a run can pass and still hit the timeout, so read the log's "All N required tests passed" line before assuming a hung test |
-| `./gradlew runData` | Headless client-dist boot (loads client classes and config specs); the only automated check of client code, and it proves the `ArmPose` enum wiring (`EvokingArmPoseCheck`) and that every client Mixin applies (`ClientMixinCheck` loads each target class) and that the renderers, particle providers, screens and item models register (since 26.4 they are entries of client registries, filled at startup); no renderer, layer or model is constructed and no texture is resolved: a green `runData` is no proof of how the renderers draw |
+| `./gradlew runData` | Headless client-dist boot (loads client classes and config specs); the only automated check of client code, and it proves the `ArmPose` enum wiring (`EvokingArmPoseCheck`) and that every client Mixin applies (`ClientMixinCheck` loads each target class) and that every row of the hand-fit table `KindFits` names a real entity type and gives the right row to its kind (`KindFitsCheck`; a unit test cannot load the entity types) and that the renderers, particle providers, screens and item models register (since 26.4 they are entries of client registries, filled at startup); no renderer, layer or model is constructed and no texture is resolved: a green `runData` is no proof of how the renderers draw |
 | `./gradlew runClient` | Dev client, for the tester's playtest only. `/givemorph <player> <kind>` and the Morph Library put the player inside a shell |
+| `./gradlew runPictures` | Photographs morphed players in gear: opens a game window for 2 to 5 minutes, saves to `build/pictures` and quits. `"-PpictureKinds=cow,baby_wolf"` takes any kinds instead of the documentation's. Everything else is in `docs/pictures.md` |
 | `powershell -ExecutionPolicy Bypass -File scripts\Deploy-TestEnv.ps1` | Gate checks + GameTests, then launch the dev client (or keep a current one); asks before stopping a stale one. Skips the checks and GameTests when `src/`, the Gradle files, `.gitattributes`, the Evoking functional spec and the compiled classes are identical to the last passing run (`-Force` runs them anyway; use it after a change outside those, such as the JDK). `-CheckOnly`: status only (says whether the next run skips). Exit codes in the script header |
 | `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Deploy-ToMinecraft.ps1` | Build, then put `spellcraft-<mod_version>.jar` into the mods folder of the launcher profile for this NeoForge version (`%APPDATA%\.minecraft\instances\neoforge-<neo_version>\mods`), replacing older Spellcraft jars; never launches. Refuses off `main` or with uncommitted changes (`-Force`), while Minecraft holds a jar, and when a probe shows its writes landing in the Claude app's private copy (run it from a normal PowerShell window). A failed install keeps the old jar. `-SkipBuild`, `-WhatIf`, `-ModsDir`; exit codes in the script header. A jar loads only on the exact Minecraft version it was built for, so after a NeoForge bump set up a profile with that game folder first (the script stops when the folder is missing), or give `-ModsDir` |
 | `powershell -NoProfile -ExecutionPolicy Bypass -Command "Import-Module Pester -RequiredVersion 3.4.0; Invoke-Pester -Path scripts/tests -EnableExit"` | Deploy-script unit tests (Pester 3.4, pinned because a newer Pester on the module path rejects `-EnableExit`; also a pre-commit hook on Windows, skipped in CI) |
@@ -54,6 +57,21 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
 
 - **Visual verification belongs to the tester.** Never claim a visual/feel behaviour works. Add or
   point to an item in `docs/playtest-checklist.md` and hand it over.
+- **Pictures in every review and pull request that changes how something looks** (a renderer, layer, screen, HUD
+  element, model, texture, particle, or a server rule that decides what is shown).
+  - *Before the review:* run `./gradlew runPictures` with `-PpictureKinds` for each kind the change touches and the
+    odd-shaped ones (add a scene, or extend `PictureSession.step`, only for a new standard picture or a new sort of
+    picture), and open every picture. Compare it
+    with the spec: is each thing there, on the right part, not inside or away from it? For something that moves with a
+    mob, take a `walking_` picture too: does it sit on the same spot in every frame? A thing that is missing from a
+    picture is a finding until it is explained.
+  - *In the review:* give the reviewer the pictures' paths. The review names the pictures it looked at, and what no
+    picture shows. A change of this sort without pictures is an Important finding.
+  - *In the pull request:* a **Pictures** section near the top of the body, with the key pictures from
+    `docs/images/<feature>` linked by commit SHA (so they do not change later), and one line on what only the tester can
+    judge. Commit a new picture only when the look changed: pictures stay in the history for good.
+  - CI cannot take them (it has no screen), so this step is the author's. A picture can show a fault; it never shows
+    that a look is right. Write "I found no fault in these pictures", and leave "it looks right" to the tester's playtest.
 - **Server owns state; the client renders it.** The client reads vanilla-synced state (effects, the
   effect-particle list) and never decides anything. Four custom packets: three client→server, which the server
   validates in full (Evoking's `EvokingRequest`, "this key was pressed", two request kinds: cast, team move; the
@@ -88,6 +106,26 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   The own-shell clicks fix adds two (Morph spec §6.22): `OwnShellCrosshairMixin` (client; the filter of both crosshair searches
   in `LocalPlayer`) and `OwnShellBoatMixin` (common; `BoatItem.use`, which gives up while the eyes are inside an entity).
   No event sits between those searches and the click.
+  Morph Part 4 adds thirteen Mixins and no packet class and no synced attachment. Nine are common.
+  `ShellInventoryMenuMixin` (`InventoryMenu`: it appends the three extra slots and the shift-click rules; no event adds a
+  slot to the player's menu). `ShellInventoryPacketsMixin` (`ServerGamePacketListenerImpl`: the creative slot bound is a
+  literal, and opening a mount's screen posts no cancelable event; it changes how two existing packets are handled, so
+  the packet rule stands). `ExtraProtectionMixin` (`EnchantmentHelper.getDamageProtection`: it walks the equipment slots
+  only, and a damage modifier does not run when the sum is 0). `ExtraWearMixin` (`LivingEntity.doHurtEquipment`, after
+  `CommonHooks.onArmorHurt`: `ArmorHurtEvent` tells no amount when no ordinary armor is worn). `ShellDispenserMixin`
+  (`LivingEntity.canEquipWithDispenser`: a dispenser's choice of who to dress posts no event). `ShellSulfurCubeMixin`
+  (`SulfurCube.equipItem`: the dispenser's cube behavior calls it past `canEquipWithDispenser`) and `ShellChestMixin`
+  (`AbstractChestedHorse.getSlot`: the chest behavior puts a chest in through slot 499, also past it). `ShellPickupMixin`
+  (the `canPickUpLoot` call in `Mob.aiStep`: an allay and a sulfur cube answer it from their own state, and the loop
+  posts no event). `ShellAllayEquipmentMixin` (`Allay.equipmentHasChanged`: an allay calls two stacks of one item equal,
+  so a changed copy of the same item would send no equipment packet, and the method has no event). Four are client.
+  `ShellInventoryScreenMixin` (`InventoryScreen`) and `ShellCreativeScreenMixin`
+  (`CreativeModeInventoryScreen`) wrap the doll's call and draw the slot frames; the creative one also places the extra
+  slots, because the tab lays out every slot from index 5 by a fixed rule. `ShellInventoryKeyMixin`
+  (`MultiPlayerGameMode.isServerControlledInventory`: the key loop reads it and posts no event). `ShellDragonGearMixin`
+  (`EnderDragonRenderer.submit`: that renderer has no layers and posts no event). Part 4 also adds four access
+  transformer lines (`LivingEntityRenderer.layers`, the creative screen's `SlotWrapper`, and `AbstractContainerScreen`'s
+  `leftPos` and `topPos`).
 - **Error Prone runs with `-Werror`.** Suppress a check only with `@SuppressWarnings("<Check>")`
   plus a comment saying why (e.g. Mixin handlers → `UnusedMethod`). The `classfile` lint is off because JOML's
   class files are an old version, an annotation cannot suppress it, and `InventionItemModel.bake` must name `Matrix4fc`.
