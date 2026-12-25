@@ -357,7 +357,7 @@ strider; that is left out, because the kind would list itself.
 | `ClientMorphSpawns` | `client.morph` | The spawn lists as last sent |
 | `MorphLibraryScreen` (grows) | `client.morph` | The right-click and the rank items |
 | `MobPictures` (grows) | `client.morph` | A turning picture as a black shape |
-| `Scene`, `PictureSession` (grow) | `src/pictures` | Scenes of a screen: its library entries and its crop |
+| `Scene`, `PictureSession` (grow) | `src/pictures` | Scenes of a screen: its library entries and its size |
 
 - **The page is one screen layer** over the library, as the confirm box is. The history lives inside it, so following ten
   relatives does not stack ten screens. Like the confirm box it draws no blur of its own, because a frame allows one.
