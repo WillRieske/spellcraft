@@ -64,8 +64,8 @@ public final class GearAnchors {
         }
     }
 
-    /** What is measured of one part that has cubes. */
-    private record Measured(Box box, boolean mayLie) {}
+    /** What is measured of one part that has cubes; {@code front} is the box of its cube that reaches furthest forward. */
+    private record Measured(Box box, Box front, boolean mayLie) {}
 
     /** The paths ("/a/b"; the root's is empty) of every part with cubes, sorted, with what was measured there. */
     private final Map<String, Measured> measured;
@@ -147,6 +147,7 @@ public final class GearAnchors {
 
     private static @Nullable GearAnchors measure(ModelPart root) {
         Map<String, float[]> own = new TreeMap<>();
+        Map<String, Box> fronts = new TreeMap<>();
         Map<String, Boolean> upright = new TreeMap<>();
         float[] whole = {
             Float.POSITIVE_INFINITY,
@@ -158,6 +159,14 @@ public final class GearAnchors {
         };
         Vector3f corner = new Vector3f();
         root.visit(new PoseStack(), (pose, path, index, cube) -> {
+            float[] single = {
+                Float.POSITIVE_INFINITY,
+                Float.POSITIVE_INFINITY,
+                Float.POSITIVE_INFINITY,
+                Float.NEGATIVE_INFINITY,
+                Float.NEGATIVE_INFINITY,
+                Float.NEGATIVE_INFINITY
+            };
             float[] box = null;
             for (ModelPart.Polygon polygon : cube.polygons) {
                 for (ModelPart.Vertex vertex : polygon.vertices()) {
@@ -173,6 +182,7 @@ public final class GearAnchors {
                         upright.computeIfAbsent(path, p -> isUpright(pose));
                     }
                     grow(box, vertex.x(), vertex.y(), vertex.z());
+                    grow(single, vertex.x(), vertex.y(), vertex.z());
                     pose.pose().transformPosition(vertex.worldX(), vertex.worldY(), vertex.worldZ(), corner);
                     grow(
                             whole,
@@ -181,12 +191,15 @@ public final class GearAnchors {
                             corner.z() * PIXELS_PER_BLOCK);
                 }
             }
+            if (box != null) {
+                fronts.merge(path, box(single), (old, next) -> next.minZ() < old.minZ() ? next : old);
+            }
         });
         if (own.isEmpty()) {
             return null;
         }
         Map<String, Measured> measured = new TreeMap<>();
-        own.forEach((path, b) -> measured.put(path, new Measured(box(b), upright.get(path))));
+        own.forEach((path, b) -> measured.put(path, new Measured(box(b), fronts.get(path), upright.get(path))));
         Map<String, float[]> jackets = new TreeMap<>();
         for (String path : measured.keySet()) {
             if (path.endsWith("/" + JACKET)) {
@@ -301,6 +314,18 @@ public final class GearAnchors {
      */
     public @Nullable Anchor head() {
         return head;
+    }
+
+    /**
+     * The box of the head's cube that reaches furthest forward (the snout), in the head's own pixels. A head whose part
+     * holds the neck too (a llama, a camel) has its mouth here and not at the bottom of its whole box.
+     *
+     * @return the box, or null when the model has no head
+     */
+    public @Nullable Box headFront() {
+        return head == null
+                ? null
+                : measured.get("/" + String.join("/", head.path())).front();
     }
 
     /**

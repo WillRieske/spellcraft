@@ -263,16 +263,19 @@ guesses from the models' numbers:
 
 | Kind | Fit | Hand spot |
 |---|---|---|
-| Ender dragon | Head: `head`, the skull without the snout, -8,-8,-10 to 8,8,6. Body: `body` without the back plates, -12,-16,-16 to 12,8,48 | Under the snout: the box -6,-1,-24 to 6,8,-8 spans the upper lip and the jaw, so its bottom edge is below the jaw |
+| Ender dragon | Head: `head`, the skull without the snout, -8,-8,-10 to 8,8,6. Body: `body` without the back plates, -12,-16,-16 to 12,8,48 | Under the tip of `jaw`, in the jaw's own space: the box -6,0,-20 to 6,4.5,0. The jaw is half open at rest, and a spot fixed to the head was inside it |
 | Wither | Heads: `center_head`, `right_head`, `left_head`. Body: `ribcage` | Under the middle head's chin |
 | Phantom | Measured | Under the head's front edge |
 | Dolphin | Measured | Vanilla's own |
 | Enderman | Measured | Its two hands |
 | Wolf (adult) | Chestplate on `upper_body`, all of it; leggings on `body` | Measured |
 | Sheep with wool | Measured, grown by the wool's 1.75 on the body and 0.6 on the head | Measured |
-| Slime | The outer cube's box, so armor is not inside the jelly | Measured |
+| Slime | The outer cube's box, so armor is not inside the jelly | The outer cube, for the same reason |
 | Shulker | Helmet on the lid; its head is hidden in the shell | The lid, so the item can be seen |
 | Guardian, elder guardian | Every piece on `head`, which is the whole fish without its spikes and tail | Measured |
+| Horse, donkey, mule, skeleton horse, zombie horse (adult) | Measured | Under the tip of `upper_mouth`: the snout is a part beside the head, and at the head's own front edge the item was inside it |
+| Camel, camel husk, llama, trader llama | Helmet on the skull: the snout and, behind it, as much as the head is wide. The head part holds the neck too | Under the snout |
+| Nautilus, zombie nautilus | Measured | Between the lips, at the back: it swims shell first, and the body's front edge is inside the shell |
 
 The magma cube and the sulfur cube have no row. The magma cube has no outer cube. The sulfur cube's renderer draws the
 larger, outer cube (and its small one for a baby), and the cube inside belongs to another layer, so the measured whole
@@ -399,7 +402,6 @@ What was built and is left as it is. A row here wins over the text above.
 - **A refused dispenser drops the item.** Its default behavior list ends in dropping, so the item lies in the world.
 - **A dying dragon's gear does not fade** with its body.
 - **The helmet's hat cube.** The helmet model's second cube overshoots the padding; its texture is normally empty there.
-- **A held item and the dragon's jaw.** The swinging jaw may clip the item below it.
 - **The ghast's tentacle tips** can be clipped by a few pixels in the inventory picture when the mouse is at an
   extreme, and **the dragon's picture is tiny**.
 - **Extra gear wears when another mod cancels `ArmorHurtEvent`.** The Mixin runs after the hook whatever the event did.
@@ -408,5 +410,5 @@ What was built and is left as it is. A row here wins over the text above.
 - **Babies in adult armor.** Where our layer draws, a baby wears the adult armor model fitted to its own, smaller box;
   vanilla's baby armor models are used only where vanilla's layer draws.
 - **A parrot's head** is tiny, and so is its helmet.
-- **Not seen.** No fit, hand spot, picture or slot frame has been seen on screen. The fits are first guesses from the
-  models' numbers; the tester judges each.
+- **Not judged.** The fits come from the models' numbers. `./gradlew runPictures` has photographed some twenty kinds from
+  one side each (2026-12-24); nobody has seen the gear move, or the other kinds at all. The tester judges each.

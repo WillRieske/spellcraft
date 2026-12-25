@@ -1243,9 +1243,9 @@ gear)", and a shorter one for children is `docs/superpowers/specs/morph/morph-pa
   morphed wearer scales with the difficulty and Frost Walker obeys the mob-griefing rule, both because the shell is a
   mob; a mod's own conversion that posts no event would carry the copies into the new mob; a refused dispenser drops the
   item; a dying dragon's gear does not fade with its body; the helmet model's hat cube overshoots its padding; the
-  dragon's jaw may clip a held item; a ghast's tentacle tips can clip in the inventory picture at the mouse's extremes,
+  a ghast's tentacle tips can clip in the inventory picture at the mouse's extremes,
   and the dragon's picture is tiny; extra gear wears even when another mod cancels `ArmorHurtEvent`. No fit, hand spot,
-  picture or frame has been seen on screen.
+  picture or frame has been judged by the tester; stills of some kinds exist ("Pictures", below).
 
 ### As built, where it differs from Part B, the Part 4 spec or the plan
 
@@ -1269,7 +1269,12 @@ gear)", and a shorter one for children is `docs/superpowers/specs/morph/morph-pa
   models.
 - **The table.** The hand fits are a table by registry path, checked in `runData` by `KindFitsCheck`. The magma cube and
   sulfur cube have no row, because the measured whole box is already right. The shulker's held item hangs on its lid,
-  because its head is hidden. The dragon's mouth box ends at y 8, below the jaw.
+  because its head is hidden. The dragon's item hangs under its jaw and moves with it.
+- **Pictures.** `./gradlew runPictures` photographs shapes in gear. Its first pictures (2026-12-24) showed the horses' item
+  inside the snout and the slime's inside the jelly, the camels' and llamas' in the air with a helmet that reached down the
+  neck, the nautiluses' inside the shell and the dragon's inside its half-open jaw. A zombie also caught fire in its first
+  tick, before the helmet copy arrived; `Morphing` now dresses a new shell at once. `HeldSpotTest` now searches every model for such spots. The horses, long-necked
+  mobs and nautiluses got rows.
 - **The inventory picture.** The size comes from the model's own measure (`DollFits`, kept for each kind, baby flag, box
   and frame), and the picture's middle is the measured middle (`MorphGrid.dollOffsetY`). Two access transformer lines
   more than the plan: `AbstractContainerScreen.leftPos` and `topPos`, because Mixin cannot shadow an inherited field. The

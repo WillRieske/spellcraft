@@ -65,15 +65,26 @@ class KindFitsTest {
 
             // Assert
             assertThat(table)
-                    .containsExactlyInAnyOrderEntriesOf(Map.of(
-                            "ender_dragon", KindFits.Row.ENDER_DRAGON,
-                            "wither", KindFits.Row.WITHER,
-                            "wolf", KindFits.Row.WOLF,
-                            "sheep", KindFits.Row.SHEEP,
-                            "slime", KindFits.Row.SLIME,
-                            "shulker", KindFits.Row.SHULKER,
-                            "guardian", KindFits.Row.GUARDIAN,
-                            "elder_guardian", KindFits.Row.GUARDIAN));
+                    .containsExactlyInAnyOrderEntriesOf(Map.ofEntries(
+                            Map.entry("ender_dragon", KindFits.Row.ENDER_DRAGON),
+                            Map.entry("wither", KindFits.Row.WITHER),
+                            Map.entry("wolf", KindFits.Row.WOLF),
+                            Map.entry("sheep", KindFits.Row.SHEEP),
+                            Map.entry("slime", KindFits.Row.SLIME),
+                            Map.entry("shulker", KindFits.Row.SHULKER),
+                            Map.entry("guardian", KindFits.Row.GUARDIAN),
+                            Map.entry("elder_guardian", KindFits.Row.GUARDIAN),
+                            Map.entry("horse", KindFits.Row.HORSE),
+                            Map.entry("donkey", KindFits.Row.HORSE),
+                            Map.entry("mule", KindFits.Row.HORSE),
+                            Map.entry("skeleton_horse", KindFits.Row.HORSE),
+                            Map.entry("zombie_horse", KindFits.Row.HORSE),
+                            Map.entry("camel", KindFits.Row.LONG_NECK),
+                            Map.entry("camel_husk", KindFits.Row.LONG_NECK),
+                            Map.entry("llama", KindFits.Row.LONG_NECK),
+                            Map.entry("trader_llama", KindFits.Row.LONG_NECK),
+                            Map.entry("nautilus", KindFits.Row.NAUTILUS),
+                            Map.entry("zombie_nautilus", KindFits.Row.NAUTILUS)));
         }
     }
 
@@ -81,7 +92,7 @@ class KindFitsTest {
     class Outfit {
         /**
          * When the ender dragon is fitted, should the head be the skull without the snout, the chestplate and the
-         * leggings the body without the back plates, and the held item hang under the snout's tip.
+         * leggings the body without the back plates, and the held item hang under the jaw's tip and move with it.
          *
          * <p>Method under test: {@link KindFits#outfit}
          */
@@ -97,8 +108,8 @@ class KindFitsTest {
             assertBox(outfit.chest().box(), -12, -16, -16, 12, 8, 48);
             assertThat(outfit.chest().mayLie()).isTrue();
             assertThat(outfit.legs()).isEqualTo(outfit.chest());
-            assertThat(outfit.mouth().path()).containsExactly("head");
-            assertBox(outfit.mouth().box(), -6, -1, -24, 6, 8, -8);
+            assertThat(outfit.mouth().path()).containsExactly("head", "jaw");
+            assertBox(outfit.mouth().box(), -6, 0, -20, 6, 4.5F, 0);
         }
 
         /**
@@ -222,6 +233,7 @@ class KindFitsTest {
             // Assert
             assertThat(outfit.head().path()).isEmpty();
             assertBox(outfit.head().box(), -4, 16, -4, 4, 24, 4);
+            assertThat(outfit.mouth()).isEqualTo(outfit.head());
             assertThat(outfit.chest()).isEqualTo(outfit.head());
             assertThat(outfit.legs()).isEqualTo(outfit.head());
         }
@@ -299,6 +311,118 @@ class KindFitsTest {
             assertThat(outfit.head().path()).containsExactly("lid");
             assertBox(outfit.head().box(), -8, -16, -8, 8, -4, 8);
             assertThat(outfit.mouth()).isEqualTo(outfit.head());
+        }
+
+        /**
+         * When a grown horse of any kind is fitted, should the held item hang under the tip of the snout, which is a
+         * part of its own, as wide as the head, and everything else be measured.
+         *
+         * <p>Method under test: {@link KindFits#outfit}
+         */
+        @Test
+        void aHorseHoldsItsItemAtTheTipOfItsSnout() {
+            for (ModelLayerLocation layer : List.of(
+                    ModelLayers.HORSE,
+                    ModelLayers.DONKEY,
+                    ModelLayers.MULE,
+                    ModelLayers.SKELETON_HORSE,
+                    ModelLayers.ZOMBIE_HORSE)) {
+                // Arrange
+                GearAnchors anchors = BakedModels.anchors(layer);
+
+                // Act
+                KindFits.Outfit outfit = KindFits.outfit(KindFits.Row.HORSE, anchors, false);
+
+                // Assert
+                assertThat(outfit.mouth().path()).as(layer.toString()).containsExactly("head_parts", "head");
+                assertBox(outfit.mouth().box(), -3, -11, -7, 3, -6, 5);
+                assertThat(outfit.head()).isEqualTo(anchors.head());
+                assertThat(outfit.chest()).isEqualTo(anchors.body());
+            }
+        }
+
+        /**
+         * When a baby horse is fitted, should it get the measured anchors: its snout is no part of its own.
+         *
+         * <p>Method under test: {@link KindFits#outfit}
+         */
+        @Test
+        void aBabyHorseIsMeasured() {
+            for (ModelLayerLocation layer : List.of(
+                    ModelLayers.HORSE_BABY,
+                    ModelLayers.DONKEY_BABY,
+                    ModelLayers.MULE_BABY,
+                    ModelLayers.SKELETON_HORSE_BABY,
+                    ModelLayers.ZOMBIE_HORSE_BABY)) {
+                // Arrange
+                GearAnchors anchors = BakedModels.anchors(layer);
+
+                // Act & Assert
+                assertMeasured(KindFits.outfit(KindFits.Row.HORSE, anchors, false), anchors);
+            }
+        }
+
+        /**
+         * When a camel or a llama is fitted, grown or baby, should the helmet and the held item go on the skull, the
+         * snout and what is behind it, and not on the head part's whole box, which holds the neck too.
+         *
+         * <p>Method under test: {@link KindFits#outfit}
+         */
+        @Test
+        void aLongNeckedMobIsFittedOnItsSkull() {
+            // Arrange
+            Map<ModelLayerLocation, Box> skulls = Map.of(
+                    ModelLayers.CAMEL, new Box(-3.5F, -21, -21, 3.5F, -16, -8),
+                    ModelLayers.CAMEL_BABY, new Box(-2.5F, -12, -10.5F, 2.5F, -8, -2.5F),
+                    ModelLayers.LLAMA, new Box(-4, -19, -10, 4, -10, 0),
+                    ModelLayers.TRADER_LLAMA, new Box(-4, -19, -10, 4, -10, 0),
+                    ModelLayers.LLAMA_BABY, new Box(-3, -11, -7, 3, -4, 0),
+                    ModelLayers.TRADER_LLAMA_BABY, new Box(-3, -11, -7, 3, -4, 0));
+            skulls.forEach((layer, skull) -> {
+                GearAnchors anchors = BakedModels.anchors(layer);
+
+                // Act
+                KindFits.Outfit outfit = KindFits.outfit(KindFits.Row.LONG_NECK, anchors, false);
+
+                // Assert
+                assertThat(outfit.head().path())
+                        .as(layer.toString())
+                        .isEqualTo(anchors.head().path());
+                assertBox(
+                        outfit.head().box(),
+                        skull.minX(),
+                        skull.minY(),
+                        skull.minZ(),
+                        skull.maxX(),
+                        skull.maxY(),
+                        skull.maxZ());
+                assertThat(outfit.mouth()).isEqualTo(outfit.head());
+                assertThat(outfit.chest()).isEqualTo(anchors.body());
+            });
+        }
+
+        /**
+         * When a nautilus is fitted, grown, baby or zombie, should the held item sit between the lips' outer ends,
+         * at the back, and not at the body's front edge, which is inside the shell.
+         *
+         * <p>Method under test: {@link KindFits#outfit}
+         */
+        @Test
+        void aNautilusHoldsItsItemAtItsMouth() {
+            for (ModelLayerLocation layer :
+                    List.of(ModelLayers.NAUTILUS, ModelLayers.NAUTILUS_BABY, ModelLayers.ZOMBIE_NAUTILUS)) {
+                // Arrange
+                GearAnchors anchors = BakedModels.anchors(layer);
+                Box lip = anchors.part("lower_mouth").box();
+
+                // Act
+                KindFits.Outfit outfit = KindFits.outfit(KindFits.Row.NAUTILUS, anchors, false);
+
+                // Assert
+                assertThat(outfit.mouth().path()).as(layer.toString()).containsExactly("root", "body", "lower_mouth");
+                assertBox(outfit.mouth().box(), lip.minX(), lip.minY(), lip.maxZ(), lip.maxX(), lip.minY(), lip.maxZ());
+                assertThat(outfit.chest()).isEqualTo(anchors.body());
+            }
         }
 
         /**

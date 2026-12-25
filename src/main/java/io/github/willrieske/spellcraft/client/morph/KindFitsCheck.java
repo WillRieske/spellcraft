@@ -36,17 +36,28 @@ public final class KindFitsCheck {
 
     /** The check itself, apart from the event. */
     static void check() {
-        Map<EntityType<?>, Row> expected = Map.of(
-                EntityTypes.ENDER_DRAGON, Row.ENDER_DRAGON,
-                EntityTypes.WITHER, Row.WITHER,
-                EntityTypes.WOLF, Row.WOLF,
-                EntityTypes.SHEEP, Row.SHEEP,
-                EntityTypes.SLIME, Row.SLIME,
-                EntityTypes.SHULKER, Row.SHULKER,
-                EntityTypes.GUARDIAN, Row.GUARDIAN,
-                EntityTypes.ELDER_GUARDIAN, Row.GUARDIAN,
-                EntityTypes.COW, Row.NONE,
-                EntityTypes.PHANTOM, Row.NONE);
+        Map<EntityType<?>, Row> expected = Map.ofEntries(
+                Map.entry(EntityTypes.ENDER_DRAGON, Row.ENDER_DRAGON),
+                Map.entry(EntityTypes.WITHER, Row.WITHER),
+                Map.entry(EntityTypes.WOLF, Row.WOLF),
+                Map.entry(EntityTypes.SHEEP, Row.SHEEP),
+                Map.entry(EntityTypes.SLIME, Row.SLIME),
+                Map.entry(EntityTypes.SHULKER, Row.SHULKER),
+                Map.entry(EntityTypes.GUARDIAN, Row.GUARDIAN),
+                Map.entry(EntityTypes.ELDER_GUARDIAN, Row.GUARDIAN),
+                Map.entry(EntityTypes.COW, Row.NONE),
+                Map.entry(EntityTypes.HORSE, Row.HORSE),
+                Map.entry(EntityTypes.DONKEY, Row.HORSE),
+                Map.entry(EntityTypes.MULE, Row.HORSE),
+                Map.entry(EntityTypes.SKELETON_HORSE, Row.HORSE),
+                Map.entry(EntityTypes.ZOMBIE_HORSE, Row.HORSE),
+                Map.entry(EntityTypes.CAMEL, Row.LONG_NECK),
+                Map.entry(EntityTypes.CAMEL_HUSK, Row.LONG_NECK),
+                Map.entry(EntityTypes.LLAMA, Row.LONG_NECK),
+                Map.entry(EntityTypes.TRADER_LLAMA, Row.LONG_NECK),
+                Map.entry(EntityTypes.NAUTILUS, Row.NAUTILUS),
+                Map.entry(EntityTypes.ZOMBIE_NAUTILUS, Row.NAUTILUS),
+                Map.entry(EntityTypes.PHANTOM, Row.NONE));
         for (String key : KindFits.table().keySet()) {
             if (!BuiltInRegistries.ENTITY_TYPE.containsKey(Identifier.withDefaultNamespace(key))) {
                 throw new IllegalStateException("KindFits.table() key names no entity type: " + key);

@@ -13,13 +13,14 @@ import org.jspecify.annotations.Nullable;
  * The hand fits: for the kinds whose measured parts are wrong, which part to use and, where the part's own box is wrong,
  * a box in that part's pixels. A kind with no row gets the measured anchors. Morph Part 4 spec §6 ("Hand fits").
  *
- * <p>These are first guesses from the models' numbers, read from the Minecraft 26.4.1 model classes. No number here was
- * ever seen on screen: the tester judges every one. A row names only parts that exist in the baked model of every layer
+ * <p>These are first guesses from the models' numbers, read from the Minecraft 26.4.1 model classes. Some were
+ * checked on still pictures ({@code gradlew runPictures}); the tester judges every one. A row names only parts that exist in the baked model of every layer
  * its renderer can use (adult, baby, and the variants: cold, warm and baby cows, wool and no wool); where a part is
  * missing, the row falls back to the measured anchors. Renderers read for the layers: {@code EnderDragonRenderer},
  * {@code WitherBossRenderer}, {@code WolfRenderer}, {@code SheepRenderer} with {@code SheepWoolLayer}, {@code
  * SlimeRenderer}, {@code MagmaCubeRenderer}, {@code SulfurCubeRenderer} with {@code SulfurCubeInnerLayer}, {@code
- * ShulkerRenderer}, {@code GuardianRenderer} and {@code ElderGuardianRenderer}.
+ * ShulkerRenderer}, {@code GuardianRenderer}, {@code ElderGuardianRenderer}, the horses'
+ * renderers and the nautiluses'.
  *
  * <p>The magma cube and the sulfur cube have no row on purpose: the measured {@code whole} box is already right for both.
  * The magma cube has no outer cube. The sulfur cube's renderer is built on {@code ModelLayers.SULFUR_CUBE} (and
@@ -36,15 +37,26 @@ public final class KindFits {
     /** The wool's growth on the sheep's head, in pixels ({@code SheepFurModel}). */
     private static final float WOOL_ON_HEAD = 0.6F;
 
-    private static final Map<String, Row> ROWS = Map.of(
-            "ender_dragon", Row.ENDER_DRAGON,
-            "wither", Row.WITHER,
-            "wolf", Row.WOLF,
-            "sheep", Row.SHEEP,
-            "slime", Row.SLIME,
-            "shulker", Row.SHULKER,
-            "guardian", Row.GUARDIAN,
-            "elder_guardian", Row.GUARDIAN);
+    private static final Map<String, Row> ROWS = Map.ofEntries(
+            Map.entry("ender_dragon", Row.ENDER_DRAGON),
+            Map.entry("wither", Row.WITHER),
+            Map.entry("wolf", Row.WOLF),
+            Map.entry("sheep", Row.SHEEP),
+            Map.entry("slime", Row.SLIME),
+            Map.entry("shulker", Row.SHULKER),
+            Map.entry("guardian", Row.GUARDIAN),
+            Map.entry("elder_guardian", Row.GUARDIAN),
+            Map.entry("horse", Row.HORSE),
+            Map.entry("donkey", Row.HORSE),
+            Map.entry("mule", Row.HORSE),
+            Map.entry("skeleton_horse", Row.HORSE),
+            Map.entry("zombie_horse", Row.HORSE),
+            Map.entry("camel", Row.LONG_NECK),
+            Map.entry("camel_husk", Row.LONG_NECK),
+            Map.entry("llama", Row.LONG_NECK),
+            Map.entry("trader_llama", Row.LONG_NECK),
+            Map.entry("nautilus", Row.NAUTILUS),
+            Map.entry("zombie_nautilus", Row.NAUTILUS));
 
     private KindFits() {}
 
@@ -85,7 +97,13 @@ public final class KindFits {
         /** The shulker. */
         SHULKER,
         /** The guardian and the elder guardian. */
-        GUARDIAN
+        GUARDIAN,
+        /** The horse, the donkey, the mule, the skeleton horse and the zombie horse. */
+        HORSE,
+        /** The camel, the camel husk, the llama and the trader llama. */
+        LONG_NECK,
+        /** The nautilus and the zombie nautilus. */
+        NAUTILUS
     }
 
     /**
@@ -149,14 +167,18 @@ public final class KindFits {
         float share = CHEST_SHARE;
 
         if (row == Row.ENDER_DRAGON) {
-            // The skull without the snout, and the body without the back plates; the item hangs under the snout's tip:
-            // the mouth box spans the upper lip and the jaw cube (y 4 to 8 in head space), so its bottom edge is the
-            // jaw's underside and the item is not inside the jaw. The swinging jaw may still clip it.
+            // The skull without the snout, and the body without the back plates. The item hangs just under the jaw,
+            // half
+            // of it past the tip, in the jaw's own space: the jaw is half open at rest, and a spot fixed to the head
+            // was inside it.
             Anchor dragonHead = anchors.part("head");
             Anchor dragonBody = anchors.part("body");
             if (dragonHead != null) {
                 helmet = withBox(dragonHead, new Box(-8, -8, -10, 8, 8, 6));
-                mouth = withBox(dragonHead, new Box(-6, -1, -24, 6, 8, -8));
+            }
+            Anchor jaw = anchors.part("jaw");
+            if (jaw != null) {
+                mouth = withBox(jaw, new Box(-6, 0, -20, 6, 4.5F, 0));
             }
             if (dragonBody != null) {
                 chest = withBox(dragonBody, new Box(-12, -16, -16, 12, 8, 48));
@@ -196,9 +218,10 @@ public final class KindFits {
             }
         } else if (row == Row.SLIME) {
             // The outer jelly is another layer's model (SlimeModel.createOuterBodyLayer), so its box is a constant
-            // in the root's space: armor on the inner cube would be inside the jelly.
+            // in the root's space: armor and an item on the inner cube would be inside the jelly.
             Anchor jelly = new Anchor(List.of(), new Box(-4, 16, -4, 4, 24, 4), true);
             helmet = jelly;
+            mouth = jelly;
             chest = jelly;
             legs = jelly;
         } else if (row == Row.SHULKER) {
@@ -213,6 +236,41 @@ public final class KindFits {
             if (head != null) {
                 chest = head;
                 legs = head;
+            }
+        } else if (row == Row.HORSE) {
+            // The snout is a part beside the head, in the same space: at the head's own front edge the item would be
+            // inside the snout. The baby has no such part and keeps the measured head.
+            Anchor snout = anchors.part("upper_mouth");
+            if (head != null && snout != null) {
+                Box skull = head.box();
+                mouth = withBox(
+                        head,
+                        new Box(
+                                skull.minX(),
+                                skull.minY(),
+                                snout.box().minZ(),
+                                skull.maxX(),
+                                skull.maxY(),
+                                skull.maxZ()));
+            }
+        } else if (row == Row.LONG_NECK) {
+            // The head part holds the neck too. The skull is taken as the snout and, behind it, as much as the head is
+            // wide: a helmet on the whole box would reach down the neck, and an item at its bottom would hang in the
+            // air.
+            Box front = anchors.headFront();
+            if (head != null && front != null) {
+                Box box = head.box();
+                float back = Math.min(box.maxZ(), front.maxZ() + box.maxX() - box.minX());
+                helmet = withBox(head, new Box(box.minX(), box.minY(), front.minZ(), box.maxX(), front.maxY(), back));
+                mouth = helmet;
+            }
+        } else if (row == Row.NAUTILUS) {
+            // It swims shell first: its mouth is at the back, and the body's front edge is deep in the shell. The flat
+            // box at the outer end of the lower lip's top puts the item between the lips; under the lip is the ground.
+            Anchor lip = anchors.part("lower_mouth");
+            if (lip != null) {
+                Box box = lip.box();
+                mouth = withBox(lip, new Box(box.minX(), box.minY(), box.maxZ(), box.maxX(), box.minY(), box.maxZ()));
             }
         }
         return new Outfit(helmet, right, left, chest, share, legs, mouth);

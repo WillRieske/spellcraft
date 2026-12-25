@@ -82,6 +82,7 @@ final class ShellDisplayGameTests {
         add("a_witch_keeps_its_potion", ShellDisplayGameTests::aWitchKeepsItsPotion);
         add("a_witch_does_not_drink_a_riders_potion", ShellDisplayGameTests::aWitchDoesNotDrinkARidersPotion);
         add("a_helmet_keeps_the_sun_off", ShellDisplayGameTests::aHelmetKeepsTheSunOff);
+        add("a_new_shell_is_dressed_before_its_first_tick", ShellDisplayGameTests::aNewShellIsDressedAtOnce);
         add("armor_magic_works_on_the_shell", ShellDisplayGameTests::armorMagicWorksOnTheShell);
         add("thorns_hurts_the_attacker", ShellDisplayGameTests::thornsHurtsTheAttacker);
         add("a_loaded_shell_keeps_marked_copies", ShellDisplayGameTests::aLoadedShellKeepsMarkedCopies);
@@ -538,6 +539,35 @@ final class ShellDisplayGameTests {
                     "the helmet copy takes no wear from the sun");
             helper.succeed();
         });
+    }
+
+    /**
+     * When a player who wears a helmet and holds a sword becomes a zombie, and then a cow, should each new shell show
+     * the copies before it has ticked once: a zombie with no helmet can catch fire in the sun in its first tick.
+     *
+     * <p>Method under test: {@link Morphing#morph}
+     *
+     * <p>Morph Part 4 spec §5, D9.
+     */
+    static void aNewShellIsDressedAtOnce(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MorphTestSupport.morpher(helper);
+        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+        for (EntityType<?> kind : List.of(EntityTypes.ZOMBIE, EntityTypes.COW)) {
+            // Act
+            Mob shell = MorphTestSupport.morphed(helper, player, new MorphEntry(kind, new CompoundTag()));
+
+            // Assert
+            ItemStack helmet = shell.getItemBySlot(EquipmentSlot.HEAD);
+            helper.assertValueEqual(shell.tickCount, 0, "the ticks the new " + kind + " shell has had");
+            helper.assertTrue(helmet.is(Items.IRON_HELMET), "the new " + kind + " shell wears the helmet");
+            helper.assertTrue(helmet.has(MorphComponents.DISPLAY_COPY.get()), "the helmet is a marked copy");
+            helper.assertTrue(
+                    shell.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.IRON_SWORD),
+                    "the new " + kind + " shell holds the sword");
+        }
+        helper.succeed();
     }
 
     /**
