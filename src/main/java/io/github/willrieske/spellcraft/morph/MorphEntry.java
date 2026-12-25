@@ -175,7 +175,7 @@ public record MorphEntry(EntityType<?> kind, CompoundTag appearance, String owne
             "Bred",
             "Temper");
 
-    /** The appearance's own key for "this mob is a baby". Not a vanilla save key. */
+    /** The appearance's own key for "this mob is a baby". Not a vanilla save key. Public for the picture tool. */
     public static final String BABY = "Baby";
 
     /** Vanilla's save key that stops a baby from growing up (docs/api-notes.md §29). */

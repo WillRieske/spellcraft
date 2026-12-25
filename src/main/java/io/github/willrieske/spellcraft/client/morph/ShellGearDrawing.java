@@ -52,7 +52,8 @@ import org.slf4j.Logger;
  *
  * <p>Everything is drawn into a pose stack of its own, copied from the one it is given, so a throw cannot leave
  * vanilla's stack unbalanced; and every draw runs inside {@link #guarded}: a kind whose drawing threw is drawn
- * without gear from then on, with one log line. No number here was ever seen on screen. Morph Part 4 spec §6.
+ * without gear from then on, with one log line. No tester has judged the numbers in play yet. Morph Part 4
+ * spec §6.
  */
 public final class ShellGearDrawing {
     private static final Logger LOGGER = LogUtils.getLogger();

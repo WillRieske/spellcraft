@@ -57,6 +57,9 @@ public final class KindFitsCheck {
                 Map.entry(EntityTypes.TRADER_LLAMA, Row.LONG_NECK),
                 Map.entry(EntityTypes.NAUTILUS, Row.NAUTILUS),
                 Map.entry(EntityTypes.ZOMBIE_NAUTILUS, Row.NAUTILUS),
+                Map.entry(EntityTypes.GOAT, Row.GOAT),
+                Map.entry(EntityTypes.CREAKING, Row.CREAKING),
+                Map.entry(EntityTypes.COPPER_GOLEM, Row.COPPER_GOLEM),
                 Map.entry(EntityTypes.PHANTOM, Row.NONE));
         for (String key : KindFits.table().keySet()) {
             if (!BuiltInRegistries.ENTITY_TYPE.containsKey(Identifier.withDefaultNamespace(key))) {

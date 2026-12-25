@@ -1,7 +1,6 @@
 package io.github.willrieske.spellcraft.pictures;
 
 import io.github.willrieske.spellcraft.morph.ExtraGear;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -22,8 +21,7 @@ import net.minecraft.world.item.Items;
  * @param angle degrees from straight ahead of the mob to the camera
  * @param height how far the camera is above the mob's middle, in lengths of the mob's longest side
  * @param distance the camera's distance, in the same lengths
- * @param inventory whether to show the inventory screen instead of the world
- * @param walking whether to walk and nod, and take several frames a few ticks apart, all in the one file
+ * @param show what the picture shows
  */
 record Scene(
         String name,
@@ -33,13 +31,16 @@ record Scene(
         float angle,
         float height,
         float distance,
-        boolean inventory,
-        boolean walking) {
-    /** What a choice starts with for a baby. */
-    private static final String BABY = "baby_";
-
-    /** What a choice starts with for a walk; it comes before {@link #BABY}. */
-    private static final String WALKING = "walking_";
+        Show show) {
+    /** What a picture shows. */
+    enum Show {
+        /** The mob, standing still. */
+        STILL,
+        /** The mob, walking and nodding: several frames a few ticks apart, all in the one file. */
+        WALK,
+        /** The inventory screen in place of the world. */
+        INVENTORY
+    }
 
     /** The ordinary gear of every scene, in colors that can be told apart on a gray or a brown mob. */
     static final Map<EquipmentSlot, Item> GEAR = Map.of(
@@ -50,49 +51,42 @@ record Scene(
 
     private static final Map<Integer, Item> WOLF_ARMOR = Map.of(ExtraGear.MATCHING, Items.WOLF_ARMOR);
 
-    /** The documentation's pictures; the names are also in {@code build.gradle}. */
+    /** The documentation's pictures. */
     private static final List<Scene> DOCUMENTATION = List.of(
-            new Scene("wolf", EntityTypes.WOLF, false, WOLF_ARMOR, 40, 0.35F, 2.4F, false, false),
-            new Scene(
+            adult("wolf", EntityTypes.WOLF, WOLF_ARMOR, 40, 0.35F, 2.4F, Show.STILL),
+            adult(
                     "horse",
                     EntityTypes.HORSE,
-                    false,
                     Map.of(ExtraGear.MATCHING, Items.IRON_HORSE_ARMOR),
                     40,
                     0.35F,
                     2.6F,
-                    false,
-                    false),
-            new Scene("zombie", EntityTypes.ZOMBIE, false, Map.of(), 30, 0.35F, 1.7F, false, false),
-            new Scene("wolf-walking", EntityTypes.WOLF, false, WOLF_ARMOR, 80, 0.1F, 2.2F, false, true),
-            new Scene(
+                    Show.STILL),
+            adult("zombie", EntityTypes.ZOMBIE, Map.of(), 30, 0.35F, 1.7F, Show.STILL),
+            adult("wolf-walking", EntityTypes.WOLF, WOLF_ARMOR, 80, 0.1F, 2.2F, Show.WALK),
+            adult(
                     "wither",
                     EntityTypes.WITHER,
-                    false,
                     Map.of(ExtraGear.RIGHT_HELMET, Items.IRON_HELMET, ExtraGear.LEFT_HELMET, Items.DIAMOND_HELMET),
                     25,
                     0.35F,
                     1.6F,
-                    false,
-                    false),
+                    Show.STILL),
             // From below its middle: the item hangs under the jaw.
-            new Scene("ender-dragon", EntityTypes.ENDER_DRAGON, false, Map.of(), 40, -0.1F, 1.1F, false, false),
-            new Scene("inventory", EntityTypes.WOLF, false, WOLF_ARMOR, 0, 0.35F, 3, true, false));
+            adult("ender-dragon", EntityTypes.ENDER_DRAGON, Map.of(), 40, -0.1F, 1.1F, Show.STILL),
+            adult("inventory", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.INVENTORY));
 
     /**
-     * The scenes of this run: one of each kind that {@code -PpictureKinds} names ({@code nautilus@150@-0.2} puts the camera
-     * 150 degrees from the front and 0.2 lengths of the mob below its middle; {@code baby_cow} is a calf;
-     * {@code walking_cow} is nine frames of a walk), or else the documentation's.
+     * The scenes of this run: those that {@code -PpictureKinds} names ({@link Choice}), or else the documentation's.
      *
-     * @return the scenes, in the order to take them; two neighbors must not share a kind, because a request for the
-     *     present shape is ignored
+     * @return the scenes, in the order to take them
+     * @throws IllegalArgumentException if an entry cannot be read or names no kind to morph into
      */
     static List<Scene> ofThisRun() {
-        String kinds = System.getProperty("spellcraft.pictures.kinds", "");
-        if (kinds.isEmpty()) {
-            return DOCUMENTATION;
-        }
-        return Arrays.stream(kinds.split(",", -1)).map(Scene::plain).toList();
+        String entries = System.getProperty("spellcraft.pictures.kinds", "");
+        return entries.isEmpty()
+                ? DOCUMENTATION
+                : Choice.parseAll(entries).stream().map(Scene::of).toList();
     }
 
     /**
@@ -105,18 +99,32 @@ record Scene(
         return kind.equals(EntityTypes.ENDER_DRAGON) ? 5 : 0;
     }
 
-    private static Scene plain(String choice) {
-        String[] parts = choice.split("@", -1);
-        boolean walking = parts[0].startsWith(WALKING);
-        String path = walking ? parts[0].substring(WALKING.length()) : parts[0];
-        float angle = parts.length > 1 ? Float.parseFloat(parts[1]) : 40;
-        float height = parts.length > 2 ? Float.parseFloat(parts[2]) : 0.35F;
-        boolean baby = path.startsWith(BABY);
+    private static Scene adult(
+            String name,
+            EntityType<?> kind,
+            Map<Integer, Item> extra,
+            float angle,
+            float height,
+            float distance,
+            Show show) {
+        return new Scene(name, kind, false, extra, angle, height, distance, show);
+    }
+
+    private static Scene of(Choice choice) {
         EntityType<?> kind = BuiltInRegistries.ENTITY_TYPE
-                .getOptional(Identifier.withDefaultNamespace(baby ? path.substring(BABY.length()) : path))
-                .orElseThrow(() -> new IllegalArgumentException("No such kind: " + path));
+                .getOptional(Identifier.withDefaultNamespace(choice.kind()))
+                .orElseThrow(() -> new IllegalArgumentException("pictureKinds names " + choice.kind()
+                        + ", and Minecraft has no such mob. Use the id without minecraft:"));
         // A dragon fills far less than its box: nearer, or it is a speck. A baby's head reaches above its box.
-        float distance = kind.equals(EntityTypes.ENDER_DRAGON) ? 1.1F : baby ? 3.4F : 2.2F;
-        return new Scene(choice.replace('@', '_'), kind, baby, Map.of(), angle, height, distance, false, walking);
+        float distance = kind.equals(EntityTypes.ENDER_DRAGON) ? 1.1F : choice.baby() ? 4.4F : 2.2F;
+        return new Scene(
+                choice.name(),
+                kind,
+                choice.baby(),
+                Map.of(),
+                choice.angle(),
+                choice.height(),
+                distance,
+                choice.walking() ? Show.WALK : Show.STILL);
     }
 }

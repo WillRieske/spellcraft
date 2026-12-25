@@ -6,6 +6,7 @@ import io.github.willrieske.spellcraft.effect.ModEffects;
 import io.github.willrieske.spellcraft.morph.ExtraGear;
 import io.github.willrieske.spellcraft.morph.MorphAttachments;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
+import io.github.willrieske.spellcraft.morph.MorphKinds;
 import io.github.willrieske.spellcraft.morph.MorphState;
 import io.github.willrieske.spellcraft.morph.Morphing;
 import io.github.willrieske.spellcraft.morph.Shells;
@@ -14,6 +15,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
@@ -23,7 +25,6 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.client.tutorial.TutorialSteps;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -49,8 +50,9 @@ import org.slf4j.Logger;
 
 /**
  * Takes the pictures of {@link Scene#ofThisRun}, one step per client tick: it opens a fresh flat world, puts the player in
- * each shape, waits until the change has ended and the gear has arrived, saves the frame and quits. A scene that does
- * not get ready in time ends the run; the Gradle task then finds a picture missing and fails.
+ * each shape, waits until the change has ended and the gear has arrived, saves the frame and quits. The sheet of all
+ * pictures is saved last. Whatever goes wrong ends the run and is written to {@code failed.txt}: the game itself ends
+ * normally even then, so the Gradle task looks for these two files.
  */
 @EventBusSubscriber(modid = PicturesMod.MODID, value = Dist.CLIENT)
 public final class PictureSession {
@@ -66,6 +68,12 @@ public final class PictureSession {
 
     /** Ticks a scene may take in all. */
     private static final int SCENE_LIMIT = 600;
+
+    /** Ticks to wait for the world to open: 5 minutes, for a machine that is busy with other test runs. */
+    private static final int WORLD_LIMIT = 6000;
+
+    /** Ticks to wait for the last pictures to arrive from the graphics card. */
+    private static final int SAVE_LIMIT = 1200;
 
     /** Frames of a walk, and the ticks between two of them. */
     private static final int WALK_FRAMES = 9;
@@ -87,12 +95,14 @@ public final class PictureSession {
 
     private static final int GUI_SCALE = 3;
 
-    private static final List<Scene> SCENES = Scene.ofThisRun();
+    private static List<Scene> scenes = List.of();
 
-    private static final ContactSheet SHEET = new ContactSheet(SCENES.size());
+    /** Every picture of the run; null until the scenes are known. */
+    private static @Nullable ContactSheet sheet;
 
     private static boolean opened;
     private static boolean finished;
+    private static int waited;
     private static int worldTicks;
     private static int index;
     private static int sceneTicks;
@@ -108,6 +118,9 @@ public final class PictureSession {
     /** Set by the server's thread once the present scene's shape is whole and wears its extra gear. */
     private static volatile boolean ready;
 
+    /** Why the server's thread cannot go on with the present scene, or null. */
+    private static volatile @Nullable String refusal;
+
     /** Pictures still being read back from the graphics card. */
     private static int pending;
 
@@ -121,16 +134,22 @@ public final class PictureSession {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
+        if (finished) {
+            return; // the game ticks once more after stop
+        }
         if (!opened) {
             if (minecraft.gui.overlay() == null && minecraft.gui.screen() != null) {
                 opened = true;
-                openWorld(minecraft);
+                open(minecraft);
             }
             return;
         }
         LocalPlayer player = minecraft.player;
         IntegratedServer server = minecraft.getSingleplayerServer();
         if (player == null || server == null) {
+            if (++waited > WORLD_LIMIT) {
+                fail(minecraft, "The world did not open");
+            }
             return;
         }
         if (++worldTicks == 1) {
@@ -139,15 +158,61 @@ public final class PictureSession {
         if (worldTicks < WORLD_SETTLE) {
             return;
         }
-        if (index == SCENES.size()) {
-            if (pending == 0 && !finished) {
-                finished = true; // the game ticks once more after stop
-                SHEET.save(OUTPUT.resolve("sheet.png"));
-                minecraft.stop();
+        if (index == scenes.size()) {
+            finishRun(minecraft);
+            return;
+        }
+        step(minecraft, server, player, scenes.get(index));
+    }
+
+    private static void open(Minecraft minecraft) {
+        try {
+            scenes = Scene.ofThisRun();
+        } catch (IllegalArgumentException e) {
+            fail(minecraft, e.getMessage());
+            return;
+        }
+        sheet = new ContactSheet(scenes.size());
+        openWorld(minecraft);
+    }
+
+    /** Once every picture has arrived, saves the sheet, the sign of a good run, and quits. */
+    private static void finishRun(Minecraft minecraft) {
+        if (pending > 0) {
+            if (++sceneTicks > SAVE_LIMIT) {
+                fail(minecraft, "The graphics card did not hand over the last pictures");
             }
             return;
         }
-        step(minecraft, server, player, SCENES.get(index));
+        try {
+            sheet().save(OUTPUT.resolve("sheet.png"));
+        } catch (IOException e) {
+            LOGGER.error("Could not save the sheet", e);
+            fail(minecraft, "Could not save the sheet: " + e);
+            return;
+        }
+        finished = true;
+        minecraft.stop();
+    }
+
+    private static ContactSheet sheet() {
+        return Objects.requireNonNull(sheet, "the sheet is made before the world opens");
+    }
+
+    /** Ends the run and leaves the reason where the Gradle task finds it. */
+    private static void fail(Minecraft minecraft, String reason) {
+        if (finished) {
+            return;
+        }
+        finished = true;
+        LOGGER.error("The picture run failed: {}", reason);
+        try {
+            Files.createDirectories(OUTPUT);
+            Files.writeString(OUTPUT.resolve("failed.txt"), reason);
+        } catch (IOException e) {
+            LOGGER.error("Could not write the reason down", e);
+        }
+        minecraft.stop();
     }
 
     private static void openWorld(Minecraft minecraft) {
@@ -195,13 +260,17 @@ public final class PictureSession {
     private static void step(Minecraft minecraft, IntegratedServer server, LocalPlayer player, Scene scene) {
         if (sceneTicks++ == 0) {
             ready = false;
+            refusal = null;
             settled = 0;
             server.execute(() -> enter(server, scene));
             return;
         }
-        if (sceneTicks > SCENE_LIMIT) {
-            LOGGER.error("The scene {} did not get ready", scene.name());
-            minecraft.stop();
+        String reason = refusal;
+        if (reason == null && sceneTicks > SCENE_LIMIT) {
+            reason = "it did not get ready in time";
+        }
+        if (reason != null) {
+            fail(minecraft, "No picture of " + scene.name() + ": " + reason);
             return;
         }
         player.setYRot(0);
@@ -215,10 +284,10 @@ public final class PictureSession {
             return;
         }
         settled++;
-        if (settled == SCENE_SETTLE / 2 && scene.inventory()) {
+        if (settled == SCENE_SETTLE / 2 && scene.show() == Scene.Show.INVENTORY) {
             minecraft.gui.setScreen(new InventoryScreen(player));
         }
-        if (scene.walking()) {
+        if (scene.show() == Scene.Show.WALK) {
             walk(minecraft, player, scene);
         } else if (settled == SCENE_SETTLE) {
             save(minecraft, scene);
@@ -244,7 +313,7 @@ public final class PictureSession {
         capture(minecraft, scene, picture -> {
             frames.add(picture);
             if (last) {
-                SHEET.add(picture);
+                sheet().add(picture);
                 frames.save(OUTPUT.resolve(scene.name() + ".png"));
                 LOGGER.info("Saved the walk {}", scene.name());
             }
@@ -261,7 +330,10 @@ public final class PictureSession {
         return server.getPlayerList().getPlayers().getFirst();
     }
 
-    /** Gives the player the scene's ordinary gear and asks for its shape, through the same door as the library. */
+    /**
+     * Gives the player the scene's ordinary gear and its shape. The library's own door ignores a request for the kind the
+     * player already is, so this uses the one behind it: a second angle needs no new shape, and a calf after a cow does.
+     */
     private static void enter(IntegratedServer server, Scene scene) {
         ServerPlayer player = player(server);
         ExtraGear extra = player.getData(MorphAttachments.EXTRA_GEAR);
@@ -280,12 +352,17 @@ public final class PictureSession {
         player.addEffect(
                 // No swirls: they would cover the gear.
                 new MobEffectInstance(ModEffects.MORPHATION, MobEffectInstance.INFINITE_DURATION, 0, false, false));
+        if (old != null && old.getType().equals(scene.kind()) && old.isBaby() == scene.baby()) {
+            return;
+        }
         CompoundTag details = new CompoundTag();
         if (scene.baby()) {
             details.putBoolean(MorphEntry.BABY, true);
         }
-        player.getData(MorphAttachments.LIBRARY).put(new MorphEntry(scene.kind(), details, ""));
-        Morphing.request(player, Optional.of(BuiltInRegistries.ENTITY_TYPE.getKey(scene.kind())));
+        if (!MorphKinds.isCollectable(scene.kind())
+                || !Morphing.morph(player, new MorphEntry(scene.kind(), details, ""))) {
+            refusal = "no player can become this mob";
+        }
     }
 
     /** Once the change has ended, fills the extra slots: the settle would hand back what the old shape cannot take. */
@@ -296,6 +373,11 @@ public final class PictureSession {
                 || state.isEmpty()
                 || !state.get().kind().equals(scene.kind())
                 || state.get().change().isPresent()) {
+            return;
+        }
+        Mob shell = Shells.shellOf(player);
+        if (shell == null || shell.isBaby() != scene.baby()) {
+            refusal = scene.baby() ? "this mob has no baby" : "the wrong shape";
             return;
         }
         ExtraGear extra = player.getData(MorphAttachments.EXTRA_GEAR);
@@ -314,7 +396,8 @@ public final class PictureSession {
         }
         camera.setId(-1); // comparing entities reads the id, which only a level hands out
         float size = Math.max(shell.getBbWidth(), shell.getBbHeight());
-        Vec3 middle = shell.position().add(0, shell.getBbHeight() / 2, 0);
+        // A baby's head and ears reach above its box.
+        Vec3 middle = shell.position().add(0, shell.getBbHeight() * (scene.baby() ? 0.8 : 0.5), 0);
         double angle = Math.toRadians(scene.angle());
         double away = size * scene.distance() + 0.5;
         Vec3 place = middle.add(Math.sin(angle) * away, size * scene.height(), Math.cos(angle) * away);
@@ -336,7 +419,7 @@ public final class PictureSession {
         Path file = OUTPUT.resolve(scene.name() + ".png");
         capture(minecraft, scene, picture -> {
             picture.writeToFile(file);
-            SHEET.add(picture);
+            sheet().add(picture);
             LOGGER.info("Saved {}", file);
         });
     }
@@ -350,17 +433,18 @@ public final class PictureSession {
     private static void capture(Minecraft minecraft, Scene scene, Use use) {
         pending++;
         Screenshot.takeScreenshot(minecraft.gameRenderer.mainRenderTarget(), frame -> {
-            int height = scene.inventory() ? 172 * GUI_SCALE : Math.round(frame.getHeight() * SHOWN);
-            int width = scene.inventory() ? 180 * GUI_SCALE : height * WIDTH / HEIGHT;
+            boolean panel = scene.show() == Scene.Show.INVENTORY;
+            int height = panel ? 172 * GUI_SCALE : Math.round(frame.getHeight() * SHOWN);
+            int width = panel ? 180 * GUI_SCALE : height * WIDTH / HEIGHT;
             try (frame;
-                    NativeImage picture = new NativeImage(
-                            scene.inventory() ? width : WIDTH, scene.inventory() ? height : HEIGHT, false)) {
+                    NativeImage picture = new NativeImage(panel ? width : WIDTH, panel ? height : HEIGHT, false)) {
                 frame.resizeSubRectTo(
                         (frame.getWidth() - width) / 2, (frame.getHeight() - height) / 2, width, height, picture);
                 Files.createDirectories(OUTPUT);
                 use.accept(picture);
             } catch (IOException e) {
                 LOGGER.error("Could not save the picture {}", scene.name(), e);
+                fail(minecraft, "Could not save " + scene.name() + ": " + e);
             } finally {
                 pending--; // whatever went wrong, the run must end
             }

@@ -19,11 +19,13 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests that {@link KindFits} gives no kind a held-item spot inside another part of its model or away from it. A new
- * kind of a new Minecraft version is tested without a change here. The first pictures of the gear (2026-12-24) showed
- * both mistakes: a horse's item was in its snout, a llama's hung in the air. Morph Part 4 spec §6 (Held items, 4).
+ * Tests that {@link KindFits} gives no kind a held-item spot inside another part of its model or away from it, and no
+ * helmet that is mostly around air. A new kind of a new Minecraft version is tested without a change here. The first pictures of the gear (2026-12-24) showed
+ * both mistakes: a horse's item was in its snout, a llama's hung in the air. It is stricter than needed on purpose: a
+ * kind that holds things in its arms never uses the spot, but which do is known only to the renderers, which a unit test
+ * cannot build. Morph Part 4 spec §6 (Held items, 4).
  */
-class HeldSpotTest {
+class FitGeometryTest {
     /** How far from the nearest cube the spot may be, in pixels for an item of scale 1: the item still touches. */
     private static final float FARTHEST = 3.0F;
 
@@ -34,6 +36,19 @@ class HeldSpotTest {
     private static final float AHEAD = 14.0F;
 
     private static final float STEP = 0.5F;
+
+    /** Points on each axis of a helmet's box. */
+    private static final int SAMPLES = 8;
+
+    /** A point this near to a cube, in pixels, counts as inside it. */
+    private static final float TOUCHING = 0.01F;
+
+    /** The least share of a helmet's box that the model must fill. Horns and ears leave the cows near a half. */
+    private static final float LEAST_FILLED = 0.4F;
+
+    /** Kinds with no head part, which wear the helmet over their whole tapering body (Morph Part 4 spec §6). */
+    private static final Set<String> HELMET_OVER_ALL = Set.of("silverfish");
+
     private static final float PIXELS_PER_BLOCK = 16.0F;
 
     /** Main layers that are no mob's own model: things, projectiles, and models drawn over a mob. */
@@ -41,13 +56,23 @@ class HeldSpotTest {
             "armor_stand",
             "armor_stand_small",
             "arrow",
+            "copper_golem_running",
+            "copper_golem_sitting",
+            "copper_golem_star",
+            "decorated_pot_sides",
+            "bee_stinger",
+            "book",
             "decorated_pot_base",
             "elytra",
             "elytra_baby",
+            "evoker_fangs",
             "end_crystal",
             "horse_armor",
             "llama_spit",
             "nautilus_armor",
+            "shield",
+            "standing_banner",
+            "trident",
             "undead_horse_armor",
             "zombie_nautilus_coral");
 
@@ -68,10 +93,10 @@ class HeldSpotTest {
                 .toList();
     }
 
-    private static Anchor mouth(ModelLayerLocation layer) {
+    private static KindFits.Outfit outfit(ModelLayerLocation layer) {
         String kind = layer.model().getPath().replace("_baby", "");
         KindFits.Row row = KindFits.table().getOrDefault(kind, KindFits.Row.NONE);
-        return KindFits.outfit(row, BakedModels.anchors(layer), false).mouth();
+        return KindFits.outfit(row, BakedModels.anchors(layer), false);
     }
 
     /** A point of the root's space: the middle of the box's bottom front edge, moved forward and up in the part. */
@@ -105,6 +130,31 @@ class HeldSpotTest {
         return nearest[0];
     }
 
+    /** The share of the helmet's box that some cube of the model fills, from points spread evenly through it. */
+    private static float filled(ModelPart root, Anchor head) {
+        PoseStack stack = new PoseStack();
+        head.enter(root, stack);
+        Box box = head.box();
+        int inside = 0;
+        for (int point = 0; point < SAMPLES * SAMPLES * SAMPLES; point++) {
+            Vector3f at = stack.last()
+                    .pose()
+                    .transformPosition(
+                            between(box.minX(), box.maxX(), point % SAMPLES),
+                            between(box.minY(), box.maxY(), point / SAMPLES % SAMPLES),
+                            between(box.minZ(), box.maxZ(), point / SAMPLES / SAMPLES),
+                            new Vector3f());
+            if (distance(root, at) < TOUCHING) {
+                inside++;
+            }
+        }
+        return (float) inside / (SAMPLES * SAMPLES * SAMPLES);
+    }
+
+    private static float between(float min, float max, int step) {
+        return (min + (max - min) * (step + 0.5F) / SAMPLES) / PIXELS_PER_BLOCK;
+    }
+
     @Nested
     class Outfit {
         /**
@@ -120,7 +170,7 @@ class HeldSpotTest {
             // Act
             for (ModelLayerLocation layer : mobs()) {
                 ModelPart root = BakedModels.bake(layer);
-                Anchor mouth = mouth(layer);
+                Anchor mouth = outfit(layer).mouth();
                 float gap = distance(root, spot(root, mouth, 0.0F, 0.0F)) / ArmorFit.itemScale(mouth.box());
                 if (gap > FARTHEST) {
                     hanging.put(layer.toString(), gap);
@@ -147,19 +197,48 @@ class HeldSpotTest {
             // Act
             for (ModelLayerLocation layer : mobs()) {
                 ModelPart root = BakedModels.bake(layer);
-                Anchor mouth = mouth(layer);
+                Anchor mouth = outfit(layer).mouth();
                 // A nautilus swims shell first: past its mouth is backward.
                 float outward = layer.model().getPath().contains("nautilus") ? -1.0F : 1.0F;
                 for (float forward = STEP; forward <= AHEAD; forward += STEP) {
                     if (forward > DEEPEST && distance(root, spot(root, mouth, forward * outward, STEP)) == 0.0F) {
-                        buried.put(layer.toString(), forward);
+                        buried.putIfAbsent(layer.toString(), forward);
                     }
                 }
             }
 
             // Assert
             assertThat(buried)
-                    .as("the models that reach over the item, and how far")
+                    .as("the models that reach over the item, and where that begins")
+                    .isEmpty();
+        }
+
+        /**
+         * When any mob's model is fitted, should the helmet's box hold mostly model: a box around horns, a beard, a
+         * snout or a lightning rod is mostly air, and a helmet on it hangs beside the head.
+         *
+         * <p>Method under test: {@link KindFits#outfit}
+         */
+        @Test
+        void noHelmetHangsAroundAir() {
+            // Arrange
+            Map<String, Float> airy = new TreeMap<>();
+
+            // Act
+            for (ModelLayerLocation layer : mobs()) {
+                String kind = layer.model().getPath();
+                if (HELMET_OVER_ALL.contains(kind)) {
+                    continue;
+                }
+                float share = filled(BakedModels.bake(layer), outfit(layer).head());
+                if (share < LEAST_FILLED) {
+                    airy.put(kind, share);
+                }
+            }
+
+            // Assert
+            assertThat(airy)
+                    .as("the models whose helmet is mostly around air, and the share that is filled")
                     .isEmpty();
         }
 
@@ -172,7 +251,16 @@ class HeldSpotTest {
         @Test
         void theListHoldsTheKindsThatWereWrong() {
             assertThat(mobs().stream().map(layer -> layer.model().getPath()))
-                    .contains("horse", "llama", "camel", "nautilus", "ender_dragon", "cow");
+                    .contains(
+                            "horse",
+                            "llama",
+                            "camel",
+                            "nautilus",
+                            "ender_dragon",
+                            "cow",
+                            "goat",
+                            "creaking",
+                            "copper_golem");
         }
     }
 }

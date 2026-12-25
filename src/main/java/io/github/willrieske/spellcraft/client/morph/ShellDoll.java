@@ -33,8 +33,8 @@ import org.slf4j.Logger;
  * any state of a shell. The world's hiding of the shell in first person works on the world's list of states and does
  * not reach this picture. A failure while the picture is built and handed to the GUI falls back to vanilla's doll; a
  * throw while the picture is rendered into its texture later, after {@link #draw} has returned, is not caught (vanilla's
- * own doll has the same gap). No number here was ever seen on screen. Morph Part 4
- * spec §7.
+ * own doll has the same gap). No tester has judged the numbers in play yet. Morph
+ * Part 4 spec §7.
  */
 public final class ShellDoll {
     private static final Logger LOGGER = LogUtils.getLogger();

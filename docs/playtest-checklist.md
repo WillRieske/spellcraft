@@ -512,14 +512,14 @@ Sleeping:
 
 ## Morph (Part 4: gear)
 
-Dev client (`./gradlew runClient`), a Survival world with cheats on, in an open flat place (a Superflat world is easiest: a horse, a wither and the dragon need room, and a growing mob breaks blocks around it). Read the Scroll of Morph (`/give @s spellcraft:morph_scroll`), `/givemorph @s minecraft:<kind>` for each kind an item names, press M, click the mob, say yes, and wait three seconds. Set the scene once: `/difficulty easy` (Peaceful refuses slime, wither and every other monster), `/time set noon`, `/gamerule advance_time false`, `/gamerule spawn_mobs false`, `/gamerule keep_inventory true` (set it back to false for the death items). Turn the view to third person (F5) for anything about looks: first person hides your own mob. A slime has one point of health, a half heart, so stay on flat ground in it. A second player is needed only for the item that says so. Nothing in this part has been seen on screen yet: the code is checked by tests, and every item asks what you see. Write it under Findings. For a kind that looks wrong, write the fix you would make with a number (move it up 2 pixels, make it 1.5 times wider). A child's playtest of twelve of these things is `docs/superpowers/specs/morph/morph-part-4-kids-playtest.md` (a grown-up sets it up); copy its answers under Findings too.
+Dev client (`./gradlew runClient`), a Survival world with cheats on, in an open flat place (a Superflat world is easiest: a horse, a wither and the dragon need room, and a growing mob breaks blocks around it). Read the Scroll of Morph (`/give @s spellcraft:morph_scroll`), `/givemorph @s minecraft:<kind>` for each kind an item names, press M, click the mob, say yes, and wait three seconds. Set the scene once: `/difficulty easy` (Peaceful refuses slime, wither and every other monster), `/time set noon`, `/gamerule advance_time false`, `/gamerule spawn_mobs false`, `/gamerule keep_inventory true` (set it back to false for the death items). Turn the view to third person (F5) for anything about looks: first person hides your own mob. A slime has one point of health, a half heart, so stay on flat ground in it. A second player is needed only for the item that says so. No tester has seen this part in play yet: the code is checked by tests, stills of some kinds were taken (`docs/pictures.md`), and every item asks what you see. Write it under Findings. For a kind that looks wrong, write the fix you would make with a number (move it up 2 pixels, make it 1.5 times wider). A child's playtest in 18 steps is `docs/superpowers/specs/morph/morph-part-4-kids-playtest.md` (a grown-up sets it up); copy its answers under Findings too.
 
 Tools to give yourself (each `/give @s`): `minecraft:iron_sword`, `minecraft:iron_helmet`, `minecraft:iron_chestplate`, `minecraft:iron_leggings`, `minecraft:iron_boots`, `minecraft:wolf_armor`, `minecraft:iron_horse_armor`, `minecraft:iron_nautilus_armor`, `minecraft:shield`, `minecraft:diamond_axe`. Put armor on in the inventory screen (E) or with shift-click.
 
 Held items (F5; hold the iron sword in the main hand unless the item says more):
 
 - [ ] Ender dragon (`ender_dragon`): hold the sword and look at the dragon from the side. Is the sword under the jaw's tip? (Fly: on the ground the head droops into the floor.)
-- [ ] Ender dragon again: watch the jaw swing open and shut. Does the sword move with it, never inside it?
+- [ ] Ender dragon again: the jaw is half open and still (it does not move until piece 2). Is the sword under its tip and clear of the jaw?
 - [ ] Wither (`wither`): hold the sword. Is it under the middle head's chin?
 - [ ] Phantom (`phantom`): hold the sword. Is it under the front edge of the head?
 - [ ] Dolphin (`dolphin`): hold the sword. Is it held the way vanilla holds an item in a dolphin's mouth, and only once?
@@ -531,6 +531,8 @@ Held items (F5; hold the iron sword in the main hand unless the item says more):
 - [ ] Evoker (`evoker`): hold the sword. Is the item drawn at the crossed arms and gone again while the arms are not crossed?
 - [ ] Horse (`horse`), camel (`camel`) and llama (`llama`): hold the sword. Is it at the snout, not inside it and not in the air?
 - [ ] Nautilus (`nautilus`), in water: hold the sword. It swims shell first: is the sword between the lips at the back?
+- [ ] Goat (`goat`): hold the sword. Is it at the mouth, not in the beard and not inside the snout?
+- [ ] Slime (`slime`), in full armor: hold the sword. Can you see it in front of the armor, without it floating away from the slime?
 - [ ] Shulker (`shulker`): hold the sword. Can you see it, hanging on the lid?
 - [ ] Bee (`bee`): hold the diamond axe. Is it small, but still easy to see? (The item's size follows the head's width, from half to three times normal.)
 - [ ] Ravager (`ravager`): hold the diamond axe. Is it big, but not huge?
@@ -543,8 +545,8 @@ Armor fits, the most doubtful first. For each kind: `/givemorph @s minecraft:<ki
 
 - [ ] Ender dragon (`ender_dragon`): the helmet on the skull, the chestplate and leggings along the 64-pixel body lying along the flight line (the hand boxes and the snout are first guesses). Numbers: ____
 - [ ] Wither (`wither`): a helmet on the center head, then one in each extra helmet slot (E, shift-click): one on each of the three heads? The chestplate on the turned ribcage? Numbers: ____
-- [ ] Wolf, adult (`wolf`): chestplate on the upper body (turned), leggings on the hind body. Numbers: ____
-- [ ] Wolf, baby: `/summon minecraft:wolf ~3 ~ ~ {Age:-24000}`, sneak and right-click it with an empty hand (that swaps it for your adult wolf), become it. Do the pieces fit the small model? Numbers: ____
+- [ ] Wolf, adult (`wolf`): helmet on the head behind the snout, with the ears out; chestplate on the upper body (turned), leggings on the hind body. Numbers: ____
+- [ ] Wolf, baby: `/summon minecraft:wolf ~3 ~ ~ {Age:-24000}`, sneak and right-click it with an empty hand (that swaps it for your adult wolf), become it. Do the pieces fit the small model, the helmet behind the snout? Numbers: ____
 - [ ] Sheep with wool (`sheep`): the pieces sit over the wool, not inside it, and the helmet over the head (the wool grows the body by 1.75 and the head by 0.6). Numbers: ____
 - [ ] Sheep without wool: `/summon minecraft:sheep ~3 ~ ~ {Sheared:1b}`, sneak-click it, become it. Do the pieces fit the bare body? Numbers: ____
 - [ ] Slime (`slime`), then a size-4 slime (`/summon minecraft:slime ~3 ~ ~ {Size:3}`, sneak-click it): is each piece outside the jelly, not inside, at both sizes? Numbers: ____
@@ -552,6 +554,11 @@ Armor fits, the most doubtful first. For each kind: `/givemorph @s minecraft:<ki
 - [ ] Shulker (`shulker`): the helmet on the lid; do the chestplate and leggings cover the box below it? Numbers: ____
 - [ ] Guardian (`guardian`) and elder guardian (`elder_guardian`, 2.35 times bigger): every piece on the head, which is the whole fish without its spikes and tail. Numbers: ____
 - [ ] Horse (`horse`), cow (`cow`) and pig (`pig`): the body lies along its length, so the armor lies down with its collar to the front. Is the collar at the front on each, and does the chestplate cover the first 70% of the body? Numbers: ____
+- [ ] Baby horse, donkey and mule (`/summon minecraft:horse ~2 ~ ~ {Age:-24000}` and so on, sneak-click it, become it): is the helmet on the back of the head, and the snout free? Numbers: ____
+- [ ] Camel (`camel`) and llama (`llama`): is the helmet on the skull and not down the neck? Is it too tall on the llama, whose ears it covers? Numbers: ____
+- [ ] Nautilus (`nautilus`): does each piece sit on the body, and none deep in the shell? Numbers: ____
+- [ ] Goat (`goat`): the helmet is tilted with the skull. Are the horns and the snout free? Numbers: ____
+- [ ] Creaking (`creaking`) and copper golem (`copper_golem`): is the helmet on the skull, with the branches and the lightning rod sticking out? Numbers: ____
 - [ ] Villager (`villager`), witch (`witch`) and illager (`vindicator`): the jacket or robe is a grown cube. Does the chestplate sit outside the robe? Numbers: ____
 - [ ] Bee (`bee`): a body with no head: the helmet on the body? Numbers: ____
 - [ ] Breeze (`breeze`), phantom (`phantom`), enderman (`enderman`), dolphin (`dolphin`): the measured fits, no hand numbers. Do the pieces sit right on each? Numbers: ____

@@ -1,14 +1,11 @@
 package io.github.willrieske.spellcraft.pictures;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.logging.LogUtils;
 import java.io.IOException;
 import java.nio.file.Path;
-import org.slf4j.Logger;
 
 /** Every picture of a run, small, on one sheet, in the order taken: left to right, then down. For a quick look. */
 final class ContactSheet {
-    private static final Logger LOGGER = LogUtils.getLogger();
     private static final int COLUMNS = 3;
     private static final int CELL_WIDTH = 480;
     private static final int CELL_HEIGHT = 360;
@@ -48,12 +45,11 @@ final class ContactSheet {
      * Writes the sheet and frees it; it cannot be used again.
      *
      * @param file where to write it
+     * @throws IOException if it cannot be written
      */
-    void save(Path file) {
+    void save(Path file) throws IOException {
         try (sheet) {
             sheet.writeToFile(file);
-        } catch (IOException e) {
-            LOGGER.error("Could not save {}", file, e);
         }
     }
 }
