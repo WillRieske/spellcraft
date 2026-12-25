@@ -8,7 +8,8 @@ step 5 (§16): §4.11, all of §5, and the rank item of §4.4. It changes:
 
 - §5.1 (Hearts is the entry's, not the kind's), §5.2 (a relative the player has shows its picture), §5.4 (no rare list),
   §5.6 (clickable; what a cousin is), §5.7 (how many notes), §5.8 (where the lists live);
-- §11 (the units), §14 (Config), §15 (the shape of `MorphSpawns`; the notes are not config), §17 (no config list names
+- §11 (the units), §14 (Config), §15 (the shape and name of `MorphSpawnsPayload`; the notes are not config), §17 (no
+  config list names
   kinds), §18 (no rare boost), and the glossary's "Hint" (a hint can be a whole text).
 
 A bare § number is a paragraph of the core spec; "D7" is a decision of this file. Where the two disagree, this file wins.
@@ -54,7 +55,8 @@ list for ranks (D3).
 Yourself does nothing. The page is drawn over the library and does not pause the game.
 
 **2.2 Leaving.** Back returns to the page the player came from, or to the library from the first page. Escape does the
-same. M closes the page and the library. The library keeps its search text and scroll position.
+same. The second click of a double-click on Back
+does nothing. M closes the page and the library. The library keeps its search text and scroll position.
 
 **2.3 The page of a kind the player has.**
 
@@ -72,7 +74,8 @@ same. M closes the page and the library. The library keeps its search text and s
 | Abilities | A window with the words "Coming soon" |
 
 **2.4 The page of a kind the player does not have.** The title, Name, Hearts, Rank and Owner show "???", and Rank has no
-item. The picture is the black shape, turning; if it cannot be drawn the box stays empty, because the egg's colors would
+item. The picture is the black shape, turning, in a dark box; if it cannot be drawn the box stays empty, because the
+egg's colors would
 give the kind away. Type and Spawns in show hints (section 3.3). The family tree is shown as in 2.5.
 
 **2.5 Family pictures.** Each relative is a small square like the grid's: blue with its picture when the player has it,
@@ -87,7 +90,9 @@ its square. A kind the player does not have, and Yourself, show none.
 page updates in place.
 
 **2.8 Layout.** One page, 248 by 222 pixels, so it fits Minecraft's smallest scaled screen, 320 by 240
-(`Window.BASE_WIDTH`, `BASE_HEIGHT`).
+(`Window.BASE_WIDTH`, `BASE_HEIGHT`). Only with Force Unicode Font on can a screen be lower; the top of the page then
+stays
+visible. The narrator reads the page's title.
 
 | Area | Place inside the panel |
 |---|---|
@@ -126,7 +131,7 @@ hand list also names the two neutral ones among them (6.2). "Neutral" means the 
 the player starts it. The hand list marks the kinds whose class does not say so.
 
 **3.3 Hints.** A hint keeps the length, spaces and punctuation of the text. It never hides the first letter of the whole
-text. Of the text's `n` letters it hides `n / 2`, rounded down. "Hostile" can become "H?s?i?e". "Overworld, Nether" is
+text. Of the text's `n` letters it hides `n / 2`, rounded down. "Hostile" can become "H?s?i?e". "Overworld, The Nether" is
 one text with one hint. A spawn note is hidden the same way. The two texts of 4.4 are never hidden.
 
 Which letters are hidden depends only on the kind's id, the line and `n`, so a hint is the same every time and for every
@@ -135,6 +140,9 @@ player:
 1. The seed is the 64-bit FNV-1a hash of the UTF-8 text `<kind id>|<line>|<n>`. The line is `type` or `spawns`.
 2. SplitMix64, started from that seed, gives the random numbers.
 3. A partial Fisher-Yates shuffle over the letters after the first picks the `n / 2` letters to hide.
+4. In that shuffle, pick `i` (from 0) adds SplitMix64's step to the state, takes the state's output modulo the number of
+   letters not yet picked, as unsigned numbers, and swaps the letter at that place among them with the first of them. That
+   letter is hidden.
 
 A letter is a Unicode letter, taken as a whole code point, so names in other languages are not broken.
 
@@ -151,16 +159,19 @@ A letter is a Unicode letter, taken as a whole code point, so names in other lan
   Each structure of a set is checked against the dimension's biomes, because one set can serve several dimensions.
 
 **4.3** The dimensions are listed in the order Overworld, Nether, The End, then others by id. A name is
-the translation of `dimension.<namespace>.<path>`, NeoForge's own convention (`ILevelExtension`). Nobody ships names for
-the three vanilla dimensions, so Spellcraft adds them. A dimension without a translation shows its id's path in plain
+the translation of `dimension.<namespace>.<path>`, NeoForge's own convention (`ILevelExtension`). NeoForge itself names
+the three vanilla dimensions ("Overworld", "The Nether", "The End"), so Spellcraft adds no names. A dimension without a
+translation shows its id's path in plain
 words ("deep_dark" is "Deep Dark").
 
 **4.4** Until the lists arrive, a kind without a note shows "Unknown". After that, a kind with neither a note nor a
 dimension shows "Not in this world": a superflat or one-biome world really has no place for most kinds. In a normal world
 no vanilla kind may end up there (section 8).
 
-**4.5 Sending it.** `MorphSpawns` is one server-to-client payload, allowed by §15: spawn lists live only on the server.
-It holds, for each dimension, the kinds that spawn there, as registry numbers. It goes to each player once, at login: `/reload`
+**4.5 Sending it.** `MorphSpawnsPayload` is one server-to-client payload, allowed by §15: spawn lists live only on the
+server.
+It holds, for each dimension, the kinds that spawn there, as registry numbers. It goes to each player once, at login:
+`/reload`
 does not change biomes, structures or dimensions. The server works the lists out at the first login and keeps them until
 it stops. A dimension that would take the payload past 512 KiB is left out with a log warning, as
 `MorphLibraryPayload.BUDGET_BYTES` does for the library. `MorphNetwork`'s version becomes "3". The client forgets the
@@ -340,7 +351,8 @@ strider; that is left out, because the kind would list itself.
 | `MorphDimensions` | `spell.rules` | The order of dimensions and the plain-words name (4.3) |
 | `MorphPages` | `spell.rules` | The page history (2.2), the first five of a row (2.5) |
 | `MorphFacts` | `morph` | The data map: its codec, merger, registration, and the lookups of 5.3 and 5.4 |
-| `MorphSpawns` | `morph` | Works out the spawn dimensions; the payload |
+| `MorphSpawns` | `morph` | Works out the spawn dimensions |
+| `MorphSpawnsPayload` | `morph` | The payload (4.5) |
 | `MorphInfoScreen` | `client.morph` | The page. Reads the library copy, the facts, the spawn lists and the config; decides nothing |
 | `ClientMorphSpawns` | `client.morph` | The spawn lists as last sent |
 | `MorphLibraryScreen` (grows) | `client.morph` | The right-click and the rank items |
@@ -356,7 +368,8 @@ strider; that is left out, because the kind would list itself.
   it overlaps, and an item's bounds follow the pose, so half size works.
 - **`MorphSpawns` works from its inputs, not from a level:** the dimension type, the biome source and the structures. The
   server passes each level's; the tests pass others (section 8).
-- **No new Mixin.** The only new packet is `MorphSpawns`. `CLAUDE.md`'s packet rule changes to five packets and names it, and so does
+- **No new Mixin.** The only new packet is `MorphSpawnsPayload`. `CLAUDE.md`'s packet rule changes to five packets and
+  names it, and so does
   its Networking link line.
 
 ## 8. Errors and tests
@@ -382,12 +395,14 @@ the same page twice. A row of 0, 5 and 6 relatives. The order of dimensions, and
 - *The shipped facts as loaded,* with the spawn lists of the `minecraft:normal` world preset: every collectable vanilla
   kind has a spawn dimension or a note, and no kind has both. This fails when a Minecraft update adds a kind, which is its
   purpose.
-- *Types:* a sample from each rule. For every vanilla kind that cannot be built on Peaceful, the category fallback with the
+- *Types:* a sample from each rule. For every vanilla kind that cannot be built on Peaceful, the category fallback with
+  the
   hand list gives the same type as the class rules.
 - *Ranks:* a sample by score and by hand.
 - *Relatives:* an unknown and an uncollectable id are skipped; a kind is not its own cousin; the order of 5.4.
 - *The merger:* a field given, a field left out, an empty list.
-- *Spawns,* normal preset: a cow is in the Overworld, a ghast in the Nether, an enderman in all three, a wither skeleton in
+- *Spawns,* normal preset: a cow is in the Overworld, a ghast in the Nether, an enderman in all three, a wither skeleton
+  in
   the Nether through its structure. A dimension that throws is left out and the others stay.
 - *Spawns, the live path:* the test world's flat Nether is basalt deltas, and the ghast is found there.
 - *The payload:* its round trip, its byte budget, and a player without the channel, who gets nothing and still logs in.
