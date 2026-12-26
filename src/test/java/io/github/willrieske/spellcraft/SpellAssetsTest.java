@@ -198,8 +198,8 @@ class SpellAssetsTest {
     }
 
     /**
-     * When the info page builds a key from a label (found in its source), a rank, a type or a family row, should the lang file have the key of every
-     * one of them.
+     * When the info page builds a key from a label (found in its source), a rank, a type or a family row, should the lang file have the key of
+     * every one of them.
      *
      * <p>Method under test: the lang file against {@code MorphInfoScreen}'s keys built from ids
      *
@@ -210,7 +210,15 @@ class SpellAssetsTest {
         // Arrange
         String lang = Files.readString(ASSETS.resolve("lang/en_us.json"));
         Set<String> names = new TreeSet<>();
-        for (String label : List.of("type", "name", "hearts", "rank", "owner", "abilities", "coming_soon")) {
+        Matcher labels = Pattern.compile("\\b(?:label|fact)\\(\"([a-z_]+)\"")
+                .matcher(Files.readString(
+                        Path.of("src/main/java/io/github/willrieske/spellcraft/client/morph/MorphInfoScreen.java")));
+        Set<String> labelNames = new TreeSet<>();
+        while (labels.find()) {
+            labelNames.add(labels.group(1));
+        }
+        assertThat(labelNames).as("the labels found in MorphInfoScreen").contains("rank", "abilities");
+        for (String label : labelNames) {
             names.add("gui.spellcraft.morph.info." + label);
         }
         for (MorphRank rank : MorphRank.values()) {
