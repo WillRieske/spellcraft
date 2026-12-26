@@ -107,7 +107,8 @@ final class ConfirmMorphScreen extends Screen {
             return;
         }
         LivingEntity mob = kind == null ? minecraft.player : pictures.mob(minecraft.level, kind, true);
-        boolean drawn = mob != null && pictures.drawTurning(graphics, mob, x0, y0, x0 + PICTURE, y0 + PICTURE, turn);
+        boolean drawn =
+                mob != null && pictures.drawTurning(graphics, mob, x0, y0, x0 + PICTURE, y0 + PICTURE, turn, false);
         if (!drawn && kind != null) {
             SpawnEggItem.byId(kind)
                     .ifPresent(egg -> graphics.item(new ItemStack(egg), x0 + PICTURE / 2 - 8, y0 + PICTURE / 2 - 8));

@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.willrieske.spellcraft.inventing.rules.InventionNumber;
 import io.github.willrieske.spellcraft.inventing.rules.Kind;
 import io.github.willrieske.spellcraft.inventing.rules.Reason;
+import io.github.willrieske.spellcraft.morph.MorphFacts;
+import io.github.willrieske.spellcraft.spell.rules.MorphRank;
+import io.github.willrieske.spellcraft.spell.rules.MorphType;
 import io.github.willrieske.spellcraft.spell.rules.SpellDeclarations;
 import io.github.willrieske.spellcraft.spell.rules.SpellRules;
 import io.github.willrieske.spellcraft.spell.rules.TeamMove;
@@ -190,7 +193,38 @@ class SpellAssetsTest {
 
         // Act & Assert
         assertThat(keys).contains("key.spellcraft.morph_library", "gui.spellcraft.morph.named");
-        assertInLang(lang, keys);
+        // A key that ends in a dot is a prefix the code completes with an id; the next test checks those.
+        assertInLang(lang, keys.stream().filter(name -> !name.endsWith(".")).collect(Collectors.toSet()));
+    }
+
+    /**
+     * When the info page builds a key from a label, a rank, a type or a family row, should the lang file have the key of every
+     * one of them.
+     *
+     * <p>Method under test: the lang file against {@code MorphInfoScreen}'s keys built from ids
+     *
+     * <p>Morph Part 5 spec §2.
+     */
+    @Test
+    void morphInfoKeysBuiltFromIdsAreInTheLangFile() throws IOException {
+        // Arrange
+        String lang = Files.readString(ASSETS.resolve("lang/en_us.json"));
+        Set<String> names = new TreeSet<>();
+        for (String label : List.of("type", "name", "hearts", "rank", "owner", "abilities", "coming_soon")) {
+            names.add("gui.spellcraft.morph.info." + label);
+        }
+        for (MorphRank rank : MorphRank.values()) {
+            names.add("gui.spellcraft.morph.rank." + rank.id());
+        }
+        for (MorphType type : MorphType.values()) {
+            names.add("gui.spellcraft.morph.type." + type.id());
+        }
+        for (MorphFacts.Row row : MorphFacts.Row.values()) {
+            names.add("gui.spellcraft.morph.row." + row.id());
+        }
+
+        // Act & Assert
+        assertInLang(lang, names);
     }
 
     /** Every translation-key prefix this mod's lang file uses, then {@code .spellcraft.} and the rest of the key. */

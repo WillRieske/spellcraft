@@ -24,6 +24,8 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.Level;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -105,7 +107,7 @@ final class MobPictures {
     }
 
     /**
-     * Like {@link #draw}, lit, for a picture the confirm box turns: it is sized by what the mob's model measures, so
+     * Like {@link #draw}, for a picture the confirm box turns: it is sized by what the mob's model measures, so
      * it stays inside the box at every angle.
      *
      * @param graphics the GUI
@@ -115,10 +117,33 @@ final class MobPictures {
      * @param x1 the box's right
      * @param y1 the box's bottom
      * @param turn degrees the whole picture is turned about its upright axis
+     * @param dark true for a black shape
      * @return false when the mob could not be drawn (nothing was drawn)
      */
-    boolean drawTurning(GuiGraphicsExtractor graphics, LivingEntity mob, int x0, int y0, int x1, int y1, float turn) {
-        return drawBody(graphics, mob, x0, y0, x1, y1, false, turn, true);
+    boolean drawTurning(
+            GuiGraphicsExtractor graphics, LivingEntity mob, int x0, int y0, int x1, int y1, float turn, boolean dark) {
+        return drawBody(graphics, mob, x0, y0, x1, y1, dark, turn, true);
+    }
+
+    /**
+     * Draws a kind in one square of the grid or of a family row: the entry's mob, a black shape for a kind the player does
+     * not have, or an owned kind's spawn egg when no mob can be drawn. An unowned one then stays the plain dark square, so
+     * the egg's colors do not show what the player has not collected. Morph spec §4.4, §4.5.
+     *
+     * @param graphics the GUI
+     * @param level the client level
+     * @param kind the kind
+     * @param owned whether the player has it
+     * @param x the square's left
+     * @param y the square's top
+     */
+    void drawSquare(GuiGraphicsExtractor graphics, Level level, EntityType<?> kind, boolean owned, int x, int y) {
+        LivingEntity mob = mob(level, kind, owned);
+        boolean drawn =
+                mob != null && draw(graphics, mob, x + 1, y + 1, x + Panels.SQUARE - 2, y + Panels.SQUARE - 2, !owned);
+        if (!drawn && owned) {
+            SpawnEggItem.byId(kind).ifPresent(egg -> graphics.item(new ItemStack(egg), x + 1, y + 1));
+        }
     }
 
     /** The body of {@link #draw} and {@link #drawTurning}; {@code turning} sizes the picture by the measured model. */

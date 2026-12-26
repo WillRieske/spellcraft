@@ -1,6 +1,7 @@
 package io.github.willrieske.spellcraft.client.morph;
 
 import io.github.willrieske.spellcraft.morph.Collecting;
+import io.github.willrieske.spellcraft.morph.MorphFacts;
 import io.github.willrieske.spellcraft.morph.MorphKinds;
 import io.github.willrieske.spellcraft.morph.Shells;
 import io.github.willrieske.spellcraft.spell.rules.MorphGrid;
@@ -22,7 +23,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.SpawnEggItem;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -30,23 +30,21 @@ import org.jspecify.annotations.Nullable;
  * then every collectable kind A to Z, owned kinds on blue with their exact mob, the rest as black shapes on a darker
  * gray, a yellow outline on the shape the player is in, a count, a search box and a label on owned squares. A plain
  * screen: it moves no items and decides nothing. A left-click on an owned square (or Yourself) that is not the current
- * shape opens {@link ConfirmMorphScreen}; Part 5 adds the info page and the rank items. Morph spec §4.
+ * shape opens {@link ConfirmMorphScreen}; a right-click opens {@link MorphInfoScreen}. An owned square shows its rank's item in
+ * the bottom right corner. Morph spec §4; Morph Part 5 spec §2.6.
  */
 public final class MorphLibraryScreen extends Screen {
     private static final int WIDTH = 195;
     private static final int HEIGHT = 128;
     private static final int GRID_X = 9;
     private static final int GRID_Y = 18;
-    private static final int SQUARE = 18;
     private static final int TRACK_X = 175;
     private static final int TRACK_WIDTH = 12;
-    private static final int TRACK_HEIGHT = SQUARE * MorphGrid.VISIBLE_ROWS;
+    private static final int TRACK_HEIGHT = Panels.SQUARE * MorphGrid.VISIBLE_ROWS;
     private static final int THUMB_HEIGHT = 15;
     private static final int COUNT_Y = GRID_Y + TRACK_HEIGHT + 4;
 
     private static final int TRACK = 0xFF8B8B8B;
-    private static final int OWNED = 0xFF4A7FD6;
-    private static final int UNOWNED = 0xFF4A4A4A;
     private static final int OUTLINE = 0xFFFFD800;
     private static final int LABEL = Panels.LABEL;
 
@@ -56,6 +54,7 @@ public final class MorphLibraryScreen extends Screen {
 
     private final MobPictures pictures = new MobPictures();
     private final Map<String, EntityType<?>> kindsById = new HashMap<>();
+    private final Map<String, ItemStack> rankItems = new HashMap<>();
     private List<MorphGrid.Kind> kinds = List.of();
     private List<MorphGrid.Kind> squares = List.of();
     private int libraryVersion = -1;
@@ -91,11 +90,16 @@ public final class MorphLibraryScreen extends Screen {
     private void rebuild() {
         libraryVersion = ClientMorphLibrary.version();
         kindsById.clear();
+        rankItems.clear();
         List<MorphGrid.Kind> all = new ArrayList<>();
         for (EntityType<?> kind : MorphKinds.all()) {
             String id = BuiltInRegistries.ENTITY_TYPE.getKey(kind).toString();
             kindsById.put(id, kind);
-            all.add(new MorphGrid.Kind(id, kind.getDescription().getString(), ClientMorphLibrary.has(kind)));
+            boolean has = ClientMorphLibrary.has(kind);
+            all.add(new MorphGrid.Kind(id, kind.getDescription().getString(), has));
+            if (has) {
+                rankItems.put(id, RankItems.of(MorphFacts.rankOf(kind)));
+            }
         }
         kinds = List.copyOf(all);
         refilter();
@@ -137,7 +141,7 @@ public final class MorphLibraryScreen extends Screen {
     /** The square under a screen position, or -1; square 0 is Yourself. */
     private int squareAt(double x, double y) {
         return MorphGrid.squareAt(
-                x - left - GRID_X, y - top - GRID_Y, SQUARE, MorphGrid.firstRow(scroll, rows()), squares.size());
+                x - left - GRID_X, y - top - GRID_Y, Panels.SQUARE, MorphGrid.firstRow(scroll, rows()), squares.size());
     }
 
     /**
@@ -172,12 +176,13 @@ public final class MorphLibraryScreen extends Screen {
                 if (index < 0) {
                     continue;
                 }
-                int x = left + GRID_X + column * SQUARE;
-                int y = top + GRID_Y + row * SQUARE;
+                int x = left + GRID_X + column * Panels.SQUARE;
+                int y = top + GRID_Y + row * Panels.SQUARE;
                 boolean owned = index == 0 || squares.get(index - 1).owned();
-                graphics.fill(x, y, x + SQUARE - 1, y + SQUARE - 1, owned ? OWNED : UNOWNED);
+                graphics.fill(
+                        x, y, x + Panels.SQUARE - 1, y + Panels.SQUARE - 1, owned ? Panels.OWNED : Panels.UNOWNED);
                 if (index == current) {
-                    graphics.outline(x - 1, y - 1, SQUARE + 1, SQUARE + 1, OUTLINE);
+                    graphics.outline(x - 1, y - 1, Panels.SQUARE + 1, Panels.SQUARE + 1, OUTLINE);
                 }
             }
         }
@@ -192,7 +197,11 @@ public final class MorphLibraryScreen extends Screen {
             for (int column = 0; column < MorphGrid.COLUMNS; column++) {
                 int index = MorphGrid.squareIndex(column, row, first, squares.size());
                 if (index >= 0) {
-                    drawSquare(graphics, index, left + GRID_X + column * SQUARE, top + GRID_Y + row * SQUARE);
+                    drawSquare(
+                            graphics,
+                            index,
+                            left + GRID_X + column * Panels.SQUARE,
+                            top + GRID_Y + row * Panels.SQUARE);
                 }
             }
         }
@@ -224,18 +233,24 @@ public final class MorphLibraryScreen extends Screen {
             return;
         }
         if (index == 0) {
-            pictures.draw(graphics, minecraft.player, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, false);
+            pictures.draw(
+                    graphics, minecraft.player, x + 1, y + 1, x + Panels.SQUARE - 2, y + Panels.SQUARE - 2, false);
             return;
         }
         MorphGrid.Kind square = squares.get(index - 1);
         EntityType<?> kind = kindsById.get(square.id());
-        LivingEntity mob = pictures.mob(minecraft.level, kind, square.owned());
-        boolean drawn = mob != null
-                && pictures.draw(graphics, mob, x + 1, y + 1, x + SQUARE - 2, y + SQUARE - 2, !square.owned());
-        // A kind that cannot be built or drawn shows its spawn egg when owned (Morph spec §4.4); an unowned one stays
-        // the plain dark square, so the egg's colors do not show what the player has not collected (§4.5).
-        if (!drawn && square.owned()) {
-            SpawnEggItem.byId(kind).ifPresent(egg -> graphics.item(new ItemStack(egg), x + 1, y + 1));
+        if (kind == null) {
+            return; // an id this client does not know
+        }
+        pictures.drawSquare(graphics, minecraft.level, kind, square.owned(), x, y);
+        ItemStack rank = rankItems.get(square.id());
+        if (rank != null) {
+            // Half size, in the bottom right corner; drawn after the mob, so it lands on top. Morph Part 5 spec §2.6.
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(x + Panels.SQUARE / 2.0F, y + Panels.SQUARE / 2.0F);
+            graphics.pose().scale(0.5F, 0.5F);
+            graphics.item(rank, 0, 0);
+            graphics.pose().popMatrix();
         }
     }
 
@@ -282,6 +297,15 @@ public final class MorphLibraryScreen extends Screen {
                     return super.mouseClicked(event, doubleClick); // an id this client does not know: nothing to ask
                 }
                 minecraft.gui.pushScreenLayer(new ConfirmMorphScreen(kind, pictures));
+                return true;
+            }
+        }
+        if (event.button() == 1 && minecraft != null) {
+            int index = squareAt(event.x(), event.y());
+            EntityType<?> kind =
+                    index > 0 ? kindsById.get(squares.get(index - 1).id()) : null;
+            if (kind != null) {
+                minecraft.gui.pushScreenLayer(new MorphInfoScreen(kind, pictures)); // Morph spec §4.11
                 return true;
             }
         }
