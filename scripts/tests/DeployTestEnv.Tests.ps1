@@ -119,9 +119,10 @@ function Invoke-DecoyGit {
     if ($LASTEXITCODE -ne 0) { throw "git $args failed: $out" }
 }
 
-# Doubles the single quotes in $Text, so it can sit inside a single-quoted PowerShell string.
+# Escapes $Text so it can sit inside a single-quoted PowerShell string. PowerShell ends such a string
+# at a typographic single quote too, which the built-in escaper knows.
 function ConvertTo-SingleQuoted([string] $Text) {
-    $Text.Replace("'", "''")
+    [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($Text)
 }
 
 # Runs $Body with the variables git gives a hook for a commit made in the decoy's linked worktree.
@@ -141,21 +142,22 @@ function Invoke-ThisFileInChild([string] $TestName) {
 
 # Makes a folder under $TestDrive holding one Pester test file with one test, 'runs', whose body is
 # $Body. It stands in for scripts/tests, and unlike this file it clears no git variable itself.
-# Returns the folder.
+# Returns the folder. The file is UTF-8 because $Body can hold a path with a non-ASCII character.
 function New-ProbeTests([string] $Name, [string] $Body) {
     $folder = Join-Path $TestDrive $Name
     New-Item -ItemType Directory -Path $folder | Out-Null
-    Set-Content -LiteralPath (Join-Path $folder 'Probe.Tests.ps1') -Encoding ASCII -Value "Describe 'probe' { It 'runs' { $Body } }"
+    Set-Content -LiteralPath (Join-Path $folder 'Probe.Tests.ps1') -Encoding UTF8 -Value "Describe 'probe' { It 'runs' { $Body } }"
     $folder
 }
 
-# Makes a folder under $TestDrive holding a git that prints nothing and succeeds, as a git that
-# does not know --local-env-vars might: 'git' for sh and 'git.cmd' for PowerShell. Returns the folder.
-function New-SilentGit([string] $Name) {
+# Makes a folder under $TestDrive holding a git that prints $Prints and exits with $ExitCode,
+# whatever it is asked: 'git' for sh and 'git.cmd' for PowerShell. Returns the folder.
+function New-StubGit([string] $Name, [string] $Prints, [int] $ExitCode) {
     $folder = Join-Path $TestDrive $Name
     New-Item -ItemType Directory -Path $folder | Out-Null
-    [IO.File]::WriteAllText((Join-Path $folder 'git'), "#!/bin/sh`nexit 0`n")
-    Set-Content -LiteralPath (Join-Path $folder 'git.cmd') -Encoding ASCII -Value '@exit /b 0'
+    $echo = if ($Prints) { "echo $Prints" } else { 'echo.>nul' }
+    [IO.File]::WriteAllText((Join-Path $folder 'git'), "#!/bin/sh`n$(if ($Prints) { "echo $Prints`n" })exit $ExitCode`n")
+    Set-Content -LiteralPath (Join-Path $folder 'git.cmd') -Encoding ASCII -Value "@$echo", "@exit /b $ExitCode"
     $folder
 }
 
@@ -163,17 +165,14 @@ function New-SilentGit([string] $Name) {
 # one string. $LASTEXITCODE is the script's exit code.
 # $GitFolder, optional: a folder put first on PATH, so the script runs the git in it.
 function Invoke-PesterHook([string] $Probes, [string] $GitFolder) {
-    # Git for Windows puts git on PATH but sh only inside its own shell, so off PATH sh.exe is looked
-    # up beside git (<Git>\mingw64\libexec\git-core is git's exec path). usr\bin\sh.exe is the shell
-    # itself; bin\sh.exe is a launcher for it.
-    $onPath = Get-Command sh.exe -ErrorAction SilentlyContinue
-    if ($onPath) {
+    # The sh.exe of git's own install (<Git>\mingw64\libexec\git-core is git's exec path), and one on
+    # PATH only without it: PATH can hold <Git>\bin\sh.exe, a launcher that puts the real git ahead
+    # of $GitFolder.
+    $sh = Join-Path (Split-Path (Split-Path (Split-Path (git --exec-path)))) 'usr\bin\sh.exe'
+    if (-not (Test-Path -LiteralPath $sh)) {
+        $onPath = Get-Command sh.exe -ErrorAction SilentlyContinue
+        if (-not $onPath) { throw "sh.exe is not at $sh and not on PATH." }
         $sh = $onPath.Path
-    } else {
-        $gitHome = Split-Path (Split-Path (Split-Path (git --exec-path)))
-        $sh = 'usr\bin\sh.exe', 'bin\sh.exe' | ForEach-Object { Join-Path $gitHome $_ } |
-            Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-        if (-not $sh) { throw "sh.exe is not on PATH and not under $gitHome." }
     }
     $hook = (Resolve-Path (Join-Path $PSScriptRoot '..\pester-hook.sh')).Path.Replace('\', '/')
     $path = $env:PATH
@@ -2029,37 +2028,44 @@ Describe 'Tests run from a git hook in a linked worktree' {
     }
 }
 
-# Without git's list of its repository variables they cannot be cleared, so no test may run.
+# Without git's list of its repository variables they cannot be cleared, so no test may run. Each
+# case is a git that fails to give the list in its own way.
 Describe 'Tests when git does not list its repository variables' {
-    It 'do not run when Pester runs this file' {
-        # Arrange
-        $path = $env:PATH
-        $env:PATH = "$(New-SilentGit 'silent-git-direct');$path"
+    $cases = @(
+        @{ Git = 'prints nothing'; Prints = ''; ExitCode = 0 }
+        @{ Git = 'prints a name and fails'; Prints = 'GIT_DIR'; ExitCode = 1 }
+    )
+    foreach ($case in $cases) {
+        It "do not run when Pester runs this file and git $($case.Git)" {
+            # Arrange
+            $path = $env:PATH
+            $env:PATH = "$(New-StubGit "direct-$($case.ExitCode)" $case.Prints $case.ExitCode);$path"
 
-        # Act
-        try {
-            $out = Invoke-ThisFileInChild 'A git command a test aims at a temp folder'
-        } finally {
-            $env:PATH = $path
+            # Act
+            try {
+                $out = Invoke-ThisFileInChild 'A git command a test aims at a temp folder'
+            } finally {
+                $env:PATH = $path
+            }
+
+            # Assert
+            $LASTEXITCODE | Should Not Be 0
+            $out | Should Match 'git did not list its repository variables'
+            $out | Should Not Match 'acts on that folder'
         }
+        It "do not run when scripts/pester-hook.sh runs them and git $($case.Git)" {
+            # Arrange: the test leaves a marker file if it runs.
+            $gitFolder = New-StubGit "hook-$($case.ExitCode)" $case.Prints $case.ExitCode
+            $marker = Join-Path $TestDrive "probe-ran-$($case.ExitCode)"
+            $probes = New-ProbeTests "refused-probes-$($case.ExitCode)" "New-Item -ItemType File -Path '$(ConvertTo-SingleQuoted $marker)'"
 
-        # Assert
-        $LASTEXITCODE | Should Not Be 0
-        $out | Should Match 'git did not list its repository variables'
-        $out | Should Not Match 'acts on that folder'
-    }
-    It 'do not run when scripts/pester-hook.sh runs them' {
-        # Arrange: the test leaves a marker file if it runs.
-        $gitFolder = New-SilentGit 'silent-git-hook'
-        $marker = Join-Path $TestDrive 'probe-ran'
-        $probes = New-ProbeTests 'refused-probes' "New-Item -ItemType File -Path '$(ConvertTo-SingleQuoted $marker)'"
+            # Act
+            $out = Invoke-PesterHook $probes $gitFolder
 
-        # Act
-        $out = Invoke-PesterHook $probes $gitFolder
-
-        # Assert
-        $LASTEXITCODE | Should Be 1
-        $out | Should Match 'Pester tests not run: git did not list its repository variables'
-        Test-Path -LiteralPath $marker | Should Be $false
+            # Assert
+            $LASTEXITCODE | Should Be 1
+            $out | Should Match 'Pester tests not run: git did not list its repository variables'
+            Test-Path -LiteralPath $marker | Should Be $false
+        }
     }
 }
