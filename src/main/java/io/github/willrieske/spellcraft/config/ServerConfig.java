@@ -1,7 +1,10 @@
 package io.github.willrieske.spellcraft.config;
 
+import com.mojang.logging.LogUtils;
+import io.github.willrieske.spellcraft.spell.rules.MorphRank;
 import java.util.List;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import org.slf4j.Logger;
 
 /**
  * Server-side (per-world) settings. The durations are read at cast time; {@code maxTrailBlocks} is read each time a
@@ -37,6 +40,9 @@ public final class ServerConfig {
 
     /** How long the smoke of changing back stays, in seconds (Morph Part 3 spec D5). */
     public static final ModConfigSpec.IntValue MORPH_SMOKE_SECONDS;
+
+    /** The scores at which the ranks Nonbasic, Good, Great and CRAZY start (Morph Part 5 spec §3.1). */
+    public static final ModConfigSpec.ConfigValue<List<? extends Integer>> MORPH_RANK_LIMITS;
 
     public static final ModConfigSpec SPEC;
 
@@ -84,9 +90,24 @@ public final class ServerConfig {
                 .defineInRange("changeSeconds", 3, 1, 60);
         MORPH_SMOKE_SECONDS = builder.comment("How long the smoke of changing back stays, in seconds.")
                 .defineInRange("smokeSeconds", 15, 1, 3600);
+        // NeoForge does not check the size when it loads the file; morphRankLimits() does.
+        MORPH_RANK_LIMITS = builder.comment(
+                        "The scores at which the ranks Nonbasic, Good, Great and CRAZY start. Exactly 4 rising values."
+                                + " A score is a kind's health points plus four times its attack damage.")
+                .defineList(
+                        List.of("rankLimits"),
+                        () -> MorphRank.DEFAULT_LIMITS,
+                        () -> 1,
+                        value -> value instanceof Integer limit && limit > 0,
+                        ModConfigSpec.Range.of(4, 4));
         builder.pop();
         SPEC = builder.build();
     }
+
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    /** The limits last warned about, so that each bad list is logged once. */
+    private static volatile List<Integer> warnedLimits = List.of();
 
     private ServerConfig() {}
 
@@ -113,6 +134,19 @@ public final class ServerConfig {
     /** How long the smoke of changing back stays, in ticks. Morph Part 3 spec D5. */
     public static int morphSmokeTicks() {
         return MORPH_SMOKE_SECONDS.getAsInt() * TICKS_PER_SECOND;
+    }
+
+    /** The four rising rank limits, or the defaults when the configured ones do not rise. Morph Part 5 spec §3.1. */
+    public static List<Integer> morphRankLimits() {
+        List<Integer> limits = List.copyOf(MORPH_RANK_LIMITS.get());
+        if (MorphRank.rising(limits)) {
+            return limits;
+        }
+        if (!limits.equals(warnedLimits)) {
+            warnedLimits = limits;
+            LOGGER.warn("morph.rankLimits {} are not 4 rising numbers; using {}", limits, MorphRank.DEFAULT_LIMITS);
+        }
+        return MorphRank.DEFAULT_LIMITS;
     }
 
     public static int upsideDownDurationTicks() {
