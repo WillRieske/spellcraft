@@ -5,9 +5,12 @@ import io.github.willrieske.spellcraft.morph.MorphEntry;
 import io.github.willrieske.spellcraft.spell.rules.MorphGrid;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -45,6 +48,12 @@ final class MobPictures {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     /**
+     * What the picture tool reads: one line for each kind that could not be built or drawn in this run, so that it can
+     * fail a run in which a mob fell back to its spawn egg. Nothing else reads it.
+     */
+    private static final Queue<String> PROBLEMS = new ConcurrentLinkedQueue<>();
+
+    /**
      * The id of every built picture mob: any id but 0, which an entity reads as not yet assigned. All picture mobs share
      * it, so they equal each other ({@code Entity.equals} and {@code hashCode} compare ids): none may be a map key or a
      * set member (the caches here hold them only as values).
@@ -60,6 +69,15 @@ final class MobPictures {
     private final Map<FitKey, Optional<MorphGrid.TurnedFit>> fits = new HashMap<>();
 
     private int version = -1;
+
+    /**
+     * The kinds that could not be built or drawn since the game started, for the picture tool. Morph Part 5 spec §2.3.
+     *
+     * @return one line for each, in the order they failed
+     */
+    static List<String> problems() {
+        return List.copyOf(PROBLEMS);
+    }
 
     /**
      * The mob to draw for {@code kind}: the entry's exact mob when {@code ownedLook}, else the kind's default look.
@@ -96,8 +114,13 @@ final class MobPictures {
                 // every living renderer reads it for its item models, so no mob would draw. Morph Part 5 spec §2.3.
                 mob.setId(PICTURE_ID);
             }
+            if (mob == null) {
+                PROBLEMS.add("cannot build a picture of " + kind + ": the entry made no mob");
+                LOGGER.warn("Morph Library: cannot build a picture of {}; showing its spawn egg", kind);
+            }
             return mob;
         } catch (RuntimeException e) {
+            PROBLEMS.add("cannot build a picture of " + kind + ": " + e);
             // A mob that cannot be built on this client shows its spawn egg. The cache holds this null, so this is
             // logged once per kind and library version (both caches are cleared when the version changes).
             LOGGER.warn("Morph Library: cannot build a picture of {}; showing its spawn egg", kind, e);
@@ -203,6 +226,7 @@ final class MobPictures {
                     .createRenderState(mob, 1.0F);
         } catch (RuntimeException e) {
             undrawable.add(mob.getType());
+            PROBLEMS.add("cannot draw " + mob.getType() + ": " + e);
             LOGGER.warn("Morph Library: cannot draw {}; showing its spawn egg", mob.getType(), e);
             return false;
         }
@@ -279,6 +303,7 @@ final class MobPictures {
             return true;
         } catch (RuntimeException e) {
             undrawable.add(kind);
+            PROBLEMS.add("cannot draw " + kind + ": " + e);
             LOGGER.warn("Morph Library: cannot draw {}; showing its spawn egg", kind, e);
             return false;
         }

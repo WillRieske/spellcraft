@@ -34,8 +34,12 @@ import org.jspecify.annotations.Nullable;
  * the bottom right corner. Morph spec §4; Morph Part 5 spec §2.6.
  */
 public final class MorphLibraryScreen extends Screen {
-    private static final int WIDTH = 195;
-    private static final int HEIGHT = 128;
+    /** The panel's width in scaled pixels; the picture tool crops by it. */
+    public static final int WIDTH = 195;
+
+    /** The panel's height in scaled pixels; the picture tool crops by it. */
+    public static final int HEIGHT = 128;
+
     private static final int GRID_X = 9;
     private static final int GRID_Y = 18;
     private static final int TRACK_X = 175;
@@ -131,6 +135,16 @@ public final class MorphLibraryScreen extends Screen {
      */
     static int gridBottom(int screenHeight) {
         return panelTop(screenHeight) + GRID_Y + TRACK_HEIGHT;
+    }
+
+    /**
+     * The kinds whose mob picture could not be built or drawn since the game started (each fell back to its spawn egg
+     * or to nothing). The picture tool fails its run on any, because nothing else would notice. Morph Part 5 spec §2.3.
+     *
+     * @return one line for each
+     */
+    public static List<String> pictureProblems() {
+        return MobPictures.problems();
     }
 
     /** Rows of the grid, Yourself included. */

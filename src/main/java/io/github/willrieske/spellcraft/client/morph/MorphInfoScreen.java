@@ -34,8 +34,12 @@ import org.jspecify.annotations.Nullable;
  * the library. It reads what the server sent and decides nothing. Morph spec §5; Morph Part 5 spec §2.
  */
 public final class MorphInfoScreen extends Screen {
-    static final int WIDTH = 248;
-    static final int HEIGHT = 222;
+    /** The panel's width in scaled pixels; the picture tool crops by it. */
+    public static final int WIDTH = 248;
+
+    /** The panel's height in scaled pixels; the picture tool crops by it. */
+    public static final int HEIGHT = 222;
+
     static final int ROWS_X = 8;
     static final int ROWS_Y = 118;
     static final int ROW_LABEL = 56;
