@@ -22,6 +22,7 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -74,12 +75,21 @@ final class MobPictures {
                 .orElse(null);
     }
 
+    /** The id of every built picture mob: any id but 0, which an entity reads as not yet assigned. */
+    private static final int PICTURE_ID = -1;
+
     private static @Nullable LivingEntity build(Level level, EntityType<?> kind, boolean ownedLook) {
         MorphEntry entry = ownedLook
                 ? ClientMorphLibrary.get(kind).orElse(new MorphEntry(kind, new CompoundTag()))
                 : new MorphEntry(kind, new CompoundTag());
         try {
-            return entry.create(level);
+            Mob mob = entry.create(level);
+            if (mob != null) {
+                // A client level hands out id 0 (real ids come from the spawn packet), and Entity.getId() throws on 0:
+                // every living renderer reads it for its item models, so no mob would draw. Morph Part 5 spec §2.3.
+                mob.setId(PICTURE_ID);
+            }
+            return mob;
         } catch (RuntimeException e) {
             // A mob that cannot be built on this client shows its spawn egg. The cache holds this null, so this is
             // logged once per kind and library version (both caches are cleared when the version changes).
