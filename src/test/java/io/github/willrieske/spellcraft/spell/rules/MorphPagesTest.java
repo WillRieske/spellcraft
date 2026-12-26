@@ -58,11 +58,7 @@ class MorphPagesTest {
             assertThat(opened).isFalse();
             assertThat(pages.back()).isFalse();
         }
-    }
 
-    /** Tests for {@link MorphPages#open}, a page that is not shown. */
-    @Nested
-    class OpenAnother {
         /**
          * When another page is opened, should it say the page changed and become the shown one.
          *
