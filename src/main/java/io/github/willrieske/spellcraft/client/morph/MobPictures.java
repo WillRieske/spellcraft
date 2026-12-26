@@ -44,6 +44,13 @@ final class MobPictures {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
+    /**
+     * The id of every built picture mob: any id but 0, which an entity reads as not yet assigned. All picture mobs share
+     * it, so they equal each other ({@code Entity.equals} and {@code hashCode} compare ids): none may be a map key or a
+     * set member (the caches here hold them only as values).
+     */
+    private static final int PICTURE_ID = -1;
+
     private final Map<EntityType<?>, Optional<LivingEntity>> owned = new HashMap<>();
     private final Map<EntityType<?>, Optional<LivingEntity>> plain = new HashMap<>();
     private final Set<EntityType<?>> undrawable = new HashSet<>();
@@ -74,9 +81,6 @@ final class MobPictures {
         return cache.computeIfAbsent(kind, key -> Optional.ofNullable(build(level, key, ownedLook)))
                 .orElse(null);
     }
-
-    /** The id of every built picture mob: any id but 0, which an entity reads as not yet assigned. */
-    private static final int PICTURE_ID = -1;
 
     private static @Nullable LivingEntity build(Level level, EntityType<?> kind, boolean ownedLook) {
         MorphEntry entry = ownedLook
