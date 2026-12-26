@@ -1,7 +1,7 @@
 # Spellcraft: Morph, Part 5 "info page" (design)
 
 **Date:** 2026-12-25
-**Status:** plan written (`2026-12-25-morph-part-5.md`)
+**Status:** implemented 2026-12-26 via `2026-12-25-morph-part-5.md`
 **Target:** Minecraft Java 26.4.1, NeoForge 26.4.1.5-beta, Java 25, ModDevGradle
 **Amends:** [`2026-11-13-morph-core-design.md`](2026-11-13-morph-core-design.md) ("the core spec"). This is its build
 step 5 (§16): §4.11, all of §5, and the rank item of §4.4. It changes:

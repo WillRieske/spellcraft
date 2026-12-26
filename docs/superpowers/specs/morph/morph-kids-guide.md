@@ -5,6 +5,8 @@
 This is the short, easy version. It tells you the main things the spell does. For every rule and number,
 see the full guide: [`2026-11-13-morph-core-design.md`](2026-11-13-morph-core-design.md). The newest part, about
 armor and things in your hands, is in [`2026-12-23-morph-part-4-design.md`](2026-12-23-morph-part-4-design.md).
+The page about each mob is in
+[`2026-12-25-morph-part-5-design.md`](2026-12-25-morph-part-5-design.md).
 
 ## What is it?
 
@@ -49,6 +51,17 @@ Press **M** to open the **Morph Library**. The game does not stop while it is op
 - Type in the search box to find a mob.
 - Press Escape to close the library. M closes it too, but not while you type in the search box.
 - The bottom line says how many you have, like "Collected 12 of 81."
+
+## A page about each mob
+
+**Right-click** a mob in the library to read about it.
+
+- **A mob you have:** you see how many hearts it has, its rank, who owned it, and where it lives.
+- **A mob you do not have:** you see a black shape and words with missing letters. Can you guess it?
+- **Relatives:** the small pictures at the bottom are its family. Click one to read about it.
+
+The ranks, from lowest to highest: Basic (leather), Nonbasic (gold), Good (emerald), Great (diamond), CRAZY (netherite).
+A small item in the corner of each blue square shows that mob's rank.
 
 ## Becoming a mob
 
@@ -157,5 +170,3 @@ It stays where it is, and so do you.
 
 - Real flying and swimming moves, and a mob's own powers, like a creeper's boom. Right now a mob moves in a simple
   way. A squid and a shulker turn but do not move.
-- The info page. Right now, right-clicking a square does nothing. Later it will tell you a mob's rank, its family
-  and where it lives.

@@ -409,7 +409,7 @@ Dev client (`./gradlew runClient`), a world with cheats on; for the dedicated-se
 - [ ] The scroll bar and the mouse wheel move through the rows.
 - [ ] The search box (top right) keeps only owned kinds whose name holds the text; Yourself stays.
 - [ ] Pointing at an owned square shows "Wolf (Rex), 4 hearts"; at a dark one, "???"; at Yourself, "Yourself".
-- [ ] Left-click on an owned square opens the "Are You Sure?" box (Part 3, next section); right-click does nothing yet (Part 5).
+- [ ] Left-click on an owned square opens the "Are You Sure?" box (Part 3, next section); right-click opens its page (Part 5 section).
 - [ ] (Review 2026-12-20) Type text in the search box, then resize the window or change the GUI scale (Options, Video Settings): the typed text and the filtered grid stay. Right- or middle-click on the scroll track does nothing; left-click and drag still scrolls.
 - [ ] (Review 2026-12-20) A kind that cannot be pictured (disabled feature, a modded kind with a broken renderer, if you have one): owned, it shows its spawn egg; not owned, a plain dark square (no colored egg). The game log has one "Morph Library: cannot build/draw" warning for it, not one per frame.
 - [ ] The library reaches the client: after logging in, after a respawn, after changing dimension, the grid shows what you own; after logging out and into another world, the old world's library is gone.
@@ -661,6 +661,35 @@ Limits, nothing to check:
 - Another mod that cancels `ArmorHurtEvent` does not spare the extra pieces. A mod's own `convertTo` carries copies into the new mob; they are harmless and never become items.
 - `/item replace` on slot 499 of a donkey shell is refused; other slot commands are admin tools and are not guarded.
 - A dispenser that is refused drops the item into the world; that is how Minecraft's list ends.
+
+## Morph (Part 5: info page)
+
+Nothing here has been seen in a running game except the still pictures in `docs/images/morph/`.
+
+Dev client (`./gradlew runClient`), a world with cheats on. Read the Scroll of Morph, press M and right-click squares.
+`/givemorph @s minecraft:<kind>` adds a kind, and `/difficulty peaceful` is for the Peaceful item. The datapack items use the
+example in `README.md` (Scroll of Morph). `page.png`, `page-hints.png` and `library.png` show the layout. Write what you see
+under Findings.
+
+- [ ] The library shows a picture of each mob, not its spawn egg. (Until Part 5 a missing entity id made every picture fail.)
+- [ ] Each mob you have shows a small rank item in its square's bottom right corner, on top of the mob, and it is easy to tell apart.
+- [ ] Right-click a mob you have: its page opens with a turning picture, type, name tag, hearts, rank, owner, spawn places, relatives and an Abilities window that says "Coming soon". Nothing overlaps at GUI scale "Auto" and at the largest scale.
+- [ ] Right-click a mob you do not have: a black turning shape, "???" and hints with missing letters. The hints are fun and not too easy. Open it again: the same letters are missing.
+- [ ] Right-click Yourself: nothing happens.
+- [ ] Click relatives from page to page, then Back and Escape: one page back each time, then the library, with its search text and scroll as you left them.
+- [ ] Point at a relative you have: its name. Point at one you do not have: "???", and it is a black shape on a dark square.
+- [ ] Double-click a relative: only one page opens. Double-click Back: only one page back.
+- [ ] M on a page closes the page and the library.
+- [ ] `/givemorph` a mob while its page is open (from a second player or the server console): the page changes from hints to facts.
+- [ ] Give a mob a very long name tag and collect it: the name ends in "..." and pointing at it shows all of it.
+- [ ] On Peaceful, the page of a zombie you have shows a spawn egg, 10 hearts and "Hostile"; the enderman's still says "Neutral". The page of a zombie you do not have shows an empty dark box and no egg.
+- [ ] In a normal world, read some spawn places and notes: do they sound right? Do the ranks feel right?
+- [ ] Dedicated server: change `morph.rankLimits` in the server's config; close and open the library and a page: the ranks have changed.
+- [ ] Dedicated server: soon after you join, "Spawns in" names dimensions, not "Unknown".
+- [ ] No label is cut at GUI scales 2 and 3. With Force Unicode Font on, the title is still on the screen and Escape works.
+- [ ] With the narrator on, each page says its mob's name, or "???".
+- [ ] Dedicated server: a datapack that sets the ghast's rank changes it on your screen, and its cousins stay.
+- [ ] Dedicated server, then another server or world without that datapack: the old ranks and spawn places are gone.
 
 ## Evoking corrections (2026-12-21)
 

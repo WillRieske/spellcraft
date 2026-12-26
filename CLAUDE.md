@@ -5,10 +5,12 @@ Spec: `docs/superpowers/specs/2026-09-28-upside-down-design.md`.
 Evoking: `docs/superpowers/specs/evoking/evoking-functional-spec.md` says what the spell does, in numbered
 paragraphs; the design specs beside it say how and why.
 Morph: `docs/superpowers/specs/morph/2026-11-13-morph-core-design.md` (Part A says what the spell does; §20 holds what build
-step 1 found, §21 step 2, §22 step 3, §23 step 4). Code and tests cite it as `Morph spec §6.14`.
+step 1 found, §21 step 2, §22 step 3, §23 step 4, §24 step 5). Code and tests cite it as `Morph spec §6.14`.
 Part 4 (gear): `docs/superpowers/specs/morph/2026-12-23-morph-part-4-design.md` ("the P4 spec"). Code cites it as
 `Morph Part 4 spec D5` or `Morph Part 4 spec §5`.
-Verified API facts: `docs/api-notes.md` (§1-§32 were verified on 26.3 and their line numbers are 26.3's; §33 lists what 26.4 changed and wins; §34 and §35 quote 26.4.1's). Read that before touching hooks, events or the Mixin.
+Part 5 (info page): `docs/superpowers/specs/morph/2026-12-25-morph-part-5-design.md` ("the P5 spec"). Code cites it as
+`Morph Part 5 spec §3.3`.
+Verified API facts: `docs/api-notes.md` (§1-§32 were verified on 26.3 and their line numbers are 26.3's; §33 lists what 26.4 changed and wins; §34 to §36 quote 26.4.1's). Read that before touching hooks, events or the Mixin.
 Methodology: `~/.claude/development-methodology.md`.
 
 ## Commands
@@ -73,12 +75,13 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   - CI cannot take them (it has no screen), so this step is the author's. A picture can show a fault; it never shows
     that a look is right. Write "I found no fault in these pictures", and leave "it looks right" to the tester's playtest.
 - **Server owns state; the client renders it.** The client reads vanilla-synced state (effects, the
-  effect-particle list) and never decides anything. Four custom packets: three client→server, which the server
+  effect-particle list) and never decides anything. Five custom packets: three client→server, which the server
   validates in full (Evoking's `EvokingRequest`, "this key was pressed", two request kinds: cast, team move; the
   Inventing Table's `InventingText`, the two typed fields of the open screen; Morph's `MorphRequest`, one kind id, or
-  none for Yourself), and one server→client, Morph's
+  none for Yourself), and two server→client, Morph's
   `MorphLibraryPayload` (a player's mob library, sent to that player only: Morph spec §15 says why vanilla's sync and
-  NeoForge's attachment sync cannot carry it). Add no other packets, and no NeoForge-synced attachments, without a
+  NeoForge's attachment sync cannot carry it) and `MorphSpawnsPayload` (which kinds spawn in which dimension, once at
+  login: Morph Part 5 spec §4.5). Add no other packets, and no NeoForge-synced attachments, without a
   spec that names them and says why vanilla's sync cannot carry the state (Morph's shell marker is the one such
   attachment, Morph spec §15).
 - **Client-only code lives under `io.github.willrieske.spellcraft.client`.** ArchUnit rule 1
@@ -126,6 +129,7 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   (`EnderDragonRenderer.submit`: that renderer has no layers and posts no event). Part 4 also adds four access
   transformer lines (`LivingEntityRenderer.layers`, the creative screen's `SlotWrapper`, and `AbstractContainerScreen`'s
   `leftPos` and `topPos`).
+  Morph Part 5 adds no Mixin and one clientbound payload, `MorphSpawnsPayload`; `MorphNetwork`'s version is "3".
 - **Error Prone runs with `-Werror`.** Suppress a check only with `@SuppressWarnings("<Check>")`
   plus a comment saying why (e.g. Mixin handlers → `UnusedMethod`). The `classfile` lint is off because JOML's
   class files are an old version, an annotation cannot suppress it, and `InventionItemModel.bake` must name `Matrix4fc`.
@@ -168,6 +172,6 @@ paradigms only. For exact signatures, the decompiled sources in `build/mc-src` a
 - [GameTests](https://docs.neoforged.net/docs/misc/gametest) - test environments, functions, instances.
 - [Access transformers](https://docs.neoforged.net/docs/advanced/accesstransformers) - widening access.
 - [Resources and data generation](https://docs.neoforged.net/docs/resources/) - assets, data, datagen.
-- [Networking](https://docs.neoforged.net/docs/networking/) - three client-to-server packets (`EvokingRequest`, `InventingText`, `MorphRequest`) and one clientbound, owner-only payload (`MorphLibraryPayload`).
+- [Networking](https://docs.neoforged.net/docs/networking/) - three client-to-server packets (`EvokingRequest`, `InventingText`, `MorphRequest`) and two clientbound payloads: `MorphLibraryPayload` (owner-only) and `MorphSpawnsPayload` (the same for every player, once at login).
 - [Mixin wiki](https://github.com/SpongePowered/Mixin/wiki) - Mixin fundamentals.
 - [MixinExtras wiki](https://github.com/LlamaLad7/MixinExtras/wiki) - `WrapOperation` etc.
