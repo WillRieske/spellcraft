@@ -2,11 +2,15 @@ package io.github.willrieske.spellcraft.pictures;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
+import io.github.willrieske.spellcraft.client.morph.MorphInfoScreen;
+import io.github.willrieske.spellcraft.client.morph.MorphLibraryScreen;
 import io.github.willrieske.spellcraft.effect.ModEffects;
 import io.github.willrieske.spellcraft.morph.ExtraGear;
 import io.github.willrieske.spellcraft.morph.MorphAttachments;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
 import io.github.willrieske.spellcraft.morph.MorphKinds;
+import io.github.willrieske.spellcraft.morph.MorphLibrary;
+import io.github.willrieske.spellcraft.morph.MorphNetwork;
 import io.github.willrieske.spellcraft.morph.MorphState;
 import io.github.willrieske.spellcraft.morph.Morphing;
 import io.github.willrieske.spellcraft.morph.Shells;
@@ -20,6 +24,7 @@ import java.util.Optional;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
@@ -31,6 +36,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
@@ -92,6 +98,20 @@ public final class PictureSession {
 
     /** The part of the frame's height that a picture of the world shows; the camera stands back for a flatter view. */
     private static final float SHOWN = 0.6F;
+
+    /**
+     * The kinds in the player's library: one of each rank, and the zombie with two of its relatives. Most of them stand in
+     * the library's first rows (the alphabet decides); the zombie and the piglin do not. Never the ghast, whose page of
+     * hints is a picture.
+     */
+    private static final List<EntityType<?>> COLLECTED = List.of(
+            EntityTypes.CHICKEN,
+            EntityTypes.CREEPER,
+            EntityTypes.ENDER_DRAGON,
+            EntityTypes.EVOKER,
+            EntityTypes.HUSK,
+            EntityTypes.PIGLIN,
+            EntityTypes.ZOMBIE);
 
     private static final int GUI_SCALE = 3;
 
@@ -255,6 +275,21 @@ public final class PictureSession {
         }) {
             server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command);
         }
+        ServerPlayer player = player(server);
+        MorphLibrary library = player.getData(MorphAttachments.LIBRARY);
+        for (EntityType<?> kind : COLLECTED) {
+            library.put(new MorphEntry(kind, new CompoundTag(), ""));
+        }
+        MorphNetwork.sendLibrary(player);
+    }
+
+    private static Screen screen(LocalPlayer player, Scene.Show show) {
+        return switch (show) {
+            case PAGE -> new MorphInfoScreen(EntityTypes.ZOMBIE);
+            case HINTS -> new MorphInfoScreen(EntityTypes.GHAST);
+            case LIBRARY -> new MorphLibraryScreen();
+            case INVENTORY, STILL, WALK -> new InventoryScreen(player);
+        };
     }
 
     private static void step(Minecraft minecraft, IntegratedServer server, LocalPlayer player, Scene scene) {
@@ -284,8 +319,13 @@ public final class PictureSession {
             return;
         }
         settled++;
-        if (settled == SCENE_SETTLE / 2 && scene.show() == Scene.Show.INVENTORY) {
-            minecraft.gui.setScreen(new InventoryScreen(player));
+        if (settled == SCENE_SETTLE / 2 && scene.show().isScreen()) {
+            minecraft.gui.setScreen(screen(player, scene.show()));
+        }
+        if (settled >= SCENE_SETTLE / 2 && scene.show().isScreen()) {
+            // The game's own record of the mouse, not the real cursor: a screen drawn under a resting mouse would show
+            // a tooltip over a square. The corner is outside every panel.
+            minecraft.mouseHandler.onMove(minecraft.getWindow().handle(), 0, 0, 0, 0);
         }
         if (scene.show() == Scene.Show.WALK) {
             walk(minecraft, player, scene);
@@ -433,9 +473,10 @@ public final class PictureSession {
     private static void capture(Minecraft minecraft, Scene scene, Use use) {
         pending++;
         Screenshot.takeScreenshot(minecraft.gameRenderer.mainRenderTarget(), frame -> {
-            boolean panel = scene.show() == Scene.Show.INVENTORY;
-            int height = panel ? 172 * GUI_SCALE : Math.round(frame.getHeight() * SHOWN);
-            int width = panel ? 180 * GUI_SCALE : height * WIDTH / HEIGHT;
+            Scene.Show show = scene.show();
+            boolean panel = show.isScreen();
+            int height = panel ? show.height * GUI_SCALE : Math.round(frame.getHeight() * SHOWN);
+            int width = panel ? show.width * GUI_SCALE : height * WIDTH / HEIGHT;
             try (frame;
                     NativeImage picture = new NativeImage(panel ? width : WIDTH, panel ? height : HEIGHT, false)) {
                 frame.resizeSubRectTo(

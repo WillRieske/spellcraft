@@ -62,7 +62,8 @@ Pictures show single moments. They do not show feel or quick flicker, so they do
    [`Scene.java`](../src/pictures/java/io/github/willrieske/spellcraft/pictures/Scene.java).
 2. Run `runPictures` and copy the new picture as above.
 
-The tool photographs shapes in gear, and the inventory. For something else (a particle, another screen), extend
+The tool photographs shapes in gear, the inventory, the Morph Library and its pages. For another screen, add a `Show`
+with its panel's size and a case in `PictureSession.screen`. For something else (a particle), extend
 `PictureSession.step`, which runs once each client tick.
 
 ## When a run fails

@@ -32,14 +32,37 @@ record Scene(
         float height,
         float distance,
         Show show) {
-    /** What a picture shows. */
+    /**
+     * What a picture shows. A screen has the size of its panel plus a small margin, in scaled pixels: for the page and the
+     * library, {@code WIDTH} and {@code HEIGHT} of {@code MorphInfoScreen} and {@code MorphLibraryScreen} plus 4. Change
+     * them together.
+     */
     enum Show {
         /** The mob, standing still. */
-        STILL,
+        STILL(0, 0),
         /** The mob, walking and nodding: several frames a few ticks apart, all in the one file. */
-        WALK,
+        WALK(0, 0),
         /** The inventory screen in place of the world. */
-        INVENTORY
+        INVENTORY(180, 172),
+        /** The library's page about a zombie, which the player has. */
+        PAGE(252, 226),
+        /** The library's page about a ghast, which the player does not have. */
+        HINTS(252, 226),
+        /** The Morph Library. */
+        LIBRARY(199, 132);
+
+        final int width;
+        final int height;
+
+        Show(int width, int height) {
+            this.width = width;
+            this.height = height;
+        }
+
+        /** Whether a screen is shown in place of the world. */
+        boolean isScreen() {
+            return width > 0;
+        }
     }
 
     /** The ordinary gear of every scene, in colors that can be told apart on a gray or a brown mob. */
@@ -74,7 +97,10 @@ record Scene(
                     Show.STILL),
             // From below its middle: the item hangs under the jaw.
             adult("ender-dragon", EntityTypes.ENDER_DRAGON, Map.of(), 40, -0.1F, 1.1F, Show.STILL),
-            adult("inventory", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.INVENTORY));
+            adult("inventory", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.INVENTORY),
+            adult("page", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.PAGE),
+            adult("page-hints", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.HINTS),
+            adult("library", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.LIBRARY));
 
     /**
      * The scenes of this run: those that {@code -PpictureKinds} names ({@link Choice}), or else the documentation's.
