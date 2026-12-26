@@ -82,6 +82,13 @@ final class MorphFactsGameTests {
                 .orElseThrow(() -> helper.assertionException("not a collectable kind: " + id));
     }
 
+    /**
+     * When the shipped facts file is read, should it name only real collectable kinds, known fields, existing note texts and families of more than one kind.
+     *
+     * <p>Method under test: the file `morph_facts.json`
+     *
+     * <p>Morph Part 5 spec §5.1, §6.
+     */
     static void theShippedFileIsSpelledRight(GameTestHelper helper) {
         // Arrange
         JsonObject values = read(helper, FILE).getAsJsonObject("values");
@@ -112,6 +119,15 @@ final class MorphFactsGameTests {
         helper.succeed();
     }
 
+    /**
+     * When the default limits are set, should a rank set by hand win and the others come from the score.
+     *
+     * <p>Method under test: {@link MorphFacts#rankOf}
+     *
+     * <p>Morph Part 5 spec §3.1.
+     *
+     * <p>Changes global server config, so it runs alone in the `config_mutation` batch.
+     */
     static void ranksByHandAndByScore(GameTestHelper helper) {
         // Arrange, Act & Assert
         GameTestSupport.withConfig(ServerConfig.MORPH_RANK_LIMITS, MorphRank.DEFAULT_LIMITS, () -> {
@@ -124,6 +140,15 @@ final class MorphFactsGameTests {
         helper.succeed();
     }
 
+    /**
+     * When the configured rank limits do not rise or are not four, should the defaults be used, and rising ones be used as given.
+     *
+     * <p>Method under test: {@link ServerConfig#morphRankLimits}
+     *
+     * <p>Morph Part 5 spec §3.1.
+     *
+     * <p>Changes global server config, so it runs alone in the `config_mutation` batch.
+     */
     static void badRankLimitsFallBack(GameTestHelper helper) {
         // Arrange, Act & Assert
         GameTestSupport.withConfig(
@@ -149,6 +174,13 @@ final class MorphFactsGameTests {
         helper.succeed();
     }
 
+    /**
+     * When types are asked of kinds that each fit one rule, should each get its type: by hand, by tag, by class or by category.
+     *
+     * <p>Method under test: {@link MorphFacts#typeOf}
+     *
+     * <p>Morph Part 5 spec §3.2.
+     */
     static void typesByEachRule(GameTestHelper helper) {
         // Arrange
         Map<EntityType<? extends Mob>, MorphType> expected = Map.of(
@@ -165,6 +197,13 @@ final class MorphFactsGameTests {
         helper.succeed();
     }
 
+    /**
+     * When a type is asked with and without a built mob, should every vanilla kind that cannot spawn on Peaceful give the same answer.
+     *
+     * <p>Method under test: {@link MorphFacts#typeOf}
+     *
+     * <p>Morph Part 5 spec §3.2.
+     */
     static void typesAreTheSameOnPeaceful(GameTestHelper helper) {
         // Arrange, Act & Assert
         for (EntityType<?> kind : MorphKinds.all()) {
@@ -207,6 +246,13 @@ final class MorphFactsGameTests {
                 Optional.empty());
     }
 
+    /**
+     * When facts are merged with a pack's, should the pack's fields win, the others stay and an empty list clear a row.
+     *
+     * <p>Method under test: {@link MorphFacts#mergedWith}
+     *
+     * <p>Morph Part 5 spec §5.1, §5.2.
+     */
     static void aNewerFieldWinsAndTheRestStay(GameTestHelper helper) {
         // Arrange
         MorphFacts shipped = shipped();
@@ -222,6 +268,13 @@ final class MorphFactsGameTests {
         helper.succeed();
     }
 
+    /**
+     * When the data map's own merger runs, should it merge field by field, and should the map be synced but not mandatory.
+     *
+     * <p>Method under test: {@link MorphFacts#TYPE}
+     *
+     * <p>Morph Part 5 spec §5.1, §5.2.
+     */
     static void theDataMapMergesAndSyncs(GameTestHelper helper) {
         // Arrange
         ResourceKey<EntityType<?>> key =
@@ -239,6 +292,13 @@ final class MorphFactsGameTests {
         helper.succeed();
     }
 
+    /**
+     * When the relatives of a kind are listed, should rows keep the file's order and cousins come A to Z without the kind itself.
+     *
+     * <p>Method under test: {@link MorphFacts#relatives(EntityType, MorphFacts.Row)}
+     *
+     * <p>Morph Part 5 spec §5.3, §5.4.
+     */
     static void relativesKeepTheirOrder(GameTestHelper helper) {
         // Arrange, Act & Assert
         helper.assertValueEqual(
@@ -257,6 +317,13 @@ final class MorphFactsGameTests {
         helper.succeed();
     }
 
+    /**
+     * When a row names a removed kind and a kind that cannot be collected, should only the usable kind be listed.
+     *
+     * <p>Method under test: {@link MorphFacts#relatives(EntityType, MorphFacts.Row, java.util.function.Function)}
+     *
+     * <p>Morph Part 5 spec §5.3, §5.4.
+     */
     static void unusableRelativesAreSkipped(GameTestHelper helper) {
         // Arrange
         MorphFacts facts = new MorphFacts(
