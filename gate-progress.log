@@ -211,3 +211,4 @@ a423d1e branch review fixes: unit tests, 209 related GameTests, runData pass; fu
 9c34d34 MorphFactsGameTests 9 pass; full build passes
 329dd06 MorphSpawns, MorphFacts and MorphLibrary GameTests 35 pass; runData and full build pass
 877cef5 unit tests, runData and full build pass
+a3c45f6 runPictures: three pictures, no cannot-draw line; full build passes
