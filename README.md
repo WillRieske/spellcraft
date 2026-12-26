@@ -91,7 +91,7 @@ A NeoForge mod for Minecraft that adds spells cast from scrolls, and an Inventin
   the mob freezes for 10 seconds (configurable), stars and confetti fly, and rainbow words say "You acquired a mob!". Sneak and
   click a mob of a kind you have to replace your saved one. Press **M** to open the Morph Library, a grid of every kind: the ones
   you have are shown on blue, the rest as black shapes. Each mob you have shows its rank as a small item in its square.
-  In the library, right-click any square for the page of that kind: hearts, rank, where it spawns and its relatives, or
+  In the library, right-click any square except Yourself for the page of that kind: hearts, rank, where it spawns and its relatives, or
   hints when you do not have it yet. Operators can add a kind with `/givemorph <player> <kind>`.
   Click a mob you have and say yes to become it over three seconds (configurable): you sit hidden inside a real mob of
   that kind and steer it, and your hearts are the mob's hearts. Blocks in its way break, unless you could not break them yourself (spawn protection, adventure mode) or they never break; then the change
@@ -109,7 +109,8 @@ A NeoForge mod for Minecraft that adds spells cast from scrolls, and an Inventin
   ```
 
   Ranks are `basic`, `nonbasic`, `good`, `great` and `crazy`. The limits between them
-  are `rankLimits` in the `morph` section of the server config.
+  are `rankLimits` in the `morph` section of the server config. The fields are `rank`, `type`, `spawn_note`, `family`,
+  `summons`, `turns_into` and `rides`; the Morph Part 5 design spec (section 5.1) says what each one takes.
 
 Each scroll is single-use. Scribe one by putting paper and lapis in an enchanting table: you get
 a random scroll, and more lapis raises the odds of an extreme-tier spell. Creative players can

@@ -667,8 +667,11 @@ Limits, nothing to check:
 Nothing here has been seen in a running game except the still pictures in `docs/images/morph/`.
 
 Dev client (`./gradlew runClient`), a world with cheats on. Read the Scroll of Morph, press M and right-click squares.
-`/givemorph @s minecraft:<kind>` adds a kind, and `/difficulty peaceful` is for the Peaceful item. The datapack items use the
-example in `README.md` (Scroll of Morph). `page.png`, `page-hints.png` and `library.png` show the layout. Write what you see
+`/givemorph @s minecraft:<kind>` adds a kind, and `/difficulty peaceful` is for the Peaceful item. No command removes a
+kind, so look at a kind you do not have before you give it to yourself. For the relatives items give yourself `zombie` and
+`husk` (the zombie's page lists the husk, and the other way round). The items that begin "Dedicated server" need a dedicated
+server and a client that joins it; the rank limits are `morph.rankLimits` in `config/spellcraft-synced.toml`, section
+`[morph]`. The datapack items use the example in `README.md` (Scroll of Morph). `page.png`, `page-hints.png` and `library.png` show the layout. Write what you see
 under Findings.
 
 - [ ] The library shows a picture of each mob, not its spawn egg. (Until Part 5 a missing entity id made every picture fail.)
@@ -682,7 +685,7 @@ under Findings.
 - [ ] M on a page closes the page and the library.
 - [ ] `/givemorph` a mob while its page is open (from a second player or the server console): the page changes from hints to facts.
 - [ ] Give a mob a very long name tag and collect it: the name ends in "..." and pointing at it shows all of it.
-- [ ] On Peaceful, the page of a zombie you have shows a spawn egg, 10 hearts and "Hostile"; the enderman's still says "Neutral". The page of a zombie you do not have shows an empty dark box and no egg.
+- [ ] On Peaceful, with a husk in your library and no zombie (look at the zombie's page first, before you give yourself one): the husk's page shows a spawn egg, 10 hearts and "Hostile"; the enderman's still says "Neutral". The page of the zombie you do not have shows an empty dark box and no egg.
 - [ ] In a normal world, read some spawn places and notes: do they sound right? Do the ranks feel right?
 - [ ] Dedicated server: change `morph.rankLimits` in the server's config; close and open the library and a page: the ranks have changed.
 - [ ] Dedicated server: soon after you join, "Spawns in" names dimensions, not "Unknown".

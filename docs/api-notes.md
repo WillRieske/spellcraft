@@ -1,7 +1,7 @@
 # NeoForge API notes (26.3.0.23-beta, with the changes of 26.4.1.5-beta in §33)
 
 **§1-§32 were verified on 26.3 and quote its line numbers. §33 says what 26.4.1 changed; where they disagree, §33 wins.
-§34 and §35 were verified on 26.4.1 and quote its line numbers.**
+§34 to §36 were verified on 26.4.1 and quote its line numbers.**
 
 Verified against the decompiled sources (`build/mc-src`, unpacked from
 `build/moddev/artifacts/minecraft-patched-26.3.0.23-beta-sources.jar`; NeoForge classes from
@@ -2216,7 +2216,7 @@ and §30 hold what Parts 1 and 2 found; what they say about Part 3 is corrected 
 - **The packet.** `registrar.playToServer(type, codec, handler)` (`network/registration/PayloadRegistrar.java:60`) runs
   the handler on the main thread unless the registrar says otherwise (`:29`, `:224`), so `MorphNetwork.handle` calls
   `Morphing.request` directly. `MorphRequest`'s codec is a `StreamCodec<ByteBuf, MorphRequest>`
-  (`Identifier.STREAM_CODEC` is `ByteBuf`-based), so a unit test needs no registry. `MorphNetwork`'s version is "2".
+  (`Identifier.STREAM_CODEC` is `ByteBuf`-based), so a unit test needs no registry. `MorphNetwork`'s version was "2" in Part 3; it is "3" since Part 5.
 - **What `runData` proves now.** `ShellMountMessageCheck` (a `GatherDataEvent.Client` handler) loads
   `ClientPacketListener` with `Class.forName(..., false, ...)`, which makes Mixin transform it, and `require = 1` makes a
   target that moved throw. Changing the descriptor to `setOverlayMessageX` made `runData` fail with "(0/1) succeeded";
@@ -2527,7 +2527,7 @@ id (the library showed spawn eggs until the info page's first pictures) is in §
   checks (`world/entity/EntityType.java:334-336`), and `create(level, request)` returns null when `canSpawn` is false
   (`:338-340`); `canSpawn` is false for a kind that is not `isAllowedInPeaceful` when the difficulty is Peaceful (`:330-332`,
   `:480-482`). So `MorphEntry.create` gives null for a zombie, and the page works from the kind alone: the type from its spawn
-  category (`MorphFacts.java:234`) and the hearts from the default attributes.
+  category (`MorphFacts.typeOf`) and the hearts from the default attributes.
 - **`doubleClick` in `mouseClicked`.** `MouseHandler` (`client/MouseHandler.java:108-111`) passes `true` when the last click was
   less than 250 ms ago, on the same screen, with the same button. The last click is recorded only when the screen handled it
   (`:117-120`), so a click that did nothing never makes the next one a double-click. A screen whose widgets sit in the same
