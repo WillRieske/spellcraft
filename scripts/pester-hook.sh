@@ -19,6 +19,6 @@ if [ -z "$repo_vars" ]; then
 fi
 # Unquoted on purpose: one name per word.
 unset $repo_vars
-tests="${1:-scripts/tests}"
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Import-Module Pester -RequiredVersion 3.4.0; Invoke-Pester -Path '$tests' -EnableExit"
+# The folder goes in a variable, not in the command text, so a quote in its path cannot break the command.
+PESTER_HOOK_TESTS="${1:-scripts/tests}" powershell.exe -NoProfile -ExecutionPolicy Bypass -Command 'Import-Module Pester -RequiredVersion 3.4.0; Invoke-Pester -Path $env:PESTER_HOOK_TESTS -EnableExit'
 exit $?

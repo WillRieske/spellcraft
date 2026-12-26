@@ -7,7 +7,8 @@
 # made in a linked worktree, and a git command a test aims at a temp folder would then act on the
 # repository being committed to (see 'Tests run from a git hook in a linked worktree' at the end).
 # scripts/pester-hook.sh clears them too; this covers the tests run any other way. Without the list
-# of them no test runs.
+# of them no test runs. The variables stay cleared after the tests: a shell that set one on purpose
+# and ran Invoke-Pester itself has lost it.
 $gitRepoVars = @(git rev-parse --local-env-vars)
 if ($LASTEXITCODE -ne 0 -or $gitRepoVars.Count -eq 0) {
     throw 'git did not list its repository variables, so they cannot be cleared; no test was run.'
@@ -98,13 +99,30 @@ function Remove-Junction([string] $Link) {
 function New-DecoyWorktree([string] $Name) {
     $main = Join-Path $TestDrive "$Name\main"
     New-Item -ItemType Directory -Path $main | Out-Null
-    git -C $main init -q 2>$null | Out-Null
-    git -C $main -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -q --no-verify --allow-empty -m init 2>$null | Out-Null
-    git -C $main worktree add -q -b linked (Join-Path $TestDrive "$Name\linked") 2>$null | Out-Null
+    Invoke-DecoyGit -C $main init -q
+    Invoke-DecoyGit -C $main -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -q --no-verify --allow-empty -m init
+    Invoke-DecoyGit -C $main worktree add -q -b linked (Join-Path $TestDrive "$Name\linked")
+    $gitDir = Join-Path $main '.git\worktrees\linked'
+    # Without the linked worktree, a test that sets GIT_DIR to this path would pass having tested nothing.
+    if (-not (Test-Path -LiteralPath (Join-Path $gitDir 'commondir'))) {
+        throw "The decoy has no linked worktree at $gitDir."
+    }
     [pscustomobject]@{
-        GitDir = Join-Path $main '.git\worktrees\linked'
+        GitDir = $gitDir
         Config = Join-Path $main '.git\config'
     }
+}
+
+# Runs git with the given arguments and throws, with git's output, when it fails.
+function Invoke-DecoyGit {
+    $out = git @args 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "git $args failed: $out" }
+}
+
+# Escapes $Text so it can sit inside a single-quoted PowerShell string. PowerShell ends such a string
+# at a typographic single quote too, which the built-in escaper knows.
+function ConvertTo-SingleQuoted([string] $Text) {
+    [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($Text)
 }
 
 # Runs $Body with the variables git gives a hook for a commit made in the decoy's linked worktree.
@@ -114,17 +132,61 @@ function Invoke-AsHookIn($Decoy, [scriptblock] $Body) {
     try { & $Body } finally { Remove-Item Env:\GIT_DIR, Env:\GIT_INDEX_FILE }
 }
 
-# The path of sh.exe. Git for Windows puts git on PATH but sh only inside its own shell, so off PATH
-# it is looked up beside git (<Git>\mingw64\libexec\git-core is git's exec path).
-function Get-ShPath {
-    $onPath = Get-Command sh.exe -ErrorAction SilentlyContinue
-    if ($onPath) { return $onPath.Path }
-    $gitHome = Split-Path (Split-Path (Split-Path (git --exec-path)))
-    foreach ($relative in 'bin\sh.exe', 'usr\bin\sh.exe') {
-        $candidate = Join-Path $gitHome $relative
-        if (Test-Path -LiteralPath $candidate) { return $candidate }
+# Runs the Describe named $TestName of this file in a child powershell, so the file starts again from
+# its first line, and returns the output as one string. $LASTEXITCODE is the child's exit code.
+function Invoke-ThisFileInChild([string] $TestName) {
+    $file = ConvertTo-SingleQuoted (Join-Path $PSScriptRoot 'DeployTestEnv.Tests.ps1')
+    $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Import-Module Pester -RequiredVersion 3.4.0; Invoke-Pester -Path '$file' -TestName '$(ConvertTo-SingleQuoted $TestName)' -EnableExit" 2>&1
+    @($out) -join "`n"
+}
+
+# Makes a folder under $TestDrive holding one Pester test file with one test, 'runs', whose body is
+# $Body. It stands in for scripts/tests, and unlike this file it clears no git variable itself.
+# Returns the folder. The file is UTF-8 because $Body can hold a path with a non-ASCII character.
+function New-ProbeTests([string] $Name, [string] $Body) {
+    $folder = Join-Path $TestDrive $Name
+    New-Item -ItemType Directory -Path $folder | Out-Null
+    Set-Content -LiteralPath (Join-Path $folder 'Probe.Tests.ps1') -Encoding UTF8 -Value "Describe 'probe' { It 'runs' { $Body } }"
+    $folder
+}
+
+# Makes a folder under $TestDrive holding a git that prints $Prints and exits with $ExitCode,
+# whatever it is asked: 'git' for sh and 'git.cmd' for PowerShell. Returns the folder.
+function New-StubGit([string] $Name, [string] $Prints, [int] $ExitCode) {
+    $folder = Join-Path $TestDrive $Name
+    New-Item -ItemType Directory -Path $folder | Out-Null
+    $echo = if ($Prints) { "echo $Prints" } else { 'echo.>nul' }
+    [IO.File]::WriteAllText((Join-Path $folder 'git'), "#!/bin/sh`n$(if ($Prints) { "echo $Prints`n" })exit $ExitCode`n")
+    Set-Content -LiteralPath (Join-Path $folder 'git.cmd') -Encoding ASCII -Value "@$echo", "@exit /b $ExitCode"
+    $folder
+}
+
+# Runs scripts/pester-hook.sh on the tests in $Probes and returns its output, errors included, as
+# one string. $LASTEXITCODE is the script's exit code.
+# $GitFolder, optional: a folder put first on PATH, so the script runs the git in it.
+function Invoke-PesterHook([string] $Probes, [string] $GitFolder) {
+    # The sh.exe of git's own install (<Git>\mingw64\libexec\git-core is git's exec path), and one on
+    # PATH only without it: PATH can hold <Git>\bin\sh.exe, a launcher that puts the real git ahead
+    # of $GitFolder.
+    $sh = Join-Path (Split-Path (Split-Path (Split-Path (git --exec-path)))) 'usr\bin\sh.exe'
+    if (-not (Test-Path -LiteralPath $sh)) {
+        $onPath = Get-Command sh.exe -ErrorAction SilentlyContinue
+        if (-not $onPath) { throw "sh.exe is not at $sh and not on PATH." }
+        $sh = $onPath.Path
     }
-    throw "sh.exe is not on PATH and not under $gitHome."
+    $hook = (Resolve-Path (Join-Path $PSScriptRoot '..\pester-hook.sh')).Path.Replace('\', '/')
+    $path = $env:PATH
+    # Run from a folder with no scripts/tests: a hook script that ignored its argument would find no
+    # tests there instead of starting this whole suite again.
+    Push-Location $TestDrive
+    try {
+        if ($GitFolder) { $env:PATH = "$GitFolder;$path" }
+        $out = & $sh $hook $Probes.Replace('\', '/') 2>&1
+    } finally {
+        $env:PATH = $path
+        Pop-Location
+    }
+    @($out) -join "`n"
 }
 
 # Classifies Java string literals (as written in the source, escapes included) that may name a file
@@ -1912,6 +1974,21 @@ Describe 'Deploy-TestEnv.ps1 -CheckOnly (the real script on this checkout; read-
     }
 }
 
+# Alone in its Describe so that the two Describes below can run just this test in a child powershell.
+Describe 'A git command a test aims at a temp folder' {
+    It 'acts on that folder' {
+        # Arrange
+        $repo = Join-Path $TestDrive 'aimed'
+        New-Item -ItemType Directory -Path $repo | Out-Null
+
+        # Act
+        git -C $repo init -q 2>$null | Out-Null
+
+        # Assert
+        Test-Path -LiteralPath (Join-Path $repo '.git') | Should Be $true
+    }
+}
+
 # Git gives a hook GIT_DIR and GIT_INDEX_FILE when the commit is made in a linked worktree. A git
 # command a test aims at a temp folder then acts on the repository being committed to instead:
 # 'git init' re-initialized it and wrote core.bare = true into the config all its worktrees share
@@ -1919,47 +1996,76 @@ Describe 'Deploy-TestEnv.ps1 -CheckOnly (the real script on this checkout; read-
 # a throwaway repository standing in for the real one.
 Describe 'Tests run from a git hook in a linked worktree' {
     It 'leave the repository config alone when Pester runs this file' {
+        # Arrange
         $decoy = New-DecoyWorktree 'direct'
         $before = Get-Content -Raw -LiteralPath $decoy.Config
-        # A child powershell, so this file starts again with the hook's variables set. -TestName picks
-        # the Describe whose test calls git; it leaves this Describe out, so the child starts no child.
-        $testFile = Join-Path $PSScriptRoot 'DeployTestEnv.Tests.ps1'
-        $out = Invoke-AsHookIn $decoy {
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Import-Module Pester -RequiredVersion 3.4.0; Invoke-Pester -Path '$testFile' -TestName 'Get-InputFingerprint' -EnableExit"
-        }
+
+        # Act: the child runs only the Describe above, so it starts no child of its own.
+        $out = Invoke-AsHookIn $decoy { Invoke-ThisFileInChild 'A git command a test aims at a temp folder' }
+
+        # Assert
         $LASTEXITCODE | Should Be 0
         # The test that calls git ran: a renamed Describe would otherwise pass this test by running nothing.
-        (@($out) -join "`n") | Should Match '\[\+\] counts a git-ignored file under src'
+        $out | Should Match '\[\+\] acts on that folder'
         Get-Content -Raw -LiteralPath $decoy.Config | Should Be $before
     }
     It 'leave the repository config alone when scripts/pester-hook.sh runs a test that calls git' {
+        # Arrange
         $decoy = New-DecoyWorktree 'hook'
         $before = Get-Content -Raw -LiteralPath $decoy.Config
-        # A stand-in test file that clears nothing itself, so only the hook script protects the decoy.
         $target = Join-Path $TestDrive 'hook-target'
-        $probes = Join-Path $TestDrive 'hook-probes'
-        New-Item -ItemType Directory -Path $target, $probes | Out-Null
-        Set-Content -LiteralPath (Join-Path $probes 'Probe.Tests.ps1') -Encoding ASCII -Value @"
-Describe 'probe' {
-    It 'makes a repository in a temp folder' {
-        git -C '$target' init -q
-        `$LASTEXITCODE | Should Be 0
-    }
-}
-"@
-        $sh = Get-ShPath
-        $hook = (Resolve-Path (Join-Path $PSScriptRoot '..\pester-hook.sh')).Path.Replace('\', '/')
-        # Run from a folder with no scripts/tests: a hook script that ignored its argument would find
-        # no tests there instead of starting this whole suite again.
-        Push-Location $TestDrive
-        try {
-            $out = Invoke-AsHookIn $decoy { & $sh $hook $probes.Replace('\', '/') }
-        } finally {
-            Pop-Location
-        }
+        New-Item -ItemType Directory -Path $target | Out-Null
+        $probes = New-ProbeTests 'hook-probes' "git -C '$(ConvertTo-SingleQuoted $target)' init -q; `$LASTEXITCODE | Should Be 0"
+
+        # Act
+        $out = Invoke-AsHookIn $decoy { Invoke-PesterHook $probes }
+
+        # Assert
         $LASTEXITCODE | Should Be 0
-        (@($out) -join "`n") | Should Match '\[\+\] makes a repository in a temp folder'
+        $out | Should Match '\[\+\] runs'
         Test-Path -LiteralPath (Join-Path $target '.git') | Should Be $true
         Get-Content -Raw -LiteralPath $decoy.Config | Should Be $before
+    }
+}
+
+# Without git's list of its repository variables they cannot be cleared, so no test may run. Each
+# case is a git that fails to give the list in its own way.
+Describe 'Tests when git does not list its repository variables' {
+    $cases = @(
+        @{ Git = 'prints nothing'; Prints = ''; ExitCode = 0 }
+        @{ Git = 'prints a name and fails'; Prints = 'GIT_DIR'; ExitCode = 1 }
+    )
+    foreach ($case in $cases) {
+        It "do not run when Pester runs this file and git $($case.Git)" {
+            # Arrange
+            $path = $env:PATH
+            $env:PATH = "$(New-StubGit "direct-$($case.ExitCode)" $case.Prints $case.ExitCode);$path"
+
+            # Act
+            try {
+                $out = Invoke-ThisFileInChild 'A git command a test aims at a temp folder'
+            } finally {
+                $env:PATH = $path
+            }
+
+            # Assert
+            $LASTEXITCODE | Should Not Be 0
+            $out | Should Match 'git did not list its repository variables'
+            $out | Should Not Match 'acts on that folder'
+        }
+        It "do not run when scripts/pester-hook.sh runs them and git $($case.Git)" {
+            # Arrange: the test leaves a marker file if it runs.
+            $gitFolder = New-StubGit "hook-$($case.ExitCode)" $case.Prints $case.ExitCode
+            $marker = Join-Path $TestDrive "probe-ran-$($case.ExitCode)"
+            $probes = New-ProbeTests "refused-probes-$($case.ExitCode)" "New-Item -ItemType File -Path '$(ConvertTo-SingleQuoted $marker)'"
+
+            # Act
+            $out = Invoke-PesterHook $probes $gitFolder
+
+            # Assert
+            $LASTEXITCODE | Should Be 1
+            $out | Should Match 'Pester tests not run: git did not list its repository variables'
+            Test-Path -LiteralPath $marker | Should Be $false
+        }
     }
 }
