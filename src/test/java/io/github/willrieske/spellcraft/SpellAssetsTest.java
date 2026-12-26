@@ -198,7 +198,7 @@ class SpellAssetsTest {
     }
 
     /**
-     * When the info page builds a key from a label, a rank, a type or a family row, should the lang file have the key of every
+     * When the info page builds a key from a label (found in its source), a rank, a type or a family row, should the lang file have the key of every
      * one of them.
      *
      * <p>Method under test: the lang file against {@code MorphInfoScreen}'s keys built from ids

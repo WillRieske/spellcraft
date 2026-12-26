@@ -146,6 +146,24 @@ final class MobPictures {
         }
     }
 
+    /**
+     * Draws a kind's spawn egg in the middle of a square box, for a picture whose mob cannot be drawn. A kind the player
+     * does not have gets nothing, so the egg's colors do not show what was not collected.
+     *
+     * @param graphics the GUI
+     * @param kind the kind
+     * @param owned whether the player has it
+     * @param x the box's left
+     * @param y the box's top
+     * @param size the box's side
+     */
+    void drawEgg(GuiGraphicsExtractor graphics, EntityType<?> kind, boolean owned, int x, int y, int size) {
+        if (owned) {
+            SpawnEggItem.byId(kind)
+                    .ifPresent(egg -> graphics.item(new ItemStack(egg), x + size / 2 - 8, y + size / 2 - 8));
+        }
+    }
+
     /** The body of {@link #draw} and {@link #drawTurning}; {@code turning} sizes the picture by the measured model. */
     private boolean drawBody(
             GuiGraphicsExtractor graphics,

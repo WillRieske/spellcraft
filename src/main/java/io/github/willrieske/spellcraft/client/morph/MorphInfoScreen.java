@@ -26,7 +26,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.SpawnEggItem;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -249,7 +248,12 @@ public final class MorphInfoScreen extends Screen {
         super.extractRenderState(graphics);
         hovered = null;
         int middle = left + WIDTH / 2;
-        centered(graphics, heading, middle, top + 7);
+        int room = WIDTH - 2 * MARGIN;
+        if (font.width(heading) > room) {
+            drawCut(graphics, heading, left + MARGIN, top + 7, room); // a long modded or translated name. Spec §2.8
+        } else {
+            centered(graphics, heading, middle, top + 7);
+        }
         drawPicture(graphics);
         int y = top + PICTURE_Y;
         for (Fact fact : facts) {
@@ -280,9 +284,8 @@ public final class MorphInfoScreen extends Screen {
         LivingEntity mob = mob(kind);
         boolean drawn =
                 mob != null && pictures.drawTurning(graphics, mob, x, y, x + PICTURE, y + PICTURE, turn, !owned);
-        if (!drawn && owned) {
-            SpawnEggItem.byId(kind)
-                    .ifPresent(egg -> graphics.item(new ItemStack(egg), x + PICTURE / 2 - 8, y + PICTURE / 2 - 8));
+        if (!drawn) {
+            pictures.drawEgg(graphics, kind, owned, x, y, PICTURE);
         }
     }
 
