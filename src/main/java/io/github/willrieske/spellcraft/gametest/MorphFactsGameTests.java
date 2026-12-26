@@ -203,14 +203,17 @@ final class MorphFactsGameTests {
             GameTestSupport.withConfig(
                     ServerConfig.MORPH_RANK_LIMITS, List.of(11, 12, 13, 14), ServerConfig::morphRankLimits);
             List<String> firstWorld = GameTestSupport.warningsDuring(
+                    ServerConfig.class,
                     () -> GameTestSupport.withConfig(ServerConfig.MORPH_RANK_LIMITS, limits, () -> {
                         ServerConfig.morphRankLimits();
                         ServerConfig.morphRankLimits();
                     }));
             GameTestSupport.withConfig(
                     ServerConfig.MORPH_RANK_LIMITS, List.of(11, 12, 13, 14), ServerConfig::morphRankLimits);
-            List<String> secondWorld = GameTestSupport.warningsDuring(() ->
-                    GameTestSupport.withConfig(ServerConfig.MORPH_RANK_LIMITS, limits, ServerConfig::morphRankLimits));
+            List<String> secondWorld = GameTestSupport.warningsDuring(
+                    ServerConfig.class,
+                    () -> GameTestSupport.withConfig(
+                            ServerConfig.MORPH_RANK_LIMITS, limits, ServerConfig::morphRankLimits));
 
             // Assert
             helper.assertValueEqual(firstWorld.size(), 1, limits + " is logged once for two reads");

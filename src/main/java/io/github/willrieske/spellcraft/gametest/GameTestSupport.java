@@ -332,18 +332,22 @@ public final class GameTestSupport {
     }
 
     /**
-     * Runs {@code body} and gives back the texts of every warning or error it logged, from any logger.
+     * Runs {@code body} and gives back the texts of the warnings and errors that one logger logged; another logger's
+     * warnings are left out.
      *
+     * @param source the class whose logger is under test (a {@code LogUtils.getLogger()} logger is named for its class)
      * @param body what to run
      * @return the formatted messages, in order
      */
-    public static List<String> warningsDuring(Runnable body) {
+    public static List<String> warningsDuring(Class<?> source, Runnable body) {
         List<String> messages = new ArrayList<>();
         AbstractAppender appender =
                 new AbstractAppender("spellcraft-gametest-capture", null, null, true, Property.EMPTY_ARRAY) {
                     @Override
                     public void append(LogEvent event) {
-                        messages.add(event.getMessage().getFormattedMessage());
+                        if (source.getName().equals(event.getLoggerName())) {
+                            messages.add(event.getMessage().getFormattedMessage());
+                        }
                     }
                 };
         appender.start();
