@@ -1352,3 +1352,8 @@ were killed (`docs/mutation-testing.md`).
   `MorphNetwork`'s version is "3".
 - **Pictures.** `PictureSession` takes scenes of a screen (its library entries and its size); a rank item was seen drawn on
   top of its mob in `library.png`. No fault was found in the pictures; whether they look right is the tester's.
+- **Every library picture is sized by the measured model.** The grid had sized a square by the mob's bounding box, which
+  cropped a panda, a polar bear, a frog, a hoglin, a turtle, a salmon and a cow (a model reaches beyond its box). Every
+  picture (grid, family rows, page, confirm box) now uses `MorphGrid.turnedFit` from `ModelExtents`, and the bounding box is
+  only the fallback when measuring fails. The fit allows for a full turn, so a long mob (a dolphin, a turtle) is smaller than
+  it would be for the grid's one fixed angle. The one-time probe and the fit are keyed by kind and look (owned or plain).
