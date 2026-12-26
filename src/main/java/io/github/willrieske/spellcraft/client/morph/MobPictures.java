@@ -54,6 +54,8 @@ final class MobPictures {
     private final Map<EntityType<?>, Optional<LivingEntity>> owned = new HashMap<>();
     private final Map<EntityType<?>, Optional<LivingEntity>> plain = new HashMap<>();
     private final Set<EntityType<?>> undrawable = new HashSet<>();
+    /** The kinds whose submit was tried once, so the try is never repeated (cleared with the other caches). */
+    private final Set<EntityType<?>> probed = new HashSet<>();
     /** What each kind's turning picture is sized by, worked out once; empty when nothing could be measured. */
     private final Map<FitKey, Optional<MorphGrid.TurnedFit>> fits = new HashMap<>();
 
@@ -74,6 +76,7 @@ final class MobPictures {
             owned.clear();
             plain.clear();
             undrawable.clear();
+            probed.clear();
             fits.clear();
             version = ClientMorphLibrary.version();
         }
@@ -205,6 +208,12 @@ final class MobPictures {
         }
         state.shadowPieces.clear();
         state.outlineColor = 0;
+        // A collected mob keeps its visible custom name; its tag would float inside the square, with the identity
+        // camera
+        // turned to nobody. Morph Part 5 spec §2.3.
+        state.nameTag = null;
+        state.nameTagAttachment = null;
+        state.scoreText = null;
         state.lightCoords = LightCoordsUtil.FULL_BRIGHT;
         if (state instanceof LivingEntityRenderState living) {
             living.bodyRot = 180.0F + TURN * 20.0F;
@@ -232,6 +241,9 @@ final class MobPictures {
                 avatar.fallFlyingTimeInTicks = 0.0F;
             }
         }
+        if (probed.add(mob.getType()) && !submitsWithoutThrowing(mob.getType(), state)) {
+            return false;
+        }
         float width = state.boundingBoxWidth > 0.0F ? state.boundingBoxWidth : 1.0F;
         float height = state.boundingBoxHeight > 0.0F ? state.boundingBoxHeight : 1.0F;
         float scale = MorphGrid.fitScale(width, height, x1 - x0);
@@ -252,6 +264,24 @@ final class MobPictures {
             graphics.entity(state, scale, translation, rotation, null, x0, y0, x1, y1);
         }
         return true;
+    }
+
+    /**
+     * Tries a kind's renderer once, as the first time the kind is drawn: {@link ModelExtents#measure} submits the state
+     * through the same dispatcher call the GUI's entity drawing makes ({@code GuiEntityRenderer.renderToTexture}), with a
+     * collector that draws nothing. The real submit runs later in the render pass, where vanilla turns a throw into a
+     * crash report, so a renderer that throws must be found here. A throwing kind becomes undrawable (one warning), and
+     * the caller shows its spawn egg. Morph Part 5 spec §2.3.
+     */
+    private boolean submitsWithoutThrowing(EntityType<?> kind, EntityRenderState state) {
+        try {
+            ModelExtents.measure(Minecraft.getInstance().getEntityRenderDispatcher(), state);
+            return true;
+        } catch (RuntimeException e) {
+            undrawable.add(kind);
+            LOGGER.warn("Morph Library: cannot draw {}; showing its spawn egg", kind, e);
+            return false;
+        }
     }
 
     /**

@@ -193,7 +193,10 @@ public final class MorphLibraryScreen extends Screen {
         super.extractRenderState(graphics);
         graphics.text(font, title, left + 8, top + 6, LABEL, false);
         int first = MorphGrid.firstRow(scroll, rows());
-        for (int row = 0; row < MorphGrid.VISIBLE_ROWS; row++) {
+        // The page always hides the whole library, and each square's picture is a full render pass: skip them while
+        // it is open (the confirm box leaves the grid showing, so it keeps them). Morph Part 5 spec §2.3.
+        boolean covered = minecraft != null && minecraft.gui.screen() instanceof MorphInfoScreen;
+        for (int row = 0; row < MorphGrid.VISIBLE_ROWS && !covered; row++) {
             for (int column = 0; column < MorphGrid.COLUMNS; column++) {
                 int index = MorphGrid.squareIndex(column, row, first, squares.size());
                 if (index >= 0) {
