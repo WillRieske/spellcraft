@@ -208,3 +208,4 @@ b7f749d extra_* 61 pass; client unit tests, runData and build pass
 d871458 full GameTests 1439 pass in 4m56s; runData, pitest 1023/1039, script tests pass (at 949cbad, only comments and docs since)
 a423d1e branch review fixes: unit tests, 209 related GameTests, runData pass; full GameTests are CI's
 741a235 Morph rules tests pass; new classes pitest 78/78; full build passes
+9c34d34 MorphFactsGameTests 9 pass; full build passes

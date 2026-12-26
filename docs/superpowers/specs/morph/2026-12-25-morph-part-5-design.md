@@ -230,7 +230,7 @@ A kind that is not in these tables has no facts set by hand. Ids are without `mi
 | Great | evoker |
 | CRAZY | ender_dragon, wither |
 
-The dragon and the wither reach CRAZY by score too. They are listed so that changed limits cannot lower them (§5.4).
+The dragon and the wither reach CRAZY by score too. They are listed so that changed limits cannot lower them (§3.1).
 
 ### 6.2 Types
 
