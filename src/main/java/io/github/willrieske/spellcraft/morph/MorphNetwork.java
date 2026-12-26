@@ -9,8 +9,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /**
- * Morph's two payloads: the library, clientbound to its owner only, on login, respawn and dimension change, and after
- * every change ({@link #sendLibrary}); and the player's request for a shape, serverbound, handed to
+ * Morph's three payloads: the library, clientbound to its owner only, on login, respawn and dimension change, and after
+ * every change ({@link #sendLibrary}); the spawn places, clientbound, once at login ({@link #sendSpawns}); and the
+ * player's request for a shape, serverbound, handed to
  * {@link Morphing#request} by {@link #handle}. The client's handler is registered in {@code client.morph.MorphClient},
  * so no client class is named here. Morph spec §4.10, §13, §15.
  */
@@ -18,14 +19,15 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class MorphNetwork {
     /**
      * Bumped when the payload's shape changes; a client and server with different versions cannot connect. Bumped to 2
-     * when the client's request joined.
+     * when the client's request joined. Bumped to 3 with the spawn places.
      */
-    private static final String VERSION = "2";
+    private static final String VERSION = "3";
 
     private MorphNetwork() {}
 
     /**
-     * Registers the library payload as clientbound (its handler is the client's) and the request as serverbound.
+     * Registers the library and the spawn places as clientbound (their handlers are the client's) and the request as
+     * serverbound.
      *
      * @param event the payload registration event
      */
@@ -33,6 +35,7 @@ public final class MorphNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar(VERSION)
                 .playToClient(MorphLibraryPayload.TYPE, MorphLibraryPayload.STREAM_CODEC)
+                .playToClient(MorphSpawnsPayload.TYPE, MorphSpawnsPayload.STREAM_CODEC)
                 .playToServer(MorphRequest.TYPE, MorphRequest.STREAM_CODEC, (payload, context) -> {
                     if (context.player() instanceof ServerPlayer player) {
                         handle(player, payload);
@@ -67,13 +70,30 @@ public final class MorphNetwork {
     }
 
     /**
-     * Sends the library when its owner logs in.
+     * Sends {@code player} where each kind spawns. Like {@link #sendLibrary}, nothing goes over a connection that has not
+     * agreed to the payload. Morph Part 5 spec §4.5.
+     *
+     * @param player the player
+     * @return whether the payload was sent
+     */
+    public static boolean sendSpawns(ServerPlayer player) {
+        if (!player.connection.hasChannel(MorphSpawnsPayload.TYPE)) {
+            return false;
+        }
+        PacketDistributor.sendToPlayer(
+                player, MorphSpawns.payload(player.level().getServer()));
+        return true;
+    }
+
+    /**
+     * Sends the library and the spawn places when a player logs in.
      *
      * @param event the login
      */
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         sendLibrary(event.getEntity());
+        sendSpawns(event.getEntity());
     }
 
     /**

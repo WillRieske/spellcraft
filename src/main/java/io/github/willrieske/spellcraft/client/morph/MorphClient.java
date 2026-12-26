@@ -6,6 +6,7 @@ import io.github.willrieske.spellcraft.client.evoking.EvokingKeys;
 import io.github.willrieske.spellcraft.effect.ModEffects;
 import io.github.willrieske.spellcraft.morph.Collecting;
 import io.github.willrieske.spellcraft.morph.MorphLibraryPayload;
+import io.github.willrieske.spellcraft.morph.MorphSpawnsPayload;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -36,6 +37,7 @@ public final class MorphClient {
     @SubscribeEvent
     public static void onRegisterPayloadHandlers(RegisterClientPayloadHandlersEvent event) {
         event.register(MorphLibraryPayload.TYPE, (payload, context) -> ClientMorphLibrary.replace(payload));
+        event.register(MorphSpawnsPayload.TYPE, (payload, context) -> ClientMorphSpawns.replace(payload));
     }
 
     /**
@@ -46,6 +48,7 @@ public final class MorphClient {
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientMorphLibrary.clear();
+        ClientMorphSpawns.clear();
     }
 
     /**
