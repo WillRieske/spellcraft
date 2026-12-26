@@ -151,7 +151,7 @@ final class MorphSpawnsGameTests {
 
     /**
      * When a biome has monsters of its own and another has none, should the first replace the dimension's list and the
-     * second keep it. No vanilla dimension type has spawns of its own, so this one is made up: ghasts, among the
+     * second keep it, and the void biome, which says "no spawns", empty it. No vanilla dimension type has spawns of its own, so this one is made up: ghasts, among the
      * monsters.
      *
      * <p>Method under test: {@link MorphSpawns#kinds}
@@ -171,12 +171,15 @@ final class MorphSpawnsGameTests {
 
         // Act
         Set<EntityType<?>> empty = MorphSpawns.kinds(dimension, Set.of(Holder.direct(plainBiome())), Stream.empty());
+        Set<EntityType<?>> voided =
+                MorphSpawns.kinds(dimension, Set.of(biomes.getOrThrow(Biomes.THE_VOID)), Stream.empty());
         Set<EntityType<?>> desert =
                 MorphSpawns.kinds(dimension, Set.of(biomes.getOrThrow(Biomes.DESERT)), Stream.empty());
 
         // Assert
         helper.assertTrue(
                 empty.contains(EntityTypes.GHAST), "a biome that says nothing about spawns keeps the dimension's");
+        helper.assertFalse(voided.contains(EntityTypes.GHAST), "the void says no spawns, which empties the list");
         helper.assertFalse(desert.contains(EntityTypes.GHAST), "a biome with monsters replaces them");
         helper.succeed();
     }
@@ -233,7 +236,12 @@ final class MorphSpawnsGameTests {
     static void thePayloadSurvivesTheWire(GameTestHelper helper) {
         // Arrange
         MorphSpawnsPayload payload = MorphSpawnsPayload.of(
-                Map.of(Identifier.parse("a:b"), Set.of(EntityTypes.COW)), MorphSpawnsPayload.BUDGET_BYTES);
+                Map.of(
+                        Identifier.parse("a:b"),
+                        new LinkedHashSet<>(List.of(EntityTypes.COW, EntityTypes.PIG, EntityTypes.SHEEP)),
+                        Identifier.parse("a:empty"),
+                        Set.of()),
+                MorphSpawnsPayload.BUDGET_BYTES);
         RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(
                 Unpooled.buffer(), helper.getLevel().registryAccess(), ConnectionType.NEOFORGE);
 
@@ -289,8 +297,10 @@ final class MorphSpawnsGameTests {
         // Act
         MorphNetwork.onLogin(new PlayerEvent.PlayerLoggedInEvent(player));
         boolean sent = MorphNetwork.sendSpawns(player);
+        List<MorphSpawnsPayload> payloads = sent(player);
 
         // Assert
+        helper.assertTrue(payloads.isEmpty(), "no spawns payload went out");
         helper.assertFalse(sent, "nothing is sent, and the login goes on");
         helper.succeed();
     }
