@@ -2,6 +2,7 @@ package io.github.willrieske.spellcraft.client.morph;
 
 import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.client.morph.KindFits.Row;
+import io.github.willrieske.spellcraft.spell.rules.MorphRank;
 import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -15,7 +16,9 @@ import net.neoforged.neoforge.data.event.GatherDataEvent;
 /**
  * Proves during {@code ./gradlew runData} that {@link KindFits}' table gives the right row to each kind. A unit test
  * cannot load the entity types, so this is the one automated check of which mob gets which row: a misspelled or
- * forgotten key would otherwise fall back to the measured anchors without a sound. Morph Part 4 spec §6.
+ * forgotten key would otherwise fall back to the measured anchors without a sound. It also proves that no rank's item
+ * is the air item, which an unknown item id would give (the item components are not bound yet at this point, so it asks the registry) and which draws nothing. Morph Part 4 spec §6, Morph Part 5 spec
+ * §2.6.
  */
 @EventBusSubscriber(modid = Spellcraft.MODID, value = Dist.CLIENT)
 public final class KindFitsCheck {
@@ -61,6 +64,14 @@ public final class KindFitsCheck {
                 Map.entry(EntityTypes.CREAKING, Row.CREAKING),
                 Map.entry(EntityTypes.COPPER_GOLEM, Row.COPPER_GOLEM),
                 Map.entry(EntityTypes.PHANTOM, Row.NONE));
+        for (MorphRank rank : MorphRank.values()) {
+            // BuiltInRegistries.ITEM.getValue gives the air item for an unknown id, which draws nothing and logs
+            // nothing.
+            if (!BuiltInRegistries.ITEM.containsKey(Identifier.withDefaultNamespace(RankItems.itemIdOf(rank)))) {
+                throw new IllegalStateException("The item of rank " + rank + " (" + RankItems.itemIdOf(rank)
+                        + ") is not in the item registry: check RankItems.itemIdOf (Morph Part 5 spec §2.6)");
+            }
+        }
         for (String key : KindFits.table().keySet()) {
             if (!BuiltInRegistries.ENTITY_TYPE.containsKey(Identifier.withDefaultNamespace(key))) {
                 throw new IllegalStateException("KindFits.table() key names no entity type: " + key);

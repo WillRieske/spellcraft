@@ -9,6 +9,7 @@ import io.github.willrieske.spellcraft.config.ServerConfig;
 import io.github.willrieske.spellcraft.spell.rules.MorphRank;
 import io.github.willrieske.spellcraft.spell.rules.MorphType;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -16,6 +17,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -73,8 +75,12 @@ public record MorphFacts(
 
     /** One kind's facts, every field optional. */
     public static final Codec<MorphFacts> CODEC = RecordCodecBuilder.create(i -> i.group(
-                    byId(MorphRank::byId, MorphRank::id).optionalFieldOf("rank").forGetter(MorphFacts::rank),
-                    byId(MorphType::byId, MorphType::id).optionalFieldOf("type").forGetter(MorphFacts::type),
+                    byId("rank", MorphRank::byId, MorphRank::id, MorphRank.values())
+                            .optionalFieldOf("rank")
+                            .forGetter(MorphFacts::rank),
+                    byId("type", MorphType::byId, MorphType::id, MorphType.values())
+                            .optionalFieldOf("type")
+                            .forGetter(MorphFacts::type),
                     ComponentSerialization.CODEC.optionalFieldOf("spawn_note").forGetter(MorphFacts::spawnNote),
                     Identifier.CODEC.optionalFieldOf("family").forGetter(MorphFacts::family),
                     KINDS.optionalFieldOf("summons").forGetter(MorphFacts::summons),
@@ -91,7 +97,10 @@ public record MorphFacts(
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    /** The ids already warned about in this run. The client and the server thread both look relatives up. */
+    /**
+     * The ids already warned about; it lasts for the game's run, not for one world, so a second world that names the
+     * same bad id logs nothing. The client and the server thread both look relatives up.
+     */
     private static final Set<Identifier> WARNED = ConcurrentHashMap.newKeySet();
 
     /** The rows of the family tree, in the page's order. */
@@ -250,12 +259,18 @@ public record MorphFacts(
         return DefaultAttributes.getSupplier((EntityType<? extends LivingEntity>) kind);
     }
 
-    /** A codec for a constant with an id; another text is an error. */
-    private static <T> Codec<T> byId(Function<String, Optional<T>> find, Function<T, String> id) {
+    /**
+     * A codec for a constant with an id; another text is an error that names the field and the ids that are allowed
+     * (the match stays case-sensitive).
+     */
+    private static <T> Codec<T> byId(
+            String field, Function<String, Optional<T>> find, Function<T, String> id, T[] all) {
+        String allowed = Arrays.stream(all).map(id).collect(Collectors.joining(", "));
         return Codec.STRING.comapFlatMap(
                 text -> find.apply(text)
                         .map(DataResult::success)
-                        .orElseGet(() -> DataResult.error(() -> "Unknown: " + text)),
+                        .orElseGet(() ->
+                                DataResult.error(() -> "Unknown " + field + " '" + text + "'; use one of " + allowed)),
                 id);
     }
 }

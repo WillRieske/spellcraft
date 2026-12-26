@@ -34,7 +34,7 @@ public final class MorphDimensions {
      * @return the name
      */
     public static String plainName(String id) {
-        return Arrays.stream(id.substring(id.indexOf(':') + 1).split("[_/]+", -1))
+        return Arrays.stream(id.substring(id.indexOf(':') + 1).split("[_/.\\-]+", -1))
                 .filter(word -> !word.isEmpty())
                 .map(word -> word.substring(0, 1).toUpperCase(Locale.ROOT) + word.substring(1))
                 .collect(Collectors.joining(" "));

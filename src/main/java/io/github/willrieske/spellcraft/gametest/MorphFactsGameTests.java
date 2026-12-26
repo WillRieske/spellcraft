@@ -6,6 +6,7 @@ import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARE
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.datafixers.util.Either;
+import com.mojang.serialization.JsonOps;
 import io.github.willrieske.spellcraft.Spellcraft;
 import io.github.willrieske.spellcraft.config.ServerConfig;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
@@ -46,6 +47,11 @@ final class MorphFactsGameTests {
         add("the_shipped_file_names_only_real_kinds_and_fields", MorphFactsGameTests::theShippedFileIsSpelledRight);
         add("config_mutation", "ranks_by_hand_and_by_score", MorphFactsGameTests::ranksByHandAndByScore);
         add("config_mutation", "bad_rank_limits_fall_back", MorphFactsGameTests::badRankLimitsFallBack);
+        add(
+                "config_mutation",
+                "bad_rank_limits_are_logged_until_a_good_list_is_read",
+                MorphFactsGameTests::badRankLimitsAreLoggedUntilAGoodListIsRead);
+        add("a_wrong_rank_or_type_names_the_valid_ones", MorphFactsGameTests::aWrongRankOrTypeNamesTheValidOnes);
         add("types_by_each_rule", MorphFactsGameTests::typesByEachRule);
         add("types_are_the_same_on_peaceful", MorphFactsGameTests::typesAreTheSameOnPeaceful);
         add("a_newer_field_wins_and_the_rest_stay", MorphFactsGameTests::aNewerFieldWinsAndTheRestStay);
@@ -171,6 +177,81 @@ final class MorphFactsGameTests {
                 List.of(1, 20, 40, 80, 200),
                 () -> helper.assertValueEqual(
                         ServerConfig.morphRankLimits(), MorphRank.DEFAULT_LIMITS, "five are not"));
+        GameTestSupport.withConfig(
+                ServerConfig.MORPH_RANK_LIMITS,
+                List.of(),
+                () -> helper.assertValueEqual(
+                        ServerConfig.morphRankLimits(), MorphRank.DEFAULT_LIMITS, "none are not"));
+        helper.succeed();
+    }
+
+    /**
+     * When a bad rank limits list is read, should one warning be logged for it, not one for each read, and one more
+     * when the same bad list comes back after a good one (another world), the empty list included.
+     *
+     * <p>Method under test: {@link ServerConfig#morphRankLimits}
+     *
+     * <p>Morph Part 5 spec §3.1.
+     *
+     * <p>Changes global server config, so it runs alone in the `config_mutation` batch.
+     */
+    static void badRankLimitsAreLoggedUntilAGoodListIsRead(GameTestHelper helper) {
+        // Arrange
+        List<List<Integer>> bad = List.of(List.of(), List.of(40, 20, 80, 200));
+        for (List<Integer> limits : bad) {
+            // Act: a good list (another test may have left a bad one remembered), bad twice, a good list, bad again
+            GameTestSupport.withConfig(
+                    ServerConfig.MORPH_RANK_LIMITS, List.of(11, 12, 13, 14), ServerConfig::morphRankLimits);
+            List<String> firstWorld = GameTestSupport.warningsDuring(
+                    () -> GameTestSupport.withConfig(ServerConfig.MORPH_RANK_LIMITS, limits, () -> {
+                        ServerConfig.morphRankLimits();
+                        ServerConfig.morphRankLimits();
+                    }));
+            GameTestSupport.withConfig(
+                    ServerConfig.MORPH_RANK_LIMITS, List.of(11, 12, 13, 14), ServerConfig::morphRankLimits);
+            List<String> secondWorld = GameTestSupport.warningsDuring(() ->
+                    GameTestSupport.withConfig(ServerConfig.MORPH_RANK_LIMITS, limits, ServerConfig::morphRankLimits));
+
+            // Assert
+            helper.assertValueEqual(firstWorld.size(), 1, limits + " is logged once for two reads");
+            helper.assertTrue(firstWorld.getFirst().contains("morph.rankLimits"), "the line names the setting");
+            helper.assertValueEqual(secondWorld.size(), 1, limits + " is logged again after a good list");
+        }
+        helper.succeed();
+    }
+
+    /**
+     * When a facts file gives a rank or a type that does not exist, should the error name the value and the ones that
+     * do.
+     *
+     * <p>Method under test: {@link MorphFacts#CODEC}
+     *
+     * <p>Morph Part 5 spec §5.1.
+     */
+    static void aWrongRankOrTypeNamesTheValidOnes(GameTestHelper helper) {
+        // Arrange
+        JsonObject wrongRank = new JsonObject();
+        wrongRank.addProperty("rank", "Good");
+        JsonObject wrongType = new JsonObject();
+        wrongType.addProperty("type", "scary");
+
+        // Act
+        String rankError = MorphFacts.CODEC
+                .parse(JsonOps.INSTANCE, wrongRank)
+                .error()
+                .orElseThrow(() -> helper.assertionException("'Good' was accepted"))
+                .message();
+        String typeError = MorphFacts.CODEC
+                .parse(JsonOps.INSTANCE, wrongType)
+                .error()
+                .orElseThrow(() -> helper.assertionException("'scary' was accepted"))
+                .message();
+
+        // Assert
+        helper.assertTrue(
+                rankError.contains("Unknown rank 'Good'; use one of basic, nonbasic, good, great, crazy"), rankError);
+        helper.assertTrue(
+                typeError.contains("Unknown type 'scary'; use one of friendly, neutral, hostile, boss"), typeError);
         helper.succeed();
     }
 

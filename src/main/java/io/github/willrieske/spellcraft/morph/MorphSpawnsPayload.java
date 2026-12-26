@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -41,8 +40,7 @@ public record MorphSpawnsPayload(Map<Identifier, List<EntityType<?>>> kinds) imp
                             map(
                                     LinkedHashMap::new,
                                     Identifier.STREAM_CODEC,
-                                    ByteBufCodecs.registry(Registries.ENTITY_TYPE)
-                                            .apply(ByteBufCodecs.list())),
+                                    EntityType.STREAM_CODEC.apply(ByteBufCodecs.list())),
             MorphSpawnsPayload::kinds,
             MorphSpawnsPayload::new);
 

@@ -49,7 +49,7 @@ public final class MorphSpawns {
      * @return the kinds
      */
     public static Set<EntityType<?>> kinds(
-            EnvironmentAttributeMap dimension, Set<Holder<Biome>> biomes, Stream<Holder<StructureSet>> sets) {
+            EnvironmentAttributeMap dimension, Set<Holder<Biome>> biomes, Stream<? extends Holder<StructureSet>> sets) {
         Set<EntityType<?>> kinds = new LinkedHashSet<>();
         MobSpawnSettings base = dimension.applyModifier(
                 EnvironmentAttributes.NATURAL_MOB_SPAWNS, EnvironmentAttributes.NATURAL_MOB_SPAWNS.defaultValue());

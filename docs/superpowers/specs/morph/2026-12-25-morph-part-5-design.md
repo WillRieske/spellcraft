@@ -251,7 +251,7 @@ These 33 kinds are in no spawn list of 26.4.1.
 | allay | Outposts and mansions |
 | bee | Bee nests |
 | breeze | Trial chambers |
-| camel_husk | Deserts, ridden by a husk |
+| camel_husk | Deserts, ridden by a husk and a parched |
 | copper_golem | Built by a player |
 | creaking | Pale gardens, at night |
 | elder_guardian | Ocean monuments |

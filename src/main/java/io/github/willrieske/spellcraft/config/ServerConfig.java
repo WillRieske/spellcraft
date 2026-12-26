@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import io.github.willrieske.spellcraft.spell.rules.MorphRank;
 import java.util.List;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
@@ -106,8 +107,12 @@ public final class ServerConfig {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    /** The limits last warned about, so that each bad list is logged once. */
-    private static volatile List<Integer> warnedLimits = List.of();
+    /**
+     * The bad limits last warned about, so that a bad list is logged once however often it is read; null when none is
+     * remembered. A good list clears it, so the same bad list in a later world is logged again. The empty list is a bad
+     * list too: NeoForge accepts it.
+     */
+    private static volatile @Nullable List<Integer> warnedLimits;
 
     private ServerConfig() {}
 
@@ -140,6 +145,7 @@ public final class ServerConfig {
     public static List<Integer> morphRankLimits() {
         List<Integer> limits = List.copyOf(MORPH_RANK_LIMITS.get());
         if (MorphRank.rising(limits)) {
+            warnedLimits = null;
             return limits;
         }
         if (!limits.equals(warnedLimits)) {

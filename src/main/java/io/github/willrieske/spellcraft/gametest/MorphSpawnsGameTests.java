@@ -78,8 +78,7 @@ final class MorphSpawnsGameTests {
                                 stem.generator().getBiomeSource().possibleBiomes(),
                                 registries
                                         .lookupOrThrow(Registries.STRUCTURE_SET)
-                                        .listElements()
-                                        .map(set -> set))));
+                                        .listElements())));
         return places;
     }
 
@@ -151,8 +150,9 @@ final class MorphSpawnsGameTests {
 
     /**
      * When a biome has monsters of its own and another has none, should the first replace the dimension's list and the
-     * second keep it, and the void biome, which says "no spawns", empty it. No vanilla dimension type has spawns of its own, so this one is made up: ghasts, among the
-     * monsters.
+     * second keep it, and the void biome, which says "no spawns", empty it.
+     *
+     * <p>No vanilla dimension type has spawns of its own, so this one is made up: ghasts, among the monsters.
      *
      * <p>Method under test: {@link MorphSpawns#kinds}
      *
@@ -318,8 +318,8 @@ final class MorphSpawnsGameTests {
     }
 
     /**
-     * When a player with the channel logs in, should one payload go out, be reused for the next player and be worked
-     * out again after the server stops. The channel is added to the mock player's connection as
+     * When a player with the channel logs in, should one payload go out, the same one go to a second player and the
+     * places be worked out again after the server stops. The channel is added to each mock player's connection as
      * {@code MorphLibraryGameTests} does.
      *
      * <p>Method under test: {@link MorphNetwork#sendSpawns}, {@link MorphNetwork#onLogin}
@@ -332,20 +332,25 @@ final class MorphSpawnsGameTests {
         ServerPlayer player = MockPlayers.inLevel(helper, GameType.SURVIVAL);
         ChannelAttributes.getOrCreateAdHocChannels(player.connection.getConnection())
                 .add(MorphSpawnsPayload.TYPE.id());
+        ServerPlayer other = MockPlayers.inLevel(helper, GameType.SURVIVAL);
+        ChannelAttributes.getOrCreateAdHocChannels(other.connection.getConnection())
+                .add(MorphSpawnsPayload.TYPE.id());
         sent(player);
+        sent(other);
 
         // Act
         MorphNetwork.onLogin(new PlayerEvent.PlayerLoggedInEvent(player));
         List<MorphSpawnsPayload> first = sent(player);
-        MorphNetwork.sendSpawns(player);
-        List<MorphSpawnsPayload> second = sent(player);
+        MorphNetwork.sendSpawns(other);
+        List<MorphSpawnsPayload> second = sent(other);
         MorphSpawns.onStopped(new ServerStoppedEvent(helper.getLevel().getServer()));
         MorphNetwork.sendSpawns(player);
         List<MorphSpawnsPayload> third = sent(player);
 
         // Assert
         helper.assertValueEqual(first.size(), 1, "the login sends one");
-        helper.assertTrue(first.getFirst() == second.getFirst(), "worked out once");
+        helper.assertValueEqual(second.size(), 1, "the second player gets one");
+        helper.assertTrue(first.getFirst() == second.getFirst(), "worked out once, shared by both players");
         helper.assertFalse(first.getFirst() == third.getFirst(), "forgotten when the server stops");
         helper.succeed();
     }

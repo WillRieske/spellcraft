@@ -3,6 +3,7 @@ package io.github.willrieske.spellcraft.client.morph;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.mojang.blaze3d.platform.Window;
+import io.github.willrieske.spellcraft.morph.MorphFacts;
 import io.github.willrieske.spellcraft.spell.rules.MorphPages;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,8 @@ class MorphInfoScreenTest {
         assertThat(MorphInfoScreen.PICTURE_Y + MorphInfoScreen.PICTURE).isLessThanOrEqualTo(MorphInfoScreen.SPAWNS_Y);
         assertThat(MorphInfoScreen.SPAWNS_Y + MorphInfoScreen.SPAWNS_LINES * MorphInfoScreen.LINE)
                 .isLessThanOrEqualTo(MorphInfoScreen.ROWS_Y);
-        assertThat(MorphInfoScreen.ROWS_Y + 4 * MorphInfoScreen.ROW_HEIGHT).isLessThanOrEqualTo(MorphInfoScreen.BACK_Y);
+        assertThat(MorphInfoScreen.ROWS_Y + MorphFacts.Row.values().length * MorphInfoScreen.ROW_HEIGHT)
+                .isLessThanOrEqualTo(MorphInfoScreen.BACK_Y);
         assertThat(MorphInfoScreen.ROWS_X + MorphInfoScreen.ROW_LABEL + MorphPages.ROW * Panels.SQUARE)
                 .isLessThanOrEqualTo(MorphInfoScreen.ABILITIES_X);
         assertThat(MorphInfoScreen.ABILITIES_X + MorphInfoScreen.ABILITIES_WIDTH)
@@ -67,19 +69,20 @@ class MorphInfoScreenTest {
 
             // Act & Assert
             assertThat(MorphInfoScreen.relativeAt(x, y, sizes)).isEqualTo(new MorphInfoScreen.Place(0, 0));
-            assertThat(MorphInfoScreen.relativeAt(x + 18 * 3 + 5, y + 20 + 5, sizes))
+            assertThat(MorphInfoScreen.relativeAt(x + Panels.SQUARE * 3 + 5, y + MorphInfoScreen.ROW_HEIGHT + 5, sizes))
                     .isEqualTo(new MorphInfoScreen.Place(1, 3));
-            assertThat(MorphInfoScreen.relativeAt(x + 18, y, sizes))
+            assertThat(MorphInfoScreen.relativeAt(x + Panels.SQUARE, y, sizes))
                     .as("after the row's end")
                     .isNull();
             assertThat(MorphInfoScreen.relativeAt(x - 1, y, sizes))
                     .as("the label")
                     .isNull();
-            assertThat(MorphInfoScreen.relativeAt(x, y + 17, sizes)).isEqualTo(new MorphInfoScreen.Place(0, 0));
-            assertThat(MorphInfoScreen.relativeAt(x, y + 18, sizes))
+            assertThat(MorphInfoScreen.relativeAt(x, y + Panels.SQUARE - 1, sizes))
+                    .isEqualTo(new MorphInfoScreen.Place(0, 0));
+            assertThat(MorphInfoScreen.relativeAt(x, y + Panels.SQUARE, sizes))
                     .as("between two rows")
                     .isNull();
-            assertThat(MorphInfoScreen.relativeAt(x, y + 40, sizes))
+            assertThat(MorphInfoScreen.relativeAt(x, y + 2 * MorphInfoScreen.ROW_HEIGHT, sizes))
                     .as("below the rows")
                     .isNull();
             assertThat(MorphInfoScreen.relativeAt(x, y - 1, sizes))

@@ -64,5 +64,19 @@ class MorphDimensionsTest {
             // Arrange, Act & Assert
             assertThat(MorphDimensions.plainName("mod:_deep_")).isEqualTo("Deep");
         }
+
+        /**
+         * When a path joins its words with a hyphen or a dot, should each word still start with a capital.
+         *
+         * <p>Method under test: {@link MorphDimensions#plainName}
+         *
+         * <p>Morph Part 5 spec §4.3.
+         */
+        @Test
+        void hyphensAndDotsSeparateWordsToo() {
+            // Arrange, Act & Assert
+            assertThat(MorphDimensions.plainName("mod:deep-dark")).isEqualTo("Deep Dark");
+            assertThat(MorphDimensions.plainName("mod:deep.dark_hall")).isEqualTo("Deep Dark Hall");
+        }
     }
 }
