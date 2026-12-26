@@ -130,8 +130,9 @@ final class MobPictures {
 
     /**
      * Draws {@code mob} whole inside the box, shrunk to fit by what its model measures (its bounding box when nothing
-     * could be measured), lit or in solid black, facing a little to the side as the grid shows it. A mob whose renderer throws is remembered (until a new library copy arrives) and not drawn again,
-     * so the caller can show its spawn egg.
+     * could be measured), lit or in solid black, facing a little to the side as the grid shows it. A mob whose
+     * renderer throws is remembered (until a new library copy arrives) and not drawn again, so the caller can show its
+     * spawn egg.
      *
      * @param graphics the GUI
      * @param mob the mob
