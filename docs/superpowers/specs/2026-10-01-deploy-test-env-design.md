@@ -1,7 +1,7 @@
 # Spellcraft: test-environment deploy script (design)
 
 **Date:** 2026-10-01
-**Status:** Reviewed 2026-10-01 (fixes applied); skip-if-unchanged added and reviewed 2026-11-12 (fixes applied); plan: [`2026-10-01-deploy-test-env.md`](../plans/2026-10-01-deploy-test-env.md)
+**Status:** Reviewed 2026-10-01 (fixes applied); skip-if-unchanged added and reviewed 2026-11-12 (fixes applied); test-world copy added 2026-12-26; plan: [`2026-10-01-deploy-test-env.md`](../plans/2026-10-01-deploy-test-env.md)
 **Target:** Windows 11, Windows PowerShell 5.1, Java 25 (Temurin), Gradle wrapper
 
 ## Summary
@@ -159,11 +159,30 @@ pass, so an up-to-date instance never skips them; only a matching verified run d
    exit 3. On `y`, stop them (see below).
 3. If an up-to-date client is still running: skip, print that it already has the current
    build, exit 0.
-4. Otherwise launch `.\gradlew.bat runClient --console=plain` detached (a hidden
+4. Otherwise copy in the test worlds this checkout lacks (see [Test worlds](#test-worlds)), then
+   launch `.\gradlew.bat runClient --console=plain` detached (a hidden
    `cmd.exe /c ... >> build\deploy\runClient.log 2>&1`, because PowerShell 5.1's
    `Start-Process` cannot send stdout and stderr to one file and cannot append). Wait 15 s; if
    that process has already exited, print the log tail and exit 4. Otherwise print its PID and
    the log path, and exit 0.
+
+### Test worlds
+
+`run/` is not in git, so a new worktree's client starts with no worlds. Before a launch, the script copies
+every world of the main checkout (a folder with a `level.dat` under `run\saves`) that this checkout does
+not have. In the main checkout itself it does nothing. The main checkout is the first entry of
+`git worktree list`.
+
+- A world already here, by folder name, is never touched, so test progress is never lost. To get a
+  fresh copy, delete this checkout's one and run the script again.
+- A world that a game has open (its `session.lock` cannot be opened exclusively) is skipped with a line:
+  a copy taken while the game saves can be broken. The lock is held during the copy, so a game cannot
+  open the world halfway through.
+- The copy is made in `run\world-copy` and moved into `saves` when complete, so an interrupted copy
+  never looks like a world. `session.lock` is left out; the game writes its own.
+- A failed copy prints a line and the client still launches. No exit code stands for it.
+- Nothing is copied when no client is launched: `-CheckOnly`, a failed check, a declined stop, or a
+  client that is already current.
 
 ## Detecting and stopping instances
 
