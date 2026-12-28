@@ -2,14 +2,19 @@ package io.github.willrieske.spellcraft.pictures;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
+import io.github.willrieske.spellcraft.client.morph.MorphInfoScreen;
+import io.github.willrieske.spellcraft.client.morph.MorphLibraryScreen;
 import io.github.willrieske.spellcraft.effect.ModEffects;
 import io.github.willrieske.spellcraft.morph.ExtraGear;
 import io.github.willrieske.spellcraft.morph.MorphAttachments;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
 import io.github.willrieske.spellcraft.morph.MorphKinds;
+import io.github.willrieske.spellcraft.morph.MorphLibrary;
+import io.github.willrieske.spellcraft.morph.MorphNetwork;
 import io.github.willrieske.spellcraft.morph.MorphState;
 import io.github.willrieske.spellcraft.morph.Morphing;
 import io.github.willrieske.spellcraft.morph.Shells;
+import io.github.willrieske.spellcraft.spell.rules.MorphGrid;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -20,17 +25,20 @@ import java.util.Optional;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
@@ -93,12 +101,29 @@ public final class PictureSession {
     /** The part of the frame's height that a picture of the world shows; the camera stands back for a flatter view. */
     private static final float SHOWN = 0.6F;
 
+    /**
+     * The kinds in the player's library: one of each rank, and the zombie with two of its relatives. Most of them stand in
+     * the library's first rows (the alphabet decides); the zombie and the piglin do not. Never the ghast, whose page of
+     * hints is a picture.
+     */
+    private static final List<EntityType<?>> COLLECTED = List.of(
+            EntityTypes.CHICKEN,
+            EntityTypes.CREEPER,
+            EntityTypes.ENDER_DRAGON,
+            EntityTypes.EVOKER,
+            EntityTypes.HUSK,
+            EntityTypes.PIGLIN,
+            EntityTypes.ZOMBIE);
+
     private static final int GUI_SCALE = 3;
 
     private static List<Scene> scenes = List.of();
 
     /** Every picture of the run; null until the scenes are known. */
     private static @Nullable ContactSheet sheet;
+
+    /** Whether the checks' library (every kind) has been set up; only the server's thread uses it. */
+    private static boolean everyKindOwned;
 
     private static boolean opened;
     private static boolean finished;
@@ -255,6 +280,22 @@ public final class PictureSession {
         }) {
             server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command);
         }
+        ServerPlayer player = player(server);
+        MorphLibrary library = player.getData(MorphAttachments.LIBRARY);
+        for (EntityType<?> kind : COLLECTED) {
+            library.put(new MorphEntry(kind, new CompoundTag(), ""));
+        }
+        MorphNetwork.sendLibrary(player);
+    }
+
+    private static Screen screen(LocalPlayer player, Scene.Show show) {
+        return switch (show) {
+            case STILL, WALK -> throw new IllegalArgumentException(show + " shows the world, not a screen");
+            case PAGE -> new MorphInfoScreen(EntityTypes.ZOMBIE);
+            case HINTS -> new MorphInfoScreen(EntityTypes.GHAST);
+            case LIBRARY, CHECK_LIBRARY -> new MorphLibraryScreen();
+            case INVENTORY -> new InventoryScreen(player);
+        };
     }
 
     private static void step(Minecraft minecraft, IntegratedServer server, LocalPlayer player, Scene scene) {
@@ -284,12 +325,30 @@ public final class PictureSession {
             return;
         }
         settled++;
-        if (settled == SCENE_SETTLE / 2 && scene.show() == Scene.Show.INVENTORY) {
-            minecraft.gui.setScreen(new InventoryScreen(player));
+        if (settled == SCENE_SETTLE / 2 && scene.show().isScreen()) {
+            Screen screen = screen(player, scene.show());
+            minecraft.gui.setScreen(screen);
+            if (scene.show() == Scene.Show.CHECK_LIBRARY) {
+                // One row a wheel step: the screen clamps at the last row, so the last check shows the last rows.
+                screen.mouseScrolled(0, 0, 0, -scene.scrollRows());
+            }
+        }
+        if (settled >= SCENE_SETTLE / 2 && scene.show().parksTheMouse()) {
+            // The game's own record of the mouse, not the real cursor: a screen drawn under a resting mouse would show
+            // a tooltip over a square. The corner is outside every panel.
+            minecraft.mouseHandler.onMove(minecraft.getWindow().handle(), 0, 0, 0, 0);
         }
         if (scene.show() == Scene.Show.WALK) {
             walk(minecraft, player, scene);
         } else if (settled == SCENE_SETTLE) {
+            List<String> problems = MorphLibraryScreen.pictureProblems();
+            if (!problems.isEmpty()) {
+                // A mob that falls back to its spawn egg draws nothing wrong by itself: only this tells.
+                fail(
+                        minecraft,
+                        "The Morph Library could not build or draw " + problems.size() + " mob(s): " + problems);
+                return;
+            }
             save(minecraft, scene);
             minecraft.gui.setScreen(null);
             index++;
@@ -336,6 +395,9 @@ public final class PictureSession {
      */
     private static void enter(IntegratedServer server, Scene scene) {
         ServerPlayer player = player(server);
+        if (scene.show() == Scene.Show.CHECK_LIBRARY && !everyKindOwned) {
+            ownEveryKind(player);
+        }
         ExtraGear extra = player.getData(MorphAttachments.EXTRA_GEAR);
         for (int slot = 0; slot < ExtraGear.SIZE; slot++) {
             extra.set(slot, ItemStack.EMPTY);
@@ -363,6 +425,30 @@ public final class PictureSession {
                 || !Morphing.morph(player, new MorphEntry(scene.kind(), details, ""))) {
             refusal = "no player can become this mob";
         }
+    }
+
+    /**
+     * Puts every collectable kind in the player's library, the zombie with a custom name that shows: the checks draw
+     * every kind, and a named kind must draw without its tag.
+     */
+    private static void ownEveryKind(ServerPlayer player) {
+        everyKindOwned = true;
+        MorphLibrary library = player.getData(MorphAttachments.LIBRARY);
+        for (EntityType<?> kind : MorphKinds.all()) {
+            library.put(new MorphEntry(kind, new CompoundTag(), ""));
+        }
+        int rows = MorphGrid.rows(MorphKinds.all().size() + 1);
+        if (rows > Scene.CHECK_COUNT * Scene.ROWS_SHOWN) {
+            refusal = "the library has " + rows + " rows, more than the check scenes show: add a scene to Scene.CHECKS";
+        }
+        Mob zombie = EntityTypes.ZOMBIE.create(player.level(), EntitySpawnReason.COMMAND);
+        if (zombie == null) {
+            throw new IllegalStateException("No zombie for the named picture");
+        }
+        zombie.setCustomName(Component.literal("Rex"));
+        zombie.setCustomNameVisible(true);
+        library.put(MorphEntry.of(zombie));
+        MorphNetwork.sendLibrary(player);
     }
 
     /** Once the change has ended, fills the extra slots: the settle would hand back what the old shape cannot take. */
@@ -433,9 +519,10 @@ public final class PictureSession {
     private static void capture(Minecraft minecraft, Scene scene, Use use) {
         pending++;
         Screenshot.takeScreenshot(minecraft.gameRenderer.mainRenderTarget(), frame -> {
-            boolean panel = scene.show() == Scene.Show.INVENTORY;
-            int height = panel ? 172 * GUI_SCALE : Math.round(frame.getHeight() * SHOWN);
-            int width = panel ? 180 * GUI_SCALE : height * WIDTH / HEIGHT;
+            Scene.Show show = scene.show();
+            boolean panel = show.isScreen();
+            int height = panel ? show.height * GUI_SCALE : Math.round(frame.getHeight() * SHOWN);
+            int width = panel ? show.width * GUI_SCALE : height * WIDTH / HEIGHT;
             try (frame;
                     NativeImage picture = new NativeImage(panel ? width : WIDTH, panel ? height : HEIGHT, false)) {
                 frame.resizeSubRectTo(

@@ -7,6 +7,15 @@ final class Panels {
     /** The color of the text on a panel. */
     static final int LABEL = 0xFF404040;
 
+    /** The side of one square of the library's grid and of a page's family rows, in pixels. */
+    static final int SQUARE = 18;
+
+    /** The color of a square that holds a kind the player has. */
+    static final int OWNED = 0xFF4A7FD6;
+
+    /** The color of a square that holds a kind the player has not. */
+    static final int UNOWNED = 0xFF4A4A4A;
+
     private static final int PANEL = 0xFFC6C6C6;
     private static final int LIGHT_EDGE = 0xFFFFFFFF;
     private static final int DARK_EDGE = 0xFF555555;

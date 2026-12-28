@@ -1,7 +1,7 @@
 # NeoForge API notes (26.3.0.23-beta, with the changes of 26.4.1.5-beta in §33)
 
 **§1-§32 were verified on 26.3 and quote its line numbers. §33 says what 26.4.1 changed; where they disagree, §33 wins.
-§34 and §35 were verified on 26.4.1 and quote its line numbers.**
+§34 to §36 were verified on 26.4.1 and quote its line numbers.**
 
 Verified against the decompiled sources (`build/mc-src`, unpacked from
 `build/moddev/artifacts/minecraft-patched-26.3.0.23-beta-sources.jar`; NeoForge classes from
@@ -1447,7 +1447,7 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
 
 ## 27. Client-side entity ids (Mirror image crash, 2026-11-12)
 
-- **A client-created entity has id 0.** `Entity`'s constructor sets `id = level.getNextEntityId()`, and `Level.getNextEntityId()` returns `0` on the client (ids come from the server's spawn packet). `Entity.getId()` throws `IllegalStateException("Tried to access entity ID before ID assignment")` for 0. Vanilla reads it while extracting render state: `ItemModelResolver.updateForLiving` seeds the item model with `entity.getId() + displayContext.ordinal()`. So a stand-in made with `EntityType.create(level, ...)` and never added to the level must get `setId(<non-zero>)` before the dispatcher extracts it. `MirrorImageRenderer` uses the image's own id. `Entity.equals` and `hashCode` compare ids, so the stand-in equals its image: keep it out of every level, set and map key (the renderer's `standIns` map holds it only as a value). Crash seen on entering a world with a Mirror image in view; nothing automated constructs or renders it (`runData` does not fire `RegisterRenderers`), so only a client launch shows this class of error.
+- **A client-created entity has id 0.** `Entity`'s constructor sets `id = level.getNextEntityId()`, and `Level.getNextEntityId()` returns `0` on the client (ids come from the server's spawn packet). `Entity.getId()` throws `IllegalStateException("Tried to access entity ID before ID assignment")` for 0. Vanilla reads it while extracting render state: `ItemModelResolver.updateForLiving` seeds the item model with `entity.getId() + displayContext.ordinal()`. So a stand-in made with `EntityType.create(level, ...)` and never added to the level must get `setId(<non-zero>)` before the dispatcher extracts it. `MirrorImageRenderer` uses the image's own id. `Entity.equals` and `hashCode` compare ids, so the stand-in equals its image: keep it out of every level, set and map key (the renderer's `standIns` map holds it only as a value). `MobPictures` (the Morph Library's and the info page's mob pictures) is the second place this rule applies: its mobs share one id, and the playtest logs of 2026-12-20 and 2026-12-21 show the library failing this way (`Morph Library: cannot draw ...`). Crash seen on entering a world with a Mirror image in view; nothing automated constructs or renders it (`runData` does not fire `RegisterRenderers`), so only a client launch shows this class of error.
 
 ## 28. Inventing Table, step 1a (Task 14)
 
@@ -2216,7 +2216,7 @@ and §30 hold what Parts 1 and 2 found; what they say about Part 3 is corrected 
 - **The packet.** `registrar.playToServer(type, codec, handler)` (`network/registration/PayloadRegistrar.java:60`) runs
   the handler on the main thread unless the registrar says otherwise (`:29`, `:224`), so `MorphNetwork.handle` calls
   `Morphing.request` directly. `MorphRequest`'s codec is a `StreamCodec<ByteBuf, MorphRequest>`
-  (`Identifier.STREAM_CODEC` is `ByteBuf`-based), so a unit test needs no registry. `MorphNetwork`'s version is "2".
+  (`Identifier.STREAM_CODEC` is `ByteBuf`-based), so a unit test needs no registry. `MorphNetwork`'s version was "2" in Part 3; it is "3" since Part 5.
 - **What `runData` proves now.** `ShellMountMessageCheck` (a `GatherDataEvent.Client` handler) loads
   `ClientPacketListener` with `Class.forName(..., false, ...)`, which makes Mixin transform it, and `require = 1` makes a
   target that moved throw. Changing the descriptor to `setOverlayMessageX` made `runData` fail with "(0/1) succeeded";
@@ -2464,3 +2464,81 @@ corrected here.
   `@ModifyReturnValue` makes the answer false for a shell, so the key opens the player's own screen (the creative one
   with infinite materials), and `ShellInventoryPacketsMixin` also stops the server from opening a shell's mount screen
   whatever a client sends.
+
+## 36. Morph, Part 5: the info page (2026-12-26)
+
+Verified against `build/mc-src` and `build/nf-src` (26.4.1) while building Part 5, each line opened and read on
+2026-12-26. **The line numbers are 26.4.1's.** Paths are under `net/minecraft/` (Minecraft) and `net/neoforged/neoforge/`
+(NeoForge). Spec: `docs/superpowers/specs/morph/2026-12-25-morph-part-5-design.md` ("P5 spec"). The mob pictures' entity
+id (the library showed spawn eggs until the info page's first pictures) is in §27.
+
+- **A data map is registered on the mod bus and may be synced without being mandatory.** `RegisterDataMapTypesEvent.register`
+  (`registries/datamaps/RegisterDataMapTypesEvent.java:36`) refuses a synced map only for a world datapack registry that is not
+  synced and for a reloadable registry (`:38-43`); the entity type registry (`core/registries/BuiltInRegistries.java:195`) is neither.
+  `AdvancedDataMapType.Builder.synced(codec, mandatory)` is at `registries/datamaps/AdvancedDataMapType.java:183` and
+  `merger(...)` at `:169`; the default merger (`:141`) is "last wins" (`DataMapValueMerger.java:41-42`), so a pack's entry
+  replaces the mod's whole entry, and `MorphFacts.TYPE` needs its own merger. `mandatory = false` keeps the map
+  out of the lists of mandatory maps that each side checks (`network/configuration/RegistryDataMapNegotiation.java:41`,
+  `client/registries/ClientRegistryManager.java:126-128`), so it never refuses a connection by itself.
+- **Merging.** `DataMapLoader.buildDataMap` (`registries/DataMapLoader.java:72`) goes through the files in pack order. A file
+  with `"replace": true` clears everything so far (`:77`). For each kind it calls the merger with the older and the newer
+  value (`:91`), unless the entry itself carries `"replace": true` (`:88`; the entry form is `{"value": {...}, "replace":
+  true}`, `registries/datamaps/DataMapEntry.java:21-26`).
+- **A mistake in a pack.** A kind id that names nothing is logged as an error and skipped, and the rest of the file stays
+  (`DataMapLoader.java:130`). A file that fails to decode (JSON that does not parse, a rank spelled wrong, a list that is not a
+  list) is logged as "Could not read data map" and the whole file is skipped (`:176` decodes with `getOrThrow`, `:181-182`
+  catches). A field name that `MorphFacts.CODEC` does not name is not read at all (`MorphFacts.java:75-83` names seven
+  `optionalFieldOf` fields), so a misspelled field name is silent: the GameTest that reads the mod's own file as a file is the
+  only check of it.
+- **Syncing.** `NeoForgeEventHandler.onDpSync` (`common/NeoForgeEventHandler.java:109`) runs for `OnDatapackSyncEvent`
+  (login and `/reload`) and sends each synced map once to each player who has the channel (`:137-141`). It sends nothing over
+  an in-memory connection (`:122`): in a singleplayer world the client reads the server's own registry. The client replaces
+  the registry's maps whole with what arrived (`client/registries/ClientRegistryManager.java:113-115`), so a map the new
+  server does not sync is gone after a switch.
+- **`NATURAL_MOB_SPAWNS` is an environment attribute.** `EnvironmentAttributes.NATURAL_MOB_SPAWNS`
+  (`world/attribute/EnvironmentAttributes.java:186-188`, default `MobSpawnSettings.EMPTY`) holds a biome's spawn lists. A biome
+  builder's `mobSpawnSettings` sets it with the overlay modifier (`world/level/biome/Biome.java:409-412`), and a dimension type
+  can set it too (`world/level/dimension/DimensionType.java:42`, its `attributes`). With NeoForge, the attribute map a
+  biome really has (after biome modifiers) is `Biome.getModifiedEnvironmentAttributes()` (`Biome.java:355-357`; the field
+  `Biome.attributes` is redirected to it by a coremod, `:90-91`). `EnvironmentAttributeMap.applyModifier(attribute, base)`
+  (`world/attribute/EnvironmentAttributeMap.java:52-55`) applies the overlay to the dimension's value.
+- **The overlay can empty a dimension's list; a biome with no settings cannot.** `MobSpawnSettingsModifier.Overlay.apply(first,
+  second)` (`world/attribute/modifier/MobSpawnSettingsModifier.java:32`) returns `second` when `first` defines nothing
+  (`:37-39`), returns `first` when `second` defines nothing (`:41-43`), returns `second` when it defines every category and cost
+  `first` does (`:45-47`), and otherwise takes each category from `second` when it defines it and from `first` when not
+  (`:49-64`). `MobSpawnSettings.NO_SPAWNS` (`world/level/biome/MobSpawnSettings.java:32-40`) defines every category with an empty
+  list (`Builder.noSpawns`, `:118-121`), so it takes the third branch and empties the dimension's own list. `minecraft:the_void`
+  is built with it (`data/worldgen/biome/OverworldBiomes.java:729-733`, line 732). A biome built with no spawn settings defines
+  no category (`definedCategories`, `MobSpawnSettings.java:74-76`) and takes the second branch, so it keeps the dimension's list.
+  `MorphSpawns.kinds` reads both cases; a GameTest covers each (`MorphSpawnsGameTests.aBiomeChangesItsDimensionsList`).
+- **A structure set can serve more than one dimension.** `ChunkGeneratorStructureState.hasBiomesForStructureSet`
+  (`world/level/chunk/ChunkGeneratorStructureState.java:62-68`) keeps a set when any one of its structures has a biome in the
+  dimension, in a normal world (`:53-59`) and in a flat one, which starts from the flat settings' own `structure_overrides` (`:46-50`;
+  `levelgen/flat/FlatLevelGeneratorSettings.java:52`). The set's other structures stay in `possibleStructureSets()` (`:86`), and
+  only `generatePositions` tests each structure's biomes (`:91-98`). `MorphSpawns.kinds` therefore tests each structure's
+  `biomes()` (`levelgen/structure/Structure.java:71`) itself before it reads its `spawnOverrides()` (`:75`).
+- **The GameTest world is flat, with one biome per dimension.** `GameTestServer` builds its levels from
+  `WorldPresets.FLAT_ALL_DIMENSIONS` (`gametest/framework/GameTestServer.java:127`). That preset is desert in the Overworld, basalt
+  deltas in the Nether and the End biome in the End (`world/level/levelgen/presets/WorldPresets.java:168`, `:173`, `:178`), each on
+  a `FlatLevelSource`, whose biome source is one fixed biome (`levelgen/FlatLevelSource.java:39`). A test that needs a normal
+  world's biomes builds `WorldPresets.createNormalWorldDimensions(registries)` (`WorldPresets.java:64-66`) and passes each stem's
+  dimension type, biome source and the registry's structure sets to `MorphSpawns.kinds`.
+- **`EntityType.create` returns null on Peaceful for a monster.** `create(level, reason)` builds a request that does not ignore
+  checks (`world/entity/EntityType.java:334-336`), and `create(level, request)` returns null when `canSpawn` is false
+  (`:338-340`); `canSpawn` is false for a kind that is not `isAllowedInPeaceful` when the difficulty is Peaceful (`:330-332`,
+  `:480-482`). So `MorphEntry.create` gives null for a zombie, and the page works from the kind alone: the type from its spawn
+  category (`MorphFacts.typeOf`) and the hearts from the default attributes.
+- **`doubleClick` in `mouseClicked`.** `MouseHandler` (`client/MouseHandler.java:108-111`) passes `true` when the last click was
+  less than 250 ms ago, on the same screen, with the same button. The last click is recorded only when the screen handled it
+  (`:117-120`), so a click that did nothing never makes the next one a double-click. A screen whose widgets sit in the same
+  places on every page, as the info page's Back button and relative squares do, ignores a double-click to avoid acting twice.
+- **A later item lands on top of a picture-in-picture mob.** `GuiRenderState.findAppropriateNode`
+  (`client/renderer/state/gui/GuiRenderState.java:110-124`) puts a new element one level up when the last element's bounds hold
+  its bounds (`:116-118`), and otherwise above the highest element whose bounds it overlaps, whatever its kind (`:126-152`: elements,
+  items, text and pictures-in-picture are all tested). An item's bounds are its box carried through its pose
+  (`GuiItemRenderState.java:49-51`), so a half-size rank item is tested at half size.
+- **Dimension names are `dimension.<namespace>.<path>`.** `CommonHooks.getDimensionDescriptionKey`
+  (`common/CommonHooks.java:1802-1806`) builds it with `Identifier.toLanguageKey("dimension")` (`resources/Identifier.java:187-189`;
+  the prefix is `ILevelExtension.TRANSLATION_PREFIX`, `common/extensions/ILevelExtension.java:32`). NeoForge's own `c` language
+  file already names the three vanilla dimensions (`assets/c/lang/en_us.json:3-5`: Overworld, The End, The Nether), so
+  Spellcraft adds no lines for them. A dimension without a line gets its path in plain words (`MorphDimensions.plainName`).

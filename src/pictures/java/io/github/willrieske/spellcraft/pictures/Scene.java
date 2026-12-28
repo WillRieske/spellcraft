@@ -1,8 +1,11 @@
 package io.github.willrieske.spellcraft.pictures;
 
+import io.github.willrieske.spellcraft.client.morph.MorphInfoScreen;
+import io.github.willrieske.spellcraft.client.morph.MorphLibraryScreen;
 import io.github.willrieske.spellcraft.morph.ExtraGear;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
@@ -21,6 +24,7 @@ import net.minecraft.world.item.Items;
  * @param angle degrees from straight ahead of the mob to the camera
  * @param height how far the camera is above the mob's middle, in lengths of the mob's longest side
  * @param distance the camera's distance, in the same lengths
+ * @param scrollRows for the library's check scenes, how many rows the grid is scrolled down before the picture
  * @param show what the picture shows
  */
 record Scene(
@@ -31,15 +35,51 @@ record Scene(
         float angle,
         float height,
         float distance,
+        int scrollRows,
         Show show) {
-    /** What a picture shows. */
+    /** The margin around a screen's panel in its picture, in scaled pixels. */
+    static final int MARGIN = 4;
+
+    /** What a picture shows. A screen has the size of its panel plus {@link #MARGIN}, in scaled pixels. */
     enum Show {
         /** The mob, standing still. */
-        STILL,
+        STILL(0, 0),
         /** The mob, walking and nodding: several frames a few ticks apart, all in the one file. */
-        WALK,
+        WALK(0, 0),
         /** The inventory screen in place of the world. */
-        INVENTORY
+        INVENTORY(180, 172),
+        /** The library's page about a zombie, which the player has. */
+        PAGE(MorphInfoScreen.WIDTH + MARGIN, MorphInfoScreen.HEIGHT + MARGIN),
+        /** The library's page about a ghast, which the player does not have. */
+        HINTS(MorphInfoScreen.WIDTH + MARGIN, MorphInfoScreen.HEIGHT + MARGIN),
+        /** The Morph Library. */
+        LIBRARY(MorphLibraryScreen.WIDTH + MARGIN, MorphLibraryScreen.HEIGHT + MARGIN),
+        /**
+         * The Morph Library with every kind owned, scrolled down, to check that every kind draws. A check, not
+         * documentation.
+         */
+        CHECK_LIBRARY(MorphLibraryScreen.WIDTH + MARGIN, MorphLibraryScreen.HEIGHT + MARGIN);
+
+        final int width;
+        final int height;
+
+        Show(int width, int height) {
+            this.width = width;
+            this.height = height;
+        }
+
+        /** Whether a screen is shown in place of the world. */
+        boolean isScreen() {
+            return width > 0;
+        }
+
+        /**
+         * Whether the mouse is moved to the corner first, so that no square or button shows a hover tooltip. The
+         * inventory keeps the mouse where it was: its doll follows the mouse, and its picture stays as committed.
+         */
+        boolean parksTheMouse() {
+            return isScreen() && this != INVENTORY;
+        }
     }
 
     /** The ordinary gear of every scene, in colors that can be told apart on a gray or a brown mob. */
@@ -74,10 +114,30 @@ record Scene(
                     Show.STILL),
             // From below its middle: the item hangs under the jaw.
             adult("ender-dragon", EntityTypes.ENDER_DRAGON, Map.of(), 40, -0.1F, 1.1F, Show.STILL),
-            adult("inventory", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.INVENTORY));
+            adult("inventory", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.INVENTORY),
+            adult("page", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.PAGE),
+            adult("page-hints", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.HINTS),
+            adult("library", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.LIBRARY));
+
+    /** The rows the library shows at once; each check scrolls this many rows further. */
+    static final int ROWS_SHOWN = 5;
+
+    /** How many check scenes there are; each shows {@link #ROWS_SHOWN} rows. */
+    static final int CHECK_COUNT = 3;
 
     /**
-     * The scenes of this run: those that {@code -PpictureKinds} names ({@link Choice}), or else the documentation's.
+     * The checks of a documentation run: the library with every kind owned (and a zombie with a visible custom name),
+     * scrolled through all its rows, so that every collectable kind is built and drawn once. They are saved as
+     * {@code check-library-N.png} and are not documentation.
+     */
+    private static final List<Scene> CHECKS = List.of(
+            check("check-library-1", 0),
+            check("check-library-2", ROWS_SHOWN),
+            check("check-library-3", 2 * ROWS_SHOWN));
+
+    /**
+     * The scenes of this run: those that {@code -PpictureKinds} names ({@link Choice}), or else the documentation's and
+     * then the checks.
      *
      * @return the scenes, in the order to take them
      * @throws IllegalArgumentException if an entry cannot be read or names no kind to morph into
@@ -85,7 +145,7 @@ record Scene(
     static List<Scene> ofThisRun() {
         String entries = System.getProperty("spellcraft.pictures.kinds", "");
         return entries.isEmpty()
-                ? DOCUMENTATION
+                ? Stream.concat(DOCUMENTATION.stream(), CHECKS.stream()).toList()
                 : Choice.parseAll(entries).stream().map(Scene::of).toList();
     }
 
@@ -107,7 +167,11 @@ record Scene(
             float height,
             float distance,
             Show show) {
-        return new Scene(name, kind, false, extra, angle, height, distance, show);
+        return new Scene(name, kind, false, extra, angle, height, distance, 0, show);
+    }
+
+    private static Scene check(String name, int scrollRows) {
+        return new Scene(name, EntityTypes.WOLF, false, Map.of(), 0, 0.35F, 3, scrollRows, Show.CHECK_LIBRARY);
     }
 
     private static Scene of(Choice choice) {
@@ -125,6 +189,7 @@ record Scene(
                 choice.angle(),
                 choice.height(),
                 distance,
+                0,
                 choice.walking() ? Show.WALK : Show.STILL);
     }
 }

@@ -12,8 +12,23 @@ pull request") says when pictures are needed.
 
 - A game window opens for 2 to 5 minutes. You need a screen; do not type or click in the window.
 - The pictures land in `build/pictures`, and the pictures of the run before are deleted. `sheet.png` shows all of them,
-  small, in the order taken; of a walk it shows the last frame only.
+  small, in the order taken; of a walk it shows the last frame only. The `check-library-N.png` pictures are checks (see
+  below).
 - The run uses its own game folder, `run/pictures`. It does not touch the dev client's worlds or options.
+
+## The check pictures
+
+A run without `-PpictureKinds` also saves `check-library-1.png`, `check-library-2.png` and `check-library-3.png`. They are a
+check, not documentation: do not copy them to `docs/images`. They show the Morph Library with every kind owned (and a zombie
+with a visible custom name), scrolled through all its rows, so that every collectable kind is built and drawn once.
+
+- The run **fails** if the library could not build or draw a mob (the log says "cannot build a picture" or "cannot
+  draw", and `failed.txt` lists the kinds). Before this check a mob that fell back to its spawn egg drew no fault of its
+  own, so the only guard was a person looking at a picture. The pictures run is still the only place that guards the
+  mobs' entity id (`MobPictures.PICTURE_ID`): the build, the unit tests and CI never load that code.
+- Look at the three pictures anyway. Any spawn egg among owned kinds, any floating name tag, any empty blue square and any
+  mob that sticks out of its square is a fault: name the kind.
+- With more than 15 rows of squares the run stops and says to add a scene to `Scene.CHECKS`.
 
 ## Take pictures of other mobs
 
@@ -62,7 +77,9 @@ Pictures show single moments. They do not show feel or quick flicker, so they do
    [`Scene.java`](../src/pictures/java/io/github/willrieske/spellcraft/pictures/Scene.java).
 2. Run `runPictures` and copy the new picture as above.
 
-The tool photographs shapes in gear, and the inventory. For something else (a particle, another screen), extend
+The tool photographs shapes in gear, the inventory, the Morph Library and its pages. For another screen, add a `Show`
+with its panel's size (the screen's public `WIDTH` and `HEIGHT` plus `Scene.MARGIN`) and a case in
+`PictureSession.screen`. For something else (a particle), extend
 `PictureSession.step`, which runs once each client tick.
 
 ## When a run fails

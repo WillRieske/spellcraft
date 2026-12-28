@@ -1,8 +1,8 @@
 # Spellcraft: Morph, piece 1 "Morph core" (design)
 
 **Date:** 2026-11-13
-**Status:** plan written (`2026-12-24-morph-part-4.md`); phase 5 plan not yet written
-<!-- child-plans: 2026-11-18-morph-part-1.md, 2026-12-20-morph-part-2.md, 2026-12-22-morph-part-3.md, 2026-12-24-morph-part-4.md -->
+**Status:** implemented 2026-12-26 via `2026-12-25-morph-part-5.md`
+<!-- child-plans: 2026-11-18-morph-part-1.md, 2026-12-20-morph-part-2.md, 2026-12-22-morph-part-3.md, 2026-12-24-morph-part-4.md, 2026-12-25-morph-part-5.md -->
 **Review:** Part A is waiting for Will's review
 **Target:** Minecraft Java 26.3, NeoForge 26.3.0.23-beta, Java 25, ModDevGradle
 **Builds on:** [`2026-09-29-infinity-design.md`](../2026-09-29-infinity-design.md) (the shared spell
@@ -43,7 +43,7 @@ enderman specials and morph trading (`/askmorphtrade`).
 | **Rider** | Your player while morphed: invisible, inside the shell. Hits land on the shell and pass to you. |
 | **Share** | Your health as a fraction of full. Half health is a share of one half. |
 | **Rank** | One of five grades for a kind: Basic, Nonbasic, Good, Great, CRAZY. |
-| **Hint** | A word with some letters swapped for question marks, shown for kinds you do not have. |
+| **Hint** | A fact (a word or a whole text) with some letters replaced by question marks, shown for kinds you do not have. |
 | **Starter five** | Ender dragon, wither, phantom, dolphin, enderman: the mobs that get hand-tuning first. |
 | **Matching armor** | Armor Minecraft already makes for one mob: wolf armor, horse armor. |
 | **Pure core** | Code with no Minecraft imports, tested with plain unit tests (package `spell.rules`). |
@@ -187,47 +187,55 @@ the shape the player is already in, does nothing.
 
 ## 5. The info page
 
-**5.1** The info page opens over the grid and has a Back button. For a kind the player has, it
-shows:
+**5.1** Right-clicking a square of the library (Yourself's does nothing) opens the info page over the grid. It has
+a Back button. For a kind the player has, it shows:
 
 | Line | Shows |
 |---|---|
-| Look | A large picture of the entry's exact mob, slowly turning |
+| Look | A large picture of the entry's exact mob, slowly turning; its spawn egg if the mob cannot be drawn |
 | Type | Friendly, Neutral, Hostile or Boss |
 | Name | The name tag, or "No name" |
-| Hearts | The kind's full health |
+| Hearts | The entry's full health in hearts, as the grid's label shows it (the kind's default full health when the mob cannot be built: a monster on Peaceful) |
 | Rank | The rank's name and item picture (§5.3) |
 | Owner | The owner's name, or "Nobody" |
 | Spawns in | Overworld, Nether, The End (one or more), or a special note |
 | Family tree | Four labeled rows: Summons, Turns into, Cousins, Rides (§5.6) |
 | Abilities | An empty window with the words "Coming soon" |
 
-**5.2** For a kind the player does not have, the page shows hints. The picture is the black
-shape. Name and Owner show "???". Rank shows "???" and no item. Hearts shows "???". Type and
-Spawns in show their real words with some letters replaced by question marks, for example
-"NE??R??L". Family tree rows show only dark shapes.
+**5.2** For a kind the player does not have, the page shows hints. The picture is the black shape, turning, in a
+dark box; the box stays empty when the shape cannot be drawn, because the egg's colors would give the kind away. The
+title, Name and Owner show "???". Rank shows "???" and no item. Hearts shows "???". Type and Spawns in show hints: their
+real words with some letters replaced by question marks, for example "NE??R??L" (a whole text can be one hint, §5.5).
+The family tree shows each relative as a small square, as for a kind the player has: its picture on blue when the player
+has it, a dark shape when not.
 
 **5.3** There are five ranks, each with an item picture: Basic (leather), Nonbasic (gold
 ingot), Good (emerald), Great (diamond), CRAZY (netherite ingot).
 
-**5.4** A kind's rank comes from a score: its full health points plus four times its attack
-damage. Under 20 is Basic, under 40 Nonbasic, under 80 Good, under 200 Great, 200 and over
-CRAZY. A kind on the rare list moves up one rank. The ender dragon and the wither are always
-CRAZY. A rank set by hand for a kind wins over all of this.
+**5.4** A kind's rank comes from a score: its default full health points plus four times its default attack
+damage (0 when it has none). Under 20 is Basic, under 40 Nonbasic, under 80 Good, under 200 Great, 200 and over
+CRAZY; the four limits are the server config `morph.rankLimits`. A rank set by hand in the mob facts (§5.8) wins over
+the score. There is no rare list: the kinds it would have moved up are set by hand. The ender dragon and the wither are
+CRAZY by hand as well, so that changed limits cannot lower them.
 
-**5.5** A hint always hides the same letters for the same kind and line. It hides about half of
-the letters, never the first one.
+**5.5** A hint always hides the same letters for the same kind and line. It hides half of the text's letters,
+rounded down, never the first one of the text. Morph Part 5 spec §3.3 gives the exact method.
 
 **5.6** The family tree shows the kinds related to this one, as small pictures (dark shapes for
 kinds the player does not have): **Summons** (evoker to vex), **Turns into** (zombie to
 drowned), **Cousins** (zombie, husk, drowned) and **Rides** (skeleton on skeleton horse). A row
-with nothing in it is not shown.
+with nothing in it is not shown. A row shows its first five kinds. Left-clicking a picture opens that kind's page.
+Cousins are the other kinds with the same family in the mob facts (§5.8), A to Z; a kind is never its own cousin.
 
 **5.7** "Spawns in" lists the dimensions where the game's own spawn lists place the kind. A
-special note written for the kind replaces the list ("Built by a player" for the wither).
+special note written for the kind replaces the list ("Built by a player" for the wither). 33 vanilla kinds
+are in no spawn list and have a note (Morph Part 5 spec §6.3). Until the server's lists arrive the line says "Unknown";
+a kind with neither a place nor a note says "Not in this world".
 
-**5.8** Will can edit these without code changes: the rare list, ranks set by hand, the rank
-score limits, the family tree, and the special spawn notes.
+**5.8** Will can edit these without code changes. The ranks and types set by hand, the families, the Summons, Turns into
+and Rides rows and the special spawn notes are one data map, `spellcraft:morph_facts`
+(`data/spellcraft/data_maps/entity_type/morph_facts.json`): the mod ships it, and a datapack changes it field by field
+(Morph Part 5 spec §5). The rank score limits are the one config list, `morph.rankLimits` (§14).
 
 ## 6. Morphing
 
@@ -490,7 +498,7 @@ Everything else in this part is design, not yet checked against the sources. Bui
 
 | Unit | Package | Job | Depends on |
 |---|---|---|---|
-| `MorphRules` and friends | `spell.rules` (pure core) | Health share (§6.7), rank score and bands (§5.4), hint masking (§5.5), library order and search (§4.3, §4.8), armor fit math from box sizes (`ArmorFit`; §8.3, §8.4), the slide's start scale and its clamp (§6.3) | nothing |
+| `MorphRules` and friends | `spell.rules` (pure core) | Health share (§6.7), library order and search (§4.3, §4.8), armor fit math from box sizes (`ArmorFit`; §8.3, §8.4), the slide's start scale and its clamp (§6.3); Part 5 adds `MorphRank` (score and bands, §5.4), `MorphType` (§5.1), `MorphHints` (§5.5), `MorphDimensions` (the order and plain names of dimensions) and `MorphPages` (the page history) | nothing |
 | `MorphLibrary`, `MorphAttachments` | `morph` | A player's entries; the lenient codec; copy on death | pure core |
 | `MorphEntry` | `morph` | One entry: kind id, appearance details, name tag, owner text, data version. Builds a calm mob from itself. | vanilla |
 | `Collecting` | `morph` | The right-click rule (§2), the freeze and thaw, the particles and sound | library |
@@ -499,8 +507,8 @@ Everything else in this part is design, not yet checked against the sources. Bui
 | `Shells` | `morph` | What makes a mob a shell (`Shells.apply`), steering, dismount and mount rules, rider protection, damage passing, the per-tick rider check | vanilla, Mixins |
 | `ShellGear`, `ExtraGear`, `ExtraSlots` | `morph` | The extra slots: their stacks, which one a shape has, settle, protection, wear and death (the Part 4 spec's §3 has every unit) | shell |
 | `ShellDisplay` | `morph` | Display copies on the shell, and the guards that keep a copy from becoming an item | shell |
-| `MorphNetwork`, `MorphRequest`, `MorphSpawns` | `morph` | The serverbound request; the owner-only library payload; the spawn-dimension map | library |
-| Screens | `client.morph` | `MorphLibraryScreen`, `ConfirmMorphScreen`, `MorphInfoScreen` (type, hearts and rank computed here through `MorphRules`), the inventory changes, the inventory key | synced library, server config |
+| `MorphNetwork`, `MorphRequest`, `MorphSpawns`, `MorphSpawnsPayload`, `MorphFacts` | `morph` | The serverbound request; the owner-only library payload; the spawn-dimension map and its payload, sent once at login; the mob facts data map (§5.8) | library |
+| Screens | `client.morph` | `MorphLibraryScreen`, `ConfirmMorphScreen`, `MorphInfoScreen` (the page, one layer over the library; it reads the library copy, the mob facts, the spawn lists and the config, and decides nothing) with `RankItems`, the inventory changes, the inventory key | synced library, server config |
 | Drawing | `client.morph` | `ShellGearLayer` (armor and held items; `KindFits`: hand spot and armor fit per kind, measured by default; Part 4 built it and names its other units), `AcquiredOverlay` (rainbow words), rider hiding, camera, vehicle health bar hidden | synced state |
 
 Client-only code stays under `client` (ArchUnit rule 1). The pure core imports no Minecraft
@@ -710,11 +718,11 @@ when the box grew and the new box is at most 4 wide and 4 tall, since `fudgePosi
 Vanilla's other conditions (on the server, after the mob's first tick, no `noPhysics`, not a player) hold for a step that
 runs from the shell's tick (`Entity.refreshDimensions`).
 
-**Config (server).** `morph` section: change time, freeze time, smoke time, rank limits, rare
-list, rank overrides, family tree rows, spawn notes. Built so far: `freezeSeconds`, `changeSeconds` (default 3, 1 to
-60) and `smokeSeconds` (default 15, 1 to 3600); the rest come with Part 5. Lists are strings in the config file
-(§5.8). The server config reaches clients through NeoForge's config sync, so the screens read the
-rank settings directly.
+**Config (server).** `morph` section: change time, freeze time, smoke time and rank limits. Built: `freezeSeconds`, `changeSeconds` (default 3, 1 to
+60), `smokeSeconds` (default 15, 1 to 3600) and `rankLimits` (four rising numbers, default `[20, 40, 80, 200]`; any other
+list is replaced by the default with one log warning; Morph Part 5 spec §3.1). The rare list, rank overrides, family tree
+rows and spawn notes are not config: they are the mob facts data map (§5.8; Morph Part 5 spec D3). The server config
+reaches clients through NeoForge's config sync, so the screens read the rank limits directly.
 
 ## 15. Client design and the packet rule
 
@@ -725,18 +733,18 @@ any other. Morph adds:
 |---|---|---|
 | Server to client | The shell marker, through NeoForge's attachment sync to trackers; just-acquired, the same way | Nothing in vanilla marks a mob as "a player's shell" or a collect as just done |
 | Server to client | The library, one owner-only payload on login, respawn, dimension change and change | Vanilla syncs no per-player collection, and NeoForge's attachment sync sends a player's attachments to every tracker on first sight (§10) |
-| Server to client | `MorphSpawns`: kind to spawn dimensions, once at login | Biome spawn lists and structure spawn overrides live only on the server |
+| Server to client | `MorphSpawnsPayload`: the kinds that spawn in each dimension, as registry numbers, once at login (Morph Part 5 spec §4.5) | Biome spawn lists and structure spawn overrides live only on the server |
 | Client to server | `MorphRequest(kind or Yourself)` | Choosing a square in a screen is not a vanilla action |
 
 The server validates `MorphRequest` in full (§6.1) and the client decides nothing.
 
 **Screens.** Plain `Screen`s, not container menus: they move no items. The library grid draws
 mobs with the inventory's entity-in-GUI drawing, built from the synced entry; dark shapes are
-the same drawing tinted black. Type, hearts and rank are computed on the client through
-`MorphRules` from the registries, default attributes and synced server config. "Spawns in"
-comes from `MorphSpawns`, which lists biome spawns plus structure spawn overrides; kinds that
+the same drawing tinted black. Type, hearts and rank are computed on the client from the registries, default attributes, the synced mob facts and the
+synced server config (`MorphType`, `MorphRank`, `MorphFacts`). "Spawns in" comes from `MorphSpawns`, worked out on the
+server and sent as `MorphSpawnsPayload`, which lists biome spawns plus structure spawn overrides; kinds that
 neither covers (phantom, raid mobs, wandering trader, golems, warden, creaking, wither, dragon)
-get a special note in the shipped config (§5.7). The inventory changes (§8.8) are the one place a
+get a special note in the shipped mob facts (§5.7). The inventory changes (§8.8) are the one place a
 menu changes: three extra slots appended to the player's menu on both sides, backed by the `extra_gear` attachment
 (§13). The inventory key is vanilla's own: a Mixin makes `isServerControlledInventory` answer no for a shell, so
 vanilla's key code opens the player's screen (§6.8; Morph Part 4 spec §7).
@@ -786,7 +794,7 @@ was not made for; a failure there goes back to Will before anything else is buil
    travel; the rider hidden (§6.2), the own shell hidden in first person (§6.9), sleeping (§6.17), breath (§6.18), effects that follow the kind
    (§6.19), other players' clicks on a shell (§6.20), the copper golem's freeze (§6.21), the cube kinds' shift (§6.5).
 4. (Built: Part 4 plan; §23.) Gear: held items, armor on every kind, extra slots, the inventory screen and key.
-5. Info page, ranks, family tree, hints, spawn map.
+5. (Built: Part 5 plan; §24.) Info page, ranks, family tree, hints, spawn map.
 
 ## 17. Error handling
 
@@ -800,15 +808,14 @@ was not made for; a failure there goes back to Will before anything else is buil
 | Shell lost or removed while the player is morphed (killed by a command, chunk error) | `Morphing`'s check finds a morphed player whose vehicle is not their live shell and changes them back by §7.2, at their current spot. |
 | A shell with no rider (crash between steps, rider data lost) | It is discarded when it next joins a level or ticks. |
 | Server stops mid-change | On load the change resumes from the change record: finished at full size if there is room, else reversed. |
-| Config lists name unknown kinds | Ignored with a logged warning. |
+| Mob facts name unknown kinds or are mistaken | A relative that names no kind, or one that cannot be collected, is skipped with one log warning. In a datapack, NeoForge logs a kind that does not exist and skips it, and skips a whole file that does not parse or has a misspelled rank; the mod's own facts still apply (Morph Part 5 spec §5.3, §8). Bad `rankLimits` fall back to the defaults with one warning. |
 | Hostile `MorphRequest` (kind not owned, spam) | Validated server-side; ignored. A request during a change is ignored. |
 
 ## 18. Testing
 
 **Unit tests and jqwik properties (pure core).** Health share: rounds down to a half heart, floor
-at half a heart, there-and-back never gains health unless the floor applied. Rank: bands, the
-rare boost stops at CRAZY, overrides win. Hints: same input gives the same mask, first letter
-kept, about half hidden, length kept. Library order: Yourself first, then A to Z; search matches
+at half a heart, there-and-back never gains health unless the floor applied. Rank: bands, a rank set by hand wins, bad limits fall back. Hints: same input gives the same mask, first letter
+kept, half of the letters hidden (rounded down), length kept. Library order: Yourself first, then A to Z; search matches
 only owned kinds. Armor fit: a fitted box never is larger than its target part by more than the
 armor's own padding. Slide start: the smaller ratio, clamped to 0.0625-16, never bigger than the
 old box.
@@ -1284,3 +1291,69 @@ list is `docs/playtest-checklist.md`, "Morph (Part 4: gear)", and a shorter one 
   more than the plan: `AbstractContainerScreen.leftPos` and `topPos`, because Mixin cannot shadow an inherited field. The
   picture shows no name tag.
 - **Docs.** `CLAUDE.md` names the thirteen Mixins and `KindFitsCheck`; the Part 4 spec was corrected in place.
+
+## 24. Step 5 notes
+
+Build step 5 (§16) was built by `docs/superpowers/plans/2026-12-25-morph-part-5.md` from
+`2026-12-25-morph-part-5-design.md` ("the Part 5 spec"; a "D" number is one of its decisions). This section records the
+decisions, what is left, and where what was built differs from Part B, the Part 5 spec as first written or the plan.
+Part B above is corrected where a numbered paragraph or a Part B sentence said something the code now does differently
+(the glossary's Hint, §5.1, §5.2, §5.4 to §5.8, §11, §14, §15, §17 and §18); elsewhere it is left as written, and a row here
+wins. The Part 5 spec was corrected in place. The facts and their line numbers are in `docs/api-notes.md` §36. Step 5 is the
+last step of piece 1, so this spec's Status is "implemented"; pieces 2 and 3 get specs of their own. No full GameTest run was made
+for this note: CI runs the whole suite on the pull request. No tester has seen the page in play; `./gradlew runPictures`
+took stills of the page, the hints page and the library (`docs/images/morph`, `docs/pictures.md`). The playtest list is
+`docs/playtest-checklist.md`, "Morph (Part 5: info page)". Pitest, 2026-12-26: all 78 mutants of the five new pure classes
+were killed (`docs/mutation-testing.md`).
+
+### Decided in the Part 5 spec
+
+1. **D1.** One page, everything at once, so the dark relatives are seen. If abilities need more room in piece 2, they get
+   their own page then.
+2. **D2.** One hand-set list and no rare list: a rank set by hand does what the rare list did (§5.4).
+3. **D3.** The facts are a data map, not config, because NeoForge copies a config list into `config/spellcraft-synced.toml` on
+   the first run and that copy then wins over every later version of the mod. A rank changes for oneself with a small datapack
+   (§5.8); `rankLimits` is the one config list.
+4. **D4.** Families instead of cousin lists, so cousins always match in both directions.
+5. **D5.** The rank comes from the kind, the hearts from the entry's mob: two horses can differ in hearts but not in rank.
+
+### Closed from earlier steps
+
+- The config-sync playtest item (§20, "Other findings"): the page reads `morph.rankLimits` on the client; its
+  dedicated-server item is in the Part 5 playtest section.
+- Right-click in the library (§4.11) and the rank item of §4.4: built.
+
+### Left for later parts
+
+- **Piece 2:** the page's Abilities window says "Coming soon" until mob powers (flying, swimming, attacks) exist.
+- **Piece 3:** the vex and enderman specials and morph trading (`/askmorphtrade`).
+- **Limits** (the Part 5 spec §4.6): spawns another mod adds in code while the game runs, spawn lists that change with the
+  time of day and spawner blocks are not covered; such a kind needs a spawn note. The lists are worked out once, at the first
+  login, and `/reload` does not change them.
+- **Not judged by a tester:** the page's look and size, whether the hints are fun and not too easy, whether the black
+  shape of a large mob (the ghast's) gives the kind away, and whether the ranks and notes read right.
+
+### As built, where it differs from Part B, the Part 5 spec or the plan
+
+- **The void biome.** The plan's GameTest for "a biome with no spawn settings keeps the dimension's list" first used
+  `minecraft:the_void`. It is built with `MobSpawnSettings.NO_SPAWNS`, which defines every category with an empty list, so it
+  empties the dimension's own list; a biome with no spawn settings defines no category and keeps it. That one GameTest
+  now builds a plain biome for the keeping case and also uses the real void biome for the emptying case (`api-notes.md` §36).
+- **Picture mobs have an entity id.** The mobs `MobPictures` builds get the id -1. Without one no mob was drawn: the library
+  had shown spawn eggs and empty squares since Part 2, and the first pictures of the page found it (`api-notes.md` §27 says
+  how and where the logs of 2026-12-20 and 2026-12-21 show it).
+- **A title too long for the page is cut** with "...", like the other texts, and pointing at it shows the whole heading
+  (on a hints page that is "???").
+- **The language-file test reads the page's label names from its source.** The page builds some keys from an id
+  (`gui.spellcraft.morph.info.` plus a label, a rank, a type or a row), which `SpellAssetsTest` cannot take for whole keys. The
+  test skips those prefixes and a second test reads the label names out of `MorphInfoScreen`'s source, so a renamed label
+  fails it.
+- **The packet rule.** `CLAUDE.md` names five packets (`MorphSpawnsPayload` is the new one) and says Part 5 adds no Mixin;
+  `MorphNetwork`'s version is "3".
+- **Pictures.** `PictureSession` takes scenes of a screen (its library entries and its size); a rank item was seen drawn on
+  top of its mob in `library.png`. No fault was found in the pictures; whether they look right is the tester's.
+- **Every library picture is sized by the measured model.** The grid had sized a square by the mob's bounding box, which
+  cropped a panda, a polar bear, a frog, a hoglin, a turtle, a salmon and a cow (a model reaches beyond its box). Every
+  picture (grid, family rows, page, confirm box) now uses `MorphGrid.turnedFit` from `ModelExtents`, and the bounding box is
+  only the fallback when measuring fails. The fit allows for a full turn, so a long mob (a dolphin, a turtle) is smaller than
+  it would be for the grid's one fixed angle. The one-time probe and the fit are keyed by kind and look (owned or plain).

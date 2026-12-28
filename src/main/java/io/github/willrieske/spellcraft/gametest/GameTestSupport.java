@@ -40,6 +40,11 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.LoggerContext;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
 
 /** Small helpers shared by the GameTest classes. */
 public final class GameTestSupport {
@@ -324,5 +329,36 @@ public final class GameTestSupport {
         } finally {
             value.set(saved);
         }
+    }
+
+    /**
+     * Runs {@code body} and gives back the texts of the warnings and errors that one logger logged; another logger's
+     * warnings are left out.
+     *
+     * @param source the class whose logger is under test (a {@code LogUtils.getLogger()} logger is named for its class)
+     * @param body what to run
+     * @return the formatted messages, in order
+     */
+    public static List<String> warningsDuring(Class<?> source, Runnable body) {
+        List<String> messages = new ArrayList<>();
+        AbstractAppender appender =
+                new AbstractAppender("spellcraft-gametest-capture", null, null, true, Property.EMPTY_ARRAY) {
+                    @Override
+                    public void append(LogEvent event) {
+                        if (source.getName().equals(event.getLoggerName())) {
+                            messages.add(event.getMessage().getFormattedMessage());
+                        }
+                    }
+                };
+        appender.start();
+        LoggerContext context = LoggerContext.getContext(false);
+        context.getConfiguration().getRootLogger().addAppender(appender, Level.WARN, null);
+        try {
+            body.run();
+        } finally {
+            context.getConfiguration().getRootLogger().removeAppender(appender.getName());
+            appender.stop();
+        }
+        return messages;
     }
 }
