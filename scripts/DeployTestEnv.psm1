@@ -887,6 +887,84 @@ function Write-InstanceList {
 
 <#
 .SYNOPSIS
+    The main checkout of the repository a checkout belongs to.
+.PARAMETER RepoRoot
+    The repo root of any checkout: the main one or a linked worktree.
+.OUTPUTS
+    [string] path, or nothing when git does not know.
+#>
+function Get-MainCheckout {
+    param([Parameter(Mandatory)][string] $RepoRoot)
+    try {
+        # Git lists the main checkout first, whichever checkout asks.
+        $first = @(git -C $RepoRoot worktree list --porcelain 2>$null)[0]
+        if ("$first" -like 'worktree *') { "$first".Substring('worktree '.Length) }
+    } catch {
+        Write-Verbose "git could not list the checkouts: $_"
+    }
+}
+
+<#
+.SYNOPSIS
+    Copy the main checkout's test worlds that this checkout does not have yet.
+.DESCRIPTION
+    A new worktree starts with no worlds. A world is a folder with a level.dat under run\saves. One
+    that is already here, by folder name, is never touched. A world a game has open is skipped: a copy
+    taken while the game saves can be broken. A world that cannot be copied only prints a line: the
+    client is still worth launching without it.
+.PARAMETER RepoRoot
+    The repo root to copy into.
+.PARAMETER MainCheckout
+    Get-MainCheckout's result. Nothing happens when it is empty or is RepoRoot itself.
+#>
+function Copy-TestWorlds {
+    param(
+        [Parameter(Mandatory)][string] $RepoRoot,
+        [AllowNull()][AllowEmptyString()][string] $MainCheckout
+    )
+    if (-not $MainCheckout) { return }
+    $separators = [char[]]@([char]92, [char]47)
+    $here = [IO.Path]::GetFullPath($RepoRoot).TrimEnd($separators)
+    $main = [IO.Path]::GetFullPath($MainCheckout).TrimEnd($separators)
+    if ($here -eq $main) { return }
+    $source = Join-Path $main 'run\saves'
+    if (-not (Test-Path -LiteralPath $source -PathType Container)) { return }
+
+    $saves = Join-Path $here 'run\saves'
+    # Outside saves, so a copy that was interrupted never shows up as a world.
+    $partial = Join-Path $here 'run\world-copy'
+    foreach ($world in @(Get-ChildItem -LiteralPath $source -Directory)) {
+        $target = Join-Path $saves $world.Name
+        if (-not (Test-Path -LiteralPath (Join-Path $world.FullName 'level.dat')) -or (Test-Path -LiteralPath $target)) { continue }
+        $lock = $null
+        try {
+            $lockPath = Join-Path $world.FullName 'session.lock'
+            if (Test-Path -LiteralPath $lockPath) {
+                # The game keeps this file open while the world is. Held during the copy, it also keeps
+                # a game from opening the world halfway through.
+                try { $lock = [IO.File]::Open($lockPath, 'Open', 'Read', 'None') } catch {
+                    Write-Host "Did not copy the test world '$($world.Name)': it is open in a game."
+                    continue
+                }
+            }
+            if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Recurse -Force -ErrorAction Stop }
+            New-Item -ItemType Directory -Force -Path $saves -ErrorAction Stop | Out-Null
+            # The game writes a new session.lock when it opens the copy. Exit codes from 8 up are failures.
+            $out = robocopy $world.FullName $partial /E /XF session.lock /R:1 /W:1 /NP /NJH /NJS /NFL /NDL
+            if ($LASTEXITCODE -ge 8) { throw "robocopy exit ${LASTEXITCODE}: $($out -join ' ')" }
+            Move-Item -LiteralPath $partial -Destination $target -ErrorAction Stop
+            Write-Host "Copied the test world '$($world.Name)' from $main."
+        } catch {
+            Write-Host "Could not copy the test world '$($world.Name)': $_"
+            Remove-Item -LiteralPath $partial -Recurse -Force -ErrorAction SilentlyContinue
+        } finally {
+            if ($lock) { $lock.Dispose() }
+        }
+    }
+}
+
+<#
+.SYNOPSIS
     The deploy flow: build checks, server GameTests, then the dev client.
 .DESCRIPTION
     Step 1 runs the commit-gate checks. Step 2 runs the GameTests (stopping any GameTest
@@ -896,6 +974,7 @@ function Write-InstanceList {
     the sources unchanged. Step 3 stops stale clients (after y)
     and launches a client unless an up-to-date one already runs. Stopping is all-or-nothing: if
     an instance is declined or does not exit, the flow stops, because all runs share run/.
+    Just before a launch, the main checkout's test worlds are copied in (see Copy-TestWorlds).
 .PARAMETER RepoRoot
     The repo root.
 .PARAMETER Build
@@ -904,6 +983,8 @@ function Write-InstanceList {
     Runs the GameTests; returns only the Gradle exit code.
 .PARAMETER LaunchClient
     Starts the client; returns a Start-DevClient result.
+.PARAMETER CopyWorlds
+    Copies test worlds into run/; called only when a client is about to launch. Its output is ignored.
 .PARAMETER Fingerprint
     Get-InputFingerprint's result, taken before the flow starts; $null when it could not be computed.
 .PARAMETER WriteSignature
@@ -925,6 +1006,7 @@ function Invoke-DeployFlow {
         [Parameter(Mandatory)][scriptblock] $Build,
         [Parameter(Mandatory)][scriptblock] $RunGameTests,
         [Parameter(Mandatory)][scriptblock] $LaunchClient,
+        [scriptblock] $CopyWorlds = { },
         [AllowNull()][AllowEmptyString()][string] $Fingerprint = $null,
         [AllowNull()][AllowEmptyString()][string] $WriteSignature = $null,
         [string] $VerifiedPath = '',
@@ -1016,6 +1098,7 @@ function Invoke-DeployFlow {
         Write-Host 'The running client already has the current build; not launching another.'
         return $script:ExitOk
     }
+    & $CopyWorlds | Out-Null
     $launch = & $LaunchClient
     if (-not $launch.Started) {
         Write-Host "runClient exited within the grace period. Last lines of $($launch.Log):"

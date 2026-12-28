@@ -954,6 +954,94 @@ Describe 'Invoke-StopStep' {
     }
 }
 
+Describe 'Get-MainCheckout' {
+    It 'returns the main checkout for a linked worktree and for the main checkout itself' {
+        New-DecoyWorktree 'main-checkout' | Out-Null
+        $main = Join-Path $TestDrive 'main-checkout\main'
+        $expected = (Get-Item -LiteralPath $main).FullName
+        (Get-Item -LiteralPath (Get-MainCheckout -RepoRoot (Join-Path $TestDrive 'main-checkout\linked'))).FullName | Should Be $expected
+        (Get-Item -LiteralPath (Get-MainCheckout -RepoRoot $main)).FullName | Should Be $expected
+    }
+    It 'returns nothing outside a repository' {
+        $folder = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString())
+        New-Item -ItemType Directory -Path $folder | Out-Null
+        try { Get-MainCheckout -RepoRoot $folder | Should BeNullOrEmpty }
+        finally { Remove-Item -LiteralPath $folder -Recurse }
+    }
+}
+
+Describe 'Copy-TestWorlds' {
+    Mock -ModuleName DeployTestEnv Write-Host { }
+
+    # Returns Main and Repo, two empty checkouts under $TestDrive; the main one holds the world 'Test [1]'.
+    function New-Checkouts([string] $Name) {
+        $main = Join-Path $TestDrive "$Name\main"
+        $repo = Join-Path $TestDrive "$Name\repo"
+        New-Item -ItemType Directory -Path $main, $repo | Out-Null
+        Set-Text $main 'run\saves\Test [1]\level.dat' 'main level'
+        Set-Text $main 'run\saves\Test [1]\session.lock' 'lock'
+        Set-Text $main 'run\saves\Test [1]\dimensions\overworld\region\r.0.0.mca' 'region'
+        [pscustomobject]@{ Main = $main; Repo = $repo; Copy = Join-Path $repo 'run\saves\Test [1]' }
+    }
+
+    It 'copies a world this checkout lacks, without its lock file, and leaves the original' {
+        $c = New-Checkouts 'copies'
+        Copy-TestWorlds -RepoRoot $c.Repo -MainCheckout $c.Main
+        Get-Content -LiteralPath (Join-Path $c.Copy 'level.dat') | Should Be 'main level'
+        Get-Content -LiteralPath (Join-Path $c.Copy 'dimensions\overworld\region\r.0.0.mca') | Should Be 'region'
+        Test-Path -LiteralPath (Join-Path $c.Copy 'session.lock') | Should Be $false
+        Test-Path -LiteralPath (Join-Path $c.Main 'run\saves\Test [1]\session.lock') | Should Be $true
+        Test-Path -LiteralPath (Join-Path $c.Repo 'run\world-copy') | Should Be $false
+        Assert-MockCalled Write-Host -ModuleName DeployTestEnv -Times 1 -Exactly -Scope It -ParameterFilter { "$Object" -like 'Copied the test world*' }
+    }
+    It 'never touches a world this checkout already has' {
+        $c = New-Checkouts 'keeps'
+        Set-Text $c.Repo 'run\saves\Test [1]\level.dat' 'my level'
+        Copy-TestWorlds -RepoRoot $c.Repo -MainCheckout $c.Main
+        Get-Content -LiteralPath (Join-Path $c.Copy 'level.dat') | Should Be 'my level'
+        Test-Path -LiteralPath (Join-Path $c.Copy 'dimensions') | Should Be $false
+    }
+    It 'ignores a folder that is not a world' {
+        $c = New-Checkouts 'not-a-world'
+        Set-Text $c.Main 'run\saves\notes\readme.txt' 'x'
+        Copy-TestWorlds -RepoRoot $c.Repo -MainCheckout $c.Main
+        @(Get-ChildItem -LiteralPath (Join-Path $c.Repo 'run\saves')).Count | Should Be 1
+    }
+    It 'skips a world that a game has open, and says so' {
+        $c = New-Checkouts 'open'
+        $lock = [IO.File]::Open((Join-Path $c.Main 'run\saves\Test [1]\session.lock'), 'Open', 'ReadWrite', 'ReadWrite')
+        try { Copy-TestWorlds -RepoRoot $c.Repo -MainCheckout $c.Main } finally { $lock.Dispose() }
+        Test-Path -LiteralPath $c.Copy | Should Be $false
+        Assert-MockCalled Write-Host -ModuleName DeployTestEnv -Times 1 -Exactly -Scope It -ParameterFilter { "$Object" -like '*Test `[1`]*open*' }
+    }
+    It 'leaves no half-copied world when a file cannot be read, and does not throw' {
+        $c = New-Checkouts 'fails'
+        $held = [IO.File]::Open((Join-Path $c.Main 'run\saves\Test [1]\level.dat'), 'Open', 'ReadWrite', 'None')
+        try { Copy-TestWorlds -RepoRoot $c.Repo -MainCheckout $c.Main } finally { $held.Dispose() }
+        Test-Path -LiteralPath $c.Copy | Should Be $false
+        Test-Path -LiteralPath (Join-Path $c.Repo 'run\world-copy') | Should Be $false
+        Assert-MockCalled Write-Host -ModuleName DeployTestEnv -Times 1 -Exactly -Scope It -ParameterFilter { "$Object" -like 'Could not copy*' }
+    }
+    It 'does not let files left by an interrupted copy into the world' {
+        $c = New-Checkouts 'leftover'
+        Set-Text $c.Repo 'run\world-copy\stale.txt' 'x'
+        Copy-TestWorlds -RepoRoot $c.Repo -MainCheckout $c.Main
+        Test-Path -LiteralPath (Join-Path $c.Copy 'level.dat') | Should Be $true
+        Test-Path -LiteralPath (Join-Path $c.Copy 'stale.txt') | Should Be $false
+    }
+    It 'does nothing in the main checkout itself' {
+        $c = New-Checkouts 'itself'
+        Copy-TestWorlds -RepoRoot $c.Main -MainCheckout ($c.Main.Replace('\', '/') + '/')
+        Assert-MockCalled Write-Host -ModuleName DeployTestEnv -Times 0 -Exactly -Scope It
+    }
+    It 'does nothing when there is no main checkout or it has no worlds' {
+        $c = New-Checkouts 'none'
+        Copy-TestWorlds -RepoRoot $c.Repo -MainCheckout $null
+        Copy-TestWorlds -RepoRoot $c.Repo -MainCheckout (Join-Path $TestDrive 'none')
+        Test-Path -LiteralPath (Join-Path $c.Repo 'run') | Should Be $false
+    }
+}
+
 Describe 'Start-DevClient' {
     function New-RepoDir([string] $Name) {
         $d = Join-Path $TestDrive $Name
@@ -988,17 +1076,18 @@ Describe 'Invoke-DeployFlow' {
             Calls        = $calls
             Build        = { [void]$calls.Add('build'); $BuildExit }.GetNewClosure()
             RunGameTests = { [void]$calls.Add('tests'); $TestsExit }.GetNewClosure()
+            CopyWorlds   = { [void]$calls.Add('worlds') }.GetNewClosure()
             LaunchClient = { [void]$calls.Add('launch'); [pscustomobject]@{ Started = $Started; ProcessId = 1; Log = 'x' } }.GetNewClosure()
         }
     }
     function Invoke-Flow($Flow) {
-        Invoke-DeployFlow -RepoRoot 'C:\dev\spellcraft' -Build $Flow.Build -RunGameTests $Flow.RunGameTests -LaunchClient $Flow.LaunchClient
+        Invoke-DeployFlow -RepoRoot 'C:\dev\spellcraft' -Build $Flow.Build -RunGameTests $Flow.RunGameTests -LaunchClient $Flow.LaunchClient -CopyWorlds $Flow.CopyWorlds
     }
 
-    It 'runs build, GameTests, launch in order and exits 0' {
+    It 'runs build, GameTests, world copy, launch in order and exits 0' {
         $f = New-Flow
         Invoke-Flow $f | Should Be 0
-        ($f.Calls -join ',') | Should Be 'build,tests,launch'
+        ($f.Calls -join ',') | Should Be 'build,tests,worlds,launch'
     }
     It 'exits 1 after a failed build and runs nothing else' {
         $f = New-Flow -BuildExit 1
@@ -1013,7 +1102,7 @@ Describe 'Invoke-DeployFlow' {
     It 'exits 4 when the launch process died' {
         $f = New-Flow -Started $false
         Invoke-Flow $f | Should Be 4
-        ($f.Calls -join ',') | Should Be 'build,tests,launch'
+        ($f.Calls -join ',') | Should Be 'build,tests,worlds,launch'
     }
 
     Context 'a GameTest server is running' {
@@ -1049,7 +1138,7 @@ Describe 'Invoke-DeployFlow' {
             Mock -ModuleName DeployTestEnv Stop-Instance { $true }
             $f = New-Flow
             Invoke-Flow $f | Should Be 0
-            ($f.Calls -join ',') | Should Be 'build,tests,launch'
+            ($f.Calls -join ',') | Should Be 'build,tests,worlds,launch'
             Assert-MockCalled Stop-Instance -ModuleName DeployTestEnv -Times 1 -Exactly -Scope It
         }
     }
@@ -1073,7 +1162,7 @@ Describe 'Invoke-DeployFlow' {
             $f = New-Flow
             $global:DeployTestCalls = $f.Calls
             Invoke-Flow $f | Should Be 0
-            ($f.Calls -join ',') | Should Be 'build,stop,tests,launch'
+            ($f.Calls -join ',') | Should Be 'build,stop,tests,worlds,launch'
             Assert-MockCalled Stop-Instance -ModuleName DeployTestEnv -Times 1 -Exactly -Scope It -ParameterFilter { $Instance.ProcessId -eq 7 }
         }
     }
@@ -1104,7 +1193,7 @@ Describe 'Invoke-DeployFlow' {
             Mock -ModuleName DeployTestEnv Stop-Instance { $true }
             $f = New-Flow
             Invoke-Flow $f | Should Be 0
-            ($f.Calls -join ',') | Should Be 'build,tests,launch'
+            ($f.Calls -join ',') | Should Be 'build,tests,worlds,launch'
             Assert-MockCalled Stop-Instance -ModuleName DeployTestEnv -Times 1 -Exactly -Scope It -ParameterFilter { $Instance.ProcessId -eq 9 }
         }
     }

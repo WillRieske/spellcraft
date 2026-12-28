@@ -12,6 +12,9 @@
     The build and the GameTests are skipped when the sources (src/, the Gradle files, .gitattributes
     and the Evoking functional spec) and the compiled classes are identical to the last run whose checks passed; the
     record is build\deploy\verified.txt.
+    Before it launches a client from a linked worktree, it copies in every test world of the main checkout
+    (run\saves) that the worktree does not have. It never changes a world that is already there: delete
+    the worktree's copy to get a fresh one.
 .PARAMETER CheckOnly
     Print the build stamp, whether the sources match the last verified run, and the running
     instances with their verdicts, then exit 0. Builds, stops and launches nothing.
@@ -59,6 +62,7 @@ if ($CheckOnly) {
 $exitCode = Invoke-DeployFlow -RepoRoot $repoRoot `
     -Build { & .\gradlew.bat spotlessCheck build | Out-Host; $LASTEXITCODE } `
     -RunGameTests { & .\gradlew.bat runGameTestServer -PallGameTests | Out-Host; $LASTEXITCODE } `
+    -CopyWorlds ({ Copy-TestWorlds -RepoRoot $repoRoot -MainCheckout (Get-MainCheckout -RepoRoot $repoRoot) }.GetNewClosure()) `
     -LaunchClient ({ Start-DevClient -RepoRoot $repoRoot }.GetNewClosure()) `
     -WriteSignature $writeSignature -Fingerprint $fingerprint -VerifiedPath $verifiedPath -Force:$Force
 exit $exitCode
