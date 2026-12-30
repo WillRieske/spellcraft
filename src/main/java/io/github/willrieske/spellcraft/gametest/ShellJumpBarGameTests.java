@@ -48,6 +48,11 @@ final class ShellJumpBarGameTests {
         for (EntityType<? extends Mob> type : KINDS) {
             add("has_the_bar_" + ShellMotionTestSupport.kindName(type), helper -> hasTheBar(helper, type));
         }
+        for (EntityType<? extends Mob> type : List.of(EntityTypes.HORSE, EntityTypes.CAMEL, EntityTypes.NAUTILUS)) {
+            add(
+                    "a_baby_keeps_the_bar_" + ShellMotionTestSupport.kindName(type),
+                    helper -> aBabyKeepsTheBar(helper, type));
+        }
         add("a_llama_has_no_bar", ShellJumpBarGameTests::aLlamaHasNoBar);
         add("a_full_charge_jumps_higher", ShellJumpBarGameTests::aFullChargeJumpsHigher);
         add("holding_jump_does_not_hop", ShellJumpBarGameTests::holdingJumpDoesNotHop);
@@ -99,6 +104,30 @@ final class ShellJumpBarGameTests {
             ((PlayerRideableJumping) plain).onPlayerJump(FULL);
             helper.assertTrue(pendingJump(shell) > 0.0F, "the shell has a jump waiting");
             helper.assertValueEqual(pendingJump(plain), 0.0F, "the mob without a saddle has none");
+        });
+    }
+
+    /**
+     * When a baby of this kind is a shell, should have the bar as a grown one does: vanilla refuses a baby a saddle, but a
+     * library entry can be a baby, and the bar does not ask the age.
+     *
+     * <p>Method under test: {@link ShellMotion#hasJumpBar}
+     *
+     * <p>Morph Movement spec §6.1.
+     */
+    static void aBabyKeepsTheBar(GameTestHelper helper, EntityType<? extends Mob> type) {
+        // Arrange
+        Mob shell = MorphTestSupport.shell(helper, type);
+        shell.setBaby(true);
+
+        // Act & Assert
+        afterTheCamelCanStand(helper, () -> {
+            helper.assertTrue(shell.isBaby(), "setup: the shell is a baby");
+            helper.assertTrue(ShellMotion.hasJumpBar(shell), "the baby has the bar");
+            helper.assertTrue(((PlayerRideableJumping) shell).canJump(), "the baby can jump by the bar");
+            shell.setOnGround(true);
+            ((PlayerRideableJumping) shell).onPlayerJump(FULL);
+            helper.assertTrue(pendingJump(shell) > 0.0F, "the baby has a jump waiting");
         });
     }
 

@@ -747,6 +747,11 @@ key X is under Spellcraft in Controls. Write what you see under Findings.
   tick (try a skeleton's arrow and a zombie): you should be pushed, the push fading over a few ticks as your steering takes
   over. (c) A source that ticks before your shell: you should feel nothing, because the shell's own tick zeroes the
   velocity before it is sent; this is so on `main` too, and not a fault. If you cannot tell the order, hit it several times.
+- [ ] Fly a phantom at full speed and get hit from behind (a zombie on the ground below cannot; use a second player, or a
+  skeleton's arrow from behind): the hit slows you only for about three ticks, then you are at full speed again. Does a hit
+  head on stop you and push you back, and a hit from the side push you aside, each for under a second?
+- [ ] A dolphin or nautilus shell in a river current, a waterfall and a bubble column, and a cod on a slime block: they are not
+  moved by the current or the bubbles, and the cod does not bounce (movement spec §5.7, known, by design). Does it look wrong?
 - [ ] Change back high up after a long descent, and just above the ground: you fall only from where you are, not from
   where the shell sank to.
 - [ ] A second player watching a bat, a squid, a guardian and the dragon: wings, tentacles and spikes move.

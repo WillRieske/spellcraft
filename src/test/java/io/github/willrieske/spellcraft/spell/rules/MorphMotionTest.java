@@ -506,6 +506,91 @@ class MorphMotionTest {
         }
     }
 
+    /** Tests for {@link MorphMotion#absorb}: a change of velocity that nobody steered. */
+    @Nested
+    class Absorb {
+        private static final Velocity FAST = new Velocity(0.0, 0.0, 0.7);
+
+        /**
+         * When a hit from behind makes the packet's velocity 0.4 forward while the shell flies 0.7 forward (the change is
+         * 0.3 against the steering), should take the 0.3 off the steered part and leave the push alone.
+         *
+         * <p>Method under test: {@link MorphMotion#absorb}
+         */
+        @Test
+        void aHitFromBehindWhileFastTakesFromTheSteeredPart() {
+            // Arrange & Act
+            MorphMotion.Split split = MorphMotion.absorb(FAST, Velocity.ZERO, new Velocity(0.0, 0.0, -0.3));
+
+            // Assert
+            assertVelocity(split.steered(), 0.0, 0.0, 0.4);
+            assertVelocity(split.push(), 0.0, 0.0, 0.0);
+        }
+
+        /**
+         * When a hit from the side changes the velocity at a right angle to the steering, should add all of it to the push.
+         *
+         * <p>Method under test: {@link MorphMotion#absorb}
+         */
+        @Test
+        void aHitFromTheSideIsAllPush() {
+            // Arrange & Act
+            MorphMotion.Split split = MorphMotion.absorb(FAST, Velocity.ZERO, new Velocity(0.4, 0.0, 0.0));
+
+            // Assert
+            assertVelocity(split.steered(), 0.0, 0.0, 0.7);
+            assertVelocity(split.push(), 0.4, 0.0, 0.0);
+        }
+
+        /**
+         * When a hit head on makes the packet's velocity 0.5 backward while the shell flies 0.7 forward (the change is 1.2
+         * against the steering), should take all 0.7 of the steered part, and push by the 0.5 that is left.
+         *
+         * <p>Method under test: {@link MorphMotion#absorb}
+         */
+        @Test
+        void aHitHeadOnTakesAllOfTheSteeredPartAndPushesByTheRest() {
+            // Arrange & Act
+            MorphMotion.Split split = MorphMotion.absorb(FAST, Velocity.ZERO, new Velocity(0.0, 0.0, -1.2));
+
+            // Assert
+            assertVelocity(split.steered(), 0.0, 0.0, 0.0);
+            assertVelocity(split.push(), 0.0, 0.0, -0.5);
+        }
+
+        /**
+         * When a shell at rest is hit, should add all of the change to the push: there is no steering to take from.
+         *
+         * <p>Method under test: {@link MorphMotion#absorb}
+         */
+        @Test
+        void aShellAtRestTakesItAsPush() {
+            // Arrange & Act
+            MorphMotion.Split split = MorphMotion.absorb(Velocity.ZERO, Velocity.ZERO, new Velocity(0.1, 0.2, -0.3));
+
+            // Assert
+            assertVelocity(split.steered(), 0.0, 0.0, 0.0);
+            assertVelocity(split.push(), 0.1, 0.2, -0.3);
+        }
+
+        /**
+         * When an explosion adds to the velocity along the steering, should add all of it to the push, and keep the
+         * push that was there.
+         *
+         * <p>Method under test: {@link MorphMotion#absorb}
+         */
+        @Test
+        void anExplosionThatAddsIsAllPush() {
+            // Arrange & Act
+            MorphMotion.Split split =
+                    MorphMotion.absorb(FAST, new Velocity(0.1, 0.0, 0.0), new Velocity(0.0, 0.0, 0.5));
+
+            // Assert
+            assertVelocity(split.steered(), 0.0, 0.0, 0.7);
+            assertVelocity(split.push(), 0.1, 0.0, 0.5);
+        }
+    }
+
     /** Tests for {@link MorphMotion#hop} with the rider turned. */
     @Nested
     class HopTurned {

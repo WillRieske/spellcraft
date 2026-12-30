@@ -24,6 +24,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ambient.Bat;
+import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -31,7 +32,6 @@ import net.minecraft.world.phys.Vec3;
 final class ShellFlyingGameTests {
     private static final Vec3 SOUTH = new Vec3(0.0, 0.0, 1.0);
     private static final Vec3 UP = new Vec3(0.0, 1.0, 0.0);
-    private static final Vec3 WEST = new Vec3(-1.0, 0.0, 0.0);
     private static final Vec3 DOWN = new Vec3(0.0, -1.0, 0.0);
 
     /** A flying kind: its registry id, and a supplier of its type that the test body calls late. */
@@ -83,7 +83,12 @@ final class ShellFlyingGameTests {
         add("level_style_keeps_the_height", ShellFlyingGameTests::levelStyleKeepsTheHeight);
         add("speed_makes_it_faster", ShellFlyingGameTests::speedMakesItFaster);
         add("a_hit_velocity_wins_and_fades", ShellFlyingGameTests::aHitVelocityWinsAndFades);
+        add(
+                "a_hit_from_behind_costs_only_the_steered_part",
+                ShellFlyingGameTests::aHitFromBehindCostsOnlyTheSteeredPart);
         add("a_zero_velocity_is_no_push", ShellFlyingGameTests::aZeroVelocityIsNoPush);
+        add("the_server_copy_of_a_real_riders_shell", ShellFlyingGameTests::theServerCopyOfARealRidersShell);
+        add("a_ghast_phantom_or_allay_subclass_may_float", ShellFlyingGameTests::aGhastPhantomOrAllaySubclassMayFloat);
         add("a_flying_bee_does_not_jump", ShellFlyingGameTests::aFlyingBeeDoesNotJump);
         add("a_bee_takes_off_and_lands", ShellFlyingGameTests::aBeeTakesOffAndLands);
         add("a_second_double_jump_drops_it", ShellFlyingGameTests::aSecondDoubleJumpDropsIt);
@@ -273,8 +278,8 @@ final class ShellFlyingGameTests {
 
     /**
      * When a phantom flies south at full speed and its velocity is set to 0.4 blocks a tick west between two ticks (as a
-     * velocity packet does), should it move west at 0.4 on its next tick, and be back within 10 percent of full speed
-     * south 60 ticks later.
+     * velocity packet does), should it move west at 0.4 on its next tick, with the steered part (cut to nothing by the
+     * hit) already half the way back south, and be back within 10 percent of full speed south 60 ticks later.
      *
      * <p>Method under test: {@link ShellMotion#onTickStart}
      *
@@ -305,7 +310,9 @@ final class ShellFlyingGameTests {
                 })
                 // Assert
                 .thenExecuteAfter(1, () -> {
-                    ShellMotionTestSupport.assertSpeed(helper, shell, before[0], WEST, 0.4 * 20.0);
+                    Vec3 step = shell.position().subtract(before[0]);
+                    helper.assertTrue(Math.abs(step.x + 0.4) < 0.04, "moved west by 0.4, got " + step);
+                    helper.assertTrue(Math.abs(step.z - 0.35) < 0.04, "and south by half the easing, got " + step);
                     parked[0] = true;
                 })
                 .thenExecuteAfter(59, () -> {
@@ -317,6 +324,106 @@ final class ShellFlyingGameTests {
                         () -> ShellMotionTestSupport.assertSpeed(
                                 helper, shell, before[0], SOUTH, speedOf("minecraft:phantom")))
                 .thenSucceed();
+    }
+
+    /**
+     * When a phantom flies south at full speed and its velocity is set to 0.4 blocks a tick south between two ticks (a
+     * hit from behind whose packet carries only the hit), should it move 0.55 south on its next tick (the steered part,
+     * cut to 0.4, has eased half the way back) and not 0.4, and be within 10 percent of full speed three ticks later: the
+     * hit costs the steered part only, which comes back by halves, and leaves no push to hold the shell back.
+     *
+     * <p>Method under test: {@link ShellMotion#onTickStart}
+     *
+     * <p>Morph Movement spec §11.7.
+     */
+    static void aHitFromBehindCostsOnlyTheSteeredPart(GameTestHelper helper) {
+        // Arrange
+        Mob shell = MorphTestSupport.shell(helper, EntityTypes.PHANTOM);
+        ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
+        rider.setYRot(0.0F);
+        Vec3[] before = new Vec3[1];
+        ShellMotionTestSupport.hold(helper, rider, 0.0F, 1.0F, false, false);
+
+        // Act
+        helper.startSequence()
+                .thenExecuteAfter(ShellMotionTestSupport.UP_TO_SPEED, () -> {
+                    shell.setDeltaMovement(new Vec3(0.0, 0.0, 0.4));
+                    before[0] = shell.position();
+                })
+                // Assert
+                .thenExecuteAfter(
+                        1, () -> ShellMotionTestSupport.assertSpeed(helper, shell, before[0], SOUTH, 0.55 * 20.0))
+                .thenExecuteAfter(2, () -> before[0] = shell.position())
+                .thenExecuteAfter(
+                        1,
+                        () -> ShellMotionTestSupport.assertSpeed(
+                                helper, shell, before[0], SOUTH, speedOf("minecraft:phantom")))
+                .thenSucceed();
+    }
+
+    /**
+     * When a dolphin shell with its AI on stands on the ground and a bee shell has its rider holding jump, and both have a
+     * real rider (client authoritative, so the server only mirrors it) with yaw 90, should the server's copy of the dolphin
+     * have velocity zero and face the rider after a tick (its own tick adds a hop and a random turn after the ridden
+     * move), and the bee have velocity zero: what the jump key would do on a copy that this side does not simulate is
+     * cleared. (The bee's {@code isJumping} flag is not cleared: {@code Shells.turnToRider} sets it from the rider's key
+     * for a walker-flyer whose flight never advances here, and nothing on the server reads it before {@code travelRidden}
+     * clears the velocity.)
+     *
+     * <p>Method under test: {@link ShellMotion#onTickEnd}, the branch for a shell that this side does not simulate
+     *
+     * <p>Morph Movement spec §11.
+     */
+    static void theServerCopyOfARealRidersShell(GameTestHelper helper) {
+        // Arrange
+        Mob dolphin = MorphTestSupport.shell(helper, EntityTypes.DOLPHIN);
+        MorphTestSupport.rider(helper, dolphin).setYRot(90.0F);
+        dolphin.setNoAi(false);
+        dolphin.setOnGround(true);
+        Mob bee = MorphTestSupport.shell(helper, EntityTypes.BEE);
+        ServerPlayer beeRider = MorphTestSupport.rider(helper, bee);
+        beeRider.setYRot(90.0F);
+        beeRider.setJumping(true);
+
+        // Act
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> {
+                    // Assert
+                    helper.assertTrue(
+                            Math.abs(dolphin.getYRot() - 90.0F) < 0.01F,
+                            "the dolphin faces the rider, got " + dolphin.getYRot());
+                    helper.assertTrue(
+                            dolphin.getDeltaMovement().equals(Vec3.ZERO),
+                            "the dolphin's velocity is zero, got " + dolphin.getDeltaMovement());
+                    helper.assertTrue(
+                            bee.getDeltaMovement().equals(Vec3.ZERO),
+                            "the bee's velocity is zero, got " + bee.getDeltaMovement());
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a shell is an instance of Phantom, Ghast or Allay whose type has no row in the table (as a subclass from
+     * another mod has), should {@code mayFloat} answer true for it, so a server that forbids flying does not kick its rider;
+     * when it is a pig shell, false.
+     *
+     * <p>Method under test: {@link ShellMotion#mayFloat}
+     *
+     * <p>Morph Movement spec §2.8.
+     */
+    @SuppressWarnings("unchecked") // a Phantom of a type that has no row: the subclass of another mod
+    static void aGhastPhantomOrAllaySubclassMayFloat(GameTestHelper helper) {
+        // Arrange
+        EntityType<? extends Phantom> odd = (EntityType<? extends Phantom>) (EntityType<?>) EntityTypes.PIG;
+        Phantom subclass = new Phantom(odd, helper.getLevel());
+        Shells.mark(subclass);
+        Mob pig = MorphTestSupport.shell(helper, EntityTypes.PIG);
+
+        // Act & Assert
+        helper.assertFalse(ShellMotion.flies(subclass), "setup: the table has no row for it");
+        helper.assertTrue(ShellMotion.mayFloat(subclass), "a Phantom by class may float");
+        helper.assertFalse(ShellMotion.mayFloat(pig), "a pig shell may not");
+        helper.succeed();
     }
 
     /**

@@ -16,9 +16,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.animal.nautilus.AbstractNautilus;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.monster.Guardian;
+import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -137,6 +140,19 @@ public final class ShellMotion {
      */
     public static boolean flies(Entity entity) {
         return movementOf(entity).filter(MorphMovement::flies).isPresent();
+    }
+
+    /**
+     * Whether a server that forbids flying must let {@code entity} float: a shell of a kind that flies, or a shell that is
+     * a Ghast, a Phantom or an Allay by class (a subclass from another mod has no row in the table).
+     *
+     * @param entity any entity
+     * @return whether it may float
+     */
+    public static boolean mayFloat(Entity entity) {
+        return flies(entity)
+                || (Shells.isShell(entity)
+                        && (entity instanceof Ghast || entity instanceof Phantom || entity instanceof Allay));
     }
 
     /**
@@ -370,12 +386,14 @@ public final class ShellMotion {
     }
 
     /**
-     * Finds what changed a shell's velocity between two of its ticks: that is a push. A velocity packet is absolute, as
-     * for any vehicle that its rider's game simulates: the velocity becomes the hit's. Adding the difference to the push
-     * makes {@code steered + push} equal the packet's velocity, and the steering then wins it back as the push fades. An
-     * explosion's packet and a body's push add to the velocity, and the same difference is right for them. A velocity of
-     * exactly zero is no push: the server's copy of a ridden shell always has it, and sends it after a hit that came
-     * before the shell's tick (docs/api-notes.md §37).
+     * Finds what changed a shell's velocity between two of its ticks. A velocity packet is absolute, as for any vehicle
+     * that its rider's game simulates: the velocity becomes the hit's. The change (the velocity now minus the recorded
+     * one) is shared out by {@link MorphMotion#absorb}: the part against the steering takes from the steered part first,
+     * and the rest is a push. {@code steered + push} then equals the packet's velocity, and the steering wins back what
+     * it lost within a few ticks (it eases by half each tick, a push fades by a tenth). An explosion's packet and a
+     * body's push add to the velocity, and the same change is right for them. A velocity of exactly zero is no change:
+     * the server's copy of a ridden shell always has it, and sends it after a hit that came before the shell's tick
+     * (docs/api-notes.md §37).
      *
      * @param event a tick about to run for any entity
      */
@@ -390,7 +408,9 @@ public final class ShellMotion {
         }
         Vec3 now = shell.getDeltaMovement();
         if (!now.equals(state.recorded) && !now.equals(Vec3.ZERO)) {
-            state.push = state.push.plus(of(now.subtract(state.recorded)));
+            MorphMotion.Split split = MorphMotion.absorb(state.steered, state.push, of(now.subtract(state.recorded)));
+            state.steered = split.steered();
+            state.push = split.push();
         }
         state.recorded = null;
     }

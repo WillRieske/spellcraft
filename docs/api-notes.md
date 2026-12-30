@@ -2577,10 +2577,23 @@ c. A source that ticks before the shell. `travelRidden` zeroes the velocity in t
 (c) is so on main today for every shell, with or without this part, and stays (spec §11.7). It is a playtest item.
 
 How `onTickStart` takes a packet in. The packet is absolute: right after it, the shell's velocity is the hit's. The
-difference that `onTickStart` adds to the push is exactly what makes `steered + push` equal the packet's velocity; the
-steering then wins the velocity back as the push fades. A packet of exactly zero is skipped (case c's packet carries no hit,
-and a zero would otherwise cancel the whole velocity). An explosion's packet (sent at once, `ServerExplosion.java:209`,
-in any order) and a body's push (`Entity.push`) add to the velocity, and the same difference is right for them too.
+server's copy of the shell has velocity zero (`travelRidden`), so a packet carries only the hit. The change (the velocity now
+minus the recorded one) is shared out by `MorphMotion.absorb`: with `c` the part of the change along the steered velocity, a
+negative `c` takes `min(-c, |steered|)` off the steered part, and what is left of the change is added to the push. So
+`steered + push` after is `steered + push` before plus the change, which is exactly the packet's velocity. A packet of exactly
+zero is skipped (case c's packet carries no hit, and a zero would otherwise cancel the whole velocity). An explosion's packet
+(sent at once, `ServerExplosion.java:209`, in any order) and a body's push (`Entity.push`) add to the velocity, and the same
+change is right for them too.
+
+Why the steered part pays first. Steering eases by half each tick (`EASE` 0.5); a push fades by a tenth (`PUSH_KEPT` 0.9).
+A phantom flies 0.7 blocks a tick and a packet says 0.4 forward (a hit from behind): the change is 0.3 against the steering.
+Taken as a push of -0.3, the shell needs 14 ticks to be within 10 percent of full speed (0.3 * 0.9^n < 0.07) and 44 ticks until
+the push ends (below 0.003). Taken off the steered part, which becomes 0.4, the shell is within 10 percent of full speed after
+3 ticks (0.55, 0.625, 0.6625) and at full speed after 9 (a gap of 0.3 / 2^n below 0.001). A hit head on takes all the steered
+part and pushes by the rest; a hit at a right angle, a shell at rest and an explosion that adds are all push. Measured by the
+GameTest `a_hit_from_behind_costs_only_the_steered_part`: 0.55 blocks on the tick of the hit, within 10 percent of full speed
+three ticks later. The tick of the hit already shows half the easing back: a hit that cuts the steered part to nothing moves
+the shell by the push plus half the speed it steers toward (GameTest `a_hit_velocity_wins_and_fades`).
 
 ### What the build of Morph Movement relied on
 

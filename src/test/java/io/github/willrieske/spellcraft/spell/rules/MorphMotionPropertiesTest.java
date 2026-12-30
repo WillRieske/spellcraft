@@ -8,10 +8,48 @@ import io.github.willrieske.spellcraft.spell.rules.MorphMotion.Style;
 import io.github.willrieske.spellcraft.spell.rules.MorphMotion.Velocity;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
+import net.jqwik.api.constraints.DoubleRange;
 import net.jqwik.api.constraints.FloatRange;
 
 /** Morph Movement spec §2.4 to §2.6. */
 class MorphMotionPropertiesTest {
+    /**
+     * For any steered velocity, push and change, the sum of the two parts after the change should be the sum before it
+     * plus the change, and the steered part should keep its direction and not grow.
+     *
+     * <p>Method under test: {@link MorphMotion#absorb}
+     */
+    @Property
+    void absorbingKeepsTheSumAndTheDirection(
+            @ForAll @DoubleRange(min = -1.0, max = 1.0) double sx,
+            @ForAll @DoubleRange(min = -1.0, max = 1.0) double sy,
+            @ForAll @DoubleRange(min = -1.0, max = 1.0) double sz,
+            @ForAll @DoubleRange(min = -1.0, max = 1.0) double px,
+            @ForAll @DoubleRange(min = -1.0, max = 1.0) double pz,
+            @ForAll @DoubleRange(min = -2.0, max = 2.0) double dx,
+            @ForAll @DoubleRange(min = -2.0, max = 2.0) double dy,
+            @ForAll @DoubleRange(min = -2.0, max = 2.0) double dz) {
+        // Arrange
+        Velocity steered = new Velocity(sx, sy, sz);
+        Velocity push = new Velocity(px, 0.0, pz);
+        Velocity change = new Velocity(dx, dy, dz);
+
+        // Act
+        MorphMotion.Split split = MorphMotion.absorb(steered, push, change);
+
+        // Assert
+        Velocity before = steered.plus(push).plus(change);
+        Velocity after = split.steered().plus(split.push());
+        assertThat(after.x()).isCloseTo(before.x(), within(1.0E-9));
+        assertThat(after.y()).isCloseTo(before.y(), within(1.0E-9));
+        assertThat(after.z()).isCloseTo(before.z(), within(1.0E-9));
+        assertThat(split.steered().length()).isLessThanOrEqualTo(steered.length() + 1.0E-9);
+        double along = split.steered().x() * sx
+                + split.steered().y() * sy
+                + split.steered().z() * sz;
+        assertThat(along).isGreaterThanOrEqualTo(-1.0E-9);
+    }
+
     /**
      * When any keys are held in any style, should never go faster than the kind's speed.
      *

@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(ServerGamePacketListenerImpl.class)
 abstract class ShellFloatingMixin {
     /**
-     * A shell of a kind that flies is a flying vehicle.
+     * A shell of a kind that flies, or a Ghast, Phantom or Allay by class, is a flying vehicle.
      *
      * @param vehicle the vehicle that moved
      * @param original vanilla's answer
@@ -29,6 +29,6 @@ abstract class ShellFloatingMixin {
             require = 1)
     @SuppressWarnings("UnusedMethod") // invoked by Mixin at runtime, not by Java code
     private boolean spellcraft$shellsMayFloat(Entity vehicle, Operation<Boolean> original) {
-        return ShellMotion.flies(vehicle) || original.call(vehicle);
+        return ShellMotion.mayFloat(vehicle) || original.call(vehicle);
     }
 }

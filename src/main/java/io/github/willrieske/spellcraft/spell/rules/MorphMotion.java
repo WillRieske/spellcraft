@@ -199,6 +199,36 @@ public final class MorphMotion {
         return gap.length() < SETTLED ? wanted : now.plus(gap.times(EASE));
     }
 
+    /** A shell's velocity in its two parts, the steered one and the push. */
+    public record Split(Velocity steered, Velocity push) {}
+
+    /**
+     * Shares out a change of velocity that nobody steered (a hit, an explosion). The part of the change that points
+     * against the steered velocity takes from it first, and the rest is added to the push. Steering comes back in a few
+     * ticks, because it eases by half each tick, while a push fades by a tenth, so a hit from behind must not leave a
+     * long push that holds the shell back. The sum of the two parts after is the sum before plus the change, so the
+     * velocity right after the hit is exactly the one that was seen. Morph Movement spec §11.7.
+     *
+     * @param steered the steered part before the change
+     * @param push the push before the change
+     * @param change the change of velocity: the velocity seen now minus the one recorded
+     * @return the two parts after the change
+     */
+    public static Split absorb(Velocity steered, Velocity push, Velocity change) {
+        double speed = steered.length();
+        if (speed == 0.0) {
+            return new Split(steered, push.plus(change));
+        }
+        Velocity direction = steered.times(1.0 / speed);
+        double along = change.x() * direction.x() + change.y() * direction.y() + change.z() * direction.z();
+        if (along >= 0.0) {
+            return new Split(steered, push.plus(change));
+        }
+        double taken = Math.min(-along, speed);
+        return new Split(
+                steered.minus(direction.times(taken)), push.plus(change).plus(direction.times(taken)));
+    }
+
     /**
      * One tick of a push (a hit, a dash) dying down.
      *

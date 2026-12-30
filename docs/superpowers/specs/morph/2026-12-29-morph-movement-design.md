@@ -79,7 +79,8 @@ flying shell goes at half speed.
 A player who changes back in the air falls only from there: what the shell sank before does not count.
 Levitation and Slow Falling do nothing to a shell while it flies.
 
-**2.8 Servers.** A server that forbids flying does not kick a player for flying in a shell of a flying kind.
+**2.8 Servers.** A server that forbids flying does not kick a player for flying in a shell of a flying kind, nor in a shell
+that is a Ghast, a Phantom or an Allay by class (a subclass from another mod has no row in the table).
 
 **2.9 Vex and Bound Vex.** Their shells stop at blocks.
 
@@ -144,10 +145,16 @@ stores for them is meant for water and is far too fast on land.
 
 **5.6** Drying out and breath stay as core §6.18 says. Swimmers in lava move as today.
 
+**5.7 World forces.** Water currents, bubble columns and slime do not move a shell that flies, swims or flops: the shell's
+velocity is its own (§11), and what the world adds to it inside a tick is overwritten. A dolphin or nautilus shell hovers in a
+river current, a waterfall or a bubble column, and a flopper does not bounce on slime. Hits and explosions still move it
+(§11.7).
+
 ## 6. Jump bar and levitation
 
 **6.1 The jump bar.** In a shell of a horse, donkey, mule, skeleton horse, zombie horse, camel, camel husk, nautilus or zombie
 nautilus, Minecraft's own jump bar shows in the place of the experience bar, exactly as on a ridden horse. No saddle is needed.
+A baby keeps the bar too: vanilla refuses a baby a saddle, but a library entry can be a baby, and the bar does not ask the age.
 
 **6.2** Holding jump fills the bar; letting go jumps, higher the fuller it is. A tap is a small jump. A horse rears and makes
 its sound, as when ridden. These shells no longer hop while jump is held. In water they float
@@ -203,6 +210,10 @@ Turtle and drowned keep Minecraft's walking speed.
   dragon (a quarter block of reach up), never a roof it does not reach; the jump key reaches 4 blocks up in either style
   (§12.2).
 - Dolphin's Grace does not speed up a swimmer shell.
+- Currents, bubble columns and slime do not move a shell that flies, swims or flops (§5.7).
+- A Speed effect from a command, at about level 20 and up, makes a shell go more than 3 blocks a tick. The server's "moved
+  too quickly" check (10 blocks of moves since the tick began) then fires after a short lag and the rider rubber-bands. There
+  is no cap; the player must give the effect to themself.
 - A look up of less than 2 degrees does not break a ceiling; the dragon slides along it.
 - Other players may see a dolphin's tail beat less than it should: its picture reads a speed the server does not have.
 - In Creative, a double-jump in a jump bar shape can turn on the player's own Creative flight, as on a ridden horse. It shows
@@ -291,6 +302,12 @@ attribute of 0.1 walks 4.32 blocks a second), times the attribute's value over i
 knockback before it is sent. The build finds this out first, from the source (the order of the hit, the tick and the motion packet).
 If it is lost today, this part does not have to add it, and the
 playtest list says so.
+
+A hit that reaches the rider's game changes the shell's velocity against the steering as often as along it (the packet is
+absolute, and carries only the hit). `MorphMotion.absorb` shares such a change out: the part of it that points against the
+steered velocity takes from the steered part first, and the rest is added to the push. The velocity right after the hit is
+exactly the one the packet carried. The steering then comes back by halves each tick, while a push fades by a tenth, so a hit
+from behind at full speed does not hold the shell back for long (api-notes §37 has the times).
 
 ## 12. The dragon's blocks
 
