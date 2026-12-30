@@ -22,6 +22,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingDestroyBlockEvent;
 
 /** What a dragon shell breaks and what it leaves (Morph Movement spec §4, §12). */
 final class DragonBreakingGameTests {
@@ -35,6 +38,7 @@ final class DragonBreakingGameTests {
 
     private static final Input FORWARD = new Input(true, false, false, false, false, false, false);
     private static final Input BACK = new Input(false, true, false, false, false, false, false);
+    private static final Input FORWARD_LEFT = new Input(true, false, true, false, false, false, false);
     private static final Input JUMP = new Input(false, false, false, false, true, false, false);
 
     private DragonBreakingGameTests() {}
@@ -56,6 +60,9 @@ final class DragonBreakingGameTests {
         add(SHARED, "breaks_the_edge_on_a_climb", h -> breaksTheEdge(h, FORWARD, -30.0F, 1));
         add(SHARED, "breaks_the_edge_on_a_climb_backward", h -> breaksTheEdge(h, BACK, 30.0F, -1));
         add(SHARED, "drops_nothing", DragonBreakingGameTests::dropsNothing);
+        add(SHARED, "leaves_what_a_listener_vetoes", DragonBreakingGameTests::leavesWhatAListenerVetoes);
+        add(SHARED, "breaks_the_outer_corner_of_a_diagonal", DragonBreakingGameTests::breaksTheOuterCornerOfADiagonal);
+        add(SHARED, "flies_out_of_an_immune_block", DragonBreakingGameTests::fliesOutOfAnImmuneBlock);
         add(NO_GRIEFING, "breaks_nothing_with_griefing_off", DragonBreakingGameTests::breaksNothingWithGriefingOff);
     }
 
@@ -411,6 +418,88 @@ final class DragonBreakingGameTests {
                         .isEmpty(),
                 "nothing dropped");
         helper.succeed();
+    }
+
+    /**
+     * When a listener of {@code LivingDestroyBlockEvent} cancels the dragon's breaking (a claim mod's veto), should the
+     * stone ahead stay.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}
+     *
+     * <p>Morph Movement spec §4.4.
+     */
+    static void leavesWhatAListenerVetoes(GameTestHelper helper) {
+        // Arrange
+        BlockPos block = put(helper, 1, FEET + 1, AHEAD, Blocks.STONE);
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, 0.0F);
+        Consumer<LivingDestroyBlockEvent> veto = event -> {
+            if (event.getEntity().equals(dragon)) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, LivingDestroyBlockEvent.class, veto);
+        GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(veto));
+
+        // Act
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+
+        // Assert
+        helper.assertBlockPresent(Blocks.STONE, block);
+        helper.succeed();
+    }
+
+    /**
+     * When the rider holds forward and strafe left at yaw 0, should the dragon break a stone at the corner beyond its box
+     * on both axes, which lies in the stretched region only because the reach is diagonal.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}
+     *
+     * <p>Morph Movement spec §4.2, §12.2.
+     */
+    static void breaksTheOuterCornerOfADiagonal(GameTestHelper helper) {
+        // Arrange: the box ends at x 9.5 and z 9.5 (relative), so block 10 is beyond it on both axes
+        BlockPos corner = put(helper, AHEAD, FEET + 1, AHEAD, Blocks.STONE);
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD_LEFT, 0.0F);
+
+        // Act
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+
+        // Assert
+        helper.assertBlockPresent(Blocks.AIR, corner);
+        helper.succeed();
+    }
+
+    /**
+     * When a dragon starts with obsidian, which it cannot break, inside its box and its rider holds forward, should the
+     * dragon still fly out: the stone that stays must not hold it.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}, with the collision of {@code DragonFlight}
+     *
+     * <p>Morph Movement spec §4.5, §12.4.
+     */
+    static void fliesOutOfAnImmuneBlock(GameTestHelper helper) {
+        // Arrange
+        BlockPos block = put(helper, 1, FEET + 1, 1, Blocks.OBSIDIAN);
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = MorphTestSupport.simRider(helper, dragon);
+        rider.setYRot(0.0F);
+        rider.setLastClientInput(FORWARD);
+        Vec3 start = dragon.position();
+
+        // Act
+        BoundVexTestSupport.everyTick(helper, () -> rider.zza = 1.0F);
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> {
+                    helper.assertBlockPresent(Blocks.OBSIDIAN, block);
+                    helper.assertTrue(
+                            dragon.position().subtract(start).z > 1.0,
+                            "it flew out south, got " + dragon.position().subtract(start));
+                })
+                .thenSucceed();
     }
 
     /**

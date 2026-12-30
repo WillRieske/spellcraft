@@ -14,7 +14,6 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.event.EventHooks;
 
 /**
@@ -46,11 +45,8 @@ public final class DragonBreaking {
             "deprecation") // vanilla marks hasChunksAt deprecated; no other call says "all loaded" and the scan must
     // not load chunks
     public static void breakAhead(ServerLevel level, EnderDragon dragon, ServerPlayer rider) {
-        boolean changing = rider.getExistingData(MorphAttachments.MORPH_STATE)
-                .filter(state -> state.change().isPresent())
-                .isPresent();
         Velocity reach = MorphMotion.reach(keys(rider.getLastClientInput()), rider.getYRot(), rider.getXRot(), REACH);
-        if (changing || reach.equals(Velocity.ZERO) || !EventHooks.canEntityGrief(level, dragon)) {
+        if (reach.equals(Velocity.ZERO) || isChanging(rider) || !EventHooks.canEntityGrief(level, dragon)) {
             return;
         }
         AABB body = dragon.getBoundingBox();
@@ -75,6 +71,13 @@ public final class DragonBreaking {
         }
     }
 
+    /** Whether the rider's change runs; {@code MorphRoom} rules the blocks then. */
+    private static boolean isChanging(ServerPlayer rider) {
+        return rider.getExistingData(MorphAttachments.MORPH_STATE)
+                .filter(state -> state.change().isPresent())
+                .isPresent();
+    }
+
     private static Keys keys(Input input) {
         float strafe = (input.left() ? 1.0F : 0.0F) - (input.right() ? 1.0F : 0.0F);
         float forward = (input.forward() ? 1.0F : 0.0F) - (input.backward() ? 1.0F : 0.0F);
@@ -90,6 +93,12 @@ public final class DragonBreaking {
     /**
      * Vanilla's rules for a dragon, then the rider's: spawn protection and adventure mode. A liquid stays (the dragon has
      * no collision with a fluid), and so does a block that cannot be broken ({@code getDestroySpeed} below 0).
+     *
+     * <p>{@code CommonHooks.canEntityDestroy} is taken apart: it asks mob griefing again (done once a tick in
+     * {@link #breakAhead}) and loaded chunks (the scan checks them first), and what is left, the block's own answer and
+     * the {@code LivingDestroyBlockEvent}, runs last. The scan touches up to about 4,800 positions a tick, and a block
+     * that stays (a protected one) is asked about every tick, so the cheap rules go first and the event, which a claim
+     * mod listens to, goes after all of them.
      */
     private static boolean breaks(
             ServerLevel level, EnderDragon dragon, ServerPlayer rider, BlockPos pos, BlockState state) {
@@ -97,7 +106,8 @@ public final class DragonBreaking {
                 && !state.is(BlockTags.DRAGON_TRANSPARENT)
                 && !state.is(BlockTags.DRAGON_IMMUNE)
                 && state.getDestroySpeed(level, pos) >= 0.0F
-                && CommonHooks.canEntityDestroy(level, pos, dragon)
-                && MorphRoom.mayBreak(level, rider, pos);
+                && MorphRoom.mayBreak(level, rider, pos)
+                && state.canEntityDestroy(level, pos, dragon)
+                && EventHooks.onEntityDestroyBlock(dragon, pos, state);
     }
 }

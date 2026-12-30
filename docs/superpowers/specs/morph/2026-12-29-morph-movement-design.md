@@ -108,7 +108,7 @@ chose X knowing this (D2).
 
 **4.2 Breaking.** While the player holds a movement key, the dragon breaks the blocks its body is about to enter: beside it
 in the direction it is pushed, and above it when it rises. "Its body" is the shell's box, 16 wide
-and 8 tall. Broken blocks drop nothing, as with Minecraft's dragon, but a broken chest can spill what was in it.
+and 8 tall. Broken blocks drop nothing, as with Minecraft's dragon, but a broken chest can spill what was in it. It also clears what its body is already in, such as leaves and grass, whichever key is held.
 
 **4.3 The ground stays.** The dragon never breaks a block below its feet, whatever the style. A block is below the feet when the
 top of its shape is at or below the bottom of the body, so a slab or a path it stands on stays too. Sinking or diving onto the
