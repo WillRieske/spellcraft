@@ -4850,12 +4850,12 @@ git commit -m "feat(morph): choose for each flying mob whether it flies level or
   `docs/superpowers/specs/morph/2026-11-13-morph-core-design.md`, `docs/superpowers/specs/morph/2026-12-25-morph-part-5-design.md`,
   `docs/superpowers/specs/morph/2026-12-29-morph-movement-design.md`, `docs/images/morph`
 
-- [ ] **Step 1: Mutation tests**
+- [x] **Step 1: Mutation tests**
 
 Run: `./gradlew pitest` (in the background, it takes minutes). Kill each surviving mutant in `MorphMotion`, `MorphMovement` and
 `FlyingStyleList` with a test, or record it in `docs/mutation-testing.md` as equivalent with its reason, in that file's format.
 
-- [ ] **Step 2: Pictures**
+- [x] **Step 2: Pictures**
 
 Run: `./gradlew runPictures`, copy the whole `build/pictures` folder aside (each run deletes the pictures before it), then
 `./gradlew runPictures "-PpictureKinds=ender_dragon,walking_ender_dragon,bee,phantom,squid,cod,horse"`. Open every picture. Check:
@@ -4866,7 +4866,7 @@ playtest item judges that). Copy `library.png` (it changed: Task 7 adds a bee an
 `page-flyer.png`, `page-swimmer.png` and any other picture that changed to `docs/images/morph`. A thing that is missing is a fault to
 fix. Put the same words about forward flight in the pull request's "what only the tester can judge" line.
 
-- [ ] **Step 3: Docs**
+- [x] **Step 3: Docs**
 
 - `docs/playtest-checklist.md`: a section `## Morph (Movement: flying, swimming, the jump bar)` before `## Evoking corrections`, in the
   style of the Part 5 section, one checkbox per item: take off and land as a bee; each flying kind's feel and speed; the same for each
@@ -4904,7 +4904,7 @@ fix. Put the same words about forward flight in the pull request's "what only th
   form in `~/.claude/development-methodology.md`; the same for this plan's Status. (Other edits of the movement spec are made
   outside this plan.)
 
-- [ ] **Step 4: Check and commit**
+- [x] **Step 4: Check and commit**
 
 Run: `./gradlew build` and `python -m unittest discover -s scripts -p "test_*.py"`
 Expected: both pass.
@@ -4916,6 +4916,8 @@ git add docs README.md CLAUDE.md src
 ```bash
 git commit -m "docs(morph): describe flying, swimming and the jump bar" -- docs README.md CLAUDE.md src
 ```
+
+> **As built (`6eaa576`):** diverged — FlyingStyles starts without a source and falls back to Level, the runData check FlyingStyleSourceCheck was added, and Part 3 and Part 4 specs also got corrections; reason: a review found that nothing would notice a missing source, and that older sentences contradicted the build.
 
 ---
 
@@ -4935,3 +4937,4 @@ git commit -m "docs(morph): describe flying, swimming and the jump bar" -- docs 
 | 2 | `1486140` | the test methods that take the private record Kind are private, and three tests were added (a hit's velocity, a zero velocity, the bee's jump key); reason: Error Prone's ExposedPrivateType, and review round 1. The controller ruled that onTickStart keeps the difference for an absolute velocity packet, as vanilla does for a ridden vehicle. |
 | 3 | `e4ede15` | CommonHooks.canEntityDestroy is taken apart so that the cheap rules and the rider's rights are asked before the event, breakAhead suppresses a deprecation warning, and three tests were added (a listener's veto, the diagonal corner, a start inside an unbreakable block); reason: review round 1 (cost beside protected land) and -Werror. |
 | 4 | `f35f513` | the turtle test starts 0.1 higher, because Entity.isFree refuses a box that touches a block with any fluid, and the steering sweep steers each kind for 12 ticks, because a nautilus now walks slowly; reason: the plan's arithmetic, and the new walking speeds. |
+| 8 | `6eaa576` | FlyingStyles starts without a source and falls back to Level, the runData check FlyingStyleSourceCheck was added, and Part 3 and Part 4 specs also got corrections; reason: a review found that nothing would notice a missing source, and that older sentences contradicted the build. |
