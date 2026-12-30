@@ -55,7 +55,8 @@ flutter down.
 
 ## 2. Flying
 
-**2.1 Taking off.** A walker-flyer walks until the player presses jump twice within 7 ticks, as in Creative. It then flies.
+**2.1 Taking off.** A walker-flyer walks until the player presses jump twice, at most 6 ticks apart, as in Creative (its
+timer of 7 also counts the first tick). It then flies.
 This works on the ground and in the air.
 
 **2.2 Landing.** A walker-flyer stops flying when it touches the ground while sinking, or when the player double-jumps
@@ -247,8 +248,8 @@ nautilus (§13.3).
 **11.2 One step.** The velocity has two parts. The **steered** part eases toward the wanted velocity, over a few ticks. The
 **push** part holds knockback and dashes, and shrinks to 0.9 of itself each tick, as vanilla's do. The shell moves by the sum,
 and both parts lose what a collision stops. No gravity while flying or swimming. The table's speed is multiplied by the
-movement-speed attribute's value over its base value, which carries Speed and Slowness. At a bank, `ShellMotion` calls the
-kind's `jumpOutOfFluid` as vanilla does after moving in water, since it passes by that code.
+movement-speed attribute's value over its base value, which carries Speed and Slowness. At a bank, `ShellMotion` repeats
+the test of vanilla's `jumpOutOfFluid`, which is protected and which it passes by.
 
 **11.3 Kinds that change the velocity themselves.** Each must still reach its table speed. Before its tick: blaze (only while it
 sinks) and wither multiply the vertical speed by 0.6; fish and guardians hop on the ground at random; the jump key acts. After
@@ -295,17 +296,18 @@ pull-back. `noPhysics` is cleared only around the dragon's own `move` there, the
 
 **12.2 Server.** Each tick, for a dragon shell whose rider holds a movement key (`ServerPlayer.getLastClientInput`), the server
 breaks what lies in one region: the shell's box stretched by the reach along the horizontal push, and stretched up by the reach
-when the dragon can rise, as one box, so the edge ahead and above is in it. The dragon can rise when jump is held, when forward
+when the dragon can rise, as one box, so the edge ahead and above is in it. The dragon can rise when jump is held without sneak, when forward
 is held and the rider looks up, or when back is held and the rider looks down, in both cases by 2 degrees or more. A block whose
 shape ends at or below the box's bottom is left; the scan starts at `floor(minY)`. The horizontal direction is the same in both
 styles, so the server does not need the style.
 
 **12.3 Rules.** First, once a tick: `EventHooks.canEntityGrief`; if it says no, nothing is scanned. Then per block: not air, not `dragon_transparent`, not `dragon_immune`, `CommonHooks.canEntityDestroy` agrees, and
-`MorphRoom`'s `mayBreak` for the rider, shared rather than copied. `level.removeBlock`, no drops, and vanilla's level event 2008
+`MorphRoom`'s `mayBreak` for the rider, shared rather than copied. A liquid stays: the dragon
+does not collide with it. `level.removeBlock`, no drops, and vanilla's level event 2008
 for one broken block a tick.
 
 **12.4 Try this first.** The reach starts at 4 blocks: about six ticks of lead at 0.7 blocks a tick, four with Speed II. The first
-build step proves that the server accepts the dragon's moves through a hill. The feel, and flying at a hillside from above, are
+build step proves with a test that sends vehicle-move packets that the server accepts the dragon's moves through a wall. The feel, and flying at a hillside from above, are
 playtest items; the reach is one constant.
 
 **12.5 Wings.** With the no-AI flag `EnderDragon.aiStep` pins `flapTime` to 0.5, which holds wings and jaw still. The tick
@@ -355,7 +357,8 @@ from the rider of a shulker shell, before the shared effects are copied.
 - **Existing tests to change:** `ShellSetupGameTests` (no-gravity flag of ghast, phantom, allay), `ShellSteeringGameTests`
   (`NOT_STEERED` keeps only the shulker), `ShellDragonGameTests.climbsWhenItsRiderLooksUp` (needs the style "Where you look").
 - **GameTests**, with the server-simulated mock rider:
-  - each kind in the table reaches its speed within 10 percent, forward, up and down; each hovers without input;
+  - each kind in the table reaches its speed within 10 percent, forward, up and down (a nautilus goes up only by looking up,
+    §6.3); each hovers without input;
   - take-off, both ways to land, no fall damage for each flying kind; after sinking 30 blocks and changing back in the air, the
     player's fall distance is near 0;
   - the squid swims, a cod and a dolphin flop toward the input and ignore jump, a dolphin leaps out of the water, a turtle
@@ -383,8 +386,8 @@ from the rider of a shulker shell, before the shared effects are copied.
 1. The pure core and the table.
 2. Flying, with fall damage and the kick.
 3. The dragon's collision and breaking (§12.4): the riskiest, as early as its base allows.
-4. The style: config, key, button, Abilities window.
-5. Swimming and flopping.
-6. The jump bar.
-7. Levitation (independent, small).
+4. Swimming and flopping.
+5. The jump bar.
+6. Levitation (independent, small).
+7. The style: config, key, button, Abilities window.
 8. Docs: the core spec, the javadoc of `ShellSteeringMixin` ("a horse shell has no jump bar"), `CLAUDE.md` (the Mixin list), `docs/api-notes.md`, the playtest checklist.

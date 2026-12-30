@@ -52,7 +52,7 @@ common holder, so no packet is added.
 | `src/main/java/io/github/willrieske/spellcraft/gametest/ShellMotionTestSupport.java`, `ShellFlyingGameTests.java`, `ShellSwimmingGameTests.java`, `ShellJumpBarGameTests.java`, `ShellMovementTableGameTests.java`, `DragonBreakingGameTests.java` (new) | GameTests | 2 to 5 |
 | Docs, picture scenes | | 8 |
 
-The order is the movement spec's §17, but that the client work (Task 7) comes after the server's tasks: nothing needs it earlier.
+The order is the movement spec's §17, except that the style (Task 7) comes after swimming, the jump bar and Levitation: no earlier task needs it.
 
 ---
 
@@ -67,7 +67,8 @@ The order is the movement spec's §17, but that the client work (Task 7) comes a
 
 - Produces: everything in the code of Step 3. Later tasks use `MorphMotion.Velocity`, `Keys`, `Style`, `Flight`, `wanted`,
   `ease`, `fade`, `hop`, `drift`, `reach`; `MorphMovement.of(String)`, `.type()`, `.air()`, `.water()`, `.land()`, `.flops()`,
-  `hasJumpBar(String)`, `ids()`; `FlyingStyleList.toggled(List, String)`.
+  `hasJumpBar(String)`, `ids()`; `FlyingStyleList.toggled(List, String)`. Also `MorphMovement.Type`, `.flies()`;
+  `Flight.GROUNDED`, `.tick`, `.landed`, `.flying()`; `Velocity.ZERO`, `.plus`, `.minus`, `.times`, `.length`, `.blocked`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -92,10 +93,20 @@ class MorphMotionTest {
     private static final Keys FORWARD = new Keys(0.0F, 1.0F, false, false);
     private static final Keys BACK = new Keys(0.0F, -1.0F, false, false);
 
+    /** Checks the three parts of a velocity within {@code NEAR}. */
     private static void assertVelocity(Velocity actual, double x, double y, double z) {
         assertThat(actual.x()).as("x of %s", actual).isCloseTo(x, within(NEAR));
         assertThat(actual.y()).as("y of %s", actual).isCloseTo(y, within(NEAR));
         assertThat(actual.z()).as("z of %s", actual).isCloseTo(z, within(NEAR));
+    }
+
+    /** The state after a series of ticks, one jump flag for each tick. */
+    private static Flight after(Flight flight, boolean... jumps) {
+        Flight result = flight;
+        for (boolean jump : jumps) {
+            result = result.tick(jump);
+        }
+        return result;
     }
 
     /** Tests for {@link MorphMotion#wanted}. */
@@ -179,11 +190,59 @@ class MorphMotionTest {
             assertVelocity(MorphMotion.wanted(sneak, 0.0F, 0.0F, Style.LEVEL, 0.5), 0.0, -0.5, 0.0);
             assertVelocity(MorphMotion.wanted(both, 0.0F, 0.0F, Style.LEVEL, 0.5), 0.0, 0.0, 0.0);
         }
+
+        /**
+         * When forward is held while looking west (yaw 90), should fly west.
+         *
+         * <p>Method under test: {@link MorphMotion#wanted}
+         */
+        @Test
+        void forwardFollowsTheYaw() {
+            // Arrange & Act
+            Velocity wanted = MorphMotion.wanted(FORWARD, 90.0F, 0.0F, Style.LEVEL, 0.5);
+
+            // Assert
+            assertVelocity(wanted, -0.5, 0.0, 0.0);
+        }
+
+        /**
+         * When strafe left is held while looking west (yaw 90), should go south: the left of a player who looks west.
+         *
+         * <p>Method under test: {@link MorphMotion#wanted}
+         */
+        @Test
+        void leftFollowsTheYaw() {
+            // Arrange
+            Keys left = new Keys(1.0F, 0.0F, false, false);
+
+            // Act
+            Velocity wanted = MorphMotion.wanted(left, 90.0F, 0.0F, Style.LEVEL, 0.5);
+
+            // Assert
+            assertVelocity(wanted, 0.0, 0.0, 0.5);
+        }
+
+        /**
+         * When forward and strafe are held together, should go at the speed, not faster.
+         *
+         * <p>Method under test: {@link MorphMotion#wanted}
+         */
+        @Test
+        void twoKeysGoAtTheSameSpeedAsOne() {
+            // Arrange
+            Keys both = new Keys(1.0F, 1.0F, false, false);
+
+            // Act
+            Velocity wanted = MorphMotion.wanted(both, 0.0F, 0.0F, Style.LEVEL, 0.5);
+
+            // Assert
+            assertVelocity(wanted, 0.5 * Math.sqrt(0.5), 0.0, 0.5 * Math.sqrt(0.5));
+        }
     }
 
-    /** Tests for {@link MorphMotion#ease} and {@link MorphMotion#fade}. */
+    /** Tests for {@link MorphMotion#ease}. */
     @Nested
-    class EaseAndFade {
+    class Ease {
         /**
          * When a velocity eases toward another, should go half of the way, and land exactly once it is very near.
          *
@@ -198,7 +257,11 @@ class MorphMotionTest {
             assertVelocity(MorphMotion.ease(Velocity.ZERO, wanted), 0.0, 0.0, 0.25);
             assertThat(MorphMotion.ease(new Velocity(0.0, 0.0, 0.4999), wanted)).isEqualTo(wanted);
         }
+    }
 
+    /** Tests for {@link MorphMotion#fade}. */
+    @Nested
+    class Fade {
         /**
          * When a push fades, should keep nine tenths, and be zero once it is tiny.
          *
@@ -212,17 +275,9 @@ class MorphMotionTest {
         }
     }
 
-    /** Tests for {@link Flight}. */
+    /** Tests for {@link Flight#tick}. */
     @Nested
-    class DoubleJump {
-        private static Flight after(Flight flight, boolean... jumps) {
-            Flight result = flight;
-            for (boolean jump : jumps) {
-                result = result.tick(jump);
-            }
-            return result;
-        }
-
+    class Tick {
         /**
          * When jump is pressed, let go and pressed again at once, should fly; pressed twice more, should not.
          *
@@ -245,7 +300,7 @@ class MorphMotionTest {
          * <p>Method under test: {@link Flight#tick}
          */
         @Test
-        void theWindowEndsAfterSevenTicks() {
+        void theSecondPressMustComeWithinSixTicks() {
             // Arrange & Act
             Flight inTime = after(Flight.GROUNDED, true, false, false, false, false, false, true);
             Flight late = after(Flight.GROUNDED, true, false, false, false, false, false, false, true);
@@ -268,7 +323,11 @@ class MorphMotionTest {
             // Assert
             assertThat(held.flying()).isFalse();
         }
+    }
 
+    /** Tests for {@link Flight#landed}. */
+    @Nested
+    class Landed {
         /**
          * When a flyer lands, should not fly.
          *
@@ -284,11 +343,12 @@ class MorphMotionTest {
         }
     }
 
-    /** Tests for {@link MorphMotion#hop} and {@link MorphMotion#drift}. */
+    /** Tests for {@link MorphMotion#hop}. */
     @Nested
-    class Flop {
+    class Hop {
         /**
-         * When a flopper hops with forward held, should go up and a little south; with no key, straight up.
+         * When a flopper hops with forward held, should go up and a little south; with no key, straight up; with two
+         * keys, at the same speed as with one.
          *
          * <p>Method under test: {@link MorphMotion#hop}
          */
@@ -300,8 +360,17 @@ class MorphMotionTest {
             // Act & Assert
             assertVelocity(MorphMotion.hop(FORWARD, 0.0F), 0.0, 0.4, 0.1);
             assertVelocity(MorphMotion.hop(none, 0.0F), 0.0, 0.4, 0.0);
+            assertVelocity(
+                    MorphMotion.hop(new Keys(1.0F, 1.0F, false, false), 0.0F),
+                    0.1 * Math.sqrt(0.5),
+                    0.4,
+                    0.1 * Math.sqrt(0.5));
         }
+    }
 
+    /** Tests for {@link MorphMotion#drift}. */
+    @Nested
+    class Drift {
         /**
          * When a flopper is in the air, should fall as a mob falls, or keep its height without gravity.
          *
@@ -315,6 +384,37 @@ class MorphMotionTest {
             // Act & Assert
             assertVelocity(MorphMotion.drift(up, FORWARD, 0.0F, true), 0.0, (0.4 - 0.08) * 0.98, 0.1);
             assertVelocity(MorphMotion.drift(up, FORWARD, 0.0F, false), 0.0, 0.4, 0.1);
+        }
+
+        /**
+         * When a flopper is in the air with forward held and no push yet, should gain a tenth of the gap each tick; with
+         * no key held, should lose a tenth of its push.
+         *
+         * <p>Method under test: {@link MorphMotion#drift}
+         */
+        @Test
+        void driftsAtATenthOfTheGap() {
+            // Arrange
+            Keys none = new Keys(0.0F, 0.0F, false, false);
+
+            // Act & Assert
+            assertVelocity(MorphMotion.drift(new Velocity(0.0, 0.4, 0.0), FORWARD, 0.0F, true), 0.0, 0.3136, 0.01);
+            assertVelocity(MorphMotion.drift(new Velocity(0.1, 0.0, 0.1), none, 0.0F, false), 0.09, 0.0, 0.09);
+        }
+    }
+
+    /** Tests for {@link Velocity#blocked}. */
+    @Nested
+    class Blocked {
+        /**
+         * When a way is blocked along x and z, should keep only the part along y.
+         *
+         * <p>Method under test: {@link Velocity#blocked}
+         */
+        @Test
+        void keepsTheOpenWays() {
+            // Arrange & Act & Assert
+            assertThat(new Velocity(1.0, 2.0, 3.0).blocked(true, false, true)).isEqualTo(new Velocity(0.0, 2.0, 0.0));
         }
     }
 
@@ -336,8 +436,9 @@ class MorphMotionTest {
         }
 
         /**
-         * When forward is held and the rider looks up, or back is held and it looks down, or jump is held, should reach
-         * up too; when it looks up by one degree or down while flying forward, should not.
+         * When forward is held and the rider looks up, or back is held and it looks down, or jump is held without
+         * sneak, should reach up too; when it looks up by one degree or down while flying forward, or jump and sneak
+         * are both held, should not.
          *
          * <p>Method under test: {@link MorphMotion#reach}
          */
@@ -345,8 +446,10 @@ class MorphMotionTest {
         void reachesUpOnlyWhenTheDragonCanRise() {
             // Arrange
             Keys jump = new Keys(0.0F, 0.0F, true, false);
+            Keys hover = new Keys(0.0F, 0.0F, true, true);
 
             // Act & Assert
+            assertVelocity(MorphMotion.reach(hover, 0.0F, 0.0F, 4.0), 0.0, 0.0, 0.0);
             assertVelocity(MorphMotion.reach(FORWARD, 0.0F, -2.0F, 4.0), 0.0, 4.0, 4.0);
             assertVelocity(MorphMotion.reach(BACK, 0.0F, 2.0F, 4.0), 0.0, 4.0, -4.0);
             assertVelocity(MorphMotion.reach(jump, 0.0F, 0.0F, 4.0), 0.0, 4.0, 0.0);
@@ -469,70 +572,82 @@ package io.github.willrieske.spellcraft.spell.rules;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.willrieske.spellcraft.spell.rules.MorphMovement.Type;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /** Morph Movement spec §5.1, §6.1, §7. */
 class MorphMovementTest {
-    /**
-     * When a kind of each type is looked up, should have its type and its speeds.
-     *
-     * <p>Method under test: {@link MorphMovement#of}
-     */
-    @Test
-    void findsAKindOfEachType() {
-        // Arrange & Act & Assert
-        assertThat(MorphMovement.of("minecraft:bee"))
-                .contains(new MorphMovement(Type.WALKER_FLYER, 8.0, 0.0, 0.0, false));
-        assertThat(MorphMovement.of("spellcraft:bound_vex"))
-                .contains(new MorphMovement(Type.ALWAYS_FLYER, 10.0, 0.0, 0.0, false));
-        assertThat(MorphMovement.of("minecraft:dolphin"))
-                .contains(new MorphMovement(Type.SWIMMER, 0.0, 11.0, 0.0, true));
-        assertThat(MorphMovement.of("minecraft:frog"))
-                .contains(new MorphMovement(Type.SWIMMER, 0.0, 5.0, 3.0, false));
+    /** Tests for {@link MorphMovement#of}. */
+    @Nested
+    class Of {
+        /**
+         * When a kind of each type is looked up, should have its type and its speeds.
+         *
+         * <p>Method under test: {@link MorphMovement#of}
+         */
+        @Test
+        void findsAKindOfEachType() {
+            // Arrange & Act & Assert
+            assertThat(MorphMovement.of("minecraft:bee"))
+                    .contains(new MorphMovement(MorphMovement.Type.WALKER_FLYER, 8.0, 0.0, 0.0, false));
+            assertThat(MorphMovement.of("spellcraft:bound_vex"))
+                    .contains(new MorphMovement(MorphMovement.Type.ALWAYS_FLYER, 10.0, 0.0, 0.0, false));
+            assertThat(MorphMovement.of("minecraft:dolphin"))
+                    .contains(new MorphMovement(MorphMovement.Type.SWIMMER, 0.0, 11.0, 0.0, true));
+            assertThat(MorphMovement.of("minecraft:frog"))
+                    .contains(new MorphMovement(MorphMovement.Type.SWIMMER, 0.0, 5.0, 3.0, false));
+        }
+
+        /**
+         * When a kind that only walks is looked up, should be absent.
+         *
+         * <p>Method under test: {@link MorphMovement#of}
+         */
+        @Test
+        void aWolfIsNotInTheTable() {
+            assertThat(MorphMovement.of("minecraft:wolf")).isEmpty();
+        }
     }
 
-    /**
-     * When a kind that only walks is looked up, should be absent.
-     *
-     * <p>Method under test: {@link MorphMovement#of}
-     */
-    @Test
-    void aWolfIsNotInTheTable() {
-        // Arrange & Act & Assert
-        assertThat(MorphMovement.of("minecraft:wolf")).isEmpty();
+    /** Tests for {@link MorphMovement#ids}. */
+    @Nested
+    class Ids {
+        /**
+         * When every kind of the table is read, should have a speed for what it does and none for what it does not.
+         *
+         * <p>Method under test: {@link MorphMovement#ids}
+         */
+        @Test
+        void everyRowFitsItsType() {
+            // Arrange & Act & Assert
+            assertThat(MorphMovement.ids()).hasSize(28).allSatisfy(id -> {
+                MorphMovement kind = MorphMovement.of(id).orElseThrow();
+                boolean swims = kind.type() == MorphMovement.Type.SWIMMER;
+                assertThat(kind.water() > 0.0).isEqualTo(swims);
+                assertThat(kind.air() > 0.0).isEqualTo(!swims);
+                assertThat(kind.flops() && !swims).isFalse();
+                assertThat(kind.flies()).isEqualTo(!swims);
+            });
+        }
     }
 
-    /**
-     * When every kind of the table is read, should have a speed for what it does and none for what it does not.
-     *
-     * <p>Method under test: {@link MorphMovement#ids}
-     */
-    @Test
-    void everyRowFitsItsType() {
-        // Arrange & Act & Assert
-        assertThat(MorphMovement.ids()).hasSize(28).allSatisfy(id -> {
-            MorphMovement kind = MorphMovement.of(id).orElseThrow();
-            boolean swims = kind.type() == Type.SWIMMER;
-            assertThat(kind.water() > 0.0).isEqualTo(swims);
-            assertThat(kind.air() > 0.0).isEqualTo(!swims);
-            assertThat(kind.flops() && !swims).isFalse();
-            assertThat(kind.flies()).isEqualTo(!swims);
-        });
-    }
-
-    /**
-     * When the kinds with Minecraft's jump bar are asked, should be the horses, camels and nautiluses, not the llamas.
-     *
-     * <p>Method under test: {@link MorphMovement#hasJumpBar}
-     */
-    @Test
-    void theJumpBarKinds() {
-        // Arrange & Act & Assert
-        assertThat(MorphMovement.hasJumpBar("minecraft:horse")).isTrue();
-        assertThat(MorphMovement.hasJumpBar("minecraft:camel_husk")).isTrue();
-        assertThat(MorphMovement.hasJumpBar("minecraft:zombie_nautilus")).isTrue();
-        assertThat(MorphMovement.hasJumpBar("minecraft:llama")).isFalse();
+    /** Tests for {@link MorphMovement#hasJumpBar}. */
+    @Nested
+    class HasJumpBar {
+        /**
+         * When the kinds with Minecraft's jump bar are asked, should be the horses, camels and nautiluses, not the
+         * llamas.
+         *
+         * <p>Method under test: {@link MorphMovement#hasJumpBar}
+         */
+        @Test
+        void theJumpBarKinds() {
+            // Arrange & Act & Assert
+            assertThat(MorphMovement.hasJumpBar("minecraft:horse")).isTrue();
+            assertThat(MorphMovement.hasJumpBar("minecraft:camel_husk")).isTrue();
+            assertThat(MorphMovement.hasJumpBar("minecraft:zombie_nautilus")).isTrue();
+            assertThat(MorphMovement.hasJumpBar("minecraft:llama")).isFalse();
+        }
     }
 }
 ```
@@ -545,27 +660,32 @@ package io.github.willrieske.spellcraft.spell.rules;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /** Morph Movement spec §3.1. */
 class FlyingStyleListTest {
-    /**
-     * When a kind is switched twice, should be added at the end and then be gone, with the others kept in order.
-     *
-     * <p>Method under test: {@link FlyingStyleList#toggled}
-     */
-    @Test
-    void addsThenRemoves() {
-        // Arrange
-        List<String> before = List.of("minecraft:bat", "minecraft:bee");
+    /** Tests for {@link FlyingStyleList#toggled}. */
+    @Nested
+    class Toggled {
+        /**
+         * When a kind is switched twice, should be added at the end and then be gone, with the others kept in order.
+         *
+         * <p>Method under test: {@link FlyingStyleList#toggled}
+         */
+        @Test
+        void addsThenRemoves() {
+            // Arrange
+            List<String> before = List.of("minecraft:bat", "minecraft:bee");
 
-        // Act
-        List<String> added = FlyingStyleList.toggled(before, "minecraft:phantom");
-        List<String> removed = FlyingStyleList.toggled(added, "minecraft:bat");
+            // Act
+            List<String> added = FlyingStyleList.toggled(before, "minecraft:phantom");
+            List<String> removed = FlyingStyleList.toggled(added, "minecraft:bat");
 
-        // Assert
-        assertThat(added).containsExactly("minecraft:bat", "minecraft:bee", "minecraft:phantom");
-        assertThat(removed).containsExactly("minecraft:bee", "minecraft:phantom");
+            // Assert
+            assertThat(added).containsExactly("minecraft:bat", "minecraft:bee", "minecraft:phantom");
+            assertThat(removed).containsExactly("minecraft:bee", "minecraft:phantom");
+        }
     }
 }
 ```
@@ -587,7 +707,10 @@ package io.github.willrieske.spellcraft.spell.rules;
  * Yaw and pitch are Minecraft's: yaw 0 looks south (+z), a positive pitch looks down. Morph Movement spec §2, §5, §12.2.
  */
 public final class MorphMotion {
-    /** Within how many ticks a second press of jump makes a double-jump, as in Creative. */
+    /**
+     * Creative's timer for a double-jump. A second press up to 6 ticks after the first switches flying, because the
+     * timer also drops in the tick of the first press.
+     */
     static final int DOUBLE_JUMP_TICKS = 7;
 
     /** The share of the way to the wanted velocity that a shell goes each tick. */
@@ -821,10 +944,10 @@ public final class MorphMotion {
      * @param yaw the rider's yaw in degrees
      * @param pitch the rider's pitch in degrees
      * @param blocks the reach in blocks
-     * @return the reach, or zero when no movement key but sneak is held
+     * @return the reach along x and z, plus the reach up when the dragon can rise; zero when it neither moves nor rises
      */
     public static Velocity reach(Keys keys, float yaw, float pitch, double blocks) {
-        boolean rises = keys.jump()
+        boolean rises = (keys.jump() && !keys.sneak())
                 || (keys.forward() > 0.0F && pitch <= -RISING_PITCH)
                 || (keys.forward() < 0.0F && pitch >= RISING_PITCH);
         return level(keys, yaw).times(blocks).plus(new Velocity(0.0, rises ? blocks : 0.0, 0.0));
@@ -1000,7 +1123,7 @@ git add src/main/java/io/github/willrieske/spellcraft/spell/rules src/test/java/
 ```
 
 ```bash
-git commit -m "feat(morph): add the movement table and the flying and swimming math"
+git commit -m "feat(morph): add the movement table and the flying and swimming math" -- src/main/java/io/github/willrieske/spellcraft/spell/rules src/test/java/io/github/willrieske/spellcraft/spell/rules
 ```
 
 ---
@@ -1013,16 +1136,19 @@ git commit -m "feat(morph): add the movement table and the flying and swimming m
   `src/main/java/io/github/willrieske/spellcraft/gametest/ShellMotionTestSupport.java`, `src/main/java/io/github/willrieske/spellcraft/gametest/ShellFlyingGameTests.java`
 - Modify: `src/main/java/io/github/willrieske/spellcraft/morph/MorphAttachments.java`, `src/main/java/io/github/willrieske/spellcraft/morph/Shells.java` (`turnToRider`, `onShellTick`, `apply`, `floatsAlways`),
   `src/main/java/io/github/willrieske/spellcraft/mixin/ShellSteeringMixin.java`, `src/main/resources/spellcraft.mixins.json`, `src/main/java/io/github/willrieske/spellcraft/gametest/SpellcraftGameTests.java`,
-  `src/main/java/io/github/willrieske/spellcraft/gametest/ShellSetupGameTests.java`
+  `src/main/java/io/github/willrieske/spellcraft/gametest/ShellSetupGameTests.java`, `docs/api-notes.md` (new section 37, Step 3)
 
 **Interfaces:**
 
 - Consumes: Task 1.
 - Produces: `ShellMotion.movementOf(Entity): Optional<MorphMovement>`, `ShellMotion.flies(Entity): boolean`,
   `ShellMotion.travel(LivingEntity): boolean`, `ShellMotion.takesJumpKey(LivingEntity, Player): boolean`,
-  `ShellMotion.glide(Mob, State, Velocity)`, `ShellMotion.speed(LivingEntity, double): double`, `ShellMotion.keysOf(Player): Keys`,
-  the mutable class `ShellMotion.State` (fields `flight`, `steered`, `push`, `mode`, `grounded`, `recorded`, `style`, `flap`,
-  `seenAt`), `MorphAttachments.SHELL_MOTION`, `FlyingStyles.of(Mob, State): Style`, `FlyingStyles.useSource(Function)`.
+  `ShellMotion.glide(Mob, State, Velocity)`, `ShellMotion.speed(LivingEntity, double): double`,
+  `ShellMotion.speedFactor(LivingEntity): double`, `ShellMotion.keysOf(Player): Keys`, `ShellMotion.stateOf(Mob): State`,
+  `ShellMotion.onTickStart`, `ShellMotion.onTickEnd`, `ShellMotion.onFall`, the enum `ShellMotion.Mode` (public),
+  the mutable class `ShellMotion.State` (fields `flight`, `steered`, `push`, `mode` (public), `grounded`, `recorded`, `style`, `flap`,
+  `seenAt`), `MorphAttachments.SHELL_MOTION`, `FlyingStyles.of(Mob, State): Style`, `FlyingStyles.useSource(Function)`;
+  in `ShellMotionTestSupport`: `hold`, `style`, `assertSpeed`, `floor(GameTestHelper, int)`, `kindName(EntityType)`.
 
 - [ ] **Step 1: Write the failing GameTests**
 
@@ -1033,13 +1159,16 @@ package io.github.willrieske.spellcraft.gametest;
 
 import io.github.willrieske.spellcraft.morph.MorphAttachments;
 import io.github.willrieske.spellcraft.spell.rules.MorphMotion;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
-/** Keys, styles and speeds for the movement GameTests. */
+/** Keys, styles, speeds, a floor and names for the movement GameTests. */
 final class ShellMotionTestSupport {
     /** Ticks after which an eased shell is at full speed (it has 63 of 64 parts). */
     static final int UP_TO_SPEED = 6;
@@ -1082,6 +1211,32 @@ final class ShellMotionTestSupport {
     }
 
     /**
+     * A stone floor whose top is at {@code HANG}'s height. It is wide enough for a camel, which is the widest shell.
+     *
+     * @param helper the test's helper
+     * @param length how far south it reaches: the floor runs from z -2 to {@code length}, and from x -2 to 4
+     */
+    static void floor(GameTestHelper helper, int length) {
+        int y = (int) MorphTestSupport.HANG.y - 1;
+        for (int x = -2; x <= 4; x++) {
+            for (int z = -2; z <= length; z++) {
+                helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+            }
+        }
+    }
+
+    /**
+     * The registry name of a vanilla type without its namespace, for the name of a test. It reads the registry, so call
+     * it only for a type that is registered when the tests are (a vanilla type, never a type of this mod).
+     *
+     * @param type the entity type
+     * @return its path, such as {@code cod}
+     */
+    static String kindName(EntityType<?> type) {
+        return EntityType.getKey(type).getPath();
+    }
+
+    /**
      * Fails the test unless {@code entity} went {@code perSecond} blocks a second between two ticks next to each other.
      *
      * @param helper the test's helper
@@ -1106,7 +1261,7 @@ package io.github.willrieske.spellcraft.gametest;
 
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
-import io.github.willrieske.spellcraft.evoking.ModEvokingEntities;
+import io.github.willrieske.spellcraft.evoking.ModEntities;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
 import io.github.willrieske.spellcraft.morph.ShellMotion;
 import io.github.willrieske.spellcraft.morph.Shells;
@@ -1114,10 +1269,13 @@ import io.github.willrieske.spellcraft.spell.rules.MorphMotion.Style;
 import io.github.willrieske.spellcraft.spell.rules.MorphMovement;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
@@ -1133,29 +1291,50 @@ final class ShellFlyingGameTests {
     private static final Vec3 UP = new Vec3(0.0, 1.0, 0.0);
     private static final Vec3 DOWN = new Vec3(0.0, -1.0, 0.0);
 
-    /** The flying kinds but the dragon, which has tests of its own. */
-    private static final List<EntityType<? extends Mob>> HOVERERS = List.of(
-            EntityTypes.PHANTOM,
-            EntityTypes.VEX,
-            ModEvokingEntities.BOUND_VEX.get(),
-            EntityTypes.BAT,
-            EntityTypes.ALLAY,
-            EntityTypes.GHAST,
-            EntityTypes.HAPPY_GHAST);
+    /** A flying kind: its registry id, and a supplier of its type that the test body calls late. */
+    private record Kind(String id, Supplier<EntityType<? extends Mob>> type) {
+        String name() {
+            return id.substring(id.indexOf(':') + 1);
+        }
+    }
 
-    private static final List<EntityType<? extends Mob>> TAKERS_OFF =
-            List.of(EntityTypes.WITHER, EntityTypes.BEE, EntityTypes.PARROT, EntityTypes.BLAZE);
+    /** The flying kinds but the dragon, which has tests of its own. */
+    private static final List<Kind> HOVERERS = List.of(
+            new Kind("minecraft:phantom", () -> EntityTypes.PHANTOM),
+            new Kind("minecraft:vex", () -> EntityTypes.VEX),
+            new Kind("spellcraft:bound_vex", ModEntities.BOUND_VEX::get),
+            new Kind("minecraft:bat", () -> EntityTypes.BAT),
+            new Kind("minecraft:allay", () -> EntityTypes.ALLAY),
+            new Kind("minecraft:ghast", () -> EntityTypes.GHAST),
+            new Kind("minecraft:happy_ghast", () -> EntityTypes.HAPPY_GHAST));
+
+    private static final List<Kind> TAKERS_OFF = List.of(
+            new Kind("minecraft:wither", () -> EntityTypes.WITHER),
+            new Kind("minecraft:bee", () -> EntityTypes.BEE),
+            new Kind("minecraft:parrot", () -> EntityTypes.PARROT),
+            new Kind("minecraft:blaze", () -> EntityTypes.BLAZE));
+
+    /** The flying kinds that Minecraft's tag {@code fall_damage_immune} does not list. */
+    private static final List<Kind> NOT_IMMUNE_TO_FALLS = List.of(
+            new Kind("minecraft:vex", () -> EntityTypes.VEX),
+            new Kind("spellcraft:bound_vex", ModEntities.BOUND_VEX::get),
+            new Kind("minecraft:ender_dragon", () -> EntityTypes.ENDER_DRAGON));
 
     private ShellFlyingGameTests() {}
 
     /** Registers every flying test; {@code SpellcraftGameTests} calls it once. */
     static void registerAll() {
-        for (EntityType<? extends Mob> type : HOVERERS) {
-            speeds(type, false);
-            add("hovers_" + name(type), helper -> hovers(helper, type));
+        for (Kind kind : HOVERERS) {
+            speeds(kind, false);
+            add("hovers_" + kind.name(), helper -> hovers(helper, kind));
         }
-        for (EntityType<? extends Mob> type : TAKERS_OFF) {
-            speeds(type, true);
+        for (Kind kind : TAKERS_OFF) {
+            speeds(kind, true);
+        }
+        for (Kind kind : NOT_IMMUNE_TO_FALLS) {
+            add(
+                    "a_flying_kind_takes_no_fall_damage_" + kind.name(),
+                    helper -> aFlyingKindTakesNoFallDamage(helper, kind));
         }
         add("look_style_dives", ShellFlyingGameTests::lookStyleDives);
         add("level_style_keeps_the_height", ShellFlyingGameTests::levelStyleKeepsTheHeight);
@@ -1165,32 +1344,30 @@ final class ShellFlyingGameTests {
         add("a_vex_stops_at_a_wall", ShellFlyingGameTests::aVexStopsAtAWall);
         add("a_real_bat_shell_wakes", ShellFlyingGameTests::aRealBatShellWakes);
         add("sinking_is_no_fall", ShellFlyingGameTests::sinkingIsNoFall);
-        add("a_flying_kind_takes_no_fall_damage", ShellFlyingGameTests::aFlyingKindTakesNoFallDamage);
         add("a_push_moves_it_and_fades", ShellFlyingGameTests::aPushMovesItAndFades);
+        add("levitation_changes_nothing", helper -> anEffectChangesNothing(helper, MobEffects.LEVITATION));
+        add("slow_falling_changes_nothing", helper -> anEffectChangesNothing(helper, MobEffects.SLOW_FALLING));
+        add("a_new_bee_shell_in_the_air_is_not_flying", ShellFlyingGameTests::aNewBeeShellInTheAirIsNotFlying);
     }
 
     private static void add(String name, Consumer<GameTestHelper> body) {
         FangGameTests.addPadded(SHARED, "shell_flying_" + name, body);
     }
 
-    private static String name(EntityType<?> type) {
-        return EntityType.getKey(type).getPath();
-    }
-
-    private static double speedOf(EntityType<?> type) {
-        return MorphMovement.of(EntityType.getKey(type).toString()).orElseThrow().air();
+    private static double speedOf(String id) {
+        return MorphMovement.of(id).orElseThrow().air();
     }
 
     /** Registers {@link #flies} for one kind, forward, up and down. */
-    private static void speeds(EntityType<? extends Mob> type, boolean takeOff) {
-        add("flies_forward_" + name(type), helper -> flies(helper, type, takeOff, 1.0F, false, false, SOUTH));
-        add("flies_up_" + name(type), helper -> flies(helper, type, takeOff, 0.0F, true, false, UP));
-        add("flies_down_" + name(type), helper -> flies(helper, type, takeOff, 0.0F, false, true, DOWN));
+    private static void speeds(Kind kind, boolean takeOff) {
+        add("flies_forward_" + kind.name(), helper -> flies(helper, kind, takeOff, 1.0F, false, false, SOUTH));
+        add("flies_up_" + kind.name(), helper -> flies(helper, kind, takeOff, 0.0F, true, false, UP));
+        add("flies_down_" + kind.name(), helper -> flies(helper, kind, takeOff, 0.0F, false, true, DOWN));
     }
 
     /** A shell that flies: a walker-flyer is put in the air by hand, as after a double-jump. */
-    private static Mob flying(GameTestHelper helper, EntityType<? extends Mob> type, boolean takeOff) {
-        Mob shell = MorphTestSupport.shell(helper, type);
+    private static Mob flying(GameTestHelper helper, Kind kind, boolean takeOff) {
+        Mob shell = MorphTestSupport.shell(helper, kind.type().get());
         if (takeOff) {
             ShellMotion.State state = ShellMotion.stateOf(shell);
             state.flight = state.flight.tick(true).tick(false).tick(true).tick(false);
@@ -1208,14 +1385,18 @@ final class ShellFlyingGameTests {
      */
     static void flies(
             GameTestHelper helper,
-            EntityType<? extends Mob> type,
+            Kind kind,
             boolean takeOff,
             float forward,
             boolean jump,
             boolean sneak,
             Vec3 direction) {
         // Arrange
-        Mob shell = flying(helper, type, takeOff);
+        Mob shell = flying(helper, kind, takeOff);
+        if (direction.equals(DOWN)) {
+            // The barrier box ends 4 blocks above the structure floor, and a phantom sinks 4.2 blocks in 7 ticks.
+            shell.setPos(helper.absoluteVec(MorphTestSupport.HANG.add(0.0, 4.0, 0.0)));
+        }
         ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
         rider.setYRot(0.0F);
         rider.setXRot(0.0F);
@@ -1229,21 +1410,21 @@ final class ShellFlyingGameTests {
                 .thenExecuteAfter(ShellMotionTestSupport.UP_TO_SPEED, () -> before[0] = shell.position())
                 .thenExecuteAfter(
                         1,
-                        () -> ShellMotionTestSupport.assertSpeed(helper, shell, before[0], direction, speedOf(type)))
+                        () -> ShellMotionTestSupport.assertSpeed(helper, shell, before[0], direction, speedOf(kind.id())))
                 .thenSucceed();
     }
 
     /**
-     * When the rider of an always-flying shell holds no key for ten ticks, should the shell stay where it is, although
-     * gravity acts on it.
+     * When the rider of an always-flying shell holds no key for ten ticks, should the shell stay where it is (a
+     * regression guard; only the bat fails without {@code ShellMotion}).
      *
      * <p>Method under test: {@link ShellMotion#travel}
      *
      * <p>Morph Movement spec §2.3.
      */
-    static void hovers(GameTestHelper helper, EntityType<? extends Mob> type) {
+    static void hovers(GameTestHelper helper, Kind kind) {
         // Arrange
-        Mob shell = MorphTestSupport.shell(helper, type);
+        Mob shell = MorphTestSupport.shell(helper, kind.type().get());
         shell.setNoGravity(false);
         MorphTestSupport.simRider(helper, shell);
         Vec3 start = shell.position();
@@ -1285,7 +1466,7 @@ final class ShellFlyingGameTests {
                 .thenExecuteAfter(
                         1,
                         () -> ShellMotionTestSupport.assertSpeed(
-                                helper, shell, before[0], direction, speedOf(EntityTypes.PHANTOM)))
+                                helper, shell, before[0], direction, speedOf("minecraft:phantom")))
                 .thenSucceed();
     }
 
@@ -1339,18 +1520,8 @@ final class ShellFlyingGameTests {
                 .thenExecuteAfter(
                         1,
                         () -> ShellMotionTestSupport.assertSpeed(
-                                helper, shell, before[0], SOUTH, speedOf(EntityTypes.ALLAY) * 1.4))
+                                helper, shell, before[0], SOUTH, speedOf("minecraft:allay") * 1.4))
                 .thenSucceed();
-    }
-
-    /** A stone floor of 5 by 5 whose top is at {@code HANG}'s height. */
-    private static void floor(GameTestHelper helper) {
-        int y = (int) MorphTestSupport.HANG.y - 1;
-        for (int x = -1; x <= 3; x++) {
-            for (int z = -1; z <= 3; z++) {
-                helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
-            }
-        }
     }
 
     /** Presses jump twice, two ticks apart, then holds the keys that {@code after} sets. */
@@ -1371,7 +1542,7 @@ final class ShellFlyingGameTests {
      */
     static void aBeeTakesOffAndLands(GameTestHelper helper) {
         // Arrange
-        floor(helper);
+        ShellMotionTestSupport.floor(helper, 3);
         Mob shell = MorphTestSupport.shell(helper, EntityTypes.BEE);
         shell.setNoGravity(false);
         ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
@@ -1407,11 +1578,11 @@ final class ShellFlyingGameTests {
      */
     static void aSecondDoubleJumpDropsIt(GameTestHelper helper) {
         // Arrange
-        Mob shell = flying(helper, EntityTypes.BEE, true);
+        Mob shell = flying(helper, new Kind("minecraft:bee", () -> EntityTypes.BEE), true);
         shell.setNoGravity(false);
         ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
         double start = shell.getY();
-        int[] tick = {-9}; // past the first double-jump's window
+        int[] tick = {-3}; // a few ticks, so that the bee flies first
 
         // Act
         BoundVexTestSupport.everyTick(helper, () -> doubleJump(rider, tick[0]++, () -> {}));
@@ -1513,16 +1684,16 @@ final class ShellFlyingGameTests {
     }
 
     /**
-     * When a vex shell (not in Minecraft's list of kinds that take no fall damage) lands after 30 blocks, should neither
-     * it nor its rider be hurt.
+     * When a vex, bound vex or dragon shell (Minecraft's list of kinds that take no fall damage leaves these out) lands
+     * after 30 blocks, should neither it nor its rider be hurt.
      *
      * <p>Method under test: {@link ShellMotion#onFall}
      *
      * <p>Morph Movement spec §2.7, §11.5.
      */
-    static void aFlyingKindTakesNoFallDamage(GameTestHelper helper) {
+    static void aFlyingKindTakesNoFallDamage(GameTestHelper helper, Kind kind) {
         // Arrange
-        Mob shell = MorphTestSupport.shell(helper, EntityTypes.VEX);
+        Mob shell = MorphTestSupport.shell(helper, kind.type().get());
         ServerPlayer rider = MorphTestSupport.rider(helper, shell);
         float health = rider.getHealth();
 
@@ -1560,12 +1731,62 @@ final class ShellFlyingGameTests {
                                 shell.getDeltaMovement().length() < 0.01, "and at rest, got " + shell.getDeltaMovement()))
                 .thenSucceed();
     }
+
+    /**
+     * When a bat shell and its rider have Levitation (or Slow Falling) and the rider holds no key for ten ticks, should
+     * the shell stay where it is: neither effect does anything to a flying shell.
+     *
+     * <p>Method under test: {@link ShellMotion#travel}
+     *
+     * <p>Morph Movement spec §2.7.
+     */
+    static void anEffectChangesNothing(GameTestHelper helper, Holder<MobEffect> effect) {
+        // Arrange
+        Mob shell = MorphTestSupport.shell(helper, EntityTypes.BAT);
+        shell.setNoGravity(false);
+        ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
+        Vec3 start = shell.position();
+
+        // Act
+        shell.addEffect(new MobEffectInstance(effect, 200));
+        rider.addEffect(new MobEffectInstance(effect, 200));
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(10, () -> {
+                    double moved = shell.position().distanceTo(start);
+                    helper.assertTrue(moved < 0.01, "the shell stays, moved " + moved);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a bee shell that has just been made stands in the air, should it not be flying: a player who finishes a
+     * change in a walker-flyer in the air falls until the second press of jump.
+     *
+     * <p>Method under test: {@link ShellMotion#travel}
+     *
+     * <p>Morph Movement spec §15.
+     */
+    static void aNewBeeShellInTheAirIsNotFlying(GameTestHelper helper) {
+        // Arrange
+        Mob shell = MorphTestSupport.shell(helper, EntityTypes.BEE);
+        shell.setNoGravity(false);
+        MorphTestSupport.simRider(helper, shell);
+        double start = shell.getY();
+
+        // Act: no key is held
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> {
+                    helper.assertFalse(ShellMotion.stateOf(shell).flight.flying(), "the bee does not fly");
+                    helper.assertTrue(shell.getY() < start - 0.1, "and it falls, got " + (start - shell.getY()));
+                })
+                .thenSucceed();
+    }
 }
 ```
-
-Before you compile, look up the Bound Vex's entity type holder with `grep -rn "bound_vex" src/main/java/io/github/willrieske/spellcraft/evoking --include=*.java` and use its real
-class and field where the code above says `ModEvokingEntities.BOUND_VEX.get()`. `registerAll` runs from a static initializer,
-perhaps before registration: if `.get()` throws there, register that kind through a supplier inside the test body instead.
 
 Register `ShellFlyingGameTests.registerAll();` in `SpellcraftGameTests` after `ShellDragonGameTests.registerAll();`.
 
@@ -1577,7 +1798,20 @@ In `ShellSetupGameTests`, delete the three registrations `a_ghast_shell_has_no_g
 Run: `./gradlew compileJava`
 Expected: FAILS with `cannot find symbol ... ShellMotion`.
 
-- [ ] **Step 3: Write `FlyingStyles`, the attachment and `ShellMotion`**
+- [ ] **Step 3: Find out whether knockback reaches a real rider's shell (spec §11.7)**
+
+Read, in `build/mc-src`, `Entity.hurtMarked` and where `LivingEntity.hurtServer` sets it, `ServerEntity.sendChanges` (when
+it sends a `ClientboundSetEntityMotionPacket` for a ridden entity, and whether it sends one to the rider's own connection),
+`LivingEntity.travelRidden` and the server's copy of a ridden shell's velocity (it is set to zero each tick), and how a
+client applies the packet (`lerpMotion`). Then create `docs/api-notes.md` section 37, "Morph Movement (2026-12-29)", with its
+first subsection "Knockback of a real rider's shell": the order of the hit, the tick and the packet, with file and line
+numbers, and a one-sentence answer: does a hit's velocity reach the game that simulates the shell, or is it lost today?
+Task 8 adds the rest of section 37 and copies the answer into the playtest item.
+
+The answer does not change this plan's code: `onTickStart` also serves the nautilus' dash and the test server's simulated
+riders. If the answer is "lost today", say so in section 37 and leave knockback out of the spec's promises.
+
+- [ ] **Step 4: Write `FlyingStyles`, the attachment and `ShellMotion`**
 
 `src/main/java/io/github/willrieske/spellcraft/morph/FlyingStyles.java`:
 
@@ -1679,8 +1913,8 @@ public final class ShellMotion {
     /** How much shorter than asked a step along one axis must be to count as blocked. */
     private static final double BLOCKED = 1.0E-5;
 
-    /** What a shell is doing. */
-    enum Mode {
+    /** What a shell is doing. Public because the GameTests read it. */
+    public enum Mode {
         /** Vanilla's own movement. */
         WALK,
         /** In the air by its own power. */
@@ -1698,8 +1932,8 @@ public final class ShellMotion {
         /** The part of the velocity that hits and dashes gave. */
         Velocity push = Velocity.ZERO;
 
-        /** What the shell did on its last tick. */
-        Mode mode = Mode.WALK;
+        /** What the shell did on its last tick. Public because the GameTests read it. */
+        public Mode mode = Mode.WALK;
 
         /** Whether the shell stood on the ground at the end of its last own move. */
         boolean grounded;
@@ -1928,8 +2162,8 @@ public final class ShellMotion {
 
     /**
      * Undoes what a kind did to its own velocity and facing after {@code travel} (a squid, a bat, a parrot, a dolphin on
-     * land), and records the velocity for {@link #onTickStart}. The facing is set on every side, so that the server sends
-     * the right one to the other players.
+     * land), and records the velocity for {@link #onTickStart}. The facing is set only on the side that simulates the
+     * shell. The server of a real rider turns the shell in {@code travelRidden}, through {@code tickRidden}.
      *
      * @param event the end of any entity's tick
      */
@@ -1966,7 +2200,7 @@ public final class ShellMotion {
 }
 ```
 
-- [ ] **Step 4: Hook it in**
+- [ ] **Step 5: Hook it in**
 
 `ShellSteeringMixin`, a fourth handler (add the import of `ShellMotion`):
 
@@ -2029,9 +2263,12 @@ calls" becomes "wraps the four calls".
 ```
 
 and add to its Javadoc: "Also wakes a bat shell and forgets the fall of a shell that can fly (Morph Movement spec §11.3, §11.5)."
+Add `import net.minecraft.world.entity.ambient.Bat;` to `Shells.java`, between the imports of `Attributes` and `AbstractHorse`.
 
-`Shells.apply`: delete the `else if (floatsAlways(shell))` branch, the method `floatsAlways`, the three imports it used, and in the
-Javadoc the words ", and a ghast, phantom or allay shell the no-gravity flag".
+`Shells.apply`: delete the `else if (floatsAlways(shell))` branch, the method `floatsAlways` and the three imports it used. In
+the Javadoc, the sentence that runs from "An ender dragon shell also gets" to "Special kinds)" (a line break and " * " split
+the words ", and a ghast, phantom or allay shell the no-gravity flag", so a search for them finds nothing) becomes: "An ender
+dragon shell also gets the no-AI and no-gravity flags (Morph spec §14, Special kinds)."
 
 `src/main/java/io/github/willrieske/spellcraft/mixin/ShellFloatingMixin.java`:
 
@@ -2074,23 +2311,23 @@ abstract class ShellFloatingMixin {
 
 Add `"ShellFloatingMixin"` to `spellcraft.mixins.json` after `"ShellDispenserMixin"`.
 
-- [ ] **Step 5: Run the tests**
+- [ ] **Step 6: Run the tests**
 
 Run: `./gradlew spotlessApply build`
 Expected: BUILD SUCCESSFUL.
 
-Run: `./gradlew runGameTestServer "-PgameTestClasses=ShellFlyingGameTests,ShellSetupGameTests,ShellSteeringGameTests,ShellDamageGameTests,ShellLifeGameTests"`
+Run: `./gradlew runGameTestServer "-PgameTestClasses=ShellFlyingGameTests,ShellSetupGameTests,ShellSteeringGameTests,ShellDamageGameTests,ShellLifeGameTests,ShellDragonGameTests,ShellSurvivalGameTests,ShellTravelGameTests,ShellControllerGameTests"`
 Expected: "All N required tests passed". If a kind misses its speed, find what changed its velocity (spec §11.3) and fix it in
 `ShellMotion`; do not widen `SPEED_ERROR`.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 7: Commit**
 
 ```bash
-git add src/main
+git add src/main docs/api-notes.md
 ```
 
 ```bash
-git commit -m "feat(morph): fly as a bee, bat, ghast, phantom and the other flying mobs"
+git commit -m "feat(morph): fly as a bee, bat, ghast, phantom and the other flying mobs" -- src/main docs/api-notes.md
 ```
 
 ---
@@ -2101,7 +2338,9 @@ git commit -m "feat(morph): fly as a bee, bat, ghast, phantom and the other flyi
 
 - Create: `src/main/java/io/github/willrieske/spellcraft/morph/DragonFlight.java`, `src/main/java/io/github/willrieske/spellcraft/morph/DragonBreaking.java`, `src/main/java/io/github/willrieske/spellcraft/gametest/DragonBreakingGameTests.java`
 - Modify: `src/main/java/io/github/willrieske/spellcraft/morph/Shells.java` (the dragon code moves out), `src/main/java/io/github/willrieske/spellcraft/morph/MorphRoom.java` (`mayBreak`),
-  `src/main/java/io/github/willrieske/spellcraft/gametest/ShellDragonGameTests.java`, `src/main/java/io/github/willrieske/spellcraft/gametest/SpellcraftGameTests.java`
+  `src/main/java/io/github/willrieske/spellcraft/gametest/ShellDragonGameTests.java`, `src/main/java/io/github/willrieske/spellcraft/gametest/SpellcraftGameTests.java`,
+  `src/main/java/io/github/willrieske/spellcraft/gametest/MorphTestSupport.java` (`griefingOff`), `src/main/java/io/github/willrieske/spellcraft/gametest/MorphChangeGameTests.java`,
+  `src/main/java/io/github/willrieske/spellcraft/gametest/ShellSteeringGameTests.java` (a comment), `docs/api-notes.md` (the name `DragonFlight.onTick`)
 
 **Interfaces:**
 
@@ -2121,15 +2360,20 @@ package io.github.willrieske.spellcraft.gametest;
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
 import io.github.willrieske.spellcraft.morph.DragonBreaking;
-import io.github.willrieske.spellcraft.spell.rules.MorphMotion.Style;
+import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.PositionAndRotation;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
+import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
@@ -2156,7 +2400,14 @@ final class DragonBreakingGameTests {
     static void registerAll() {
         add(SHARED, "flies_through_a_wall", DragonBreakingGameTests::fliesThroughAWall);
         add(SHARED, "stops_at_obsidian", DragonBreakingGameTests::stopsAtObsidian);
+        add(
+                SHARED,
+                "the_server_accepts_a_real_riders_moves_through_a_wall",
+                DragonBreakingGameTests::theServerAcceptsARealRidersMovesThroughAWall);
         add(SHARED, "breaks_nothing_without_a_key", DragonBreakingGameTests::breaksNothingWithoutAKey);
+        add(SHARED, "breaks_nothing_in_adventure_mode", DragonBreakingGameTests::breaksNothingInAdventureMode);
+        add(SHARED, "breaks_nothing_during_a_change", DragonBreakingGameTests::breaksNothingDuringAChange);
+        add(SHARED, "leaves_a_liquid", DragonBreakingGameTests::leavesALiquid);
         add(SHARED, "leaves_what_is_below_its_feet", DragonBreakingGameTests::leavesWhatIsBelowItsFeet);
         add(SHARED, "breaks_the_ceiling_when_it_rises", DragonBreakingGameTests::breaksTheCeilingWhenItRises);
         add(SHARED, "breaks_the_edge_on_a_climb", h -> breaksTheEdge(h, FORWARD, -30.0F, 1));
@@ -2169,7 +2420,7 @@ final class DragonBreakingGameTests {
         FangGameTests.addPadded(environment, "dragon_breaking_" + name, body);
     }
 
-    /** One block, at a place relative to the test's structure, looked at again after a tick of breaking. */
+    /** One block, at a place relative to the test's structure. */
     private static BlockPos put(GameTestHelper helper, int x, int y, int z, Block block) {
         BlockPos pos = new BlockPos(x, y, z);
         helper.setBlock(pos, block);
@@ -2190,8 +2441,8 @@ final class DragonBreakingGameTests {
     }
 
     /**
-     * When a dragon shell flies south at a stone wall three blocks thick, should be past where the wall began after two
-     * seconds, with the wall's blocks in its way gone.
+     * When a dragon shell flies south at a stone wall three blocks thick, should be at least one block into the wall's
+     * place, with the blocks in its way gone.
      *
      * <p>Method under test: {@link DragonBreaking#breakAhead}, with the collision of {@code DragonFlight}
      *
@@ -2225,6 +2476,73 @@ final class DragonBreakingGameTests {
                     go[0] = false;
                     rider.setLastClientInput(Input.EMPTY);
                     helper.assertBlockPresent(Blocks.AIR, new BlockPos(1, FEET + 1, AHEAD));
+                    helper.assertBlockPresent(Blocks.AIR, new BlockPos(1, FEET + 1, AHEAD + 2));
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Confirms the teleport that placing a mock player queued, as a client does with an accept-teleportation packet: the
+     * server ignores a vehicle's move while a teleport of the player is unconfirmed. The last position packet in the
+     * outbound buffer holds the id of the pending one; a packet with another id does nothing.
+     */
+    private static void confirmTeleport(ServerPlayer rider) {
+        List<Object> sent = GameTestSupport.drainOutbound(rider);
+        for (int i = sent.size() - 1; i >= 0; i--) {
+            if (sent.get(i) instanceof ClientboundPlayerPositionPacket position) {
+                Vec3 at = rider.position();
+                rider.connection.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(
+                        position.id(), at.x, at.y, at.z, rider.getYRot(), rider.getXRot()));
+                return;
+            }
+        }
+    }
+
+    /**
+     * When a real rider's client sends a vehicle-move packet each tick that moves the dragon 0.7 blocks south, at a stone
+     * wall three blocks thick, should the server accept all nine moves (the dragon is where each packet said), and the
+     * dragon end at least 5 blocks south of its start, with the middle of the wall gone. This is the proof of Morph
+     * Movement spec §12.4: the server's check of a vehicle's move refuses a move into a block that was not there before,
+     * so the blocks must go before the dragon arrives. How it feels is for the playtest.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}, with {@code ServerGamePacketListenerImpl.handleMoveVehicle}
+     *
+     * <p>Morph Movement spec §12.4.
+     */
+    static void theServerAcceptsARealRidersMovesThroughAWall(GameTestHelper helper) {
+        // Arrange: handleMoveVehicle reads a mock player's packet only when (1) the client is loaded (MockPlayers does
+        // that), (2) no teleport of the player is unconfirmed (confirmTeleport), and (3) the connection has ticked, which
+        // makes it remember the vehicle and where it stood (no network tick does that for a mock: the test plays it).
+        for (int x = -2; x <= 5; x++) {
+            for (int y = FEET; y <= FEET + 3; y++) {
+                for (int z = AHEAD; z <= AHEAD + 2; z++) {
+                    helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+                }
+            }
+        }
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, 0.0F);
+        confirmTeleport(rider);
+        Vec3[] start = new Vec3[1];
+
+        // Act: each tick the test plays the client
+        // Assert: the dragon is where the packet said
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> start[0] = dragon.position())
+                .thenExecuteFor(9, () -> {
+                    rider.connection.tick();
+                    Vec3 target = dragon.position().add(0.0, 0.0, 0.7);
+                    rider.connection.handleMoveVehicle(new ServerboundMoveVehiclePacket(
+                            PositionAndRotation.of(target, dragon.getYRot(), dragon.getXRot()), false));
+                    helper.assertTrue(
+                            dragon.position().distanceTo(target) < 0.01,
+                            "the server accepted the move to " + target + ", the dragon is at " + dragon.position());
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            dragon.getZ() >= start[0].z + 5.0, "it is at least 5 blocks south, got " + dragon.getZ());
+                    helper.assertBlockPresent(Blocks.AIR, new BlockPos(1, FEET + 1, AHEAD + 1));
+                    helper.assertBlockPresent(Blocks.AIR, new BlockPos(1, FEET + 2, AHEAD + 2));
                 })
                 .thenSucceed();
     }
@@ -2254,12 +2572,13 @@ final class DragonBreakingGameTests {
                     helper.assertBlockPresent(Blocks.OBSIDIAN, block);
                     double front = dragon.getBoundingBox().maxZ;
                     helper.assertTrue(front <= wall + 0.01, "the dragon is in front of it, got " + (front - wall));
+                    helper.assertTrue(front > wall - 0.5, "and flew up to it, got " + (front - wall));
                 })
                 .thenSucceed();
     }
 
     /**
-     * When the rider holds no key, should the dragon leave stone that touches its reach.
+     * When the rider holds no key, should the dragon leave the stone inside its box and the stone in its reach.
      *
      * <p>Method under test: {@link DragonBreaking#breakAhead}
      *
@@ -2267,6 +2586,7 @@ final class DragonBreakingGameTests {
      */
     static void breaksNothingWithoutAKey(GameTestHelper helper) {
         // Arrange
+        BlockPos inside = put(helper, 1, FEET + 1, 1, Blocks.STONE);
         BlockPos block = put(helper, 1, FEET + 1, AHEAD, Blocks.STONE);
         rider(helper, dragon(helper), Input.EMPTY, 0.0F);
 
@@ -2274,13 +2594,82 @@ final class DragonBreakingGameTests {
 
         // Assert
         helper.startSequence()
-                .thenExecuteAfter(5, () -> helper.assertBlockPresent(Blocks.STONE, block))
+                .thenExecuteAfter(5, () -> {
+                    helper.assertBlockPresent(Blocks.STONE, inside);
+                    helper.assertBlockPresent(Blocks.STONE, block);
+                })
                 .thenSucceed();
     }
 
     /**
-     * When a dragon whose feet are at the top of a slab holds forward, should leave the slab it stands on, the slab ahead
-     * and the full block below them, and break the full block beside the slab ahead, which is higher than its feet.
+     * When the rider is in adventure mode and holds forward, should the dragon break nothing.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}
+     *
+     * <p>Morph Movement spec §4.4.
+     */
+    static void breaksNothingInAdventureMode(GameTestHelper helper) {
+        // Arrange
+        BlockPos block = put(helper, 1, FEET + 1, AHEAD, Blocks.STONE);
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, 0.0F);
+        rider.setGameMode(GameType.ADVENTURE);
+
+        // Act
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+
+        // Assert
+        helper.assertBlockPresent(Blocks.STONE, block);
+        helper.succeed();
+    }
+
+    /**
+     * When the rider's change runs and it holds forward, should the dragon break nothing.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}
+     *
+     * <p>Morph Movement spec §4.6.
+     */
+    static void breaksNothingDuringAChange(GameTestHelper helper) {
+        // Arrange
+        BlockPos block = put(helper, 1, FEET + 1, AHEAD, Blocks.STONE);
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, 0.0F);
+        MorphTestSupport.adoptChanging(rider, dragon);
+
+        // Act
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+
+        // Assert
+        helper.assertBlockPresent(Blocks.STONE, block);
+        helper.succeed();
+    }
+
+    /**
+     * When a block of water lies in the dragon's reach, should the dragon leave it: the dragon has no collision with a
+     * fluid.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}
+     *
+     * <p>Morph Movement spec §12.3.
+     */
+    static void leavesALiquid(GameTestHelper helper) {
+        // Arrange
+        BlockPos water = put(helper, 1, FEET + 1, AHEAD, Blocks.WATER);
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, 0.0F);
+
+        // Act
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+
+        // Assert
+        helper.assertBlockPresent(Blocks.WATER, water);
+        helper.succeed();
+    }
+
+    /**
+     * When a dragon whose feet are at the top of a slab holds forward, should leave the slab it stands on and the slab
+     * ahead, and break the full block beside the slab ahead, which is higher than its feet.
      *
      * <p>Method under test: {@link DragonBreaking#breakAhead}
      *
@@ -2294,7 +2683,6 @@ final class DragonBreakingGameTests {
             helper.setBlock(
                     pos, Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM));
         }
-        BlockPos below = put(helper, 1, FEET - 1, AHEAD, Blocks.STONE);
         BlockPos full = put(helper, 2, FEET, AHEAD, Blocks.STONE);
         EnderDragon dragon = dragon(helper);
         ServerPlayer rider = rider(helper, dragon, FORWARD, 0.0F);
@@ -2306,7 +2694,6 @@ final class DragonBreakingGameTests {
         // Assert
         helper.assertBlockPresent(Blocks.STONE_SLAB, under);
         helper.assertBlockPresent(Blocks.STONE_SLAB, ahead);
-        helper.assertBlockPresent(Blocks.STONE, below);
         helper.assertBlockPresent(Blocks.AIR, full);
         helper.succeed();
     }
@@ -2391,7 +2778,7 @@ final class DragonBreakingGameTests {
      */
     static void breaksNothingWithGriefingOff(GameTestHelper helper) {
         // Arrange
-        MorphChangeGameTests.griefingOff(helper);
+        MorphTestSupport.griefingOff(helper);
         BlockPos block = put(helper, 1, FEET + 1, AHEAD, Blocks.STONE);
         EnderDragon dragon = dragon(helper);
         ServerPlayer rider = rider(helper, dragon, FORWARD, 0.0F);
@@ -2406,12 +2793,38 @@ final class DragonBreakingGameTests {
 }
 ```
 
-`MorphChangeGameTests` already has a test with mob griefing off (spec core §6.6). Find how it switches the rule and back
-(`grep -n -i grief src/main/java/io/github/willrieske/spellcraft/gametest/*.java`), and either call its helper or move that helper to `MorphTestSupport` as
-`griefingOff(GameTestHelper)` and call it from both. Fix the import `Style` away if unused. Register
-`DragonBreakingGameTests.registerAll();` after `ShellFlyingGameTests.registerAll();`.
+`MorphChangeGameTests.reversesWhenGriefingIsOff` switches the rule inline. Add to `MorphTestSupport` (import
+`net.minecraft.world.level.gamerules.GameRules`; `ServerLevel` is already imported):
 
-In `ShellDragonGameTests`: `climbsWhenItsRiderLooksUp` gets `ShellMotionTestSupport.style(dragon, Style.LOOK);` after `simRider`,
+```java
+    /**
+     * Turns mob griefing off and puts the rule back when the test ends. The rule is global to the level, so a test
+     * that calls this registers in a batch of its own.
+     *
+     * @param helper the test's helper
+     */
+    static void griefingOff(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        boolean saved = level.getGameRules().get(GameRules.MOB_GRIEFING);
+        GameTestSupport.whenDone(
+                helper, () -> level.getGameRules().set(GameRules.MOB_GRIEFING, saved, level.getServer()));
+        level.getGameRules().set(GameRules.MOB_GRIEFING, false, level.getServer());
+    }
+```
+
+In `MorphChangeGameTests.reversesWhenGriefingIsOff`, replace the four lines from `ServerLevel level = helper.getLevel();` to
+`level.getGameRules().set(GameRules.MOB_GRIEFING, false, level.getServer());` with `MorphTestSupport.griefingOff(helper);`, and
+delete the import of `GameRules` from `MorphChangeGameTests` (and `ServerLevel` too if nothing else there uses it; `spotlessApply`
+removes both when unused). Register `DragonBreakingGameTests.registerAll();` after `ShellFlyingGameTests.registerAll();`.
+
+`theServerAcceptsARealRidersMovesThroughAWall` is the proof of Morph Movement spec §12.4 (the server accepts a real rider's
+moves of the dragon through a wall): a client authoritative rider, and a test that plays the client's vehicle-move packets
+through the server's own `handleMoveVehicle`. It runs `rider.connection.tick()` each tick, which also ticks the mock player once
+more (`tickPlayer` calls `doTick`); if that breaks the test, tell the tester, because the proof then needs a real client. Only the feel
+of the flight stays a playtest item (Task 8).
+
+In `ShellDragonGameTests` add `import io.github.willrieske.spellcraft.morph.DragonFlight;` and
+`import io.github.willrieske.spellcraft.spell.rules.MorphMotion.Style;`. `climbsWhenItsRiderLooksUp` gets `ShellMotionTestSupport.style(dragon, Style.LOOK);` after `simRider`,
 and "in the style Look" in its comment; `fliesAtOneSpeedInAnyDirection` measures after `ShellMotionTestSupport.UP_TO_SPEED` ticks in
 place of `FLY_TICKS`; every `{@link Shells#onDragonTick}` becomes `{@link DragonFlight#onTick}`. Add one test there:
 
@@ -2454,9 +2867,12 @@ Expected: FAILS with `cannot find symbol ... DragonBreaking`.
 - [ ] **Step 3: Move the dragon out of `Shells` into `DragonFlight`**
 
 Create `src/main/java/io/github/willrieske/spellcraft/morph/DragonFlight.java` as an `@EventBusSubscriber(modid = Spellcraft.MODID) public final class`. Move into it from
-`Shells`, with their comments: the seven `DRAGON_*` constants, `applyDragonFlags` (rename to package-private `applyFlags`),
-`onDragonTick` (rename to `onTick`), `flyDragon`, `placeDragonParts`, `placePart`. Delete `dragonStep`. `Shells` calls
-`DragonFlight.applyFlags`. The changed methods are:
+`Shells`, with their comments: the six `DRAGON_*` constants, `applyDragonFlags` (rename to package-private `applyFlags`),
+`onDragonTick` (rename to `onTick`), `flyDragon` (rename to `fly`), `placeDragonParts` (rename to `placeParts`) and `placePart`.
+`onTick` now returns early for a dead or dying dragon, which HEAD's `onDragonTick` does not. Delete `dragonStep`. `Shells` calls
+`DragonFlight.applyFlags`. Then remove the imports that `Shells` no longer uses (`DragonFlightHistory`, `EnderDragonPart`,
+`MoverType`; check `Mth` and `Vec3`); `spotlessApply` also removes them. In `docs/api-notes.md`, change `Shells.onDragonTick` to
+`DragonFlight.onTick` (grep the file). The changed methods are:
 
 ```java
     /**
@@ -2487,6 +2903,18 @@ Create `src/main/java/io/github/willrieske/spellcraft/morph/DragonFlight.java` a
         }
     }
 
+    /**
+     * One tick of a dragon shell's flight. Turns the dragon so that its head leads where its rider looks (a dragon's
+     * head points away from its yaw, so the yaw is the rider's plus 180) and, on the side that simulates the dragon,
+     * moves it by {@code ShellMotion.glide}, with collision: the rider's client in play, the server for a rider the
+     * server simulates. Then records the flight history, which the client draws the dragon's facing and tilt from and
+     * which vanilla does not record for a dragon with the no-AI flag. The record comes after the turn (vanilla records
+     * first): the first record of a new shell fills the whole history, and with the yaw from before the turn the tail
+     * would swing around for half a second after every morph.
+     *
+     * @param dragon the dragon shell
+     * @param rider the player in it
+     */
     private static void fly(EnderDragon dragon, Player rider) {
         float yaw = Mth.wrapDegrees(rider.getYRot() + 180.0F);
         dragon.setYRot(yaw);
@@ -2515,8 +2943,10 @@ Create `src/main/java/io/github/willrieske/spellcraft/morph/DragonFlight.java` a
     }
 
     /**
-     * Beats the wings by vanilla's formula ({@code EnderDragon.aiStep}), which a dragon with the no-AI flag does not run:
-     * it holds {@code flapTime} at 0.5, wings and jaw still. After the move, which can play the flap sound.
+     * Beats the wings by vanilla's formula ({@code EnderDragon.aiStep}), with the change of position in place of the
+     * velocity (another player's client sees no velocity), and with no sitting or wall rule. A dragon with the no-AI flag
+     * does not run vanilla's: it holds {@code flapTime} at 0.5, wings and jaw still. After the move, which can play the
+     * flap sound.
      */
     private static void beatWings(EnderDragon dragon) {
         ShellMotion.State state = ShellMotion.stateOf(dragon);
@@ -2531,7 +2961,7 @@ Create `src/main/java/io/github/willrieske/spellcraft/morph/DragonFlight.java` a
 ```
 
 `ShellMotion.onTickStart` skips the dragon by itself: `recorded` stays null, because `onTickEnd` returns early for it.
-Update the comment of `ShellSteeringGameTests.NOT_STEERED` that names `Shells.onDragonTick`.
+Update the comment of `ShellSteeringGameTests.NOT_STEERED` that names `Shells.onDragonTick` (Task 4 gives it its final text).
 
 - [ ] **Step 4: Write `DragonBreaking`**
 
@@ -2549,7 +2979,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -2626,7 +3055,10 @@ public final class DragonBreaking {
         return pos.getY() + (shape.isEmpty() ? 1.0 : shape.max(Direction.Axis.Y));
     }
 
-    /** Vanilla's rules for a dragon, then the rider's: spawn protection and adventure mode. Water and lava stay. */
+    /**
+     * Vanilla's rules for a dragon, then the rider's: spawn protection and adventure mode. A liquid stays (the dragon has
+     * no collision with a fluid), and so does a block that cannot be broken ({@code getDestroySpeed} below 0).
+     */
     private static boolean breaks(
             ServerLevel level, EnderDragon dragon, ServerPlayer rider, BlockPos pos, BlockState state) {
         return !(state.getBlock() instanceof LiquidBlock)
@@ -2639,7 +3071,7 @@ public final class DragonBreaking {
 }
 ```
 
-Remove the unused `Mth` import. Read `MorphState` for the real name of its change accessor.
+The code above has no `Mth` import: `DragonBreaking` does not use it.
 
 - [ ] **Step 5: Run the tests**
 
@@ -2652,11 +3084,11 @@ Expected: "All N required tests passed".
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/main
+git add src/main docs/api-notes.md
 ```
 
 ```bash
-git commit -m "feat(morph): let the dragon shell break what it flies into"
+git commit -m "feat(morph): let the dragon shell break what it flies into" -- src/main docs/api-notes.md
 ```
 
 ---
@@ -2671,12 +3103,14 @@ git commit -m "feat(morph): let the dragon shell break what it flies into"
 
 **Interfaces:**
 
-- Consumes: Task 2's `ShellMotion`.
-- Produces: `Mode.SWIM`, `Mode.FLOP`; `ShellMotionTestSupport.pool(helper, length)`.
+- Consumes: Task 2's `ShellMotion` (`Mode`, `State.mode`, `stateOf`, `speedFactor`, `onTickEnd`), `ShellMotionTestSupport.hold`, `.floor(helper, length)`
+  and `.kindName(EntityType)`.
+- Produces: `Mode.SWIM`, `Mode.FLOP`; `ShellMotionTestSupport.pool(helper, length)`; the new `modeOf(Mob, Player, MorphMovement, State)`
+  and `swim(...)`, which Task 5 changes.
 
 - [ ] **Step 1: Write the failing GameTests**
 
-Add to `ShellMotionTestSupport` (imports `BlockPos`, `Blocks`):
+Add to `ShellMotionTestSupport` (`BlockPos` and `Blocks` are imported there since Task 2):
 
 ```java
     /**
@@ -2713,15 +3147,20 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Guardian;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /** Swimming shells: speed, hovering, leaping, flopping, walking ashore (Morph Movement spec §5). */
 final class ShellSwimmingGameTests {
     private static final Vec3 SOUTH = new Vec3(0.0, 0.0, 1.0);
+    private static final Vec3 UP = new Vec3(0.0, 1.0, 0.0);
+    private static final Vec3 DOWN = new Vec3(0.0, -1.0, 0.0);
 
     private static final List<EntityType<? extends Mob>> SWIMMERS = List.of(
             EntityTypes.COD,
@@ -2752,27 +3191,35 @@ final class ShellSwimmingGameTests {
     /** Registers every swimming test; {@code SpellcraftGameTests} calls it once. */
     static void registerAll() {
         for (EntityType<? extends Mob> type : SWIMMERS) {
-            add("swims_" + name(type), helper -> swims(helper, type));
-            add("hovers_in_water_" + name(type), helper -> hoversInWater(helper, type));
+            String name = ShellMotionTestSupport.kindName(type);
+            boolean nautilus = type == EntityTypes.NAUTILUS || type == EntityTypes.ZOMBIE_NAUTILUS;
+            add("swims_forward_" + name, helper -> swims(helper, type, 1.0F, false, false, 0.0F, SOUTH));
+            // A nautilus does not rise with the jump key (spec §6.3): its "up" is the rider looking straight up.
+            add(
+                    "swims_up_" + name,
+                    nautilus
+                            ? helper -> swims(helper, type, 1.0F, false, false, -90.0F, UP)
+                            : helper -> swims(helper, type, 0.0F, true, false, 0.0F, UP));
+            add("swims_down_" + name, helper -> swims(helper, type, 0.0F, false, true, 0.0F, DOWN));
+            add("hovers_in_water_" + name, helper -> hoversInWater(helper, type));
         }
         for (EntityType<? extends Mob> type : FLOPPERS) {
-            add("flops_" + name(type), helper -> flops(helper, type));
+            add("flops_" + ShellMotionTestSupport.kindName(type), helper -> flops(helper, type));
         }
         for (EntityType<? extends Mob> type : SLOW_WALKERS) {
-            add("walks_" + name(type), helper -> walks(helper, type));
+            add("walks_" + ShellMotionTestSupport.kindName(type), helper -> walks(helper, type));
         }
         add("dives_where_its_rider_looks", ShellSwimmingGameTests::divesWhereItsRiderLooks);
         add("a_dolphin_leaps_out", ShellSwimmingGameTests::aDolphinLeapsOut);
         add("a_turtle_climbs_a_bank", ShellSwimmingGameTests::aTurtleClimbsABank);
         add("a_cod_ignores_jump_on_land", ShellSwimmingGameTests::aCodIgnoresJumpOnLand);
+        add("a_cod_in_lava_walks", ShellSwimmingGameTests::aCodInLavaWalks);
+        add("a_guardian_shows_that_it_moves", ShellSwimmingGameTests::aGuardianShowsThatItMoves);
+        add("a_bee_in_water_flies_at_half_speed", ShellSwimmingGameTests::aBeeInWaterFliesAtHalfSpeed);
     }
 
     private static void add(String name, Consumer<GameTestHelper> body) {
         FangGameTests.addPadded(SHARED, "shell_swimming_" + name, body);
-    }
-
-    private static String name(EntityType<?> type) {
-        return EntityType.getKey(type).getPath();
     }
 
     private static MorphMovement movement(EntityType<?> type) {
@@ -2780,24 +3227,38 @@ final class ShellSwimmingGameTests {
     }
 
     /**
-     * When the rider of a swimming shell of this kind looks south in water and holds forward, should the shell go south at
-     * the kind's speed of the table.
+     * When the rider of a swimming shell of this kind holds one key in water (or, for a nautilus going up, looks straight
+     * up and holds forward), should the shell go that way at the kind's speed of the table.
      *
      * <p>Method under test: {@link ShellMotion#travel}
      *
      * <p>Morph Movement spec §5.2, §7.
      */
-    static void swims(GameTestHelper helper, EntityType<? extends Mob> type) {
+    static void swims(
+            GameTestHelper helper,
+            EntityType<? extends Mob> type,
+            float forward,
+            boolean jump,
+            boolean sneak,
+            float pitch,
+            Vec3 direction) {
         // Arrange
         ShellMotionTestSupport.pool(helper, 8);
         Mob shell = MorphTestSupport.shell(helper, type);
+        // The tank is 6 deep and a dolphin covers 3.85 blocks in 8 ticks: start away from the nearest limit. (An elder
+        // guardian's box then reaches above the water in the down test; it still touches the water, so it still swims.)
+        if (direction.equals(UP)) {
+            shell.setPos(helper.absoluteVec(MorphTestSupport.HANG.add(0.0, -2.5, 0.0)));
+        } else if (direction.equals(DOWN)) {
+            shell.setPos(helper.absoluteVec(MorphTestSupport.HANG.add(0.0, 1.5, 0.0)));
+        }
         ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
         rider.setYRot(0.0F);
-        rider.setXRot(0.0F);
+        rider.setXRot(pitch);
         Vec3[] before = new Vec3[1];
 
         // Act
-        ShellMotionTestSupport.hold(helper, rider, 0.0F, 1.0F, false, false);
+        ShellMotionTestSupport.hold(helper, rider, 0.0F, forward, jump, sneak);
 
         // Assert
         helper.startSequence()
@@ -2805,7 +3266,7 @@ final class ShellSwimmingGameTests {
                 .thenExecuteAfter(
                         1,
                         () -> ShellMotionTestSupport.assertSpeed(
-                                helper, shell, before[0], SOUTH, movement(type).water()))
+                                helper, shell, before[0], direction, movement(type).water()))
                 .thenSucceed();
     }
 
@@ -2894,24 +3355,17 @@ final class ShellSwimmingGameTests {
                 .thenSucceed();
     }
 
-    /** A stone floor whose top is at {@code HANG}'s height, 5 wide and {@code length} long to the south. */
-    private static void floor(GameTestHelper helper, int length) {
-        for (int x = -1; x <= 3; x++) {
-            for (int z = -1; z <= length; z++) {
-                helper.setBlock(new BlockPos(x, (int) MorphTestSupport.HANG.y - 1, z), Blocks.STONE);
-            }
-        }
-    }
-
     /**
-     * When a turtle swims at a bank whose top is level with the water's blocks, should end up on the bank.
+     * When a turtle swims at the surface toward a bank whose top is level with the water's top layer, should end up on
+     * the bank: only the climb code can lift it, because it looks level.
      *
      * <p>Method under test: {@link ShellMotion#travel}
      *
      * <p>Morph Movement spec §5.3, §11.2.
      */
     static void aTurtleClimbsABank(GameTestHelper helper) {
-        // Arrange: the pool's south wall and what lies behind it are stone, one block above the water's top layer
+        // Arrange: the pool's south wall and what lies behind it are stone, level with the water's top layer, so the
+        // stone's top is 0.11 above the surface
         ShellMotionTestSupport.pool(helper, 3);
         int top = (int) MorphTestSupport.HANG.y + 2;
         for (int x = -3; x <= 5; x++) {
@@ -2924,9 +3378,10 @@ final class ShellSwimmingGameTests {
         double edge = helper.absoluteVec(new Vec3(0.0, 0.0, 5.0)).z;
         Mob shell = MorphTestSupport.shell(helper, EntityTypes.TURTLE);
         shell.setNoGravity(false);
+        shell.setPos(helper.absoluteVec(MorphTestSupport.HANG.add(0.0, 2.35, 0.0))); // box bottom 10.35: lifted 0.6 it is above the water at 10.89
         ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
         rider.setYRot(0.0F);
-        rider.setXRot(-30.0F);
+        rider.setXRot(0.0F);
 
         // Act
         ShellMotionTestSupport.hold(helper, rider, 0.0F, 1.0F, false, false);
@@ -2941,7 +3396,9 @@ final class ShellSwimmingGameTests {
     }
 
     /**
-     * When a flopper of this kind lies on land and its rider holds forward, should hop off the ground and get south.
+     * When a flopper of this kind lies on land and its rider holds forward, should hop off the ground and get south at
+     * 2 blocks a second, exactly not sideways: the hop of {@code ShellMotion}, not the kind's own (a cod's own hop walks
+     * 8 blocks or more in the same 40 ticks).
      *
      * <p>Method under test: {@link ShellMotion#travel}
      *
@@ -2949,7 +3406,7 @@ final class ShellSwimmingGameTests {
      */
     static void flops(GameTestHelper helper, EntityType<? extends Mob> type) {
         // Arrange
-        floor(helper, 9);
+        ShellMotionTestSupport.floor(helper, 9);
         Mob shell = MorphTestSupport.shell(helper, type);
         shell.setNoGravity(false);
         shell.setNoAi(false); // a dolphin's own hop runs only with its AI
@@ -2967,14 +3424,14 @@ final class ShellSwimmingGameTests {
                 .thenExecuteAfter(40, () -> {
                     Vec3 moved = shell.position().subtract(start);
                     helper.assertTrue(highest[0] - start.y > 0.5, "it hopped, got " + (highest[0] - start.y));
-                    helper.assertTrue(moved.z > 1.0, "south, got " + moved.z);
-                    helper.assertTrue(Math.abs(moved.x) < 0.1, "and not sideways, got " + moved.x);
+                    helper.assertTrue(moved.z > 3.0 && moved.z < 4.5, "south at 2 blocks a second, got " + moved.z);
+                    helper.assertTrue(Math.abs(moved.x) < 1.0E-3, "and exactly not sideways, got " + moved.x);
                 })
                 .thenSucceed();
     }
 
     /**
-     * When a cod lies on land and its rider holds jump, should hop no higher than without it.
+     * When a cod lies on land and its rider holds jump, should not pass the jump key on to vanilla.
      *
      * <p>Method under test: {@link ShellMotion#takesJumpKey}
      *
@@ -2982,7 +3439,7 @@ final class ShellSwimmingGameTests {
      */
     static void aCodIgnoresJumpOnLand(GameTestHelper helper) {
         // Arrange
-        floor(helper, 3);
+        ShellMotionTestSupport.floor(helper, 3);
         Mob shell = MorphTestSupport.shell(helper, EntityTypes.COD);
         shell.setNoGravity(false);
         ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
@@ -2997,6 +3454,92 @@ final class ShellSwimmingGameTests {
     }
 
     /**
+     * When a cod shell hangs in a block of lava, should its mode be {@code WALK}: swimmers in lava move as vanilla moves
+     * them, and a flopper hops only out of the water.
+     *
+     * <p>Method under test: {@code ShellMotion.modeOf}
+     *
+     * <p>Morph Movement spec §5.6.
+     */
+    static void aCodInLavaWalks(GameTestHelper helper) {
+        // Arrange
+        for (int x = 0; x <= 2; x++) {
+            for (int y = 7; y <= 9; y++) {
+                for (int z = 0; z <= 2; z++) {
+                    helper.setBlock(new BlockPos(x, y, z), Blocks.LAVA);
+                }
+            }
+        }
+        Mob shell = MorphTestSupport.shell(helper, EntityTypes.COD);
+        shell.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 200));
+        MorphTestSupport.simRider(helper, shell);
+
+        // Act: no key is held
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(shell.isInLava(), "setup: the cod is in lava");
+                    helper.assertValueEqual(ShellMotion.stateOf(shell).mode, ShellMotion.Mode.WALK, "the mode");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a guardian shell swims with a moving rider, should the guardian show that it moves (its spikes lie down).
+     *
+     * <p>Method under test: {@link ShellMotion#onTickEnd}
+     *
+     * <p>Morph Movement spec §11.4.
+     */
+    static void aGuardianShowsThatItMoves(GameTestHelper helper) {
+        // Arrange
+        ShellMotionTestSupport.pool(helper, 8);
+        Mob shell = MorphTestSupport.shell(helper, EntityTypes.GUARDIAN);
+        ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
+        rider.setYRot(0.0F);
+
+        // Act
+        ShellMotionTestSupport.hold(helper, rider, 0.0F, 1.0F, false, false);
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> helper.assertTrue(((Guardian) shell).isMoving(), "the guardian moves"))
+                .thenSucceed();
+    }
+
+    /**
+     * When a bee shell that flies swims in water and its rider holds forward, should it go at half its flying speed.
+     *
+     * <p>Method under test: {@link ShellMotion#travel}
+     *
+     * <p>Morph Movement spec §2.6.
+     */
+    static void aBeeInWaterFliesAtHalfSpeed(GameTestHelper helper) {
+        // Arrange
+        ShellMotionTestSupport.pool(helper, 8);
+        Mob shell = MorphTestSupport.shell(helper, EntityTypes.BEE);
+        ShellMotion.State state = ShellMotion.stateOf(shell);
+        state.flight = state.flight.tick(true).tick(false).tick(true).tick(false);
+        ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
+        rider.setYRot(0.0F);
+        rider.setXRot(0.0F);
+        Vec3[] before = new Vec3[1];
+
+        // Act
+        ShellMotionTestSupport.hold(helper, rider, 0.0F, 1.0F, false, false);
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(ShellMotionTestSupport.UP_TO_SPEED + 1, () -> before[0] = shell.position())
+                .thenExecuteAfter(
+                        1,
+                        () -> ShellMotionTestSupport.assertSpeed(
+                                helper, shell, before[0], SOUTH, movement(EntityTypes.BEE).air() * 0.5))
+                .thenSucceed();
+    }
+
+    /**
      * When a shell of a kind with a walking speed walks south on stone, should go at that speed.
      *
      * <p>Method under test: {@link Shells#riddenSpeed}
@@ -3005,9 +3548,10 @@ final class ShellSwimmingGameTests {
      */
     static void walks(GameTestHelper helper, EntityType<? extends Mob> type) {
         // Arrange
-        floor(helper, 9);
+        ShellMotionTestSupport.floor(helper, 9);
         Mob shell = MorphTestSupport.shell(helper, type);
         shell.setNoGravity(false);
+        shell.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 1000)); // a zombie nautilus burns in daylight
         ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
         rider.setYRot(0.0F);
         Vec3[] before = new Vec3[1];
@@ -3121,13 +3665,14 @@ exceptions with a reason each and subtract its keys. On Peaceful `create` return
 default difficulty, which the other sweeps already rely on.
 
 Register both classes after `DragonBreakingGameTests.registerAll();`. In `ShellSteeringGameTests`, `NOT_STEERED` becomes
-`Set.of("minecraft:shulker")` and its comment names only the shulker; in the comment of `aCodShellSwims`, the two sentences about
+`Set.of("minecraft:shulker")` and its comment becomes: "The kinds a rider cannot steer, by id: the shulker, because
+`getDeltaMovement` is always zero. Every change goes into docs/api-notes.md §29 with the reason."; in the comment of `aCodShellSwims`, the two sentences about
 the fish's own acceleration become "Morph Movement spec §5.2 gives the speed; this test only asks that it moves.".
 
 - [ ] **Step 2: Run to see them fail**
 
 Run: `./gradlew spotlessApply runGameTestServer "-PgameTestClasses=ShellSwimmingGameTests,ShellMovementTableGameTests"`
-Expected: the swims, hovers, flops, walks and leap tests FAIL (the shells walk or sink); the table test passes.
+Expected: the swims, walks, leap, bank, jump-key and squid flop tests FAIL (the shells walk or sink); the hover test of the squid and the table test pass. The other flop tests may fail or pass at HEAD (vanilla already hops a cod); only the upper bound of the south speed tells `ShellMotion`'s hop from vanilla's.
 
 - [ ] **Step 3: Add the two modes to `ShellMotion`**
 
@@ -3144,8 +3689,11 @@ Expected: the swims, hovers, flops, walks and leap tests FAIL (the shells walk o
 case becomes:
 
 ```java
-            case SWIMMER -> shell.isInWater() ? Mode.SWIM : kind.flops() ? Mode.FLOP : Mode.WALK;
+            case SWIMMER -> shell.isInWater() ? Mode.SWIM : kind.flops() && !shell.isInLava() ? Mode.FLOP : Mode.WALK;
 ```
+
+Add a comma after `FLY` in the enum `Mode`. Import `net.minecraft.world.entity.monster.Guardian` in `ShellMotion` and
+`io.github.willrieske.spellcraft.spell.rules.MorphMovement` in `Shells`.
 
 The `switch` in `travel` gets:
 
@@ -3157,8 +3705,12 @@ The `switch` in `travel` gets:
 New methods:
 
 ```java
-    /** Swims where the rider looks. At a bank it climbs as vanilla's {@code jumpOutOfFluid} does. */
+    /**
+     * Swims where the rider looks. At a bank it climbs as vanilla's {@code jumpOutOfFluid} does: that method is
+     * protected, so its test is repeated here, with the height before the move taken away as vanilla does.
+     */
     private static void swim(Mob shell, Player rider, MorphMovement kind, State state, Keys keys) {
+        double oldY = shell.getY();
         glide(
                 shell,
                 state,
@@ -3168,7 +3720,8 @@ New methods:
         boolean pushes = keys.forward() != 0.0F || keys.strafe() != 0.0F;
         if (pushes
                 && shell.horizontalCollision
-                && shell.isFree(velocity.x, velocity.y + OUT_OF_WATER_ROOM, velocity.z)) {
+                && shell.isFree(
+                        velocity.x, velocity.y + OUT_OF_WATER_ROOM - (shell.getY() - oldY), velocity.z)) {
             state.steered = new Velocity(state.steered.x(), OUT_OF_WATER, state.steered.z());
             shell.setDeltaMovement(to(state.steered.plus(state.push)));
         }
@@ -3197,7 +3750,8 @@ with the constants
     private static final double OUT_OF_WATER_ROOM = 0.6;
 ```
 
-In `onTickEnd`, before the `if (shell.canSimulateMovement() ...)`, add the guardian's flag and other sides' facing:
+In `onTickEnd`, before the `if (shell.canSimulateMovement() ...)`, add the guardian's flag, and the facing and velocity of a shell
+this side does not simulate:
 
 ```java
         if (!shell.level().isClientSide()) {
@@ -3209,11 +3763,18 @@ In `onTickEnd`, before the `if (shell.canSimulateMovement() ...)`, add the guard
             state.seenAt = shell.position();
             if (!shell.canSimulateMovement()) {
                 Shells.turnToRider(shell, rider); // a squid turns itself by its velocity, which is zero here
+                shell.setDeltaMovement(Vec3.ZERO); // Dolphin.tick adds a hop after travelRidden; travelRidden clears it next tick
             }
         }
 ```
 
-with `private static final double MOVED_SQR = 1.0E-4;`. Check that `Guardian.setMoving` is public (`Guardian.java:105`).
+with `private static final double MOVED_SQR = 1.0E-4;`. `Guardian.setMoving` is public (`Guardian.java:105`, checked).
+`travelRidden` already clears this shell's velocity each tick (spec §11.7), so the line changes no knockback behavior; it only stops
+a dolphin shell on land from sending a random hop of its own to the rider's game, on top of the hop of `ShellMotion`.
+
+Rewrite the Javadoc of `onTickEnd`: it undoes what a kind did to its own velocity and facing after `travel` (a squid, a bat, a parrot,
+a dolphin on land) and records the velocity for `onTickStart`, on the side that simulates the shell; the server of a real rider turns a
+shell it does not simulate to its rider and clears that shell's velocity.
 
 `Shells.riddenSpeed` becomes:
 
@@ -3244,7 +3805,9 @@ Run: `./gradlew spotlessApply build`
 Expected: BUILD SUCCESSFUL.
 
 Run: `./gradlew runGameTestServer "-PgameTestClasses=ShellSwimmingGameTests,ShellMovementTableGameTests,ShellSteeringGameTests,ShellFlyingGameTests,ShellLifeGameTests"`
-Expected: "All N required tests passed".
+Expected: "All N required tests passed". `a_turtle_climbs_a_bank` passes only if the climb code lifts the turtle from the
+surface, so check by hand that the turtle then also walks over the bank's edge: the hand-over from `SWIM` to vanilla travel
+happens at the lip.
 
 - [ ] **Step 5: Commit**
 
@@ -3253,7 +3816,7 @@ git add src/main
 ```
 
 ```bash
-git commit -m "feat(morph): swim as the water mobs do and flop on land"
+git commit -m "feat(morph): swim as the water mobs do and flop on land" -- src/main
 ```
 
 ---
@@ -3269,7 +3832,8 @@ git commit -m "feat(morph): swim as the water mobs do and flop on land"
 
 **Interfaces:**
 
-- Consumes: `MorphMovement.hasJumpBar`, `ShellMotion.State.push`.
+- Consumes: `MorphMovement.hasJumpBar`, `ShellMotion.State.push`, Task 4's `Mode`, `modeOf`, `swim` and `ShellMotionTestSupport.pool`,
+  Task 2's `ShellMotionTestSupport.floor` and `.hold`.
 - Produces: `ShellMotion.hasJumpBar(Entity): boolean`, `ShellMotion.addPush(LivingEntity, Vec3)`.
 
 - [ ] **Step 1: Write the failing GameTests**
@@ -3284,15 +3848,12 @@ import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARE
 import io.github.willrieske.spellcraft.morph.ShellMotion;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PlayerRideableJumping;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.Vec3;
 
 /** The jump strength bar of horse-like shells (Morph Movement spec §6.1 to §6.4). */
 final class ShellJumpBarGameTests {
@@ -3315,13 +3876,14 @@ final class ShellJumpBarGameTests {
     /** Registers every jump bar test; {@code SpellcraftGameTests} calls it once. */
     static void registerAll() {
         for (EntityType<? extends Mob> type : KINDS) {
-            add("has_the_bar_" + EntityType.getKey(type).getPath(), helper -> hasTheBar(helper, type));
+            add("has_the_bar_" + ShellMotionTestSupport.kindName(type), helper -> hasTheBar(helper, type));
         }
         add("a_llama_has_no_bar", ShellJumpBarGameTests::aLlamaHasNoBar);
         add("a_full_charge_jumps_higher", ShellJumpBarGameTests::aFullChargeJumpsHigher);
         add("holding_jump_does_not_hop", ShellJumpBarGameTests::holdingJumpDoesNotHop);
         add("a_camel_dashes", ShellJumpBarGameTests::aCamelDashes);
         add("a_nautilus_dashes_in_water", ShellJumpBarGameTests::aNautilusDashesInWater);
+        add("a_nautilus_does_not_rise_with_jump", ShellJumpBarGameTests::aNautilusDoesNotRiseWithJump);
         add("a_skeleton_horse_rises_in_water", ShellJumpBarGameTests::aSkeletonHorseRisesInWater);
     }
 
@@ -3329,12 +3891,16 @@ final class ShellJumpBarGameTests {
         FangGameTests.addPadded(SHARED, "shell_jump_bar_" + name, body);
     }
 
-    private static void floor(GameTestHelper helper) {
-        for (int x = -2; x <= 4; x++) {
-            for (int z = -2; z <= 9; z++) {
-                helper.setBlock(new BlockPos(x, (int) MorphTestSupport.HANG.y - 1, z), Blocks.STONE);
-            }
-        }
+    /**
+     * Waits until a camel can stand: a camel made without {@code finalizeSpawn} has its last pose change at tick 0 and is in
+     * a pose transition until game time 52, so it refuses to move and cannot jump. A world's first ticks fall in that time
+     * when only one class of tests runs.
+     */
+    private static void afterTheCamelCanStand(GameTestHelper helper, Runnable then) {
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(helper.getLevel().getGameTime() > 60, "setup: a camel can stand"))
+                .thenExecute(then)
+                .thenSucceed();
     }
 
     /**
@@ -3345,14 +3911,15 @@ final class ShellJumpBarGameTests {
      * <p>Morph Movement spec §6.1, §13.2.
      */
     static void hasTheBar(GameTestHelper helper, EntityType<? extends Mob> type) {
-        // Arrange & Act
+        // Arrange
         Mob shell = MorphTestSupport.shell(helper, type);
         Mob plain = MorphTestSupport.plain(helper, type);
 
-        // Assert
-        helper.assertTrue(((PlayerRideableJumping) shell).canJump(), "the shell can");
-        helper.assertFalse(((PlayerRideableJumping) plain).canJump(), "the mob without a saddle cannot");
-        helper.succeed();
+        // Act & Assert
+        afterTheCamelCanStand(helper, () -> {
+            helper.assertTrue(((PlayerRideableJumping) shell).canJump(), "the shell can");
+            helper.assertFalse(((PlayerRideableJumping) plain).canJump(), "the mob without a saddle cannot");
+        });
     }
 
     /**
@@ -3371,11 +3938,14 @@ final class ShellJumpBarGameTests {
         helper.succeed();
     }
 
-    /** The highest point that a horse shell reaches after a jump with {@code charge}, above where it stood. */
+    /**
+     * Jumps a horse shell with {@code charge} and, 20 ticks later, stores the highest point above its start in
+     * {@code height[0]}, then runs {@code then}.
+     */
     private static void jump(GameTestHelper helper, int charge, double[] height, Runnable then) {
         Mob shell = MorphTestSupport.shell(helper, EntityTypes.HORSE);
         shell.setNoGravity(false);
-        MorphTestSupport.simRider(helper, shell);
+        ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
         double[] ground = new double[1];
         BoundVexTestSupport.everyTick(helper, () -> height[0] = Math.max(height[0], shell.getY() - ground[0]));
         helper.startSequence()
@@ -3386,6 +3956,7 @@ final class ShellJumpBarGameTests {
                     ((PlayerRideableJumping) shell).onPlayerJump(charge);
                 })
                 .thenExecuteAfter(20, () -> {
+                    rider.discard();
                     shell.discard();
                     then.run();
                 });
@@ -3401,7 +3972,7 @@ final class ShellJumpBarGameTests {
      */
     static void aFullChargeJumpsHigher(GameTestHelper helper) {
         // Arrange
-        floor(helper);
+        ShellMotionTestSupport.floor(helper, 9);
         double[] full = new double[1];
         double[] tap = new double[1];
 
@@ -3423,7 +3994,7 @@ final class ShellJumpBarGameTests {
      */
     static void holdingJumpDoesNotHop(GameTestHelper helper) {
         // Arrange
-        floor(helper);
+        ShellMotionTestSupport.floor(helper, 9);
         Mob shell = MorphTestSupport.shell(helper, EntityTypes.HORSE);
         shell.setNoGravity(false);
         ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
@@ -3447,7 +4018,7 @@ final class ShellJumpBarGameTests {
      */
     static void aCamelDashes(GameTestHelper helper) {
         // Arrange
-        floor(helper);
+        ShellMotionTestSupport.floor(helper, 9);
         Mob shell = MorphTestSupport.shell(helper, EntityTypes.CAMEL);
         shell.setNoGravity(false);
         ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
@@ -3456,6 +4027,7 @@ final class ShellJumpBarGameTests {
 
         // Act and assert
         helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(helper.getLevel().getGameTime() > 60, "setup: a camel can stand"))
                 .thenWaitUntil(() -> helper.assertTrue(shell.onGround(), "setup: the camel stands"))
                 .thenExecute(() -> ((PlayerRideableJumping) shell).onPlayerJump(FULL))
                 .thenExecuteAfter(6, () -> {
@@ -3488,6 +4060,33 @@ final class ShellJumpBarGameTests {
                         6,
                         () -> helper.assertTrue(
                                 shell.getZ() - start > 2.0, "dashed south, got " + (shell.getZ() - start)))
+                .thenSucceed();
+    }
+
+    /**
+     * When a nautilus shell is in water and its rider holds jump, should the nautilus stay at its height: the key charges
+     * the bar, it does not lift the nautilus.
+     *
+     * <p>Method under test: {@code ShellMotion.swim}
+     *
+     * <p>Morph Movement spec §6.3.
+     */
+    static void aNautilusDoesNotRiseWithJump(GameTestHelper helper) {
+        // Arrange
+        ShellMotionTestSupport.pool(helper, 3);
+        Mob shell = MorphTestSupport.shell(helper, EntityTypes.NAUTILUS);
+        ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
+        double start = shell.getY();
+
+        // Act
+        ShellMotionTestSupport.hold(helper, rider, 0.0F, 0.0F, true, false);
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(
+                        10,
+                        () -> helper.assertTrue(
+                                Math.abs(shell.getY() - start) < 0.1, "it stays, moved " + (shell.getY() - start)))
                 .thenSucceed();
     }
 
@@ -3526,6 +4125,9 @@ Register it after `ShellMovementTableGameTests.registerAll();`.
 
 Run: `./gradlew spotlessApply runGameTestServer "-PgameTestClasses=ShellJumpBarGameTests"`
 Expected: FAIL: the bar tests ("the shell can"), the jump and dash tests, and `holding_jump_does_not_hop`.
+`a_llama_has_no_bar` and `a_skeleton_horse_rises_in_water` pass already (at HEAD `takesJumpKey` returns true for both kinds); they
+guard the new code against a regression. `a_nautilus_does_not_rise_with_jump` fails now (Task 4's `swim` lets the jump key lift
+the nautilus) and passes with the `swim` change of Step 4: that is the test's red run.
 
 - [ ] **Step 3: The three Mixins**
 
@@ -3595,8 +4197,9 @@ a saddle, as {@code ShellHorseJumpMixin} does for a horse: this class has its ow
 saddle: {@code Camel.onPlayerJump} asks for the saddle before {@code AbstractHorse} does. Its {@code canJump} asks only
 {@code AbstractHorse}'s, which {@code ShellHorseJumpMixin} answers."
 
-Confirm each owner in the target with `javap -c` on the class in `build/moddev/artifacts` if a Mixin fails to apply. Add the three
-names to `spellcraft.mixins.json` in alphabetical order.
+Confirm each owner in the target with `javap -c` on the class in `build/moddev/artifacts` if a Mixin fails to apply. In
+`src/main/resources/spellcraft.mixins.json`, add `"ShellCamelJumpMixin"` after `"ShellBedReachMixin"`, `"ShellHorseJumpMixin"` after
+`"ShellHealthBarMixin"`, and `"ShellNautilusJumpMixin"` after `"ShellInventoryPacketsMixin"`.
 
 - [ ] **Step 4: Run the kind's own `tickRidden`**
 
@@ -3616,7 +4219,8 @@ names to `spellcraft.mixins.json` in alphabetical order.
 
     /**
      * Adds what a kind's own code gave a swimming shell (a nautilus's dash) to its push. A shell that vanilla moves keeps
-     * it in its velocity.
+     * it in its velocity. On the first tick in water the dash is in the velocity that {@code enter} takes over, so it is
+     * not added here.
      *
      * @param vehicle the shell
      * @param dash the velocity that was added
@@ -3631,7 +4235,9 @@ names to `spellcraft.mixins.json` in alphabetical order.
     }
 ```
 
-`takesJumpKey` starts with (imports `EntityTypeTags`, `AbstractNautilus`):
+`takesJumpKey` starts with (imports `net.minecraft.tags.EntityTypeTags`,
+`net.minecraft.world.entity.animal.nautilus.AbstractNautilus`); add to its Javadoc: "A kind with a jump bar gets the key only in a
+liquid, and not a nautilus or a kind that floats when ridden.":
 
 ```java
         if (hasJumpBar(shell)) {
@@ -3661,9 +4267,11 @@ and a nautilus must not rise by jump either: in `swim`, the keys passed to `want
         }
 ```
 
-In that class's comment, replace "A shell of a rideable kind therefore does not use its own ridden code (a horse shell has no jump
-bar); every shell walks alike in this piece." with "A shell of a rideable kind therefore does not use its own ridden code, but for
-the kinds with a jump bar, whose {@code tickRidden} runs the charged jump (Morph Movement spec §13)."
+In that class's comment, replace the sentence that starts with "A shell of a rideable kind therefore" and ends with "in this piece."
+(it spans three lines: "A shell of a" / "rideable kind therefore ... walks alike in" / "this piece.") with "A shell of a rideable kind therefore
+does not use its own ridden code, but for the kinds with a jump bar, whose {@code tickRidden} runs the charged jump (Morph Movement
+spec §13)." Change the handler Javadoc of `spellcraft$shellTurn` to: "A shell turns to its rider. It takes the jump key only if
+the kind has no jump bar."
 
 - [ ] **Step 5: Run the tests**
 
@@ -3680,7 +4288,7 @@ git add src/main
 ```
 
 ```bash
-git commit -m "feat(morph): give horse, camel and nautilus shells the jump strength bar"
+git commit -m "feat(morph): give horse, camel and nautilus shells the jump strength bar" -- src/main
 ```
 
 ---
@@ -3743,7 +4351,7 @@ git commit -m "feat(morph): give horse, camel and nautilus shells the jump stren
         player.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 200));
 
         // Act
-        MorphTestSupport.morphed(helper, player, new MorphEntry(EntityTypes.SHULKER, new CompoundTag()));
+        morphedInto(helper, player, EntityTypes.SHULKER);
 
         // Assert
         helper.assertFalse(player.hasEffect(MobEffects.LEVITATION), "the effect is gone");
@@ -3781,7 +4389,14 @@ git commit -m "feat(morph): give horse, camel and nautilus shells the jump stren
 Run: `./gradlew spotlessApply runGameTestServer "-PgameTestClasses=ShellEffectGameTests"`
 Expected: the three new tests FAIL ("the rider refuses it", "the effect is gone", "the rider lost it").
 
+Add `import io.github.willrieske.spellcraft.morph.Morphing;` to `ShellEffectGameTests` (the Javadoc link of the second test names
+it). The class's own private `morphedInto` and `MorphTestSupport.morpher` serve the second test, so it needs no `CompoundTag`.
+
 - [ ] **Step 3: Write the rule**
+
+Import `net.minecraft.world.effect.MobEffects` and `net.minecraft.world.entity.monster.Shulker` in `ShellEffects`. Add to the
+Javadoc of `onApplicable` "and Levitation in a shulker shell (Morph Movement spec §6.5)", and in the class comment, where it says
+the rider refuses what the shell's kind is immune to, the same words.
 
 `ShellEffects`:
 
@@ -3805,13 +4420,16 @@ Expected: the three new tests FAIL ("the rider refuses it", "the effect is gone"
 `onRiderTick`, before `share(rider, shell)`:
 
 ```java
-                if (shell instanceof Shulker) {
+                if (shell instanceof Shulker && rider.hasEffect(MobEffects.LEVITATION)) {
                     rider.removeEffect(MobEffects.LEVITATION); // forced on, past the event
                 }
 ```
 
-`Morphing.become` asks `if (ShellEffects.refuses(shell, effect))`; delete `Morphing.canBeAffected`. Check in `build/mc-src` whether
-`MobEffectInstance.is(Holder)` exists; if not, compare `effect.getEffect().equals(MobEffects.LEVITATION)`.
+(`removeEffect` posts `MobEffectEvent.Remove` even when the rider has no effect, and another mod can cancel it; asking first
+keeps it to one event when there is something to remove.)
+
+`Morphing.become` asks `if (ShellEffects.refuses(shell, effect))`; delete `Morphing.canBeAffected`. `MobEffectInstance.is(Holder)`
+exists (`MobEffectInstance.java:353`).
 
 - [ ] **Step 4: Run the tests**
 
@@ -3825,7 +4443,7 @@ git add src/main
 ```
 
 ```bash
-git commit -m "feat(morph): refuse levitation in a shulker shell"
+git commit -m "feat(morph): refuse levitation in a shulker shell" -- src/main
 ```
 
 ---
@@ -3837,18 +4455,20 @@ git commit -m "feat(morph): refuse levitation in a shulker shell"
 - Create: `src/main/java/io/github/willrieske/spellcraft/client/morph/FlyingStyleSetting.java`
 - Modify: `src/main/java/io/github/willrieske/spellcraft/client/ClientConfig.java`, `src/main/java/io/github/willrieske/spellcraft/client/SpellcraftClient.java`, `src/main/java/io/github/willrieske/spellcraft/client/morph/MorphInfoScreen.java`,
   `src/main/resources/assets/spellcraft/lang/en_us.json`, `src/pictures/java/io/github/willrieske/spellcraft/pictures/Scene.java`,
-  `src/pictures/java/io/github/willrieske/spellcraft/pictures/PictureSession.java`
+  `src/pictures/java/io/github/willrieske/spellcraft/pictures/PictureSession.java`,
+  `src/test/java/io/github/willrieske/spellcraft/client/morph/MorphInfoScreenTest.java`, `src/test/java/io/github/willrieske/spellcraft/SpellAssetsTest.java`
 
 **Interfaces:**
 
-- Consumes: `FlyingStyles.useSource`, `FlyingStyleList.toggled`, `MorphMovement.of`.
+- Consumes: Task 2's `FlyingStyles.useSource` (and `FlyingStyles.of`, which the client's answer feeds), `FlyingStyleList.toggled`, `MorphMovement.of`.
 - Produces: `FlyingStyleSetting.of(EntityType<?>): Style`, `FlyingStyleSetting.toggle(EntityType<?>): Style`.
 
-No test reaches this code but `runData` (it loads and registers the classes) and the pictures; the list logic is Task 1's.
+`MorphInfoScreenTest` pins the layout of the Abilities window and `SpellAssetsTest` pins the lang keys (both are changed in this task);
+the rest of the code is reached only by `runData` (it loads and registers the classes) and the pictures; the list logic is Task 1's.
 
 - [ ] **Step 1: The config value**
 
-In `ClientConfig`: a field `private static final ModConfigSpec.ConfigValue<List<? extends String>> FLY_WHERE_YOU_LOOK;`, and in the
+Imports: `java.util.List` in `ClientConfig`. In `ClientConfig`: a field `private static final ModConfigSpec.ConfigValue<List<? extends String>> FLY_WHERE_YOU_LOOK;`, and in the
 static block after `builder.pop();`:
 
 ```java
@@ -3964,15 +4584,27 @@ public final class FlyingStyleSetting {
     }
 
     /**
+     * The key of a text about a style: the prefix, which ends in a dot, then the style's name. The prefix ends in a dot
+     * so that {@code SpellAssetsTest} leaves the literal alone; the keys built from it are checked there by style.
+     *
+     * @param prefix the first part of the key, ending in a dot
+     * @param style the style, whose name ends the key
+     * @return the key
+     */
+    static String key(String prefix, Style style) {
+        return prefix + style.name().toLowerCase(Locale.ROOT);
+    }
+
+    /**
      * A translated text about a style.
      *
-     * @param key the first part of the key
+     * @param prefix the first part of the key, ending in a dot
      * @param style the style, whose name ends the key
      * @param args the text's values
      * @return the text
      */
-    static Component text(String key, Style style, Object... args) {
-        return Component.translatable(key + "." + style.name().toLowerCase(Locale.ROOT), args);
+    static Component text(String prefix, Style style, Object... args) {
+        return Component.translatable(key(prefix, style), args);
     }
 
     private static String id(EntityType<?> kind) {
@@ -4002,35 +4634,101 @@ public final class FlyingStyleSetting {
             Mob shell = player == null ? null : Shells.shellOf(player);
             if (player != null && shell != null && has(shell.getType())) {
                 Style style = toggle(shell.getType());
-                player.sendOverlayMessage(text(
-                        "message.spellcraft.morph.flying", style, shell.getType().getDescription()));
+                player.sendOverlayMessage(
+                        text("message.spellcraft.morph.flying.", style, shell.getType().getDescription()));
             }
         }
     }
 }
 ```
 
-`SpellcraftClient`'s constructor, after `registerConfig`: `FlyingStyles.useSource(FlyingStyleSetting::of);`.
+`SpellcraftClient`'s constructor, after `registerConfig`: `FlyingStyles.useSource(FlyingStyleSetting::of);` (import
+`io.github.willrieske.spellcraft.morph.FlyingStyles`).
 
-`en_us.json`, beside the other morph keys:
+`en_us.json`, in four places (each line ends with a comma, as each has a line after it):
+
+- after `"key.spellcraft.morph_library"`:
 
 ```json
   "key.spellcraft.flying_style": "Morph: Flying Style",
+```
+
+- after `"gui.spellcraft.morph.info.coming_soon"`:
+
+```json
   "gui.spellcraft.morph.info.flies": "Flies",
   "gui.spellcraft.morph.info.swims": "Swims",
   "gui.spellcraft.morph.info.more_soon": "More coming soon",
   "gui.spellcraft.morph.flying.level": "Fly: level",
   "gui.spellcraft.morph.flying.look": "Fly: look",
-  "gui.spellcraft.morph.flying.level.tip": "Forward keeps your height, as in Creative. Click to fly where you look.",
-  "gui.spellcraft.morph.flying.look.tip": "Forward flies where you look, up and down too. Click to stay level.",
+  "gui.spellcraft.morph.flying.tip.level": "Forward keeps your height, as in Creative. Click to fly where you look.",
+  "gui.spellcraft.morph.flying.tip.look": "Forward flies where you look, up and down too. Click to stay level.",
+```
+
+- after `"message.spellcraft.morph.too_big"`:
+
+```json
   "message.spellcraft.morph.flying.level": "%s: fly level",
   "message.spellcraft.morph.flying.look": "%s: fly where you look",
 ```
 
+- after `"spellcraft.configuration.transitionSeconds"`, for the config screen:
+
+```json
+  "spellcraft.configuration.morph": "Morph",
+  "spellcraft.configuration.flyWhereYouLook": "Mobs that fly where you look",
+```
+
+Every literal here that looks like a key and does not end in a dot is checked by `SpellAssetsTest.morphKeysAreInTheLangFile`
+(it reads every file under `morph/`); the keys built from a prefix are not, so add to `SpellAssetsTest` a test of them, in the style
+of `morphInfoKeysBuiltFromIdsAreInTheLangFile` (the same `lang` text and `assertInLang`; import
+`io.github.willrieske.spellcraft.spell.rules.MorphMotion` and `java.util.Locale`):
+
+```java
+    /**
+     * When the flying style's texts are built from a prefix and a style (the client's {@code FlyingStyleSetting}), should
+     * the lang file have the button's text, its tooltip and the overlay message of every style.
+     *
+     * <p>Method under test: the lang file against {@code FlyingStyleSetting.key}
+     *
+     * <p>Morph Movement spec §3.
+     */
+    @Test
+    void flyingStyleKeysBuiltFromPrefixesAreInTheLangFile() throws IOException {
+        // Arrange
+        String lang = Files.readString(ASSETS.resolve("lang/en_us.json"));
+        Set<String> names = new TreeSet<>();
+        for (MorphMotion.Style style : MorphMotion.Style.values()) {
+            String name = style.name().toLowerCase(Locale.ROOT);
+            names.add("gui.spellcraft.morph.flying." + name);
+            names.add("gui.spellcraft.morph.flying.tip." + name);
+            names.add("message.spellcraft.morph.flying." + name);
+        }
+
+        // Act & Assert
+        assertInLang(lang, names);
+    }
+```
+
+In `morphInfoKeysBuiltFromIdsAreInTheLangFile`, change `.contains("rank", "abilities")` to
+`.contains("rank", "abilities", "flies", "swims", "more_soon", "coming_soon")`.
+
 - [ ] **Step 3: The Abilities window**
 
-`MorphInfoScreen`: constants `static final int STYLE_Y = 32; static final int STYLE_HEIGHT = 16;`, a field
-`private @Nullable Button style;`, in `init` before `rebuild();`:
+`MorphInfoScreen`: imports `io.github.willrieske.spellcraft.spell.rules.MorphMotion`,
+`io.github.willrieske.spellcraft.spell.rules.MorphMovement` and `net.minecraft.client.gui.components.Tooltip` (no `java.util.Locale`).
+Constants, with the rows of the Abilities window counted from `ROWS_Y` (the code and `MorphInfoScreenTest` use these numbers and no others):
+
+```java
+    static final int FLIES_Y = 20;
+    static final int STYLE_Y = 32;
+    static final int STYLE_HEIGHT = 16;
+    static final int MORE_Y = 54;
+    static final int PLAIN_Y = 36;
+```
+
+and a field `private @Nullable Button style;`. In `init`, create the style button before `back` (add it before the Back button, so
+that Tab goes from the button to Back, in the order of the screen):
 
 ```java
         style = addRenderableWidget(Button.builder(Component.empty(), button -> {
@@ -4050,17 +4748,18 @@ at the end of `rebuild()`: `showStyle();`, and:
             return;
         }
         EntityType<?> kind = pages.current();
-        style.visible = owned && FlyingStyleSetting.has(kind);
-        if (style.visible) {
+        boolean shown = owned && FlyingStyleSetting.has(kind);
+        style.setVisible(shown); // the widget's field is protected: use the public method
+        if (shown) {
             MorphMotion.Style now = FlyingStyleSetting.of(kind);
-            style.setMessage(FlyingStyleSetting.text("gui.spellcraft.morph.flying", now));
-            style.setTooltip(Tooltip.create(Component.translatable(
-                    "gui.spellcraft.morph.flying." + now.name().toLowerCase(Locale.ROOT) + ".tip")));
+            style.setMessage(FlyingStyleSetting.text("gui.spellcraft.morph.flying.", now));
+            style.setTooltip(Tooltip.create(FlyingStyleSetting.text("gui.spellcraft.morph.flying.tip.", now)));
         }
     }
 ```
 
-In `extractRenderState`, the line that draws `coming_soon` becomes `drawAbilities(graphics, window);`:
+In `extractRenderState`, the line that draws `coming_soon` becomes `drawAbilities(graphics, window);`. Each label literal stands in
+a `label("...")` call of its own, so that `SpellAssetsTest` finds it (it does not read a ternary):
 
 ```java
     /** What the kind can do, for a kind the player has; the rest is still to come. Morph Movement spec §3.4. */
@@ -4068,15 +4767,33 @@ In `extractRenderState`, the line that draws `coming_soon` becomes `drawAbilitie
         Optional<MorphMovement> movement =
                 owned ? MorphMovement.of(EntityType.getKey(pages.current()).toString()) : Optional.empty();
         if (movement.isPresent()) {
-            centered(graphics, label(movement.get().flies() ? "flies" : "swims"), middle, top + ROWS_Y + 20);
+            Component does = movement.get().flies() ? label("flies") : label("swims");
+            centered(graphics, does, middle, top + ROWS_Y + FLIES_Y);
         }
-        int y = top + ROWS_Y + (movement.isPresent() ? 54 : 36);
-        for (FormattedText line :
-                font.splitIgnoringLanguage(label(owned ? "more_soon" : "coming_soon"), ABILITIES_WIDTH - 4)) {
-            centered(graphics, Component.literal(line.getString()), middle, y);
+        // A flying kind has the button between its "Flies" and the rest; a swimmer has no button and no gap
+        int y = top + ROWS_Y + (movement.filter(MorphMovement::flies).isPresent() ? MORE_Y : PLAIN_Y);
+        Component rest = owned ? label("more_soon") : label("coming_soon");
+        for (FormattedText line : font.splitIgnoringLanguage(rest, ABILITIES_WIDTH - 4)) {
+            centered(graphics, Component.literal(line.getString(Integer.MAX_VALUE)), middle, y);
             y += LINE;
         }
     }
+```
+
+`label(String)` is the class's existing private static method; it returns a `Component` (`MorphInfoScreen.java:204`).
+
+In `MorphInfoScreenTest.theAreasDoNotOverlap` (same Arrange/Act/Assert style), add:
+
+```java
+        assertThat(MorphInfoScreen.STYLE_Y + MorphInfoScreen.STYLE_HEIGHT)
+                .as("the style button is inside the Abilities window")
+                .isLessThanOrEqualTo(MorphInfoScreen.ABILITIES_HEIGHT);
+        assertThat(MorphInfoScreen.FLIES_Y + MorphInfoScreen.LINE).isLessThanOrEqualTo(MorphInfoScreen.STYLE_Y);
+        assertThat(MorphInfoScreen.STYLE_Y + MorphInfoScreen.STYLE_HEIGHT).isLessThanOrEqualTo(MorphInfoScreen.MORE_Y);
+        assertThat(MorphInfoScreen.MORE_Y + 2 * MorphInfoScreen.LINE)
+                .as("two lines of More coming soon")
+                .isLessThanOrEqualTo(MorphInfoScreen.ABILITIES_HEIGHT);
+        assertThat(MorphInfoScreen.FLIES_Y + MorphInfoScreen.LINE).isLessThanOrEqualTo(MorphInfoScreen.PLAIN_Y);
 ```
 
 A click on the button must not fall through to the family tree: the button lies right of it, so `relativeAt` answers null there
@@ -4087,8 +4804,11 @@ A click on the button must not fall through to the family tree: the button lies 
 `Scene.Show` gets `/** The page about a bee, which flies. */ FLYER_PAGE` and `/** The page about a cod, which swims. */ SWIMMER_PAGE`,
 both with `PAGE`'s size; two scenes beside `page`: `adult("page-flyer", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.FLYER_PAGE)` and
 the same as `page-swimmer` with `SWIMMER_PAGE`; `PictureSession`'s screen switch answers `new MorphInfoScreen(EntityTypes.BEE)` and
-`new MorphInfoScreen(EntityTypes.COD)`. The zombie's `page` is the plain kind. Find how the session gives the player the zombie for
-`PAGE` and give it a bee and a cod the same way. Update the tests in `src/test/java/io/github/willrieske/spellcraft/pictures` that count or list scenes.
+`new MorphInfoScreen(EntityTypes.COD)`. The zombie's `page` is the plain kind. The session gives the player the zombie for `PAGE`
+through the constant `COLLECTED` in `PictureSession` (read by `prepareWorld`): add `EntityTypes.BEE` and `EntityTypes.COD` to it, and
+change its Javadoc ("the zombie with two of its relatives"): the library's first rows now also hold a bee and a cod. The library
+has two more owned kinds then, so `library.png` and its "Collected N of M" line change (Task 8 keeps the new one). `ChoiceTest` needs
+no change.
 
 - [ ] **Step 5: Check it**
 
@@ -4102,7 +4822,7 @@ git add src
 ```
 
 ```bash
-git commit -m "feat(morph): choose for each flying mob whether it flies level or where you look"
+git commit -m "feat(morph): choose for each flying mob whether it flies level or where you look" -- src
 ```
 
 ---
@@ -4123,39 +4843,52 @@ Run: `./gradlew pitest` (in the background, it takes minutes). Kill each survivi
 
 - [ ] **Step 2: Pictures**
 
-Run: `./gradlew runPictures`, then
-`./gradlew runPictures "-PpictureKinds=ender_dragon,walking_ender_dragon,bee,phantom,squid,cod,horse"` (keep the first run's
-`page*.png` aside: each run deletes the pictures before it). Open every picture. Check: "Flies", the button and "More coming soon" inside
-the window with nothing cut; "Swims" for the cod; the zombie's page without a button; the dragon's wings in different places in the
-walk's frames. Copy the new and changed pages to `docs/images/morph`. A thing that is missing is a fault to fix.
+Run: `./gradlew runPictures`, copy the whole `build/pictures` folder aside (each run deletes the pictures before it), then
+`./gradlew runPictures "-PpictureKinds=ender_dragon,walking_ender_dragon,bee,phantom,squid,cod,horse"`. Open every picture. Check:
+"Flies", the button and "More coming soon" inside the window with nothing cut; "Swims" for the cod; the zombie's page without a
+button; the dragon's wings in different places in the walk's frames (they beat even when the shell hovers: the walk picture sets
+`player.zza = 1`, and the new movement reads the keys through `ShellMotion.keysOf`, so the picture does not show forward flight, and the
+playtest item judges that). Copy `library.png` (it changed: Task 7 adds a bee and a cod to the collected kinds), `page.png`,
+`page-flyer.png`, `page-swimmer.png` and any other picture that changed to `docs/images/morph`. A thing that is missing is a fault to
+fix. Put the same words about forward flight in the pull request's "what only the tester can judge" line.
 
 - [ ] **Step 3: Docs**
 
 - `docs/playtest-checklist.md`: a section `## Morph (Movement: flying, swimming, the jump bar)` before `## Evoking corrections`, in the
   style of the Part 5 section, one checkbox per item: take off and land as a bee; each flying kind's feel and speed; the same for each
   swimmer; both styles as a phantom, by X and by the button, and that the style is kept after a restart; X in Survival, in Creative
-  with a saved hotbar, and as a cow (nothing); the dragon through a hill (any jerk?), at a hillside from above, landing on grass (no
-  pit), at obsidian, with `/gamerule` mob griefing off; its wings and neck in flight; flops of a cod, a squid, a dolphin; a dolphin's
-  leap; a turtle climbing out; walking as a frog and an axolotl; the jump bar as a horse, a camel and a nautilus, with and without the
-  locator bar; a skeleton horse in deep water; a shulker shell hit by a shulker bullet; a hit while flying (does it push you, or stop
-  you for a moment?); changing back high up after a long descent, and just above the ground; a second player watching a bat, a squid, a
-  guardian and the dragon; a dedicated server with `allow-flight=false`, hovering for ten seconds as a bee, a blaze and a vex. Where an
-  older item says that squid stand still, that the dragon's wings are still or that it is pulled back from blocks, correct it.
-- `docs/api-notes.md`: `## 37. Morph, piece 2 part 1: movement (<date>)` with the facts this plan used and their `file:line` in
-  `build/mc-src`: `travelRidden`'s calls, what each kind does to its own velocity, the fall distance of vehicle moves, the floating
-  check, `isSaddled` in the jump methods, `can_float_while_ridden`, what `flapTime` drives. Also settle the movement spec's §11.7 by
-  reading the source: does a hit on a real rider's shell reach the rider's game as a motion, or does `travelRidden` zero it first
-  (`ServerEntity.sendChanges`, `Entity.hurtMarked`)? Write the answer there and in the playtest item.
-- `CLAUDE.md`: name the movement spec at the top as "Piece 2, part 1 (movement)", cited `Morph Movement spec §2.1`; in the Mixin rule,
+  with a saved hotbar, and as a cow (nothing); the message above the hotbar after X ("Phantom: fly where you look"); Controls lists the
+  key under Spellcraft and shows the clash with "Load Hotbar Activator"; the button's tooltip text; the button on the page of a flying
+  kind the player has but is not in; a page of a flying kind the player does not have shows only "Coming soon"; the dragon through a
+  hill (the server accepts the moves: `theServerAcceptsARealRidersMovesThroughAWall` proves it, so here only any jerk or
+  pull-back is judged), at a hillside from above, landing on grass (no pit), at obsidian, with `/gamerule` mob griefing off; its wings
+  and neck in flight; flops of a cod, a squid, a dolphin; a dolphin's leap; a dolphin shell on land hops only as `ShellMotion` hops
+  (no second, random hop); a turtle climbing out; walking as a frog and an axolotl; the jump bar as a horse, a camel and a nautilus,
+  with and without the locator bar; a skeleton horse in deep water; a shulker shell hit by a shulker bullet; a hit while flying (does it
+  push you, or stop you for a moment? The answer of §37 says which to expect); changing back high up after a long descent, and just
+  above the ground; a second player watching a bat, a squid, a guardian and the dragon; a dedicated server with `allow-flight=false`,
+  hovering for ten seconds as a bee, a blaze and a vex. Where an older item says that squid stand still, that the dragon's wings are
+  still or that it is pulled back from blocks, correct it. Also an item "to know", not a fault: a skeleton horse that stands on the
+  bottom of shallow water keeps rising with the jump key, but its charged jump never fires (`takesJumpKey` hands it the key, and
+  `AbstractHorse.tickRidden` runs the jump only while the horse is not jumping).
+- `docs/api-notes.md`: Task 2, Step 3 created `## 37. Morph Movement (2026-12-29)` with the knockback answer. Add the facts this plan
+  used and their `file:line` in `build/mc-src`: `travelRidden`'s calls, what each kind does to its own velocity, the fall distance of
+  vehicle moves, the floating check, `isSaddled` in the jump methods, `can_float_while_ridden`, what `flapTime` drives. Copy the
+  knockback answer into the playtest item above. Mark the 2026-12-19 decision in §29, "Floating vehicles" (that `Shells.apply` gives
+  three kinds the no-gravity flag, with its three tests), as replaced by `ShellFloatingMixin` and by section 37.
+- `CLAUDE.md`: add the line "Morph piece 2, part 1 (movement): `docs/superpowers/specs/morph/2026-12-29-morph-movement-design.md` ("the
+  movement spec"). Code cites it as `Morph Movement spec §2.1`." after the Part 5 line at the top; in the Mixin rule,
   "Morph piece 2 part 1 adds four common Mixins, no packet and no synced attachment", with `ShellFloatingMixin`, `ShellHorseJumpMixin`,
   `ShellCamelJumpMixin` and `ShellNautilusJumpMixin` and a clause on why each has no event, and that `ShellSteeringMixin` also wraps
   `travel`.
-- `README.md` and the mod description: morphed players fly and swim; X switches the flying style; the jump bar.
+- `README.md` and the mod description: morphed players fly and swim; X switches the flying style; the jump bar. The client config
+  (`config/spellcraft-client.toml`, section `morph`, option `flyWhereYouLook`) lists the mobs that fly where you look.
 - Core spec: correct in place what the movement spec's "Amends" line lists (§5's Abilities row, §6.12, §6.19, §9, §14 Steering and
   Special kinds, §16, §18), mark §20 rows 17 to 20 as closed by piece 2 part 1, and add a section 25 "Piece 2, part 1 notes" with where
   the build differs. Part 5 spec §2.3: the Abilities row.
 - Movement spec: correct §17's order to this plan's, record under a new section 18 "As built" what differs, and set its Status by the
-  form in `~/.claude/development-methodology.md`; the same for this plan's Status.
+  form in `~/.claude/development-methodology.md`; the same for this plan's Status. (Other edits of the movement spec are made
+  outside this plan.)
 
 - [ ] **Step 4: Check and commit**
 
@@ -4167,7 +4900,7 @@ git add docs README.md CLAUDE.md src
 ```
 
 ```bash
-git commit -m "docs(morph): describe flying, swimming and the jump bar"
+git commit -m "docs(morph): describe flying, swimming and the jump bar" -- docs README.md CLAUDE.md src
 ```
 
 ---
@@ -4175,5 +4908,6 @@ git commit -m "docs(morph): describe flying, swimming and the jump bar"
 ## Self-review
 
 - **Spec coverage:** §2 Task 2; §3 Task 7; §4 and §12 Task 3; §5 Task 4; §6.1 to §6.4 and §13 Task 5; §6.5 and §14 Task 6; §7 Task 1;
-  §8 docs; §11.7 Task 8; §15 in `modeOf` (sleep), `DragonFlight.onTick` (dying) and `Flight.GROUNDED` (login); §16 in each task.
+  §8 docs; §11.7 Task 2 (Step 3) and Task 8 (the playtest item); §12.4 Task 3 (`theServerAcceptsARealRidersMovesThroughAWall`; the feel
+  is a playtest item); §15 in `modeOf` (sleep), `DragonFlight.onTick` (dying) and `Flight.GROUNDED` (login); §16 in each task.
 - **Known risk:** the numbers `EASE`, `HOP_*` and `WALKED_PER_SPEED` are guesses that the GameTests measure.
