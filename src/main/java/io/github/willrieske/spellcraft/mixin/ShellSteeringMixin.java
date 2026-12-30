@@ -12,12 +12,13 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * Steers a shell by its rider. {@code LivingEntity.travelRidden} (private) asks the vehicle three things:
- * {@code getRiddenInput}, {@code tickRidden} and {@code getRiddenSpeed}, and then moves it with {@code travel}. Their defaults pass the mob's own input
- * through, turn nothing and use the mob's own speed, so a wolf with a player on it does not move by the player's keys,
- * and only the rideable kinds override them. No event reaches them, so this wraps the four calls inside
- * {@code travelRidden}: wrapping the call sites, not the methods, covers every subclass override at once. A shell of a
- * rideable kind therefore does not use its own ridden code (a horse shell has no jump bar); every shell walks alike in
- * this piece. {@code require = 1} on each. The handlers are thin: {@link Shells}.
+ * {@code getRiddenInput}, {@code tickRidden} and {@code getRiddenSpeed}, and then moves it with {@code travel}. The
+ * defaults of the three questions pass the mob's own input through, turn nothing and use the mob's own speed, so a wolf
+ * with a player on it does not move by the player's keys, and only the rideable kinds override them. No event reaches
+ * them, so this wraps those three calls and the call of {@code travel} inside {@code travelRidden}: wrapping the call
+ * sites, not the methods, covers every subclass override at once. A shell of a rideable kind therefore does not use its
+ * own ridden code (a horse shell has no jump bar); every shell walks alike in this piece. {@code require = 1} on each.
+ * The handlers are thin: {@link Shells} and {@link ShellMotion}.
  *
  * <p>Morph spec §6.12, §14 (Steering 2).
  */

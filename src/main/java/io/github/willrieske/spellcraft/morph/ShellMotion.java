@@ -253,6 +253,9 @@ public final class ShellMotion {
      * Whether a shell takes its rider's jump key as a jump. Not while it is moved here: jump then means "rise", and
      * vanilla would add its own jump to it. Morph Movement spec §11.1.
      *
+     * <p>On a side that does not simulate the shell the flight state never advances, so a walker-flyer's server copy may
+     * get the key; {@code travelRidden} clears what comes of it.
+     *
      * @param shell the shell
      * @param rider the rider
      * @return whether vanilla may see the key
@@ -267,8 +270,12 @@ public final class ShellMotion {
     }
 
     /**
-     * Finds what changed a shell's velocity between two of its ticks: that is a push. A velocity of exactly zero is no
-     * push: the server's copy of a ridden shell always has it, and sends it after a hit.
+     * Finds what changed a shell's velocity between two of its ticks: that is a push. A velocity packet is absolute, as
+     * for any vehicle that its rider's game simulates: the velocity becomes the hit's. Adding the difference to the push
+     * makes {@code steered + push} equal the packet's velocity, and the steering then wins it back as the push fades. An
+     * explosion's packet and a body's push add to the velocity, and the same difference is right for them. A velocity of
+     * exactly zero is no push: the server's copy of a ridden shell always has it, and sends it after a hit that came
+     * before the shell's tick (docs/api-notes.md §37).
      *
      * @param event a tick about to run for any entity
      */

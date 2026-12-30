@@ -6,6 +6,7 @@ import io.github.willrieske.spellcraft.evoking.ModEntities;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
 import io.github.willrieske.spellcraft.morph.ShellMotion;
 import io.github.willrieske.spellcraft.morph.Shells;
+import io.github.willrieske.spellcraft.spell.rules.MorphMotion.Flight;
 import io.github.willrieske.spellcraft.spell.rules.MorphMotion.Style;
 import io.github.willrieske.spellcraft.spell.rules.MorphMovement;
 import java.util.List;
@@ -30,6 +31,7 @@ import net.minecraft.world.phys.Vec3;
 final class ShellFlyingGameTests {
     private static final Vec3 SOUTH = new Vec3(0.0, 0.0, 1.0);
     private static final Vec3 UP = new Vec3(0.0, 1.0, 0.0);
+    private static final Vec3 WEST = new Vec3(-1.0, 0.0, 0.0);
     private static final Vec3 DOWN = new Vec3(0.0, -1.0, 0.0);
 
     /** A flying kind: its registry id, and a supplier of its type that the test body calls late. */
@@ -80,6 +82,9 @@ final class ShellFlyingGameTests {
         add("look_style_dives", ShellFlyingGameTests::lookStyleDives);
         add("level_style_keeps_the_height", ShellFlyingGameTests::levelStyleKeepsTheHeight);
         add("speed_makes_it_faster", ShellFlyingGameTests::speedMakesItFaster);
+        add("a_hit_velocity_wins_and_fades", ShellFlyingGameTests::aHitVelocityWinsAndFades);
+        add("a_zero_velocity_is_no_push", ShellFlyingGameTests::aZeroVelocityIsNoPush);
+        add("a_flying_bee_does_not_jump", ShellFlyingGameTests::aFlyingBeeDoesNotJump);
         add("a_bee_takes_off_and_lands", ShellFlyingGameTests::aBeeTakesOffAndLands);
         add("a_second_double_jump_drops_it", ShellFlyingGameTests::aSecondDoubleJumpDropsIt);
         add("a_vex_stops_at_a_wall", ShellFlyingGameTests::aVexStopsAtAWall);
@@ -263,6 +268,116 @@ final class ShellFlyingGameTests {
                         1,
                         () -> ShellMotionTestSupport.assertSpeed(
                                 helper, shell, before[0], SOUTH, speedOf("minecraft:allay") * 1.4))
+                .thenSucceed();
+    }
+
+    /**
+     * When a phantom flies south at full speed and its velocity is set to 0.4 blocks a tick west between two ticks (as a
+     * velocity packet does), should it move west at 0.4 on its next tick, and be back within 10 percent of full speed
+     * south 60 ticks later.
+     *
+     * <p>Method under test: {@link ShellMotion#onTickStart}
+     *
+     * <p>Morph Movement spec §11.2, §11.7.
+     */
+    static void aHitVelocityWinsAndFades(GameTestHelper helper) {
+        // Arrange
+        Mob shell = MorphTestSupport.shell(helper, EntityTypes.PHANTOM);
+        ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
+        rider.setYRot(0.0F);
+        Vec3[] before = new Vec3[1];
+        Vec3[] home = new Vec3[1];
+        boolean[] parked = {false};
+        ShellMotionTestSupport.hold(helper, rider, 0.0F, 1.0F, false, false);
+        // The test's box is short: a phantom that flew on for 60 ticks would be stopped by its wall, so it is put back.
+        BoundVexTestSupport.everyTick(helper, () -> {
+            if (parked[0]) {
+                shell.setPos(home[0]);
+            }
+        });
+
+        // Act
+        helper.startSequence()
+                .thenExecuteAfter(ShellMotionTestSupport.UP_TO_SPEED, () -> {
+                    shell.setDeltaMovement(new Vec3(-0.4, 0.0, 0.0));
+                    home[0] = shell.position();
+                    before[0] = home[0];
+                })
+                // Assert
+                .thenExecuteAfter(1, () -> {
+                    ShellMotionTestSupport.assertSpeed(helper, shell, before[0], WEST, 0.4 * 20.0);
+                    parked[0] = true;
+                })
+                .thenExecuteAfter(59, () -> {
+                    parked[0] = false;
+                    before[0] = shell.position();
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> ShellMotionTestSupport.assertSpeed(
+                                helper, shell, before[0], SOUTH, speedOf("minecraft:phantom")))
+                .thenSucceed();
+    }
+
+    /**
+     * When a phantom flies south at full speed and its velocity is set to exactly zero between two ticks (the packet of a
+     * hit that came before the shell's tick), should it fly on at full speed on its next tick.
+     *
+     * <p>Method under test: {@link ShellMotion#onTickStart}
+     *
+     * <p>Morph Movement spec §11.7.
+     */
+    static void aZeroVelocityIsNoPush(GameTestHelper helper) {
+        // Arrange
+        Mob shell = MorphTestSupport.shell(helper, EntityTypes.PHANTOM);
+        ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
+        rider.setYRot(0.0F);
+        Vec3[] before = new Vec3[1];
+        ShellMotionTestSupport.hold(helper, rider, 0.0F, 1.0F, false, false);
+
+        // Act
+        helper.startSequence()
+                .thenExecuteAfter(ShellMotionTestSupport.UP_TO_SPEED, () -> {
+                    shell.setDeltaMovement(Vec3.ZERO);
+                    before[0] = shell.position();
+                })
+                // Assert
+                .thenExecuteAfter(
+                        1,
+                        () -> ShellMotionTestSupport.assertSpeed(
+                                helper, shell, before[0], SOUTH, speedOf("minecraft:phantom")))
+                .thenSucceed();
+    }
+
+    /**
+     * When the rider of a flying bee holds jump, should the shell not be jumping (jump means rise); when the bee walks
+     * with jump held, should the shell be jumping again.
+     *
+     * <p>Method under test: {@link ShellMotion#takesJumpKey}
+     *
+     * <p>Morph Movement spec §11.1.
+     */
+    static void aFlyingBeeDoesNotJump(GameTestHelper helper) {
+        // Arrange
+        ShellMotionTestSupport.floor(helper, 3);
+        Mob shell = flying(helper, new Kind("minecraft:bee", () -> EntityTypes.BEE), true);
+        ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
+        ShellMotion.State state = ShellMotion.stateOf(shell);
+
+        // Act
+        ShellMotionTestSupport.hold(helper, rider, 0.0F, 0.0F, true, false);
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> {
+                    helper.assertTrue(state.flight.flying(), "setup: the bee flies");
+                    helper.assertFalse(shell.isJumping(), "a flying bee does not jump");
+                    state.flight = Flight.GROUNDED;
+                })
+                .thenExecuteAfter(3, () -> {
+                    helper.assertFalse(state.flight.flying(), "setup: the bee walks");
+                    helper.assertTrue(shell.isJumping(), "a walking bee takes the key");
+                })
                 .thenSucceed();
     }
 
