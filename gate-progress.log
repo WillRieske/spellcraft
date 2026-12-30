@@ -214,3 +214,4 @@ a423d1e branch review fixes: unit tests, 209 related GameTests, runData pass; fu
 a3c45f6 runPictures: three pictures, no cannot-draw line; full build passes
 028f19b full build and pre-commit pass (docs only)
 46e5099 branch review fixes: build, 38 related GameTests, runData, runPictures pass; full GameTests are CI's
+54d99dd movement task 1: build and unit tests pass
