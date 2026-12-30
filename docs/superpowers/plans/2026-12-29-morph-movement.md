@@ -4313,7 +4313,7 @@ git commit -m "feat(morph): give horse, camel and nautilus shells the jump stren
 
 - Produces: `ShellEffects.refuses(Mob, MobEffectInstance): boolean`.
 
-- [ ] **Step 1: Write the failing GameTests** in `ShellEffectGameTests`, registered with its `add`:
+- [x] **Step 1: Write the failing GameTests** in `ShellEffectGameTests`, registered with its `add`:
 
 ```java
         add("a_shulker_shell_refuses_levitation", ShellEffectGameTests::aShulkerShellRefusesLevitation);
@@ -4394,7 +4394,7 @@ git commit -m "feat(morph): give horse, camel and nautilus shells the jump stren
     }
 ```
 
-- [ ] **Step 2: Run to see them fail**
+- [x] **Step 2: Run to see them fail**
 
 Run: `./gradlew spotlessApply runGameTestServer "-PgameTestClasses=ShellEffectGameTests"`
 Expected: the three new tests FAIL ("the rider refuses it", "the effect is gone", "the rider lost it").
@@ -4402,7 +4402,7 @@ Expected: the three new tests FAIL ("the rider refuses it", "the effect is gone"
 Add `import io.github.willrieske.spellcraft.morph.Morphing;` to `ShellEffectGameTests` (the Javadoc link of the second test names
 it). The class's own private `morphedInto` and `MorphTestSupport.morpher` serve the second test, so it needs no `CompoundTag`.
 
-- [ ] **Step 3: Write the rule**
+- [x] **Step 3: Write the rule**
 
 Import `net.minecraft.world.effect.MobEffects` and `net.minecraft.world.entity.monster.Shulker` in `ShellEffects`. Add to the
 Javadoc of `onApplicable` "and Levitation in a shulker shell (Morph Movement spec §6.5)", and in the class comment, where it says
@@ -4441,12 +4441,12 @@ keeps it to one event when there is something to remove.)
 `Morphing.become` asks `if (ShellEffects.refuses(shell, effect))`; delete `Morphing.canBeAffected`. `MobEffectInstance.is(Holder)`
 exists (`MobEffectInstance.java:353`).
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `./gradlew spotlessApply build runGameTestServer "-PgameTestClasses=ShellEffectGameTests,MorphingGameTests,MorphChangeGameTests"`
 Expected: "All N required tests passed".
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/main
@@ -4455,6 +4455,8 @@ git add src/main
 ```bash
 git commit -m "feat(morph): refuse levitation in a shulker shell" -- src/main
 ```
+
+> **As built (`5036eed`):** matches plan.
 
 ---
 
