@@ -1,7 +1,7 @@
 # Spellcraft: Morph, the mouse buttons of the library and the info page (design)
 
 **Date:** 2026-12-30
-**Status:** plan written (`2026-12-30-morph-mouse-buttons.md`)
+**Status:** implemented 2026-12-30 via `2026-12-30-morph-mouse-buttons.md`
 **Target:** Minecraft Java 26.4.1, NeoForge 26.4.1.5-beta, Java 25, ModDevGradle
 **Amends:** nothing. It makes the code do what these say: §4.10 and §4.11 of [`2026-11-13-morph-core-design.md`](2026-11-13-morph-core-design.md)
 ("the core spec") and §2.5 of [`2026-12-25-morph-part-5-design.md`](2026-12-25-morph-part-5-design.md) ("the P5 spec").
@@ -74,7 +74,8 @@ The compiler cannot see this: both are plain `int`s.
 - Order: first `clickOf` is extracted with 0 and 1 as they are, and both tests are seen to fail; then the numbers change.
 - **Not covered by a kept test:** that `mouseClicked` acts on `clickOf`'s answer and passes it the right `onTrack`. Once, by
   hand, the real client clicks the real screens through `Screen.mouseClicked` in a picture run: left on an owned mob and on
-  Yourself, right on a mob, a drag of the scroll bar, and left on a related mob.
+  Yourself, right on a mob, a press on the scroll track, and left on a related mob. Done on
+  2026-12-30 at b0b7214: each did what §4.10, §4.11 and P5 §2.5 say, and the middle button did nothing.
 - Whether the clicks feel right stays with the tester.
 
 ## 5. Documents

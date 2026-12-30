@@ -15,6 +15,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Refuses raw mouse button and key numbers: Minecraft's are its own (left is 1, right is 3, Escape is 41), and the
  * compiler cannot tell a wrong one. {@code docs/api-notes.md} §28.
+ *
+ * <p>It reads text, so it does not follow a number through a variable or a constant of our own, and it would also refuse
+ * another class's {@code key()} compared with a number.
  */
 class InputNumbersTest {
     /** The source folders to search; the tests are left out, since this one holds the forms it looks for. */
@@ -27,7 +30,7 @@ class InputNumbersTest {
     private static final Pattern RAW_NUMBER = Pattern.compile(READ + "\\s*(?:[=!<>]=?|&)\\s*-?\\d"
             + "|\\b\\d+\\s*[=!<>]=?\\s*[\\w.()]*" + READ
             + "|switch\\s*\\([\\w.()]*" + READ + "\\s*\\)\\s*\\{\\s*case\\s+-?\\d"
-            + "|\\bType\\.(?:KEYBOARD|MOUSE)\\s*,\\s*-?\\d");
+            + "|\\bType\\.(?:KEYBOARD|MOUSE)(?:\\s*,|\\.getOrCreate\\()\\s*-?\\d");
 
     /**
      * When every source file is searched, should none compare an input event's number with a raw number; use
@@ -49,7 +52,11 @@ class InputNumbersTest {
                     searched++;
                     String text = Files.readString(file, StandardCharsets.UTF_8);
                     RAW_NUMBER.matcher(text).results().forEach(hit -> {
-                        long line = text.substring(0, hit.start()).lines().count();
+                        long line = 1
+                                + text.substring(0, hit.start())
+                                        .chars()
+                                        .filter(c -> c == '\n')
+                                        .count();
                         hits.add(file.getFileName() + ":" + line + " " + hit.group());
                     });
                 }
@@ -77,7 +84,8 @@ class InputNumbersTest {
                 "if (event.key() == 256) {",
                 "if ((event.modifiers() & 2) != 0) {",
                 "switch (event.button()) {\n    case 0 -> 1;",
-                "InputConstants.Type.KEYBOARD,\n        89,");
+                "InputConstants.Type.KEYBOARD,\n        89,",
+                "InputConstants.Type.KEYBOARD.getOrCreate(89)");
         List<String> right = List.of(
                 "if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {",
                 "switch (event.button()) {\n    case InputConstants.MOUSE_BUTTON_LEFT -> 1;",
