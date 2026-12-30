@@ -3114,7 +3114,7 @@ git commit -m "feat(morph): let the dragon shell break what it flies into" -- sr
 - Produces: `Mode.SWIM`, `Mode.FLOP`; `ShellMotionTestSupport.pool(helper, length)`; the new `modeOf(Mob, Player, MorphMovement, State)`
   and `swim(...)`, which Task 5 changes.
 
-- [ ] **Step 1: Write the failing GameTests**
+- [x] **Step 1: Write the failing GameTests**
 
 Add to `ShellMotionTestSupport` (`BlockPos` and `Blocks` are imported there since Task 2):
 
@@ -3675,12 +3675,12 @@ Register both classes after `DragonBreakingGameTests.registerAll();`. In `ShellS
 `getDeltaMovement` is always zero. Every change goes into docs/api-notes.md §29 with the reason."; in the comment of `aCodShellSwims`, the two sentences about
 the fish's own acceleration become "Morph Movement spec §5.2 gives the speed; this test only asks that it moves.".
 
-- [ ] **Step 2: Run to see them fail**
+- [x] **Step 2: Run to see them fail**
 
 Run: `./gradlew spotlessApply runGameTestServer "-PgameTestClasses=ShellSwimmingGameTests,ShellMovementTableGameTests"`
 Expected: the swims, walks, leap, bank, jump-key and squid flop tests FAIL (the shells walk or sink); the hover test of the squid and the table test pass. The other flop tests may fail or pass at HEAD (vanilla already hops a cod); only the upper bound of the south speed tells `ShellMotion`'s hop from vanilla's.
 
-- [ ] **Step 3: Add the two modes to `ShellMotion`**
+- [x] **Step 3: Add the two modes to `ShellMotion`**
 
 `Mode` gets:
 
@@ -3805,7 +3805,7 @@ with `/** Blocks a second that a walker covers for each 1.0 of its movement spee
 double WALKED_PER_SPEED = 43.2;`. That number is for input 1.0 on ground of ordinary friction; if the walking tests come out off by
 one common factor, correct the constant and its comment to what the test measures.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `./gradlew spotlessApply build`
 Expected: BUILD SUCCESSFUL.
@@ -3815,7 +3815,7 @@ Expected: "All N required tests passed". `a_turtle_climbs_a_bank` passes only if
 surface, so check by hand that the turtle then also walks over the bank's edge: the hand-over from `SWIM` to vanilla travel
 happens at the lip.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/main
@@ -3824,6 +3824,8 @@ git add src/main
 ```bash
 git commit -m "feat(morph): swim as the water mobs do and flop on land" -- src/main
 ```
+
+> **As built (`f35f513`):** diverged — the turtle test starts 0.1 higher, because Entity.isFree refuses a box that touches a block with any fluid, and the steering sweep steers each kind for 12 ticks, because a nautilus now walks slowly; reason: the plan's arithmetic, and the new walking speeds.
 
 ---
 
@@ -4926,3 +4928,4 @@ git commit -m "docs(morph): describe flying, swimming and the jump bar" -- docs 
 |---|---|---|
 | 2 | `1486140` | the test methods that take the private record Kind are private, and three tests were added (a hit's velocity, a zero velocity, the bee's jump key); reason: Error Prone's ExposedPrivateType, and review round 1. The controller ruled that onTickStart keeps the difference for an absolute velocity packet, as vanilla does for a ridden vehicle. |
 | 3 | `e4ede15` | CommonHooks.canEntityDestroy is taken apart so that the cheap rules and the rider's rights are asked before the event, breakAhead suppresses a deprecation warning, and three tests were added (a listener's veto, the diagonal corner, a start inside an unbreakable block); reason: review round 1 (cost beside protected land) and -Werror. |
+| 4 | `f35f513` | the turtle test starts 0.1 higher, because Entity.isFree refuses a box that touches a block with any fluid, and the steering sweep steers each kind for 12 ticks, because a nautilus now walks slowly; reason: the plan's arithmetic, and the new walking speeds. |
