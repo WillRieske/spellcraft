@@ -2542,3 +2542,27 @@ id (the library showed spawn eggs until the info page's first pictures) is in §
   the prefix is `ILevelExtension.TRANSLATION_PREFIX`, `common/extensions/ILevelExtension.java:32`). NeoForge's own `c` language
   file already names the three vanilla dimensions (`assets/c/lang/en_us.json:3-5`: Overworld, The End, The Nether), so
   Spellcraft adds no lines for them. A dimension without a line gets its path in plain words (`MorphDimensions.plainName`).
+
+## 37. Morph Movement (2026-12-29)
+
+Line numbers are those of `build/mc-src` for 26.4.1.
+
+### Knockback of a real rider's shell
+
+Read for Morph Movement spec §11.7, by source only (nothing was played).
+
+1. `LivingEntity.hurtServer` calls `markHurt()` (LivingEntity.java:1332) unless the damage has no impact; `Entity.markHurt`
+   sets `syncVelocity = true` (Entity.java:1987-1989). Knockback itself (`LivingEntity.knockback`, :1767) adds to the
+   server's copy of the shell's velocity.
+2. In `ServerEntity.sendChanges`, at the end of the same tick, `syncVelocity` makes the server send
+   `ClientboundSetEntityMotionPacket(entity)` through `sendToTrackingPlayersAndSelf` and clear the flag
+   (ServerEntity.java:213-216). For a mob that is not a `ServerPlayer`, "and self" adds nothing
+   (ChunkMap.java:1382-1387); the packet goes to the players tracking the shell, and the rider tracks its own vehicle.
+3. The rider's client handles it with `entity.lerpMotion`, which is `setDeltaMovement` (ClientPacketListener.java:577-583,
+   Entity.java:2782-2784). The rider's game simulates the shell (`canSimulateMovement`), so the next `onTickStart` sees a
+   velocity that differs from the recorded one and takes the difference as a push.
+4. The server's copy of a ridden shell has velocity zero at each tick start, so the packet carries the hit's velocity
+   alone, and `onTickStart` treats exactly zero as no push.
+
+Answer: a hit's velocity does reach the game that simulates the shell, by one packet that vanilla already sends; it is not
+lost today. Whether it feels right is for the tester.

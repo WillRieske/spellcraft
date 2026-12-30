@@ -140,6 +140,7 @@ public final class SpellcraftGameTests {
         ShellTargetGameTests.registerAll();
         ShellSizeGameTests.registerAll();
         ShellDragonGameTests.registerAll();
+        ShellFlyingGameTests.registerAll();
         ShellSurvivalGameTests.registerAll();
         ShellClickGameTests.registerAll();
         OwnShellGameTests.registerAll();

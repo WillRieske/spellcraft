@@ -27,14 +27,12 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.allay.Allay;
+import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.entity.boss.enderdragon.DragonFlightHistory;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
-import net.minecraft.world.entity.monster.Ghast;
-import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.WeatheringCopper;
 import net.minecraft.world.phys.Vec3;
@@ -229,7 +227,7 @@ public final class Shells {
         shell.yRotO = shell.getYRot();
         shell.yBodyRot = shell.getYRot();
         shell.yHeadRot = shell.getYRot();
-        shell.setJumping(rider.isJumping());
+        shell.setJumping(rider.isJumping() && ShellMotion.takesJumpKey(shell, rider));
     }
 
     /**
@@ -376,19 +374,30 @@ public final class Shells {
      * that may not simulate it, which throws and stops the server's tick. Morph spec §14 (Special kinds); row 17 of
      * the plan's departures from the spec.
      *
+     * <p>Also wakes a bat shell and forgets the fall of a shell that can fly (Morph Movement spec §11.3, §11.5).
+     *
      * @param event the tick about to run for any entity
      */
     @SubscribeEvent
     public static void onShellTick(EntityTickEvent.Pre event) {
         Entity entity = event.getEntity();
-        if (!entity.level().isClientSide() && isShell(entity) && riderOf(entity) == null) {
+        if (entity.level().isClientSide() || !isShell(entity)) {
+            return;
+        }
+        if (riderOf(entity) == null) {
             entity.discard();
             event.setCanceled(true);
-        } else if (entity instanceof EnderDragon dragon
-                && (!dragon.isNoAi() || !dragon.isNoGravity())
-                && !entity.level().isClientSide()
-                && isShell(dragon)) {
+            return;
+        }
+        if (entity instanceof EnderDragon dragon && (!dragon.isNoAi() || !dragon.isNoGravity())) {
             applyDragonFlags(dragon);
+        } else if (entity instanceof Bat bat && bat.isResting()) {
+            // A new bat rests, a resting bat cannot move, and only its brain would wake it.
+            bat.setResting(false);
+        }
+        if (ShellMotion.flies(entity)) {
+            // The server adds every way down to the fall and takes no way up off, and release hands it to the player.
+            entity.resetFallDistance();
         }
     }
 
@@ -569,8 +578,8 @@ public final class Shells {
      * {@code canPickUpLoot} ignores the flag, an allay and a sulfur cube). It takes no item from a dispenser
      * ({@code ShellDispenserMixin}, {@code ShellSulfurCubeMixin}, {@code ShellChestMixin}), no target, and no goals.
      * A ridden shell's goals and brain do not run anyway (docs/api-notes.md §29, Who simulates); clearing the goals
-     * covers the moment before the rider is on. An ender dragon shell also gets the no-AI and no-gravity flags, and a
-     * ghast, phantom or allay shell the no-gravity flag (Morph spec §14, Special kinds). Morph spec §14 (Shell). A
+     * covers the moment before the rider is on. An ender dragon shell also gets the no-AI and no-gravity flags (Morph spec
+     * §14, Special kinds). Morph spec §14 (Shell). A
      * shell of another mod's kind is also reset to a calm, healthy mob: no-AI off, full health, no fire, full air,
      * not frozen, not invulnerable, no absorption (its entry keeps all but the deny-list).
      *
@@ -587,12 +596,6 @@ public final class Shells {
             // dragon has no gravity of its own, and the no-gravity flag keeps a server that forbids flight from
             // kicking its rider for floating (docs/api-notes.md §29, Ender dragon shell).
             applyDragonFlags(dragon);
-        } else if (floatsAlways(shell)) {
-            // These three fly through travelFlying, which applies no gravity (LivingEntity.java:2538-2556; Ghast,
-            // Phantom and Allay override travel with nothing else), so the flag changes no steering. It keeps a
-            // server that forbids flight from kicking the rider for floating (docs/api-notes.md §29, Floating
-            // vehicles).
-            shell.setNoGravity(true);
         }
         if (!MorphEntry.isVanilla(shell.getType())) {
             // Another mod's kind keeps all its saved data but the deny-list (MorphEntry.NOT_APPEARANCE), so reset the
@@ -605,11 +608,6 @@ public final class Shells {
             shell.setPermanentlyInvulnerable(false);
             shell.setAbsorptionAmount(0.0F);
         }
-    }
-
-    /** Whether {@code shell} is a kind that hovers in the air: a ghast, a phantom or an allay. */
-    private static boolean floatsAlways(Mob shell) {
-        return shell instanceof Ghast || shell instanceof Phantom || shell instanceof Allay;
     }
 
     /**
