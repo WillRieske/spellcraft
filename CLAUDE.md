@@ -5,7 +5,7 @@ Spec: `docs/superpowers/specs/2026-09-28-upside-down-design.md`.
 Evoking: `docs/superpowers/specs/evoking/evoking-functional-spec.md` says what the spell does, in numbered
 paragraphs; the design specs beside it say how and why.
 Morph: `docs/superpowers/specs/morph/2026-11-13-morph-core-design.md` (Part A says what the spell does; §20 holds what build
-step 1 found, §21 step 2, §22 step 3, §23 step 4, §24 step 5). Code and tests cite it as `Morph spec §6.14`.
+step 1 found, §21 step 2, §22 step 3, §23 step 4, §24 step 5, §25 piece 2 part 1). Code and tests cite it as `Morph spec §6.14`.
 Part 4 (gear): `docs/superpowers/specs/morph/2026-12-23-morph-part-4-design.md` ("the P4 spec"). Code cites it as
 `Morph Part 4 spec D5` or `Morph Part 4 spec §5`.
 Part 5 (info page): `docs/superpowers/specs/morph/2026-12-25-morph-part-5-design.md` ("the P5 spec"). Code cites it as
@@ -77,7 +77,8 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   - CI cannot take them (it has no screen), so this step is the author's. A picture can show a fault; it never shows
     that a look is right. Write "I found no fault in these pictures", and leave "it looks right" to the tester's playtest.
 - **Server owns state; the client renders it.** The client reads vanilla-synced state (effects, the
-  effect-particle list) and never decides anything. Five custom packets: three client→server, which the server
+  effect-particle list) and never decides anything (the one setting of the rider's own game that steers a shell is the flying
+  style, movement spec D3; `MorphAttachments.SHELL_MOTION` is an unsynced, unsaved attachment on the shell). Five custom packets: three client→server, which the server
   validates in full (Evoking's `EvokingRequest`, "this key was pressed", two request kinds: cast, team move; the
   Inventing Table's `InventingText`, the two typed fields of the open screen; Morph's `MorphRequest`, one kind id, or
   none for Yourself), and two server→client, Morph's
@@ -135,8 +136,8 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   Morph piece 2 part 1 (movement) adds four common Mixins, no packet and no synced attachment. `ShellFloatingMixin`
   (`ServerGamePacketListenerImpl.handleMoveVehicle`: the floating count asks `isFlyingVehicle()` and no event sits between
   it and the kick) makes a shell of a flying kind count as a flying vehicle. `ShellHorseJumpMixin`, `ShellCamelJumpMixin`
-  and `ShellNautilusJumpMixin` (`canJump` and `onPlayerJump` of `AbstractHorse`, `Camel` and `AbstractNautilus`: each
-  asks `isSaddled()` and no event covers either) let a shell's rider charge a jump without a saddle. `ShellSteeringMixin`
+  and `ShellNautilusJumpMixin` (`canJump` and `onPlayerJump` of `AbstractHorse` and `AbstractNautilus`, and `onPlayerJump` of
+  `Camel`, whose `canJump` asks `refuseToMove()` and then `super.canJump()`: each wrapped method asks `isSaddled()` and no event covers either) let a shell's rider charge a jump without a saddle. `ShellSteeringMixin`
   also wraps `travel` now (the fourth wrap: it hands a flying or swimming shell to `ShellMotion`).
 - **Error Prone runs with `-Werror`.** Suppress a check only with `@SuppressWarnings("<Check>")`
   plus a comment saying why (e.g. Mixin handlers → `UnusedMethod`). The `classfile` lint is off because JOML's

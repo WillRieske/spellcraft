@@ -112,7 +112,7 @@ in the direction it is pushed, and above it when it rises. "Its body" is the she
 and 8 tall. Broken blocks drop nothing, as with Minecraft's dragon, but what a container held is not lost: a broken chest spills its
 contents, and so does a broken shulker box (the box itself drops nothing). The rule is general: after the removal, a block
 entity that is a container and still holds items gets them spilled. A block that hung on a broken one (a torch, half a
-door, a sign, a bed half) is updated by vanilla and can drop as an item; no removal flag stops that. It also clears what its body is already in, such as leaves and grass, whichever key is held.
+door, a sign, a bed half) is updated by vanilla and can drop as an item; no removal flag stops that. It also clears what its body is already in, such as leaves and grass, while a key that moves it is held.
 
 **4.3 The ground stays.** The dragon never breaks a block below its feet, whatever the style. A block is below the feet when the
 top of its shape is at or below the bottom of the body, so a slab or a path it stands on stays too. Sinking or diving onto the
@@ -240,9 +240,10 @@ Turtle and drowned keep Minecraft's walking speed.
 
 | Unit | Job |
 |---|---|
-| `spell.rules.MorphMotion` (pure core) | The math: input, yaw, pitch and style to a wanted velocity; easing toward it; the double-jump timer; which horizontal sides the dragon pushes at. No Minecraft types |
+| `spell.rules.MorphMotion` (pure core) | The math: input, yaw, pitch and style to a wanted velocity; easing toward it; the double-jump timer; how far the dragon reaches (`reach`); how a hit's change of velocity is shared between the steered part and the push (`absorb`). No Minecraft types |
 | `spell.rules.MorphMovement` (pure core) | The table by registry path: type (walker-flyer, always-flyer, swimmer), the speeds of section 7, flops or not |
 | `morph.ShellMotion` | Moves a flying, swimming or flopping shell on the simulating side. Its state (flying or not, jump timer, own velocity, a test's style) is an unsaved, unsynced data attachment on the shell: in singleplayer both sides share static fields, so a static map would mix the two copies |
+| `spell.rules.FlyingStyleList` (pure core) | The kinds that fly where their rider looks, as the client config keeps them: switching one, and whether some key presses switch the style (an odd number does) |
 | `morph.FlyingStyles` | A common holder that answers a kind's style. It says "Level" unless the client has put its own answer in, so common code names no client class. A test sets a style on one shell's state instead, because GameTests share one server |
 | `morph.DragonFlight` | The dragon's code, moved out of `Shells` (already 897 lines): flags, steering, parts, wing beat |
 | `morph.DragonBreaking` | The server's block breaking (§12) |
@@ -349,8 +350,9 @@ hovering phase looks wrong in flight, that is a finding for the playtest.
 **13.1** The client shows the bar when `LocalPlayer.jumpableVehicle()` answers: the controlled vehicle implements
 `PlayerRideableJumping` and `canJump()` is true. The bar, the charge, the packet and the sound are vanilla's from there.
 
-**13.2** What stops it today is the saddle. `canJump` and `onPlayerJump` of `AbstractHorse`, `Camel` and `AbstractNautilus` ask
-`isSaddled()`. A common Mixin on each wraps that call: true for a shell of a kind in §6.1. Both sides need it, because the
+**13.2** What stops it today is the saddle. `canJump` and `onPlayerJump` of `AbstractHorse` and `AbstractNautilus`, and `onPlayerJump` of `Camel`, ask
+`isSaddled()` (`Camel.canJump` asks `refuseToMove()` and then `super.canJump()`, so `AbstractHorse`'s test serves it). A common
+Mixin on each wraps that call: true for a shell of a kind in §6.1. Both sides need it, because the
 server also asks `canJump` before the start of a jump. A llama's answer stays as it is. No event covers these calls.
 
 **13.3** The jump itself runs in the kind's own `tickRidden`, which the shell steering replaces. For these kinds
@@ -400,7 +402,7 @@ from the rider of a shulker shell, before the shared effects are copied.
   - a shulker shell's rider refuses Levitation, loses it on morphing, and loses one forced on; a cow shell's rider keeps it;
   - a skeleton horse shell rises in water with the jump key;
   - a completeness test: every vanilla kind that steers with `FlyingMoveControl`, has the flying-speed attribute, or uses water or
-    amphibious navigation is in the table, or in a short list of exceptions with a reason each. Those marks miss the bat,
+    amphibious navigation is in the table (no kind needs an exception, so the test has none). Those marks miss the bat,
     blaze, phantom, vex, squid and dragon, so the test also pins the full list of vanilla mob ids: a new mob fails it until
     somebody sorts it.
 - **`runData`** proves that the new Mixins apply.
@@ -428,12 +430,26 @@ spec's section 25 records the same, with what is left for later parts.
 
 - **Order.** Section 17 now lists the plan's order. The mutation tests and the pictures are part of the last step.
 - **The dragon's break rule** is taken apart: the cheap rules and the rider's rights are asked before `CommonHooks.canEntityDestroy`'s
-  event, because a dragon beside protected land would otherwise cost about three events a block each tick (§12.3). A mod
-  that listens only to `BlockEvent.BreakEvent` is not asked, as for vanilla's dragon.
+  event, because a dragon beside protected land would otherwise cost about three events a block each tick (§12.3). The branch
+  review then added `BreakBlockEvent` for the rider as the last rule (not `CommonHooks.fireBlockBreak`, which also asks the
+  held item and sends a packet for each refused block), and a memory of refused positions for 20 ticks, so a claim mod that
+  watches only the player's break event is asked, and not 4,800 times a tick.
+- **What the dragon spills and where it reaches (branch review, 2026-12-30).** A container block entity that still holds items
+  after the removal gets them spilled, so a broken shulker box loses nothing (§4.2). A look alone reaches up 0.25 block until
+  the server sees the dragon rise since its last tick, then 4 (§12.2): the server does not know the style, and in "Level" a
+  glance up must not break a roof the dragon never reaches. A real-packet GameTest (`a_dragon_that_looks_up_climbs_through_a_thick_ceiling`)
+  climbed 9.8 blocks in 14 ticks through a ceiling six blocks thick with no stalled tick.
 - **A hit's velocity.** The packet that carries a hit is absolute, as for any vehicle its rider simulates. `onTickStart`
-  adds the difference between the recorded velocity and the entity's to the push, so that steered plus push equals the
-  packet's velocity, and a packet of exactly zero is skipped. The answer for each order of attacker and shell is in
-  `docs/api-notes.md` §37 (§11.7).
+  shares the difference between the recorded velocity and the entity's with `MorphMotion.absorb`: the part against the steering
+  takes from the steered part first, and the rest is added to the push, so that steered plus push equals the packet's
+  velocity, and a packet of exactly zero is skipped. The branch review changed this from "all of it is push", which held a
+  fast shell back for 14 to 44 ticks after a hit from behind; now it takes 3 ticks to be within 10 percent of full speed. The
+  answer for each order of attacker and shell is in `docs/api-notes.md` §37 (§11.7).
+- **Other branch review fixes (2026-12-30).** A Ghast, Phantom or Allay by class may float on a server that forbids flying
+  (§2.8). A baby keeps the jump bar (§6.1). The server copy of a real rider's shell has a GameTest. CI runs `./gradlew runData`
+  as a step of its own. `FlyingStyleSourceCheck.check(boolean)`, `FlyingStyleList.switches` and a caught config write failure
+  (`ClientConfig.setFlyWhereYouLook`: the loader's write code throws unchecked) are new. Currents, bubble columns and slime do
+  not move a shell (§5.7), and a Speed effect of about level 20 and up runs into the server's "moved too quickly" check (§8).
 - **The steering sweep** steers each kind for 12 ticks, not 6, because a nautilus now walks slowly. The squid and glow squid
   steer now, so `NOT_STEERED` keeps only the shulker (§16).
 - **The turtle test** starts 0.1 block higher, because `Entity.isFree` refuses a box that touches a block with any fluid.
@@ -441,8 +457,8 @@ spec's section 25 records the same, with what is left for later parts.
   A new `FlyingStyleSourceCheck` fails `runData` when the client's entry point does not set the style source, which a unit
   test cannot see. `ClientConfig.flyWhereYouLook` keeps text that is not a kind's id, drops an entry that is not text when
   NeoForge corrects the file, and resets to empty if no text entry is left.
-- **Mutation tests.** `MorphMotion` (with `Velocity` and `Flight`), `MorphMovement` and `FlyingStyleList` have 93 mutants and 91 are killed; the two
-  equivalent survivors are `MorphMotion:170` and `:184` (`docs/mutation-testing.md`).
+- **Mutation tests.** `MorphMotion` (with `Velocity`, `Flight` and `Split`), `MorphMovement` and `FlyingStyleList` were run again after the branch
+  review: the equivalent survivors are `MorphMotion:173`, `:187` and `:224` (`docs/mutation-testing.md`).
 - **Pictures.** `page.png`, `page-hints.png`, `page-flyer.png`, `page-swimmer.png`, `library.png`, `ender-dragon.png` and
   `walking-ender-dragon.png` in `docs/images/morph`. No fault was found in them. They cannot show forward flight.
 - **Left for the playtest:** everything in the checklist section "Morph (Movement: flying, swimming, the jump bar)".

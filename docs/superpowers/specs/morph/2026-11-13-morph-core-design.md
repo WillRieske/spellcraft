@@ -1411,10 +1411,12 @@ Rows 17 to 20: the dragon's own flight, its hits, the floating kick and its bloc
   at the bank's lip needs the head start.
 - **The dragon's break rule is taken apart.** `CommonHooks.canEntityDestroy` is not called whole: the cheap rules and the
   rider's rights are asked before the event, so that a dragon beside protected land does not cost three events a block each
-  tick. A mod that listens only to `BlockEvent.BreakEvent` is not asked (movement spec §12.3, as for vanilla's dragon).
+  tick. The branch review added `BreakBlockEvent` for the rider as the last rule, and a 20-tick memory of refused positions
+  (movement spec §12.3, §18). A broken shulker box spills its contents, and a look alone reaches up only a quarter block until
+  the server sees the dragon rise.
 - **A hit's velocity.** `onTickStart` keeps the difference for an absolute velocity packet, as vanilla does for a vehicle its
-  rider simulates: the hit's velocity becomes the shell's, and the steering wins it back as the push fades
-  (`docs/api-notes.md` §37). Whether a hit reaches the rider depends on which ticks first, the attacker or the shell (a
+  rider simulates: the hit's velocity becomes the shell's. The part of the change against the steering takes from the steered
+  part first (`MorphMotion.absorb`), so the steering wins it back within a few ticks (`docs/api-notes.md` §37). Whether a hit reaches the rider depends on which ticks first, the attacker or the shell (a
   playtest item).
 - **Squid and glow squid steer** (`docs/api-notes.md` §29 gives the old reason, now replaced by `ShellMotion`).
 - **`FlyingStyleSourceCheck`** is new: `runData` fails when `SpellcraftClient` does not set the style source, which no unit

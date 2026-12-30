@@ -703,7 +703,8 @@ playtest judges how a shell flies forward.
 
 Dev client (`./gradlew runClient`), a Survival world with cheats on, in an open flat place with water and a hill nearby.
 `/givemorph @s minecraft:<kind>` for each kind an item names, then the Morph Library (M) and the page of that kind. The style
-key X is under Spellcraft in Controls. Write what you see under Findings.
+key X is under Spellcraft in Controls. Write what you see under Findings. An item that names a second player, or a dedicated
+server, needs a LAN world (Open to LAN, a second client) or a real server; the single-player world cannot do it.
 
 - [ ] Take off and land as a bee: two quick presses of jump lift it, jump rises, sneak sinks, and touching the ground while
   sinking lands it. Do the first press and the second feel the same as in Creative?
@@ -728,7 +729,14 @@ key X is under Spellcraft in Controls. Write what you see under Findings.
 - [ ] The dragon at a hillside from above: it breaks what its body enters, and the ground below its feet stays. Land it on
   grass: no pit. At obsidian it stops or slides. With `/gamerule mob_griefing false` it breaks nothing.
 - [ ] The dragon clears the leaves and grass its body touches while any key is held.
-- [ ] The dragon near another mod's land claims or spawn protection: it breaks nothing there.
+- [ ] `/gamemode adventure` as the dragon, then fly at a hill: it breaks nothing and you slide along it.
+- [ ] Spawn protection and another mod's land claims need a dedicated server and a player who is not an operator (an operator
+  is not stopped by spawn protection; no GameTest can do it): the dragon at a hill inside the protected area breaks nothing.
+  Drop this item if no server is at hand.
+- [ ] The dragon breaks a chest and a shulker box with things in them: the contents lie on the ground, the box does not drop,
+  and a torch on a broken block drops as an item.
+- [ ] In the style "Level" (the default), hold forward with a glance up under a roof two blocks above you: the roof stays. In
+  "Look", fly up at a ceiling: you break it, rise and go on through. Do you stall at the ceiling for more than a moment?
 - [ ] The dragon's wings and neck in flight: do the wings beat, and does the neck look right in a climb and a dive?
 - [ ] A cod, a squid and a dolphin out of the water: each flops. Does it look right and is it not too fast?
 - [ ] A dolphin's leap out of the water, and a dolphin shell on land: it hops only as `ShellMotion` hops (no second, random hop).
@@ -736,12 +744,19 @@ key X is under Spellcraft in Controls. Write what you see under Findings.
 - [ ] Climbing out of water by looking up or by holding jump: both work. Pressing forward at the bank while looking level
   does nothing (known, by design). Bobbing at the surface: does it look right?
 - [ ] Walking as a frog and as an axolotl: the speeds feel right on land.
-- [ ] The jump bar as a horse, a camel and a nautilus, with and without the locator bar (with it on, the bar shows only
-  while charging, as in Minecraft).
-- [ ] A skeleton horse in deep water: it floats and rises with the jump key. To know, not a fault: a skeleton horse that
+- [ ] The jump bar as a horse: does the bar fill while you hold jump, is a tap a small jump and a full charge a higher one, does
+  the horse rear and make its sound, and does holding jump no longer hop? With and without the locator bar (with it on, the
+  bar shows only while charging, as in Minecraft).
+- [ ] The jump bar as a camel and as a nautilus: does a charge send it dashing forward, and does it then wait until the bar is
+  ready again? Does a nautilus not rise with the jump key (it rises by looking up) and sink with sneak?
+- [ ] A skeleton horse in deep water: it sinks unless the jump key is held, and rises while the key is held. To know, not a fault: a skeleton horse that
   stands on the bottom of shallow water keeps rising with the jump key, but its charged jump never fires (`takesJumpKey`
   hands it the key, and `AbstractHorse.tickRidden` runs the jump only while the horse is not jumping).
-- [ ] A shulker shell hit by a shulker bullet: Levitation does nothing.
+- [ ] A shulker shell hit by a shulker bullet: Levitation does nothing, and its icon does not show in the effect list.
+- [ ] Speed and Slowness (`/effect give @s minecraft:speed 60 1` and `slowness`) change the flying and the swimming speed.
+- [ ] A flying shell (a bee, a phantom) flying through water goes at half speed.
+- [ ] A vex and a Bound Vex shell stop at a wall and do not go through it.
+- [ ] The flying style you chose in one world is kept in another world (it is a setting of the client, not of the world).
 - [ ] A hit while flying: does it push you? By the source (api-notes §37) it depends on which ticks first. (a) A player's
   melee hit (a second player): you should be pushed at once. (b) A mob or projectile that ticks after your shell in the same
   tick (try a skeleton's arrow and a zombie): you should be pushed, the push fading over a few ticks as your steering takes

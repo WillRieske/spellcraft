@@ -2622,7 +2622,7 @@ Line numbers are those of `build/mc-src` for 26.4.1, under `net/minecraft/`.
   `getMaximumFlyingTicks`. `ShellFloatingMixin` makes the `isFlyingVehicle()` call answer true for a flying kind's
   shell, so the no-gravity flag is not needed (see the note in "Floating vehicles" above).
 - **`isSaddled` in the jump methods.** `AbstractHorse.onPlayerJump` and `canJump` both test `isSaddled()`
-  (`animal/equine/AbstractHorse.java:871-872`, `:885-886`); the camel's `onPlayerJump` tests it too (`animal/camel/Camel.java:288`), but its `canJump` asks `refuseToMove()` and then calls
+  (`animal/equine/AbstractHorse.java:871-872`, `:885-886`); the camel's `onPlayerJump` tests it too (`animal/camel/Camel.java:290`), but its `canJump` asks `refuseToMove()` and then calls
   `super.canJump()` (`:284-286`), so only `AbstractHorse`'s test matters there; the nautilus tests it in both
   (`animal/nautilus/AbstractNautilus.java:314-320`). A shell has no saddle, so the three jump Mixins
   (`ShellHorseJumpMixin`, `ShellCamelJumpMixin`, `ShellNautilusJumpMixin`) answer for a shell without one. The
