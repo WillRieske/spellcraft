@@ -4299,7 +4299,7 @@ git add src/main
 git commit -m "feat(morph): give horse, camel and nautilus shells the jump strength bar" -- src/main
 ```
 
-> **As built (`65a6d8f`):** matches plan.
+> **As built (`327d9c7`):** diverged — hasTheBar also calls onPlayerJump and reads the pending jump by reflection, a test shows that a nautilus dash ends, and ShellMotion.addPush got a comment on the stale push; reason: the review of this task asked for them after `65a6d8f`.
 
 ---
 
@@ -4456,7 +4456,7 @@ git add src/main
 git commit -m "feat(morph): refuse levitation in a shulker shell" -- src/main
 ```
 
-> **As built (`5036eed`):** matches plan.
+> **As built (`9c56df9`):** diverged — the test method is named aForcedLevitationLeavesAShulkerShell; reason: it matches its registered id, as the review of this task asked after `5036eed`.
 
 ---
 
@@ -4837,7 +4837,7 @@ git add src
 git commit -m "feat(morph): choose for each flying mob whether it flies level or where you look" -- src
 ```
 
-> **As built (`ee15523`):** matches plan.
+> **As built (`66ed729`):** diverged — FlyingStyles starts without a source and falls back to Level, the runData check FlyingStyleSourceCheck was added, several presses of the key in one tick switch once or not at all, and ClientConfig says what a non-text entry does; reason: the review of this task found that nothing would notice a missing source and that queued presses switched one by one.
 
 ---
 
@@ -4917,7 +4917,7 @@ git add docs README.md CLAUDE.md src
 git commit -m "docs(morph): describe flying, swimming and the jump bar" -- docs README.md CLAUDE.md src
 ```
 
-> **As built (`6eaa576`):** diverged — FlyingStyles starts without a source and falls back to Level, the runData check FlyingStyleSourceCheck was added, and Part 3 and Part 4 specs also got corrections; reason: a review found that nothing would notice a missing source, and that older sentences contradicted the build.
+> **As built (`6eaa576`):** diverged — the Part 3 and Part 4 specs also got corrections; reason: a review found older sentences there that contradicted the build.
 
 ---
 
@@ -4937,7 +4937,10 @@ git commit -m "docs(morph): describe flying, swimming and the jump bar" -- docs 
 | 2 | `1486140` | the test methods that take the private record Kind are private, and three tests were added (a hit's velocity, a zero velocity, the bee's jump key); reason: Error Prone's ExposedPrivateType, and review round 1. The controller ruled that onTickStart keeps the difference for an absolute velocity packet, as vanilla does for a ridden vehicle. |
 | 3 | `e4ede15` | CommonHooks.canEntityDestroy is taken apart so that the cheap rules and the rider's rights are asked before the event, breakAhead suppresses a deprecation warning, and three tests were added (a listener's veto, the diagonal corner, a start inside an unbreakable block); reason: review round 1 (cost beside protected land) and -Werror. |
 | 4 | `f35f513` | the turtle test starts 0.1 higher, because Entity.isFree refuses a box that touches a block with any fluid, and the steering sweep steers each kind for 12 ticks, because a nautilus now walks slowly; reason: the plan's arithmetic, and the new walking speeds. |
-| 8 | `6eaa576` | FlyingStyles starts without a source and falls back to Level, the runData check FlyingStyleSourceCheck was added, and Part 3 and Part 4 specs also got corrections; reason: a review found that nothing would notice a missing source, and that older sentences contradicted the build. |
+| 5 | `327d9c7` | hasTheBar also calls onPlayerJump and reads the pending jump by reflection, a test shows that a nautilus dash ends, and ShellMotion.addPush got a comment on the stale push; reason: the review of this task asked for them after `65a6d8f`. |
+| 6 | `9c56df9` | the test method is named aForcedLevitationLeavesAShulkerShell; reason: it matches its registered id, as the review of this task asked after `5036eed`. |
+| 7 | `66ed729` | FlyingStyles starts without a source and falls back to Level, the runData check FlyingStyleSourceCheck was added, several presses of the key in one tick switch once or not at all, and ClientConfig says what a non-text entry does; reason: the review of this task found that nothing would notice a missing source and that queued presses switched one by one. |
+| 8 | `6eaa576` | the Part 3 and Part 4 specs also got corrections; reason: a review found older sentences there that contradicted the build. |
 
 ## Resume State
 
