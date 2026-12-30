@@ -1,5 +1,6 @@
 package io.github.willrieske.spellcraft.client.morph;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.willrieske.spellcraft.morph.Collecting;
 import io.github.willrieske.spellcraft.morph.MorphFacts;
 import io.github.willrieske.spellcraft.morph.MorphKinds;
@@ -297,14 +298,42 @@ public final class MorphLibraryScreen extends Screen {
                 hearts.equals("1") ? "gui.spellcraft.morph.label_one" : "gui.spellcraft.morph.label", named, hearts);
     }
 
+    /** What a click on the library asks for. */
+    enum Click {
+        /** Move the scroll bar. */
+        DRAG,
+        /** Ask "Are You Sure?". Morph spec §4.10. */
+        MORPH,
+        /** Open the kind's page. Morph spec §4.11. */
+        PAGE,
+        /** Nothing of the library's own. */
+        NONE
+    }
+
+    /**
+     * What a click with a mouse button asks for.
+     *
+     * @param button the button, one of {@link InputConstants}' {@code MOUSE_BUTTON_} numbers (not a container button)
+     * @param onTrack whether the click is on the scroll track and the grid can scroll
+     * @return what to do
+     */
+    static Click clickOf(int button, boolean onTrack) {
+        return switch (button) {
+            case InputConstants.MOUSE_BUTTON_LEFT -> onTrack ? Click.DRAG : Click.MORPH;
+            case InputConstants.MOUSE_BUTTON_RIGHT -> Click.PAGE;
+            default -> Click.NONE;
+        };
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0 && insideTrack(event.x(), event.y()) && rows() > MorphGrid.VISIBLE_ROWS) {
+        Click click = clickOf(event.button(), insideTrack(event.x(), event.y()) && rows() > MorphGrid.VISIBLE_ROWS);
+        if (click == Click.DRAG) {
             dragging = true;
             dragTo(event.y());
             return true;
         }
-        if (event.button() == 0) {
+        if (click == Click.MORPH) {
             int index = squareAt(event.x(), event.y());
             boolean owned = index == 0 || (index > 0 && squares.get(index - 1).owned());
             if (MorphGrid.asksToMorph(index, currentShape(), owned) && minecraft != null) {
@@ -317,7 +346,7 @@ public final class MorphLibraryScreen extends Screen {
                 return true;
             }
         }
-        if (event.button() == 1 && minecraft != null) {
+        if (click == Click.PAGE && minecraft != null) {
             int index = squareAt(event.x(), event.y());
             EntityType<?> kind =
                     index > 0 ? kindsById.get(squares.get(index - 1).id()) : null;
