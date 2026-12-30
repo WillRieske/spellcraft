@@ -220,3 +220,4 @@ e4ede15 movement task 3: build passes, 175 related GameTests pass, 35 after the 
 f35f513 movement task 4: build passes, 181 related GameTests pass
 65a6d8f movement task 5: build and runData pass, 128 related GameTests pass
 5036eed movement task 6: build passes, 91 related GameTests pass
+ee15523 movement task 7: build, runData and compilePicturesJava pass, 40 related GameTests pass

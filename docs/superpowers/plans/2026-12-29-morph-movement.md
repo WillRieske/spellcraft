@@ -4478,7 +4478,7 @@ git commit -m "feat(morph): refuse levitation in a shulker shell" -- src/main
 `MorphInfoScreenTest` pins the layout of the Abilities window and `SpellAssetsTest` pins the lang keys (both are changed in this task);
 the rest of the code is reached only by `runData` (it loads and registers the classes) and the pictures; the list logic is Task 1's.
 
-- [ ] **Step 1: The config value**
+- [x] **Step 1: The config value**
 
 Imports: `java.util.List` in `ClientConfig`. In `ClientConfig`: a field `private static final ModConfigSpec.ConfigValue<List<? extends String>> FLY_WHERE_YOU_LOOK;`, and in the
 static block after `builder.pop();`:
@@ -4518,7 +4518,7 @@ and:
 
 The class comment "Per-player visual settings." becomes "Per-player settings."
 
-- [ ] **Step 2: `FlyingStyleSetting`**
+- [x] **Step 2: `FlyingStyleSetting`**
 
 ```java
 package io.github.willrieske.spellcraft.client.morph;
@@ -4725,7 +4725,7 @@ of `morphInfoKeysBuiltFromIdsAreInTheLangFile` (the same `lang` text and `assert
 In `morphInfoKeysBuiltFromIdsAreInTheLangFile`, change `.contains("rank", "abilities")` to
 `.contains("rank", "abilities", "flies", "swims", "more_soon", "coming_soon")`.
 
-- [ ] **Step 3: The Abilities window**
+- [x] **Step 3: The Abilities window**
 
 `MorphInfoScreen`: imports `io.github.willrieske.spellcraft.spell.rules.MorphMotion`,
 `io.github.willrieske.spellcraft.spell.rules.MorphMovement` and `net.minecraft.client.gui.components.Tooltip` (no `java.util.Locale`).
@@ -4811,7 +4811,7 @@ In `MorphInfoScreenTest.theAreasDoNotOverlap` (same Arrange/Act/Assert style), a
 A click on the button must not fall through to the family tree: the button lies right of it, so `relativeAt` answers null there
 (the widest row ends at `8 + 56 + 5 * 18 = 154`, the window starts at 164).
 
-- [ ] **Step 4: Pictures of the window**
+- [x] **Step 4: Pictures of the window**
 
 `Scene.Show` gets `/** The page about a bee, which flies. */ FLYER_PAGE` and `/** The page about a cod, which swims. */ SWIMMER_PAGE`,
 both with `PAGE`'s size; two scenes beside `page`: `adult("page-flyer", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.FLYER_PAGE)` and
@@ -4822,12 +4822,12 @@ change its Javadoc ("the zombie with two of its relatives"): the library's first
 has two more owned kinds then, so `library.png` and its "Collected N of M" line change (Task 8 keeps the new one). `ChoiceTest` needs
 no change.
 
-- [ ] **Step 5: Check it**
+- [x] **Step 5: Check it**
 
 Run: `./gradlew spotlessApply build runData`
 Expected: BUILD SUCCESSFUL; `runData` proves that the client classes load and the key registers.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src
@@ -4836,6 +4836,8 @@ git add src
 ```bash
 git commit -m "feat(morph): choose for each flying mob whether it flies level or where you look" -- src
 ```
+
+> **As built (`ee15523`):** matches plan.
 
 ---
 
