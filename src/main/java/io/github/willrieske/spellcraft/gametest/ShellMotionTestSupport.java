@@ -11,7 +11,10 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
-/** Keys, styles, speeds, a floor and names for the movement GameTests. */
+/**
+ * Keys, styles, speeds, a floor and names for the movement GameTests. The cleared air around a test ends about 14 blocks
+ * from {@code HANG}: a phantom or a dragon flies that far in 20 ticks, into the next test. Stop it or put it back before.
+ */
 final class ShellMotionTestSupport {
     /** Ticks after which an eased shell is at full speed (it has 63 of 64 parts). */
     static final int UP_TO_SPEED = 6;

@@ -2552,7 +2552,7 @@ Line numbers are those of `build/mc-src` for 26.4.1.
 Read for Morph Movement spec §11.7, by source only (nothing was played).
 
 Common part. `LivingEntity.hurtServer` calls `markHurt()` (LivingEntity.java:1332) unless the damage has no impact;
-`Entity.markHurt` sets `syncVelocity = true` (Entity.java:1987-1989); `LivingEntity.knockback` (:1767) adds to the server's
+`Entity.markHurt` sets `syncVelocity = true` (Entity.java:1988-1990); `LivingEntity.knockback` (:1767) adds to the server's
 copy of the shell's velocity. A packet, `ClientboundSetEntityMotionPacket(entity)`, carries the server's velocity at the
 moment it is made. The rider's client handles it with `entity.lerpMotion`, which is `setDeltaMovement`
 (ClientPacketListener.java:577-583, Entity.java:2782-2784). The packet is absolute, as for any vehicle that its rider's
@@ -2563,7 +2563,7 @@ Three cases, by when the source of the hit ticks:
 
 a. A player's melee hit. `Player.causeExtraKnockback` sends the packet at once to the controlling passenger's connection
    and then puts the old velocity back (Player.java:1225-1229), before the shell ticks again. Reaches the rider's game.
-b. A source that ticks after the shell in the same level tick (a mob later in the tick list, a projectile, an explosion).
+b. A source that ticks after the shell in the same level tick (a mob later in the tick list, a projectile).
    The shell's `travelRidden` has already zeroed the velocity, the hit adds to it, and `ServerEntity.sendChanges`
    sends the packet at the end of the level tick (`ServerLevel.java:480` calls `ChunkMap.sendEntityChanges`;
    ServerEntity.java:213-216, `sendToTrackingPlayersAndSelf`, which for a mob reaches the players tracking it, and the
@@ -2576,5 +2576,5 @@ c. A source that ticks before the shell. `travelRidden` zeroes the velocity in t
 How `onTickStart` takes a packet in. The packet is absolute: right after it, the shell's velocity is the hit's. The
 difference that `onTickStart` adds to the push is exactly what makes `steered + push` equal the packet's velocity; the
 steering then wins the velocity back as the push fades. A packet of exactly zero is skipped (case c's packet carries no hit,
-and a zero would otherwise cancel the whole velocity). An explosion's packet and a body's push (`Entity.push`) add to the
-velocity, and the same difference is right for them too.
+and a zero would otherwise cancel the whole velocity). An explosion's packet (sent at once, `ServerExplosion.java:209`,
+in any order) and a body's push (`Entity.push`) add to the velocity, and the same difference is right for them too.
