@@ -24,7 +24,7 @@ inside it and steer it, and your full health becomes the mob's. You keep your it
 on the mob. Picking "Yourself" in the library turns you back in a cloud of smoke.
 
 Morph is built in three pieces. This file is piece 1. Piece 2 adds mob powers (flying, swimming,
-attacks; ender dragon, wither, phantom, dolphin and enderman first). Piece 3 adds the vex and
+attacks; ender dragon, wither, phantom, dolphin and enderman first); its part 1, flying and swimming, is built (§25). Piece 3 adds the vex and
 enderman specials and morph trading (`/askmorphtrade`).
 
 ## Glossary
@@ -989,7 +989,7 @@ where a row here disagrees with it, the row is what was built. The facts and the
 Step 1 fixes, built on the step 1 branch before it merges:
 
 - `/kill` on a dragon shell kills its rider (rows 8, 18; §7.6, §14 Special kinds).
-- Ghast, phantom and allay shells get the no-gravity flag (row 19; §14 Special kinds).
+- Ghast, phantom and allay shells get the no-gravity flag (row 19; §14 Special kinds). *Replaced by piece 2 part 1: `ShellFloatingMixin` makes them floating vehicles and the flag is gone from them; only the dragon keeps its own (§25).*
 - Starvation and effect damage reach the rider; its own drowning and suffocation do not (row 21; §6.15, §14 Health and
   damage).
 - The copper golem's `weather_state` and the goat's `IsScreamingGoat` join the appearance details (§13), and code and
@@ -1006,8 +1006,9 @@ Recorded for later steps:
 - The kinds not shifted when they grow (row 5): step 3 shifts slime, magma cube and sulfur cube shells itself; the
   vex and mobs past 4 blocks are not shifted (§6.5, §14 The change). Step 3 replaces the GameTest
   `a_growing_slime_is_not_shifted` with one that the slime shell is shifted.
-- The dragon (rows 17, 18, 20): the stand-in flight stays until piece 2; it is hurt only by players and explosions
-  (§6.11); piece 2 breaks the blocks it flies into (§9). Flying kinds share one control in piece 2 (§9).
+- The dragon (rows 17, 18, 20): the stand-in flight stayed until piece 2; it is hurt only by players and explosions
+  (§6.11); piece 2 breaks the blocks it flies into (§9). Flying kinds share one control in piece 2 (§9). *Done in piece 2
+  part 1 (§25): the dragon flies by `ShellMotion` and breaks the blocks its body enters; the hit rule stands.*
 - Rider hiding (row 22): step 3 (§16). The playtest saw the player's full-size body around a small shell (a cat);
   the shell is already the kind's own size and the rider's box is tiny, so hiding the rider is the whole fix.
 - From the playtest: in first person the inside of the shell's head blocks the view. Step 3 hides the player's own
@@ -1156,7 +1157,8 @@ minutes). No tester has seen this step in play: the playtest list is `docs/playt
   §6.8's horse inventory). Built: §23.
 - **Part 5 (info page):** §4.11, §5, the rank item of §4.4.
 - **Piece 2:** flying, swimming and the mobs' own attacks. The dragon keeps its stand-in flight; squid, glow squid and
-  shulker shells still cannot move. Whether the kinds with speed 0.7 need a cap is a playtest question.
+  shulker shells still cannot move. *Piece 2 part 1 (§25) replaced the dragon's stand-in flight and made the squid and glow
+  squid swim; only the shulker shell still cannot move (movement spec D8).* Whether the kinds with speed 0.7 need a cap is a playtest question.
 - **Accepted limits:** a mob that joins a fight only because a neighbor was hit (a second zombie) does not join; healing a
   mob gives itself is dropped; a zombified piglin's own rest rule is not reached by `ShellRestMixin`, so a wide rider in
   the Nether is told "too big" and the bed does not explode; a request made during a change is ignored without a word;
@@ -1258,7 +1260,7 @@ list is `docs/playtest-checklist.md`, "Morph (Part 4: gear)", and a shorter one 
 ### Left for later parts
 
 - **Part 5 (info page):** §4.11, §5, the rank item of §4.4.
-- **Piece 2:** flying, swimming and the mobs' own attacks. Until then a dragon shape's wings and jaw stay still.
+- **Piece 2:** flying, swimming and the mobs' own attacks. Until then a dragon shape's wings and jaw stay still. *Since piece 2 part 1 (§25) the wings and the jaw move with the dragon's flight, because the model drives both from `flapTime`, which `DragonFlight.beatWings` advances.*
 - **Limits** (the Part 4 spec's §11 has each in full): Mending does not repair a stack in an extra slot and `/clear` does
   not remove one; a carved pumpkin or a mob head is drawn only where Minecraft already draws it; where our layer draws, a
   baby wears the adult armor model fitted to its smaller box; a parrot's head, and so its helmet, is tiny; Thorns from a
@@ -1340,7 +1342,7 @@ were killed (`docs/mutation-testing.md`).
 
 ### Left for later parts
 
-- **Piece 2:** the page's Abilities window says "Coming soon" until mob powers (flying, swimming, attacks) exist.
+- **Piece 2:** the page's Abilities window says "Coming soon" until mob powers (flying, swimming, attacks) exist. *Since piece 2 part 1 (§25) it shows "Flies" or "Swims", the style button for a flying kind and "More coming soon" for a kind the player has; "Coming soon" stays only for a kind the player does not have.*
 - **Piece 3:** the vex and enderman specials and morph trading (`/askmorphtrade`).
 - **Limits** (the Part 5 spec §4.6): spawns another mod adds in code while the game runs, spawn lists that change with the
   time of day and spawner blocks are not covered; such a kind needs a spawn note. The lists are worked out once, at the first

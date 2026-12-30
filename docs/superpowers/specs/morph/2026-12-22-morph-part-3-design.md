@@ -49,7 +49,7 @@ and deleting `/morphprobe`.
 **Out:** §8 and the inventory screen and key (Part 4); §4.11, §5 and the rank item (Part 5); flying and swimming
 movement and mob attacks (piece 2).
 
-**Left as built, on purpose:** the dragon's stand-in flight; squid, glow squid and shulker shells that cannot move; the
+**Left as built, on purpose:** the dragon's stand-in flight; squid, glow squid and shulker shells that cannot move (*since piece 2 part 1 the dragon flies by `ShellMotion` and the squid and glow squid swim; only the shulker still cannot move*); the
 steering speed of the kinds whose speed attribute is 0.7 (the playtest asks whether they need a cap).
 
 ## 2. Approach

@@ -25,7 +25,7 @@ also shows its rank as a small item in the library grid.
 Most facts come from the game itself. The rest (some ranks, some types, notes on where a mob comes from, and the
 relatives) come from one data file inside the mod, which a datapack can change.
 
-Not in this part: anything a mob can do. The page has an Abilities window that says "Coming soon" until piece 2.
+Not in this part: anything a mob can do. The page has an Abilities window that says "Coming soon" until piece 2. *Since Morph Movement (piece 2 part 1) only a kind the player does not have still says it; see the Abilities row in section 2.3.*
 
 ## Key terms
 

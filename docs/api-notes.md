@@ -1844,7 +1844,7 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   except the player), each built as a raw marked mob with the no-AI and no-gravity flags, ridden by a server-simulated
   mock player holding forward for 6 ticks (12 since Morph Movement, because a nautilus now walks slowly). Not mobs, so skipped: `minecraft:armor_stand`, `minecraft:mannequin`,
   `spellcraft:mirror_image`, `spellcraft:villager_ghost`. The other 91 are mobs; none died or was removed while steered,
-  so nothing is skipped by id. 87 moved; the four that did not are the ones above. Kinds whose movement-speed attribute is
+  so nothing is skipped by id. *Measured at 6 ticks, before Morph Movement:* 87 moved; the four that did not were the ones above (the squid and glow squid steer now, so only the shulker stands still; the sweep now steers 12 ticks). Kinds whose movement-speed attribute is
   0.7 (the attribute's default, so such a shell is very fast; the Part 3 playtest asks whether it needs a cap): bat,
   cod, ghast, phantom, pufferfish, salmon, slime, sulfur_cube, tropical_fish, vex, wandering_trader and
   `spellcraft:bound_vex`, plus the four kinds that do not steer.
@@ -2609,8 +2609,9 @@ Line numbers are those of `build/mc-src` for 26.4.1, under `net/minecraft/`.
   `getMaximumFlyingTicks`. `ShellFloatingMixin` makes the `isFlyingVehicle()` call answer true for a flying kind's
   shell, so the no-gravity flag is not needed (see the note in "Floating vehicles" above).
 - **`isSaddled` in the jump methods.** `AbstractHorse.onPlayerJump` and `canJump` both test `isSaddled()`
-  (`animal/equine/AbstractHorse.java:871-872`, `:885-886`); so do the camel's (`animal/camel/Camel.java:284-290`) and the
-  nautilus's (`animal/nautilus/AbstractNautilus.java:314-320`). A shell has no saddle, so the three jump Mixins
+  (`animal/equine/AbstractHorse.java:871-872`, `:885-886`); the camel's `onPlayerJump` tests it too (`animal/camel/Camel.java:288`), but its `canJump` asks `refuseToMove()` and then calls
+  `super.canJump()` (`:284-286`), so only `AbstractHorse`'s test matters there; the nautilus tests it in both
+  (`animal/nautilus/AbstractNautilus.java:314-320`). A shell has no saddle, so the three jump Mixins
   (`ShellHorseJumpMixin`, `ShellCamelJumpMixin`, `ShellNautilusJumpMixin`) answer for a shell without one. The
   controlling passenger of a saddled horse or nautilus is found through `isSaddled()` too (`AbstractHorse.java:955`,
   `AbstractNautilus.java:167`); the shell's rider is found through the marker, not through the saddle.

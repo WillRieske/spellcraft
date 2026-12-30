@@ -423,4 +423,4 @@ What was built and is left as it is. A row here wins over the text above.
 - **Not judged.** The fits come from the models' numbers. `./gradlew runPictures` has photographed some kinds, some
   of them as babies and in a walk (2026-12-24, 2026-12-25). Nobody has seen the other kinds, or the gear in play. The
   tester judges each.
-- **A still dragon.** A dragon shape's wings and jaw do not move until piece 2 (flying); the jaw stays half open.
+- **A still dragon.** A dragon shape's wings and jaw do not move until piece 2 (flying); the jaw stays half open. *Since piece 2 part 1 (core spec §25) the wings and the jaw move while the dragon flies.*

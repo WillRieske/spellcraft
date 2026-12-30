@@ -373,7 +373,7 @@ Dev client (`./gradlew runClient`), a world with cheats on. Get the Scroll of Mo
 - [ ] Fly the dragon toward a hill and low over the ground: it now breaks the blocks its body is about to enter, and you are not pulled back (see the dragon items in the Movement section).
 - [ ] In the dragon, `/damage @e[type=ender_dragon,distance=..10,limit=1] 4` does nothing to you, and lit TNT beside it hurts you (only players and explosions hurt a dragon). `/kill @e[type=ender_dragon,distance=..10]` kills you, as `/kill` on a wolf shell does.
 - [ ] With hitboxes shown (F3 + B), the dragon's eight boxes sit on the drawn dragon while you fly and turn.
-- [ ] Only if a dedicated server is at hand, with `allow-flight=false`: hover in a ghast, phantom or allay shell and in the dragon for five seconds each. You should not be kicked for flying in any of them (each shell has the no-gravity flag).
+- [ ] Only if a dedicated server is at hand, with `allow-flight=false`: hover in a ghast, phantom or allay shell and in the dragon for five seconds each. You should not be kicked for flying in any of them (only the dragon has the no-gravity flag now; since Morph Movement `ShellFloatingMixin` makes the other three count as flying vehicles).
 
 ## Real profile
 
@@ -676,7 +676,7 @@ under Findings.
 
 - [ ] The library shows a picture of each mob, not its spawn egg. (Until Part 5 a missing entity id made every picture fail.)
 - [ ] Each mob you have shows a small rank item in its square's bottom right corner, on top of the mob, and it is easy to tell apart.
-- [ ] Right-click a mob you have: its page opens with a turning picture, type, name tag, hearts, rank, owner, spawn places, relatives and an Abilities window that says "Coming soon". Nothing overlaps at GUI scale "Auto" and at the largest scale.
+- [ ] Right-click a mob you have: its page opens with a turning picture, type, name tag, hearts, rank, owner, spawn places, relatives and an Abilities window that says "Coming soon" (since Morph Movement only for a kind you do not have; for one you have it says "Flies" or "Swims" where that applies, then "More coming soon"). Nothing overlaps at GUI scale "Auto" and at the largest scale.
 - [ ] Right-click a mob you do not have: a black turning shape, "???" and hints with missing letters. The hints are fun and not too easy. Open it again: the same letters are missing.
 - [ ] Right-click Yourself: nothing happens.
 - [ ] Click relatives from page to page, then Back and Escape: one page back each time, then the library, with its search text and scroll as you left them.
@@ -742,9 +742,11 @@ key X is under Spellcraft in Controls. Write what you see under Findings.
   stands on the bottom of shallow water keeps rising with the jump key, but its charged jump never fires (`takesJumpKey`
   hands it the key, and `AbstractHorse.tickRidden` runs the jump only while the horse is not jumping).
 - [ ] A shulker shell hit by a shulker bullet: Levitation does nothing.
-- [ ] A hit while flying: does it push you, or stop you for a moment? By the source (api-notes §37) it depends on which ticks
-  first, the attacker or the shell. A player's melee hit reaches your game; a mob or projectile that ticks after the shell
-  reaches it too; a source that ticks before the shell is lost, as it already is on `main`.
+- [ ] A hit while flying: does it push you? By the source (api-notes §37) it depends on which ticks first. (a) A player's
+  melee hit (a second player): you should be pushed at once. (b) A mob or projectile that ticks after your shell in the same
+  tick (try a skeleton's arrow and a zombie): you should be pushed, the push fading over a few ticks as your steering takes
+  over. (c) A source that ticks before your shell: you should feel nothing, because the shell's own tick zeroes the
+  velocity before it is sent; this is so on `main` too, and not a fault. If you cannot tell the order, hit it several times.
 - [ ] Change back high up after a long descent, and just above the ground: you fall only from where you are, not from
   where the shell sank to.
 - [ ] A second player watching a bat, a squid, a guardian and the dragon: wings, tentacles and spikes move.
