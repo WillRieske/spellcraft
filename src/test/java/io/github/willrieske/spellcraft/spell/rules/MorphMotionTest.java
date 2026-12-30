@@ -180,6 +180,24 @@ class MorphMotionTest {
             assertVelocity(MorphMotion.ease(Velocity.ZERO, wanted), 0.0, 0.0, 0.25);
             assertThat(MorphMotion.ease(new Velocity(0.0, 0.0, 0.4999), wanted)).isEqualTo(wanted);
         }
+
+        /**
+         * When the gap to the wanted velocity is exactly the settling distance, should still go half of the way: only
+         * a smaller gap lands.
+         *
+         * <p>Method under test: {@link MorphMotion#ease}
+         */
+        @Test
+        void aGapOfExactlyTheSettlingDistanceStillEases() {
+            // Arrange
+            Velocity wanted = new Velocity(1.0E-3, 0.0, 0.0);
+
+            // Act
+            Velocity next = MorphMotion.ease(Velocity.ZERO, wanted);
+
+            // Assert
+            assertVelocity(next, 5.0E-4, 0.0, 0.0);
+        }
     }
 
     /** Tests for {@link MorphMotion#fade}. */
@@ -195,6 +213,23 @@ class MorphMotionTest {
             // Arrange & Act & Assert
             assertVelocity(MorphMotion.fade(new Velocity(1.0, 0.0, 0.0)), 0.9, 0.0, 0.0);
             assertThat(MorphMotion.fade(new Velocity(0.002, 0.0, 0.0))).isEqualTo(Velocity.ZERO);
+        }
+
+        /**
+         * When a push is exactly the size at which pushes end, should still fade by a tenth: only a smaller one ends.
+         *
+         * <p>Method under test: {@link MorphMotion#fade}
+         */
+        @Test
+        void aPushOfExactlyTheEndingSizeStillFades() {
+            // Arrange
+            Velocity push = new Velocity(3.0E-3, 0.0, 0.0);
+
+            // Act
+            Velocity next = MorphMotion.fade(push);
+
+            // Assert
+            assertVelocity(next, 2.7E-3, 0.0, 0.0);
         }
     }
 
@@ -415,6 +450,22 @@ class MorphMotionTest {
             assertVelocity(MorphMotion.reach(jump, 0.0F, 0.0F, 4.0), 0.0, 4.0, 0.0);
             assertVelocity(MorphMotion.reach(FORWARD, 0.0F, -1.0F, 4.0), 0.0, 0.0, 4.0);
             assertVelocity(MorphMotion.reach(FORWARD, 0.0F, 45.0F, 4.0), 0.0, 0.0, 4.0);
+        }
+
+        /**
+         * When no forward or back key is held, should not reach up however steeply the rider looks: looking is not
+         * enough to rise.
+         *
+         * <p>Method under test: {@link MorphMotion#reach}
+         */
+        @Test
+        void lookingSteeplyWithoutAForwardOrBackKeyReachesNowhere() {
+            // Arrange
+            Keys sideways = new Keys(1.0F, 0.0F, false, false);
+
+            // Act & Assert
+            assertVelocity(MorphMotion.reach(sideways, 0.0F, 80.0F, 4.0), 4.0, 0.0, 0.0);
+            assertVelocity(MorphMotion.reach(sideways, 0.0F, -80.0F, 4.0), 4.0, 0.0, 0.0);
         }
     }
 
