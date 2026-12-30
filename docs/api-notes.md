@@ -2628,6 +2628,11 @@ Line numbers are those of `build/mc-src` for 26.4.1, under `net/minecraft/`.
   (`ShellHorseJumpMixin`, `ShellCamelJumpMixin`, `ShellNautilusJumpMixin`) answer for a shell without one. The
   controlling passenger of a saddled horse or nautilus is found through `isSaddled()` too (`AbstractHorse.java:955`,
   `AbstractNautilus.java:167`); the shell's rider is found through the marker, not through the saddle.
+- **The jump of the server's copy.** The server's copy of a shell that walks and flies is not simulated, so its flight state
+  never advances and `takesJumpKey` lets it keep `isJumping()` while its rider holds the key. In `LivingEntity.aiStep`
+  (`:3255-3262`) that flag, on the ground, runs `jumpFromGround` and sets `noJumpDelay` to 10, so the shell posts
+  `LivingJumpEvent` (`CommonHooks.onLivingJump`, `:2558`) about every ten ticks; `travelRidden` zeroes the velocity the
+  jump gave in the same tick (`:2807-2809`), so only the event, the sound and `needsSync` come of it.
 - **`can_float_while_ridden`.** `EntityTypeTags.CAN_FLOAT_WHILE_RIDDEN`
   (`tags/EntityTypeTags.java:49`, filled in `data/tags/EntityTypeTagsProvider.java:291`) makes `floatInLiquidWhileRidden`
   add 0.04 upward each tick to a ridden shell in deep enough fluid (`world/entity/LivingEntity.java:2732-2735`). A kind

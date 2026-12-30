@@ -6,6 +6,7 @@ import io.github.willrieske.spellcraft.morph.DragonBreaking;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.PositionAndRotation;
@@ -25,10 +26,17 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.DecoratedPotBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.phys.AABB;
@@ -84,8 +92,34 @@ final class DragonBreakingGameTests {
         add(NO_GRIEFING, "breaks_nothing_with_griefing_off", DragonBreakingGameTests::breaksNothingWithGriefingOff);
         add(SHARED, "spills_a_chest_once", DragonBreakingGameTests::spillsAChestOnce);
         add(SHARED, "spills_a_shulker_box_and_drops_no_box", DragonBreakingGameTests::spillsAShulkerBoxAndDropsNoBox);
+        add(
+                SHARED,
+                "spills_a_barrel_once",
+                h -> spillsOnce(h, DragonBreakingGameTests::barrel, Items.DIAMOND, Items.BARREL, 5));
+        add(
+                SHARED,
+                "spills_a_hopper_once",
+                h -> spillsOnce(h, DragonBreakingGameTests::hopper, Items.DIAMOND, Items.HOPPER, 5));
+        add(
+                SHARED,
+                "spills_a_double_chest_once",
+                h -> spillsOnce(h, DragonBreakingGameTests::doubleChest, Items.DIAMOND, Items.CHEST, 8));
+        add(
+                SHARED,
+                "spills_a_decorated_pot_once",
+                h -> spillsOnce(h, DragonBreakingGameTests::decoratedPot, Items.DIAMOND, Items.DECORATED_POT, 5));
+        add(
+                SHARED,
+                "spills_a_jukebox_once",
+                h -> spillsOnce(h, DragonBreakingGameTests::jukebox, Items.MUSIC_DISC_13, Items.JUKEBOX, 1));
         add(SHARED, "a_glance_up_breaks_only_what_touches", DragonBreakingGameTests::aGlanceUpBreaksOnlyWhatTouches);
         add(SHARED, "a_look_after_a_rise_reaches_four_up", DragonBreakingGameTests::aLookAfterARiseReachesFourUp);
+        add(SHARED, "a_slow_rise_still_reaches_a_quarter_up", h -> aLookAfterARiseOf(h, 0.1, false));
+        add(SHARED, "a_fast_rise_reaches_four_up", h -> aLookAfterARiseOf(h, 0.5, true));
+        add(
+                SHARED,
+                "a_dragon_that_looks_up_a_little_climbs_through_a_thick_ceiling",
+                DragonBreakingGameTests::aDragonThatLooksUpALittleClimbsThroughAThickCeiling);
         add(
                 SHARED,
                 "a_dragon_that_looks_up_climbs_through_a_thick_ceiling",
@@ -675,6 +709,164 @@ final class DragonBreakingGameTests {
         helper.assertBlockPresent(Blocks.AIR, roof);
         helper.assertBlockPresent(Blocks.AIR, second);
         helper.succeed();
+    }
+
+    /** Places a container block at the dragon's way and fills it; returns every position the block takes. */
+    private static BlockPos[] barrel(GameTestHelper helper) {
+        BlockPos pos = put(helper, 1, FEET + 1, AHEAD, Blocks.BARREL);
+        helper.getBlockEntity(pos, BarrelBlockEntity.class).setItem(0, new ItemStack(Items.DIAMOND, 5));
+        return new BlockPos[] {pos};
+    }
+
+    private static BlockPos[] hopper(GameTestHelper helper) {
+        BlockPos pos = put(helper, 1, FEET + 1, AHEAD, Blocks.HOPPER);
+        helper.getBlockEntity(pos, HopperBlockEntity.class).setItem(0, new ItemStack(Items.DIAMOND, 5));
+        return new BlockPos[] {pos};
+    }
+
+    /** Two halves facing north: the right half joins the one clockwise of it (east), so x 1 and 2 are one chest. */
+    private static BlockPos[] doubleChest(GameTestHelper helper) {
+        BlockPos right = new BlockPos(1, FEET + 1, AHEAD);
+        BlockPos left = new BlockPos(2, FEET + 1, AHEAD);
+        BlockState base = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH);
+        helper.setBlock(right, base.setValue(ChestBlock.TYPE, ChestType.RIGHT));
+        helper.setBlock(left, base.setValue(ChestBlock.TYPE, ChestType.LEFT));
+        helper.getBlockEntity(right, ChestBlockEntity.class).setItem(0, new ItemStack(Items.DIAMOND, 5));
+        helper.getBlockEntity(left, ChestBlockEntity.class).setItem(0, new ItemStack(Items.DIAMOND, 3));
+        return new BlockPos[] {right, left};
+    }
+
+    private static BlockPos[] decoratedPot(GameTestHelper helper) {
+        BlockPos pos = put(helper, 1, FEET + 1, AHEAD, Blocks.DECORATED_POT);
+        helper.getBlockEntity(pos, DecoratedPotBlockEntity.class).setTheItem(new ItemStack(Items.DIAMOND, 5));
+        return new BlockPos[] {pos};
+    }
+
+    /** A jukebox holds one disc, so what it spills is a disc and not a diamond. */
+    private static BlockPos[] jukebox(GameTestHelper helper) {
+        BlockPos pos = put(helper, 1, FEET + 1, AHEAD, Blocks.JUKEBOX);
+        helper.getBlockEntity(pos, JukeboxBlockEntity.class)
+                .setSongItemWithoutPlaying(new ItemStack(Items.MUSIC_DISC_13));
+        return new BlockPos[] {pos};
+    }
+
+    /**
+     * When the dragon breaks a container block that holds items (a barrel, a hopper, a double chest, a decorated pot or a
+     * jukebox), should every item it held lie on the ground exactly once, and no item of the block itself with them.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}
+     *
+     * <p>Morph Movement spec §4.2.
+     *
+     * @param place puts the block and its contents in the dragon's way; gives the positions the block fills
+     * @param held the item the block holds
+     * @param blockItem the item the block itself would drop
+     * @param expected how many items of the contents should lie on the ground
+     */
+    static void spillsOnce(
+            GameTestHelper helper,
+            Function<GameTestHelper, BlockPos[]> place,
+            Item held,
+            Item blockItem,
+            int expected) {
+        // Arrange
+        BlockPos[] positions = place.apply(helper);
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, 0.0F);
+
+        // Act
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+
+        // Assert
+        for (BlockPos pos : positions) {
+            helper.assertBlockPresent(Blocks.AIR, pos);
+        }
+        helper.assertTrue(dropped(helper, dragon, held) == expected, "the contents, once: " + expected);
+        helper.assertTrue(dropped(helper, dragon, blockItem) == 0, "no item of the block itself");
+        helper.succeed();
+    }
+
+    /**
+     * When the rider holds forward and looks up and the dragon rose by a given step since its last tick, should the dragon
+     * break the roof two blocks above it only if the step is more than a quarter block; a slower climb is covered by the
+     * quarter block of reach that a glance always has.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}
+     *
+     * <p>Morph Movement spec §12.2.
+     *
+     * @param rise how far the dragon rose in the tick, in blocks
+     * @param breaks whether the roof should go
+     */
+    static void aLookAfterARiseOf(GameTestHelper helper, double rise, boolean breaks) {
+        // Arrange
+        BlockPos roof = put(helper, 1, FEET + 10, 1, Blocks.STONE);
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, -30.0F);
+
+        // Act: a first tick at rest, a rise, a tick at the new height
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+        dragon.setPos(dragon.position().add(0.0, rise, 0.0));
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+
+        // Assert
+        helper.assertBlockPresent(breaks ? Blocks.AIR : Blocks.STONE, roof);
+        helper.succeed();
+    }
+
+    /**
+     * When a real rider's client sends a vehicle-move packet each tick that moves the dragon 0.7 blocks along a line 10
+     * degrees above level (the style Look), as long as the client sees no block in the way, at a stone ceiling six blocks
+     * thick that touches the dragon, should the server accept every move that was sent, the dragon climb through the
+     * ceiling (the layer that touched it gone), and the climb stall for no more than a few ticks at the start. A rise of 0.12 a tick is under the quarter
+     * block, so the glance reach alone must keep the way clear.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}, with {@code ServerGamePacketListenerImpl.handleMoveVehicle}
+     *
+     * <p>Morph Movement spec §12.2, §12.4.
+     */
+    static void aDragonThatLooksUpALittleClimbsThroughAThickCeiling(GameTestHelper helper) {
+        // Arrange
+        for (int x = -2; x <= 5; x++) {
+            for (int y = FEET + 8; y <= FEET + 13; y++) {
+                for (int z = -2; z <= 20; z++) {
+                    helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+                }
+            }
+        }
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, -10.0F);
+        confirmTeleport(rider);
+        double up = 0.7 * Math.sin(Math.toRadians(10.0));
+        double along = 0.7 * Math.cos(Math.toRadians(10.0));
+        Vec3[] start = new Vec3[1];
+        int[] stalled = new int[1];
+
+        // Act: each tick the test plays the client, which moves only where it sees no block
+        // Assert: the dragon is where the packet said
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> start[0] = dragon.position())
+                .thenExecuteFor(20, () -> {
+                    rider.connection.tick();
+                    if (!dragon.isFree(0.0, up, along)) {
+                        stalled[0]++;
+                        return;
+                    }
+                    Vec3 target = dragon.position().add(0.0, up, along);
+                    rider.connection.handleMoveVehicle(new ServerboundMoveVehiclePacket(
+                            PositionAndRotation.of(target, dragon.getYRot(), dragon.getXRot()), false));
+                    helper.assertTrue(
+                            dragon.position().distanceTo(target) < 0.01,
+                            "the server accepted the move to " + target + ", the dragon is at " + dragon.position());
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            dragon.getY() >= start[0].y + 2.0,
+                            "it climbed at least 2 blocks, got " + (dragon.getY() - start[0].y));
+                    helper.assertTrue(stalled[0] <= 3, "it stalled for at most 3 ticks, got " + stalled[0]);
+                    helper.assertBlockPresent(Blocks.AIR, new BlockPos(1, FEET + 8, 1));
+                })
+                .thenSucceed();
     }
 
     /**

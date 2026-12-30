@@ -364,7 +364,9 @@ public final class ShellMotion {
      * liquid, and not a nautilus or a kind that floats when ridden.
      *
      * <p>On a side that does not simulate the shell the flight state never advances, so a walker-flyer's server copy may
-     * get the key; {@code travelRidden} clears what comes of it.
+     * get the key and keeps {@code isJumping()} while the rider holds it: on the ground it runs {@code jumpFromGround}
+     * and posts {@code LivingJumpEvent} about every ten ticks, and {@code travelRidden} zeroes the velocity it gave
+     * (docs/api-notes.md §37). Nothing clears the flag itself.
      *
      * @param shell the shell
      * @param rider the rider

@@ -319,8 +319,10 @@ pull-back. `noPhysics` is cleared only around the dragon's own `move` there, the
 **12.2 Server.** Each tick, for a dragon shell whose rider holds a movement key (`ServerPlayer.getLastClientInput`), the server
 breaks what lies in one region: the shell's box stretched by the reach along the horizontal push, and stretched up by the reach
 when the dragon can rise, as one box, so the edge ahead and above is in it. The jump key without sneak reaches the whole 4 blocks up. A look alone (forward held and the rider looks up, or back held and
-it looks down, by 2 degrees or more) reaches up only 0.25 block, unless the server saw the dragon rise since its last tick
-(the height is kept in the shell's unsynced state): then it reaches 4. So a glance up in "Level" breaks no roof the dragon
+it looks down, by 2 degrees or more) reaches up only 0.25 block, unless the server saw the dragon rise by more than 0.25 block
+since its last tick (the height is kept in the shell's unsynced state): then it reaches 4. The two distances are one constant,
+`MorphMotion.GLANCE_REACH`: a climb slower than that is covered by the quarter-block reach itself, and a faster one is a real
+climb. Before, any rise counted, so for a few ticks after a tap of jump in "Level" a glance up broke 4 blocks above. So a glance up in "Level" breaks no roof the dragon
 never reaches, while in "Look" a dragon that touches a ceiling breaks it, rises, and from then on breaks 4 blocks ahead
 and above. `MorphMotion.reach` holds the rule. A block whose
 shape ends at or below the box's bottom is left; the scan starts at `floor(minY)`. The horizontal direction is the same in both
@@ -329,7 +331,8 @@ styles, so the server does not need the style.
 **12.3 Rules.** First, once a tick: `EventHooks.canEntityGrief`; if it says no, nothing is scanned. Then per block: not air, not `dragon_transparent`, not `dragon_immune`, `MorphRoom`'s `mayBreak` for the rider (shared rather
 than copied), the block's own `canEntityDestroy`, and last the events: `LivingDestroyBlockEvent` for the dragon, then
 NeoForge's `BreakBlockEvent` for the rider, the event a claim mod watches for a player who mines. A canceled event keeps the
-block, and the position is not asked again for 20 ticks. `CommonHooks.fireBlockBreak` is not used: it also asks the held
+block, and the position is not asked again for 20 ticks. A claim mod that sends the player a message for each refusal can
+therefore send many beside a claim, since each refused block is asked about once every 20 ticks; the playtest list has it. `CommonHooks.fireBlockBreak` is not used: it also asks the held
 item and sends a packet for every refused block. A liquid stays: the dragon
 does not collide with it. `level.removeBlock`, no drops, and vanilla's level event 2008
 for one broken block a tick.

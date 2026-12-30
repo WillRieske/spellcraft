@@ -61,7 +61,9 @@ public final class DragonBreaking {
     // not load chunks
     public static void breakAhead(ServerLevel level, EnderDragon dragon, ServerPlayer rider) {
         ShellMotion.State state = ShellMotion.stateOf(dragon);
-        boolean rose = dragon.getY() > state.seenY + EDGE; // false while seenY is NaN
+        // A rise of more than the glance reach is a climb; a slower one (a tap of jump in the style Level, or a shallow
+        // look) is covered by the glance reach itself. False while seenY is NaN. Morph Movement spec §12.2.
+        boolean rose = dragon.getY() > state.seenY + MorphMotion.GLANCE_REACH;
         state.seenY = dragon.getY();
         Velocity reach =
                 MorphMotion.reach(keys(rider.getLastClientInput()), rider.getYRot(), rider.getXRot(), rose, REACH);

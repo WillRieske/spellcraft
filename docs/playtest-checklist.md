@@ -732,6 +732,8 @@ server, needs a LAN world (Open to LAN, a second client) or a real server; the s
 - [ ] `/gamemode adventure` as the dragon, then fly at a hill: it breaks nothing and you slide along it.
 - [ ] Spawn protection and another mod's land claims need a dedicated server and a player who is not an operator (an operator
   is not stopped by spawn protection; no GameTest can do it): the dragon at a hill inside the protected area breaks nothing.
+  A claim mod that sends the player a message for each refusal may send many beside a claim, since each refused block is
+  asked about once every 20 ticks (Morph Movement spec §12.3): judge whether that is tolerable.
   Drop this item if no server is at hand.
 - [ ] The dragon breaks a chest and a shulker box with things in them: the contents lie on the ground, the box does not drop,
   and a torch on a broken block drops as an item.
