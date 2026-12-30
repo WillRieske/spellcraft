@@ -365,8 +365,8 @@ public final class ShellMotion {
             if (shell instanceof Guardian guardian) {
                 boolean moved = state.seenAt != null && state.seenAt.distanceToSqr(shell.position()) > MOVED_SQR;
                 guardian.setMoving(moved);
+                state.seenAt = shell.position();
             }
-            state.seenAt = shell.position();
             if (!shell.canSimulateMovement()) {
                 Shells.turnToRider(shell, rider); // a squid turns itself by its velocity, which is zero here
                 shell.setDeltaMovement(

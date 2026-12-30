@@ -47,8 +47,8 @@ final class ShellSteeringGameTests {
     /**
      * Body ticks of the sweep: room for 150 kinds at {@code SWEEP_TICKS + 2} ticks each (the steering ticks, one tick
      * to mount and one pause). At 26.4.1.5-beta the sweep has 94 vanilla kinds with attributes (the {@code .put(}
-     * lines of {@code DefaultAttributes}) plus 3 of this mod's, about 97 kinds, so about 780 ticks (about 40 seconds)
-     * of the 1200 the budget allows: a margin of half. A NeoForge bump that adds kinds eats it silently; raise the 150
+     * lines of {@code DefaultAttributes}) plus 3 of this mod's, about 97 kinds, so about 1360 ticks (about 68 seconds)
+     * of the 2100 the body allows: a margin of a third. A NeoForge bump that adds kinds eats it silently; raise the 150
      * when the sweep's report shows more than about 140 kinds.
      */
     private static final int SWEEP_BODY_TICKS = 150 * (SWEEP_TICKS + 2);
