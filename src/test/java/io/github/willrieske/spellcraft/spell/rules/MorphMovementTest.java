@@ -2,6 +2,7 @@ package io.github.willrieske.spellcraft.spell.rules;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -65,18 +66,31 @@ class MorphMovementTest {
     @Nested
     class HasJumpBar {
         /**
-         * When the kinds with Minecraft's jump bar are asked, should be the horses, camels and nautiluses, not the
-         * llamas.
+         * When the kinds of spec section 6.1 are asked, should all have the jump bar; the llamas should not.
          *
          * <p>Method under test: {@link MorphMovement#hasJumpBar}
          */
         @Test
         void theJumpBarKinds() {
-            // Arrange & Act & Assert
-            assertThat(MorphMovement.hasJumpBar("minecraft:horse")).isTrue();
-            assertThat(MorphMovement.hasJumpBar("minecraft:camel_husk")).isTrue();
-            assertThat(MorphMovement.hasJumpBar("minecraft:zombie_nautilus")).isTrue();
+            // Arrange
+            List<String> withBar = List.of(
+                    "minecraft:horse",
+                    "minecraft:donkey",
+                    "minecraft:mule",
+                    "minecraft:skeleton_horse",
+                    "minecraft:zombie_horse",
+                    "minecraft:camel",
+                    "minecraft:camel_husk",
+                    "minecraft:nautilus",
+                    "minecraft:zombie_nautilus");
+
+            // Act & Assert
+            assertThat(withBar)
+                    .hasSize(9)
+                    .allSatisfy(id ->
+                            assertThat(MorphMovement.hasJumpBar(id)).as(id).isTrue());
             assertThat(MorphMovement.hasJumpBar("minecraft:llama")).isFalse();
+            assertThat(MorphMovement.hasJumpBar("minecraft:trader_llama")).isFalse();
         }
     }
 }

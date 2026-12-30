@@ -264,6 +264,43 @@ class MorphMotionTest {
             // Act & Assert
             assertThat(flying.landed().flying()).isFalse();
         }
+
+        /**
+         * When a flyer lands with jump still held, should not count the held key as a new press: a release and one
+         * press afterward start a window and do not fly.
+         *
+         * <p>Method under test: {@link Flight#landed}
+         */
+        @Test
+        void aHeldKeyAtLandingIsNotAPress() {
+            // Arrange
+            Flight landed = after(Flight.GROUNDED, true, false, true).landed();
+
+            // Act
+            Flight result = after(landed, true, false, true);
+
+            // Assert
+            assertThat(result.flying()).isFalse();
+        }
+
+        /**
+         * When a flyer lands while a second press is pending, should forget the first press: a press after landing only
+         * starts a new window.
+         *
+         * <p>Method under test: {@link Flight#landed}
+         */
+        @Test
+        void landingClearsAPendingWindow() {
+            // Arrange
+            Flight pending = after(Flight.GROUNDED, true, false);
+
+            // Act
+            Flight result = after(pending.landed(), true);
+
+            // Assert
+            assertThat(result.flying()).isFalse();
+            assertThat(result.window()).isEqualTo(MorphMotion.DOUBLE_JUMP_TICKS);
+        }
     }
 
     /** Tests for {@link MorphMotion#hop}. */
@@ -378,6 +415,66 @@ class MorphMotionTest {
             assertVelocity(MorphMotion.reach(jump, 0.0F, 0.0F, 4.0), 0.0, 4.0, 0.0);
             assertVelocity(MorphMotion.reach(FORWARD, 0.0F, -1.0F, 4.0), 0.0, 0.0, 4.0);
             assertVelocity(MorphMotion.reach(FORWARD, 0.0F, 45.0F, 4.0), 0.0, 0.0, 4.0);
+        }
+    }
+
+    /** Tests for {@link MorphMotion#hop} with the rider turned. */
+    @Nested
+    class HopTurned {
+        /**
+         * When a flopper hops with forward held while looking west (yaw 90), should go up and a little west.
+         *
+         * <p>Method under test: {@link MorphMotion#hop}
+         */
+        @Test
+        void hopsAlongTheYaw() {
+            // Arrange & Act & Assert
+            assertVelocity(MorphMotion.hop(FORWARD, 90.0F), -0.1, 0.4, 0.0);
+        }
+    }
+
+    /** Tests for {@link MorphMotion#drift} with the rider turned. */
+    @Nested
+    class DriftTurned {
+        /**
+         * When a flopper stands still in the air with forward held while looking west (yaw 90), should gain a tenth of
+         * the gap toward the west.
+         *
+         * <p>Method under test: {@link MorphMotion#drift}
+         */
+        @Test
+        void driftsAlongTheYaw() {
+            // Arrange & Act & Assert
+            assertVelocity(MorphMotion.drift(Velocity.ZERO, FORWARD, 90.0F, false), -0.01, 0.0, 0.0);
+        }
+    }
+
+    /** Tests for {@link MorphMotion#reach} with the rider turned. */
+    @Nested
+    class ReachTurned {
+        /**
+         * When forward is held while looking west (yaw 90) and level, should reach west and not up.
+         *
+         * <p>Method under test: {@link MorphMotion#reach}
+         */
+        @Test
+        void forwardReachesAlongTheYaw() {
+            // Arrange & Act & Assert
+            assertVelocity(MorphMotion.reach(FORWARD, 90.0F, 0.0F, 4.0), -4.0, 0.0, 0.0);
+        }
+
+        /**
+         * When strafe left is held while looking west (yaw 90), should reach south.
+         *
+         * <p>Method under test: {@link MorphMotion#reach}
+         */
+        @Test
+        void strafeReachesAlongTheYaw() {
+            // Arrange
+            Keys left = new Keys(1.0F, 0.0F, false, false);
+
+            // Act & Assert
+            assertVelocity(MorphMotion.reach(left, 90.0F, 0.0F, 4.0), 0.0, 0.0, 4.0);
         }
     }
 }
