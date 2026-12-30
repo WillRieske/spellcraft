@@ -5,6 +5,8 @@ import io.github.willrieske.spellcraft.morph.MorphFacts;
 import io.github.willrieske.spellcraft.spell.rules.MorphDimensions;
 import io.github.willrieske.spellcraft.spell.rules.MorphGrid;
 import io.github.willrieske.spellcraft.spell.rules.MorphHints;
+import io.github.willrieske.spellcraft.spell.rules.MorphMotion;
+import io.github.willrieske.spellcraft.spell.rules.MorphMovement;
 import io.github.willrieske.spellcraft.spell.rules.MorphPages;
 import io.github.willrieske.spellcraft.spell.rules.MorphRank;
 import java.util.Arrays;
@@ -14,6 +16,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -58,6 +61,11 @@ public final class MorphInfoScreen extends Screen {
     static final int ABILITIES_X = 164;
     static final int ABILITIES_WIDTH = 76;
     static final int ABILITIES_HEIGHT = 80;
+    static final int FLIES_Y = 20;
+    static final int STYLE_Y = 32;
+    static final int STYLE_HEIGHT = 16;
+    static final int MORE_Y = 54;
+    static final int PLAIN_Y = 36;
     static final int BACK_Y = 200;
     static final int BACK_WIDTH = 60;
     static final int BACK_HEIGHT = 18;
@@ -89,6 +97,7 @@ public final class MorphInfoScreen extends Screen {
     private List<Family> families = List.of();
     private @Nullable Component hovered;
     private @Nullable Button back;
+    private @Nullable Button style;
 
     /**
      * The page of a kind.
@@ -110,6 +119,12 @@ public final class MorphInfoScreen extends Screen {
     protected void init() {
         left = (width - WIDTH) / 2;
         top = Math.max(0, (height - HEIGHT) / 2); // Force Unicode Font can make the screen lower than the panel
+        style = addRenderableWidget(Button.builder(Component.empty(), button -> {
+                    FlyingStyleSetting.toggle(pages.current());
+                    showStyle();
+                })
+                .bounds(left + ABILITIES_X + 4, top + ROWS_Y + STYLE_Y, ABILITIES_WIDTH - 8, STYLE_HEIGHT)
+                .build());
         back = addRenderableWidget(Button.builder(CommonComponents.GUI_BACK, button -> onClose())
                 .bounds(left + (WIDTH - BACK_WIDTH) / 2, top + BACK_Y, BACK_WIDTH, BACK_HEIGHT)
                 .build());
@@ -166,6 +181,22 @@ public final class MorphInfoScreen extends Screen {
                         MorphPages.shown(MorphFacts.relatives(kind, row))))
                 .filter(family -> !family.kinds().isEmpty())
                 .toList();
+        showStyle();
+    }
+
+    /** The style button: only for a flying kind the player has. Morph Movement spec §3.3. */
+    private void showStyle() {
+        if (style == null) {
+            return;
+        }
+        EntityType<?> kind = pages.current();
+        boolean shown = owned && FlyingStyleSetting.has(kind);
+        style.setVisible(shown); // the widget's field is protected: use the public method
+        if (shown) {
+            MorphMotion.Style now = FlyingStyleSetting.of(kind);
+            style.setMessage(FlyingStyleSetting.text("gui.spellcraft.morph.flying.", now));
+            style.setTooltip(Tooltip.create(FlyingStyleSetting.text("gui.spellcraft.morph.flying.tip.", now)));
+        }
     }
 
     private @Nullable LivingEntity mob(EntityType<?> kind) {
@@ -267,10 +298,27 @@ public final class MorphInfoScreen extends Screen {
         drawFamilies(graphics);
         int window = left + ABILITIES_X + ABILITIES_WIDTH / 2;
         centered(graphics, label("abilities"), window, top + ROWS_Y + 6);
-        centered(graphics, label("coming_soon"), window, top + ROWS_Y + 36);
+        drawAbilities(graphics, window);
         if (hovered != null) {
             graphics.setTooltipForNextFrame(
                     font, font.split(hovered, TOOLTIP_WIDTH), graphics.mouseX(), graphics.mouseY());
+        }
+    }
+
+    /** What the kind can do, for a kind the player has; the rest is still to come. Morph Movement spec §3.4. */
+    private void drawAbilities(GuiGraphicsExtractor graphics, int middle) {
+        Optional<MorphMovement> movement =
+                owned ? MorphMovement.of(EntityType.getKey(pages.current()).toString()) : Optional.empty();
+        if (movement.isPresent()) {
+            Component does = movement.get().flies() ? label("flies") : label("swims");
+            centered(graphics, does, middle, top + ROWS_Y + FLIES_Y);
+        }
+        // A flying kind has the button between its "Flies" and the rest; a swimmer has no button and no gap
+        int y = top + ROWS_Y + (movement.filter(MorphMovement::flies).isPresent() ? MORE_Y : PLAIN_Y);
+        Component rest = owned ? label("more_soon") : label("coming_soon");
+        for (FormattedText line : font.splitIgnoringLanguage(rest, ABILITIES_WIDTH - 4)) {
+            centered(graphics, Component.literal(line.getString(Integer.MAX_VALUE)), middle, y);
+            y += LINE;
         }
     }
 

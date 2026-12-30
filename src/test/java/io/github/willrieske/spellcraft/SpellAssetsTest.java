@@ -6,6 +6,7 @@ import io.github.willrieske.spellcraft.inventing.rules.InventionNumber;
 import io.github.willrieske.spellcraft.inventing.rules.Kind;
 import io.github.willrieske.spellcraft.inventing.rules.Reason;
 import io.github.willrieske.spellcraft.morph.MorphFacts;
+import io.github.willrieske.spellcraft.spell.rules.MorphMotion;
 import io.github.willrieske.spellcraft.spell.rules.MorphRank;
 import io.github.willrieske.spellcraft.spell.rules.MorphType;
 import io.github.willrieske.spellcraft.spell.rules.SpellDeclarations;
@@ -17,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -217,7 +219,9 @@ class SpellAssetsTest {
         while (labels.find()) {
             labelNames.add(labels.group(1));
         }
-        assertThat(labelNames).as("the labels found in MorphInfoScreen").contains("rank", "abilities");
+        assertThat(labelNames)
+                .as("the labels found in MorphInfoScreen")
+                .contains("rank", "abilities", "flies", "swims", "more_soon", "coming_soon");
         for (String label : labelNames) {
             names.add("gui.spellcraft.morph.info." + label);
         }
@@ -229,6 +233,30 @@ class SpellAssetsTest {
         }
         for (MorphFacts.Row row : MorphFacts.Row.values()) {
             names.add("gui.spellcraft.morph.row." + row.id());
+        }
+
+        // Act & Assert
+        assertInLang(lang, names);
+    }
+
+    /**
+     * When the flying style's texts are built from a prefix and a style (the client's {@code FlyingStyleSetting}), should
+     * the lang file have the button's text, its tooltip and the overlay message of every style.
+     *
+     * <p>Method under test: the lang file against {@code FlyingStyleSetting.key}
+     *
+     * <p>Morph Movement spec §3.
+     */
+    @Test
+    void flyingStyleKeysBuiltFromPrefixesAreInTheLangFile() throws IOException {
+        // Arrange
+        String lang = Files.readString(ASSETS.resolve("lang/en_us.json"));
+        Set<String> names = new TreeSet<>();
+        for (MorphMotion.Style style : MorphMotion.Style.values()) {
+            String name = style.name().toLowerCase(Locale.ROOT);
+            names.add("gui.spellcraft.morph.flying." + name);
+            names.add("gui.spellcraft.morph.flying.tip." + name);
+            names.add("message.spellcraft.morph.flying." + name);
         }
 
         // Act & Assert
