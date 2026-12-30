@@ -37,7 +37,8 @@ public final class ClientConfig {
     /**
      * The kinds that fly where their rider looks. Morph Movement spec §3.1.
      *
-     * @return their registry ids; other text in the file is harmless
+     * @return their registry ids. Text that is no kind's id is harmless. An entry that is not text is dropped when NeoForge
+     *     corrects the file, and if no text entry is left the whole list resets to empty
      */
     public static List<? extends String> flyWhereYouLook() {
         return FLY_WHERE_YOU_LOOK.get();

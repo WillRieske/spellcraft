@@ -112,22 +112,26 @@ public final class FlyingStyleSetting {
 
     /**
      * Switches the style on a press, and says so above the hotbar. A press does nothing for a player who is in no flying
-     * kind.
+     * kind. Several presses queued in one tick count together: an odd number switches the style once, an even number
+     * leaves it as it was, and either way the file is saved and the message sent at most once.
      *
      * @param event the client's end of tick
      */
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
+        int presses = 0;
         while (KEY.consumeClick()) {
-            LocalPlayer player = Minecraft.getInstance().player;
-            Mob shell = player == null ? null : Shells.shellOf(player);
-            if (player != null && shell != null && has(shell.getType())) {
-                Style style = toggle(shell.getType());
-                player.sendOverlayMessage(text(
-                        "message.spellcraft.morph.flying.",
-                        style,
-                        shell.getType().getDescription()));
-            }
+            presses++;
+        }
+        if (presses % 2 == 0) {
+            return;
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        Mob shell = player == null ? null : Shells.shellOf(player);
+        if (player != null && shell != null && has(shell.getType())) {
+            Style style = toggle(shell.getType());
+            player.sendOverlayMessage(text(
+                    "message.spellcraft.morph.flying.", style, shell.getType().getDescription()));
         }
     }
 }
