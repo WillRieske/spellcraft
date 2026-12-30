@@ -8,12 +8,14 @@ import io.github.willrieske.spellcraft.spell.rules.MorphMotion.Style;
 import io.github.willrieske.spellcraft.spell.rules.MorphMotion.Velocity;
 import io.github.willrieske.spellcraft.spell.rules.MorphMovement;
 import java.util.Optional;
+import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.nautilus.AbstractNautilus;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.monster.Guardian;
 import net.minecraft.world.entity.player.Player;
@@ -224,10 +226,12 @@ public final class ShellMotion {
      */
     private static void swim(Mob shell, Player rider, MorphMovement kind, State state, Keys keys) {
         double oldY = shell.getY();
+        // The jump key of a kind with a bar charges it: it does not lift the shell.
+        Keys steering = hasJumpBar(shell) ? new Keys(keys.strafe(), keys.forward(), false, keys.sneak()) : keys;
         glide(
                 shell,
                 state,
-                MorphMotion.wanted(keys, rider.getYRot(), rider.getXRot(), Style.LOOK, speed(shell, kind.water())));
+                MorphMotion.wanted(steering, rider.getYRot(), rider.getXRot(), Style.LOOK, speed(shell, kind.water())));
         Vec3 velocity = shell.getDeltaMovement();
         boolean pushes = keys.forward() != 0.0F || keys.strafe() != 0.0F;
         if (pushes
@@ -298,8 +302,37 @@ public final class ShellMotion {
     }
 
     /**
+     * Whether {@code entity} is a shell of a kind with Minecraft's jump strength bar. Morph Movement spec §6.1.
+     *
+     * @param entity any entity
+     * @return whether its rider charges jumps
+     */
+    public static boolean hasJumpBar(Entity entity) {
+        return Shells.isShell(entity)
+                && MorphMovement.hasJumpBar(EntityType.getKey(entity.getType()).toString());
+    }
+
+    /**
+     * Adds what a kind's own code gave a swimming shell (a nautilus's dash) to its push. A shell that vanilla moves keeps
+     * it in its velocity. On the first tick in water the dash is in the velocity that {@code enter} takes over, so it is
+     * not added here.
+     *
+     * @param vehicle the shell
+     * @param dash the velocity that was added
+     */
+    public static void addPush(LivingEntity vehicle, Vec3 dash) {
+        if (vehicle instanceof Mob shell && !dash.equals(Vec3.ZERO)) {
+            State state = stateOf(shell);
+            if (state.mode != Mode.WALK) {
+                state.push = state.push.plus(of(dash));
+            }
+        }
+    }
+
+    /**
      * Whether a shell takes its rider's jump key as a jump. Not while it is moved here: jump then means "rise", and
-     * vanilla would add its own jump to it. Morph Movement spec §11.1.
+     * vanilla would add its own jump to it. Morph Movement spec §11.1. A kind with a jump bar gets the key only in a
+     * liquid, and not a nautilus or a kind that floats when ridden.
      *
      * <p>On a side that does not simulate the shell the flight state never advances, so a walker-flyer's server copy may
      * get the key; {@code travelRidden} clears what comes of it.
@@ -311,6 +344,12 @@ public final class ShellMotion {
     static boolean takesJumpKey(LivingEntity shell, Player rider) {
         if (!(shell instanceof Mob mob) || rider.isSleeping()) {
             return true;
+        }
+        if (hasJumpBar(shell)) {
+            // The key charges the bar. Only a skeleton horse still needs it in water: it does not float under a rider.
+            return shell.isInLiquid()
+                    && !(shell instanceof AbstractNautilus)
+                    && !shell.is(EntityTypeTags.CAN_FLOAT_WHILE_RIDDEN);
         }
         return movementOf(mob)
                 .map(kind -> modeOf(mob, rider, kind, stateOf(mob)) == Mode.WALK)

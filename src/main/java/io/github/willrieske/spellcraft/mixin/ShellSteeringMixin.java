@@ -17,7 +17,8 @@ import org.spongepowered.asm.mixin.injection.At;
  * with a player on it does not move by the player's keys, and only the rideable kinds override them. No event reaches
  * them, so this wraps those three calls and the call of {@code travel} inside {@code travelRidden}: wrapping the call
  * sites, not the methods, covers every subclass override at once. A shell of a rideable kind therefore does not use its
- * own ridden code (a horse shell has no jump bar); every shell walks alike in this piece. {@code require = 1} on each.
+ * own ridden code, but for the kinds with a jump bar, whose {@code tickRidden} runs the charged jump (Morph Movement spec
+ * §13). {@code require = 1} on each.
  * The handlers are thin: {@link Shells} and {@link ShellMotion}.
  *
  * <p>Morph spec §6.12, §14 (Steering 2).
@@ -50,7 +51,7 @@ abstract class ShellSteeringMixin {
     }
 
     /**
-     * A shell turns to its rider and takes its jump key.
+     * A shell turns to its rider. It takes the jump key only if the kind has no jump bar.
      *
      * @param vehicle the ridden mob
      * @param controller the player who controls it
@@ -68,7 +69,13 @@ abstract class ShellSteeringMixin {
     @SuppressWarnings("UnusedMethod") // invoked by Mixin at runtime, not by Java code
     private void spellcraft$shellTurn(
             LivingEntity vehicle, Player controller, Vec3 riddenInput, Operation<Void> original) {
-        if (Shells.isShell(vehicle)) {
+        if (ShellMotion.hasJumpBar(vehicle)) {
+            // The kind's own code runs the charged jump; the turn after it is the shell's.
+            Vec3 before = vehicle.getDeltaMovement();
+            original.call(vehicle, controller, riddenInput);
+            ShellMotion.addPush(vehicle, vehicle.getDeltaMovement().subtract(before));
+            Shells.turnToRider(vehicle, controller);
+        } else if (Shells.isShell(vehicle)) {
             Shells.turnToRider(vehicle, controller);
         } else {
             original.call(vehicle, controller, riddenInput);
