@@ -4,6 +4,7 @@ import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARE
 
 import io.github.willrieske.spellcraft.morph.ShellMotion;
 import io.github.willrieske.spellcraft.spell.rules.MorphMotion;
+import java.lang.reflect.Field;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -108,7 +109,7 @@ final class ShellJumpBarGameTests {
     private static float pendingJump(Mob mob) {
         Class<?> owner = mob instanceof AbstractHorse ? AbstractHorse.class : AbstractNautilus.class;
         try {
-            java.lang.reflect.Field field = owner.getDeclaredField("playerJumpPendingScale");
+            Field field = owner.getDeclaredField("playerJumpPendingScale");
             field.setAccessible(true);
             return field.getFloat(mob);
         } catch (ReflectiveOperationException e) {

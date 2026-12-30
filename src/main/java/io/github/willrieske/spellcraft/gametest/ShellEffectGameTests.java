@@ -61,7 +61,7 @@ final class ShellEffectGameTests {
         add("a_wither_shell_takes_no_effect", ShellEffectGameTests::aWitherShellTakesNoEffect);
         add("a_shulker_shell_refuses_levitation", ShellEffectGameTests::aShulkerShellRefusesLevitation);
         add("becoming_a_shulker_ends_levitation", ShellEffectGameTests::becomingAShulkerEndsLevitation);
-        add("a_forced_levitation_leaves_a_shulker_shell", ShellEffectGameTests::aForcedLevitationLeaves);
+        add("a_forced_levitation_leaves_a_shulker_shell", ShellEffectGameTests::aForcedLevitationLeavesAShulkerShell);
         add("a_stronger_effect_replaces_the_copy", ShellEffectGameTests::aStrongerEffectReplacesTheCopy);
         add("an_undead_shell_turns_potions_round", ShellEffectGameTests::anUndeadShellTurnsPotionsRound);
         add("drinking_healing_in_a_wolf", h -> drinking(h, EntityTypes.WOLF, Potions.HEALING, 14.0F));
@@ -615,7 +615,7 @@ final class ShellEffectGameTests {
      *
      * <p>Morph Movement spec §6.5.
      */
-    static void aForcedLevitationLeaves(GameTestHelper helper) {
+    static void aForcedLevitationLeavesAShulkerShell(GameTestHelper helper) {
         // Arrange
         Mob shulker = MorphTestSupport.shell(helper, EntityTypes.SHULKER);
         ServerPlayer rider = MorphTestSupport.rider(helper, shulker);
