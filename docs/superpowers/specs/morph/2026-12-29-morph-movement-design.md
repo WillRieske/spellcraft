@@ -1,11 +1,11 @@
 # Spellcraft: Morph, piece 2, part 1 "movement" (design)
 
 **Date:** 2026-12-29
-**Status:** written, waiting for Will's review
+**Status:** approved
 **Target:** Minecraft Java 26.4.1, NeoForge 26.4.1.5-beta, Java 25, ModDevGradle
 **Amends:** [`2026-11-13-morph-core-design.md`](2026-11-13-morph-core-design.md) ("the core spec"): §5 (the Abilities
-window), §6.12 (steering), §6.19 (levitation and the shulker), §9 (piece 2), §14 (Steering, Special kinds) and §20 rows
-17 to 20 (the dragon). Also the Abilities row of `2026-12-25-morph-part-5-design.md` §2.3.
+window), §6.12 (steering), §6.19 (levitation and the shulker), §9 (piece 2), §14 (Steering, Special kinds), §16 (build
+steps), §18 (tests) and §20 rows 17 to 20 (the dragon). Also the Abilities row of `2026-12-25-morph-part-5-design.md` §2.3.
 
 "Core §6.12" is a paragraph of the core spec. A bare § number is a paragraph of this file; "D3" is a decision in
 section 9. Where the two files disagree, this one wins. The build updates the core spec to match. Code cites this file as
@@ -18,7 +18,7 @@ Until now every morphed player walks, whatever the mob. This part gives mobs tha
 - **Flying:** a bee, parrot, blaze or wither takes off with a double-jump. A bat, ghast, phantom, dragon and the like are
   always in the air. Space rises, sneak sinks. W keeps you level, as in Creative, or flies you where you look: you choose
   for each mob, on its info page or with the X key.
-- **Swimming:** water mobs swim where you look and hover when still. Fish flop on land.
+- **Swimming:** water mobs swim where you look and hover when still. Fish and dolphins flop on land.
 - **The dragon** breaks the blocks it flies into, but not the ground it lands on.
 - **Horses** and their like get Minecraft's jump strength bar: hold space to charge, let go to jump.
 - **The shulker** shape cannot have the Levitation effect.
@@ -75,6 +75,7 @@ and slows down over a few ticks. The Speed and Slowness effects change flying sp
 flying shell goes at half speed.
 
 **2.7 No costs.** Flying has no time limit and costs no extra hunger. A shell of a flying kind takes no damage from falling.
+A player who changes back in the air falls only from there: what the shell sank before does not count.
 Levitation and Slow Falling do nothing to a shell while it flies.
 
 **2.8 Servers.** A server that forbids flying does not kick a player for flying in a shell of a flying kind.
@@ -91,7 +92,7 @@ fly where you look" or "Phantom: fly level". For a player who is not in a flying
 Controls with the other Spellcraft keys and can be changed.
 
 **3.3 The button.** For a flying kind the player has, the info page's Abilities window has a button that shows the style and
-switches it. It works whether or not the player is in that kind.
+switches it. Its text is "Fly: level" or "Fly: look", because the window is 76 pixels wide; pointing at it explains the style. It works whether or not the player is in that kind.
 
 **3.4 The Abilities window.** For a kind the player has, it shows "Flies", "Swims" or neither, then the button for a flying
 kind, then "More coming soon". For a kind the player does not have, it still says only "Coming soon".
@@ -105,11 +106,12 @@ chose X knowing this (D2).
 **4.1** A dragon shell flies as an always-flyer. Its wings and jaw move while it flies.
 
 **4.2 Breaking.** While the player holds a movement key, the dragon breaks the blocks its body is about to enter: beside it
-in the direction it is pushed, and above it when it rises. Broken blocks drop nothing, as with Minecraft's dragon. "Its body"
-is the shell's box, 16 wide and 8 tall.
+in the direction it is pushed, and above it when it rises. "Its body" is the shell's box, 16 wide
+and 8 tall. Broken blocks drop nothing, as with Minecraft's dragon, but a broken chest can spill what was in it.
 
-**4.3 The ground stays.** The dragon never breaks a block below its feet, whatever the style. Sinking or diving onto the
-ground lands it.
+**4.3 The ground stays.** The dragon never breaks a block below its feet, whatever the style. A block is below the feet when the
+top of its shape is at or below the bottom of the body, so a slab or a path it stands on stays too. Sinking or diving onto the
+ground lands it; diving at a hillside slides it down the slope.
 
 **4.4 What does not break.** Blocks in Minecraft's `dragon_immune` tag (bedrock, obsidian, end stone, iron bars and others),
 and any block when mob griefing is off, when another mod forbids it, or when the player could not break it themself (spawn
@@ -127,12 +129,13 @@ zombie nautilus, axolotl, turtle, frog and drowned.
 **5.2 In water** the shell swims where the player looks, with no style setting. Jump rises, sneak sinks, and with no key held
 it hovers and does not sink. Each kind has its own speed (section 7). Speed and Slowness count, as in §2.6.
 
-**5.3 Leaving the water.** The shell keeps its speed and then falls, so a fast swimmer that aims up leaps out.
+**5.3 Leaving the water.** The shell keeps its speed and then falls, so a fast swimmer that aims up leaps out. A swimmer that
+pushes against a bank one block high climbs out, as mobs do.
 
-**5.4 On land, floppers.** Fish, the tadpole, squid and guardians flop: each time they touch the ground they hop, and while a
+**5.4 On land, floppers.** Fish, the tadpole, squid, guardians and the dolphin flop: each time they touch the ground they hop, and while a
 movement key is held the hop goes that way. The jump key does nothing there.
 
-**5.5 On land, the rest** walk. Dolphin, axolotl, frog and nautilus have their own walking speed, because the number Minecraft
+**5.5 On land, the rest** walk. Axolotl, frog and nautiluses have their own walking speed, because the number Minecraft
 stores for them is meant for water and is far too fast on land.
 
 **5.6** Drying out and breath stay as core §6.18 says. Swimmers in lava move as today.
@@ -143,7 +146,8 @@ stores for them is meant for water and is far too fast on land.
 nautilus, Minecraft's own jump bar shows in the place of the experience bar, exactly as on a ridden horse. No saddle is needed.
 
 **6.2** Holding jump fills the bar; letting go jumps, higher the fuller it is. A tap is a small jump. A horse rears and makes
-its sound, as when ridden. These shells no longer hop while jump is held.
+its sound, as when ridden. These shells no longer hop while jump is held. In water they float
+or sink as when ridden, except that a skeleton horse, which Minecraft lets sink, still rises with the jump key as today.
 
 **6.3** Camels and nautiluses do in Minecraft what their bar is for: they dash forward, then wait for the bar to be ready
 again. So a nautilus shell does not rise with the jump key; it rises by looking up. Sneak still sinks it.
@@ -152,7 +156,8 @@ again. So a nautilus shell does not rise with the jump key; it rises by looking 
 
 **6.5 Shulker and levitation.** A player in a shulker shell cannot have Levitation. A new one is refused, so not even its icon
 shows; one the player already has goes away at once when they become a shulker. If it gets on the player by some other way, it
-is removed on the next tick. A shulker bullet still does its damage. The effect does not come back after leaving the shape.
+is removed on the next tick. A shulker bullet still does its damage. The effect does not come back after leaving the shape. Only if the
+change itself runs backward (core §6.6) does the player get it back, as with every effect a change takes.
 
 ## 7. Speeds
 
@@ -180,7 +185,7 @@ Blocks per second at full speed. **All are first guesses for the playtest**, kep
 |---|---|
 | Frog | 3 |
 | Axolotl | 2 |
-| Dolphin, nautilus, zombie nautilus | 1 |
+| Nautilus, zombie nautilus | 1 |
 
 Turtle and drowned keep Minecraft's walking speed.
 
@@ -193,6 +198,10 @@ Turtle and drowned keep Minecraft's walking speed.
 - In the style "Level", a dragon whose rider looks steeply up while flying forward also breaks a ceiling close above it: the
   server does not know the style (§11).
 - Dolphin's Grace does not speed up a swimmer shell.
+- A look up of less than 2 degrees does not break a ceiling; the dragon slides along it.
+- Other players may see a dolphin's tail beat less than it should: its picture reads a speed the server does not have.
+- In Creative, a double-jump in a jump bar shape can turn on the player's own Creative flight, as on a ridden horse. It shows
+  after changing back.
 
 ## 9. Decisions
 
@@ -217,8 +226,8 @@ Turtle and drowned keep Minecraft's walking speed.
 |---|---|
 | `spell.rules.MorphMotion` (pure core) | The math: input, yaw, pitch and style to a wanted velocity; easing toward it; the double-jump timer; which horizontal sides the dragon pushes at. No Minecraft types |
 | `spell.rules.MorphMovement` (pure core) | The table by registry path: type (walker-flyer, always-flyer, swimmer), the speeds of section 7, flops or not |
-| `morph.ShellMotion` | Moves a flying, swimming or flopping shell on the simulating side, and keeps its transient state (flying or not, jump timer) |
-| `morph.FlyingStyles` | A common holder that answers a kind's style. It says "Level" unless the client has put its own answer in, so common code names no client class |
+| `morph.ShellMotion` | Moves a flying, swimming or flopping shell on the simulating side. Its state (flying or not, jump timer, own velocity, a test's style) is an unsaved, unsynced data attachment on the shell: in singleplayer both sides share static fields, so a static map would mix the two copies |
+| `morph.FlyingStyles` | A common holder that answers a kind's style. It says "Level" unless the client has put its own answer in, so common code names no client class. A test sets a style on one shell's state instead, because GameTests share one server |
 | `morph.DragonFlight` | The dragon's code, moved out of `Shells` (already 897 lines): flags, steering, parts, wing beat |
 | `morph.DragonBreaking` | The server's block breaking (§12) |
 | `client.morph.FlyingStyleSetting` | The X key, the message, and the client config list `morph.flyWhereYouLook` of kind ids |
@@ -231,49 +240,77 @@ Turtle and drowned keep Minecraft's walking speed.
 `ShellMotion` moves it instead. This one place passes by every kind's own `travel` and `travelInWater`, including the squid's,
 which ignores its input. All other shells go on as today.
 
-**11.2 One step.** Work out the wanted velocity, ease the velocity toward it, `move`, store the velocity. No gravity while
-flying or swimming. The table's speed is multiplied by the movement-speed attribute's value over its base value, which carries
-Speed and Slowness.
+While `ShellMotion` moves a shell, `turnToRider` gives it `setJumping(false)`; otherwise vanilla adds its own jump or its own
+rise in a fluid a tick later. Only a walker-flyer that is not flying and a swimmer that walks on land get the jump key, and never a
+nautilus (§13.3).
 
-**11.3 Kinds that change the velocity themselves.** Each must still reach its table speed:
+**11.2 One step.** The velocity has two parts. The **steered** part eases toward the wanted velocity, over a few ticks. The
+**push** part holds knockback and dashes, and shrinks to 0.9 of itself each tick, as vanilla's do. The shell moves by the sum,
+and both parts lose what a collision stops. No gravity while flying or swimming. The table's speed is multiplied by the
+movement-speed attribute's value over its base value, which carries Speed and Slowness. At a bank, `ShellMotion` calls the
+kind's `jumpOutOfFluid` as vanilla does after moving in water, since it passes by that code.
 
-- Blaze and wither multiply their vertical speed by 0.6 in `aiStep`, before `travel`.
-- A squid's `aiStep` overwrites its velocity after `travel`. `ShellMotion` therefore keeps the velocity it last chose and
-  starts from that, not from the entity's, unless the entity was pushed (knockback must still work).
-- Vexes set `noPhysics` during their tick. `ShellMotion` clears it around its own `move`, or the server would refuse moves that
-  end in a block.
-- Fish hop at random in `AbstractFish.aiStep`, and guardians in their own; the shell's hop replaces the direction.
+**11.3 Kinds that change the velocity themselves.** Each must still reach its table speed. Before its tick: blaze (only while it
+sinks) and wither multiply the vertical speed by 0.6; fish and guardians hop on the ground at random; the jump key acts. After
+`travel`: a squid sets or shrinks its velocity; a bat and a sinking parrot multiply the vertical speed by 0.6; a dolphin on
+the ground is thrown up with a random turn. The rules:
+
+- `ShellMotion` never reads its own velocity back from the entity. At `EntityTickEvent.Post` it records the entity's velocity;
+  at the next `Pre`, the difference from that record is a push (a hit, an explosion) and joins the push part.
+- For a nautilus it measures the velocity before and after the kind's `tickRidden`; the difference is the dash.
+- A flopper's hop is `ShellMotion`'s own: a hop up, and forward to the input. The kinds' random hops and turns are overwritten.
+- A frozen bat: a new bat rests, and a resting bat cannot move. `Shells.onShellTick` calls `setResting(false)` on a bat shell
+  every tick on the server.
+- Vexes and the Bound Vex set `noPhysics` during their tick. `ShellMotion` clears it around its own `move`, or the server would
+  refuse moves that end in a block.
 
 **11.4 No packet.** The style, the flying state and the double-jump exist only on the simulating side. The server receives the
 shell's position by the vanilla vehicle packet and checks it as it checks any vehicle. Other players' games get "on the ground
-or not" the same way; the wings of parrots and bees are drawn from it. The bat shell must not be in its resting state.
+or not" the same way; the wings of parrots and bees are drawn from it. A guardian's spikes follow a synced flag that only its brain sets, so the
+server sets it from the shell's movement.
 
-**11.5 Fall damage and the floating kick.** The server works out falls from the vehicle's moves, so it must refuse them for
-every flying kind: most are in Minecraft's `fall_damage_immune` tag or override `checkFallDamage`, the vex kinds are not. For
+**11.5 Fall damage and the floating kick.** The server adds every downward vehicle move to the shell's fall distance and never
+takes a climb off, and `Shells.release` and `Shells.enter` hand that distance to the player and to the next shell. So
+`Shells.onShellTick` calls `resetFallDistance()` on every shell of a flying kind, every tick, flying or not (the server does not
+know which). `LivingFallEvent` is canceled for these shells too; it comes before the rider gets a share of the fall. The vex, the
+Bound Vex and the ender dragon need this for damage as well: Minecraft does not protect them from falls. For
 the kick, a new common Mixin wraps the `isFlyingVehicle()` call in
 `ServerGamePacketListenerImpl.handleMoveVehicle`: true for a shell of a flying kind. No event sits there. The no-gravity flags
 that core §14 gave the ghast, phantom and allay for this are then not needed and are removed; the dragon keeps its flags.
+A saved shell that still has the flag is harmless.
+
+**11.6 Walking speeds.** `Shells.riddenSpeed` returns, for a kind with a walking speed in section 7, that speed / 43.2 (a player's
+attribute of 0.1 walks 4.32 blocks a second), times the attribute's value over its base value.
+
+**11.7 Knockback today.** `travelRidden` sets the server's velocity to zero each tick, so a real rider's shell may already lose
+knockback before it is sent. The build finds this out first, from the source (the order of the hit, the tick and the motion packet).
+If it is lost today, this part does not have to add it, and the
+playtest list says so.
 
 ## 12. The dragon's blocks
 
 **12.1 Client.** The dragon has no collision of its own, and the server refuses a vehicle move that ends inside a new block.
 So on the simulating side the dragon now collides with blocks: it stops at them and slides along them. That alone ends the
-pull-back.
+pull-back. `noPhysics` is cleared only around the dragon's own `move` there, then restored; the server's copy keeps it.
 
 **12.2 Server.** Each tick, for a dragon shell whose rider holds a movement key (`ServerPlayer.getLastClientInput`), the server
-breaks what lies up to 2 blocks outside the shell's box on the sides the keys and the yaw point to, and above it when jump is
-held or when forward is held and the rider looks up by more than 10 degrees. Never below the box's bottom. The horizontal
-direction is the same in both styles, so the server does not need the style.
+breaks what lies in one region: the shell's box stretched by the reach along the horizontal push, and stretched up by the reach
+when the dragon can rise, as one box, so the edge ahead and above is in it. The dragon can rise when jump is held, when forward
+is held and the rider looks up, or when back is held and the rider looks down, in both cases by 2 degrees or more. A block whose
+shape ends at or below the box's bottom is left; the scan starts at `floor(minY)`. The horizontal direction is the same in both
+styles, so the server does not need the style.
 
-**12.3 Rules.** Per block: not air, not `dragon_transparent`, not `dragon_immune`, `CommonHooks.canEntityDestroy` agrees, and
+**12.3 Rules.** First, once a tick: `EventHooks.canEntityGrief`; if it says no, nothing is scanned. Then per block: not air, not `dragon_transparent`, not `dragon_immune`, `CommonHooks.canEntityDestroy` agrees, and
 `MorphRoom`'s `mayBreak` for the rider, shared rather than copied. `level.removeBlock`, no drops, and vanilla's level event 2008
 for one broken block a tick.
 
-**12.4 Try this first.** Two blocks at 0.7 blocks a tick is about three ticks of lead. The first build step proves with a real
-client that the dragon flies through a hill without jerking; if it waits at each block, raise the reach.
+**12.4 Try this first.** The reach starts at 4 blocks: about six ticks of lead at 0.7 blocks a tick, four with Speed II. The first
+build step proves that the server accepts the dragon's moves through a hill. The feel, and flying at a hillside from above, are
+playtest items; the reach is one constant.
 
 **12.5 Wings.** With the no-AI flag `EnderDragon.aiStep` pins `flapTime` to 0.5, which holds wings and jaw still. The tick
-handler, which runs after it, sets `oFlapTime` and `flapTime` from its own counter on the client. If the sitting pose of the
+handler, which runs after it, sets `oFlapTime` and `flapTime` from its own counter on the client, after its `move`: `move` can
+also play the flap sound, which would then sound twice. If the sitting pose of the
 hovering phase looks wrong in flight, that is a finding for the playtest.
 
 ## 13. The jump bar
@@ -287,10 +324,10 @@ server also asks `canJump` before the start of a jump. A llama's answer stays as
 
 **13.3** The jump itself runs in the kind's own `tickRidden`, which the shell steering replaces. For these kinds
 `ShellSteeringMixin` calls the original `tickRidden` first and then turns the shell, without passing the jump key on: vanilla
-jumps only while `isJumping()` is false.
+jumps only while `isJumping()` is false. In a liquid, a kind that is not in `can_float_while_ridden` and is not a nautilus (the
+skeleton horse) still gets the jump key.
 
-**13.4** In water a nautilus shell moves by §5.2, and its dash is a push that `ShellMotion` must let through and ease out
-(§11.3, knockback).
+**13.4** In water a nautilus shell moves by §5.2, and its dash is a push (§11.2, §11.3).
 
 ## 14. Levitation
 
@@ -304,28 +341,41 @@ from the rider of a shulker shell, before the shared effects are copied.
 - A player who logs in, or finishes a change, in a walker-flyer in the air is not flying: it falls without damage and can
   double-jump.
 - A rider with a screen open sends no keys, so the shell hovers.
-- A shell that sleeps, is changing back or is a dragon that is dying is not moved by `ShellMotion`.
+- A sleeping rider's shell and a dying dragon do not move. During a change the shell moves as usual, as core §6.3 says; the
+  rider's game does not know that a change is running.
 
 ## 16. Tests
 
 - **Unit and jqwik** (`MorphMotion`, `MorphMovement`): "Level" never changes the height without jump or sneak; no input ever
   gives more than the kind's speed; looking level, both styles agree; no key eases to a stop; the double-jump window's edges.
   Run pitest after it and update `docs/mutation-testing.md`.
+- **Test traps.** `MorphTestSupport.shell` builds a shell with no AI and no gravity and without `Shells.apply`. That hides the
+  dolphin's hop and all gravity, so the land and fall tests clear both flags; the hover tests of a bat and a phantom keep no AI.
+  The breaking tests must call `setLastClientInput`.
+- **Existing tests to change:** `ShellSetupGameTests` (no-gravity flag of ghast, phantom, allay), `ShellSteeringGameTests`
+  (`NOT_STEERED` keeps only the shulker), `ShellDragonGameTests.climbsWhenItsRiderLooksUp` (needs the style "Where you look").
 - **GameTests**, with the server-simulated mock rider:
   - each kind in the table reaches its speed within 10 percent, forward, up and down; each hovers without input;
-  - take-off, both ways to land, no fall damage for each flying kind;
-  - the squid swims, a cod flops toward the input, a dolphin leaves the water;
-  - the dragon breaks a wall beside it and a ceiling, leaves the floor, obsidian, and everything with mob griefing off, and
+  - take-off, both ways to land, no fall damage for each flying kind; after sinking 30 blocks and changing back in the air, the
+    player's fall distance is near 0;
+  - the squid swims, a cod and a dolphin flop toward the input and ignore jump, a dolphin leaps out of the water, a turtle
+    climbs a one-block bank; frog, axolotl and nautilus walk at their speed;
+  - the dragon breaks a wall beside it, a ceiling, and the edge between when it climbs forward or backward; it leaves the
+    floor, a slab it stands on beside full blocks, obsidian, and everything with mob griefing off, and
     breaks nothing without a key held;
   - the jump bar kinds answer `canJump` without a saddle, a llama does not; a full charge jumps higher than a tap; the same
     unsaddled mobs that are not shells still answer false;
   - a shulker shell's rider refuses Levitation, loses it on morphing, and loses one forced on; a cow shell's rider keeps it;
+  - a skeleton horse shell rises in water with the jump key;
   - a completeness test: every vanilla kind that steers with `FlyingMoveControl`, has the flying-speed attribute, or uses water or
-    amphibious navigation is in the table, or in a short list of exceptions with a reason each.
+    amphibious navigation is in the table, or in a short list of exceptions with a reason each. Those marks miss the bat,
+    blaze, phantom, vex, squid and dragon, so the test also pins the full list of vanilla mob ids: a new mob fails it until
+    somebody sorts it.
 - **`runData`** proves that the new Mixins apply.
 - **What no test can see**, because a mock player has no client: the real vehicle packets, the kick, the bar and the key. They
   are playtest items: the feel and speed of each kind, both styles, the dragon through a hill and landing on grass, the bar, the
-  X key in Survival and Creative, a dedicated server with `allow-flight=false`.
+  X key in Survival and Creative, a dedicated server with `allow-flight=false`, and the bar
+  with the locator bar on (it then shows only while charging, as in Minecraft).
 - **Pictures** (`runPictures`) of the Abilities window for a flying, a swimming and a plain kind, and of the dragon in flight.
 
 ## 17. Build order
@@ -337,4 +387,4 @@ from the rider of a shulker shell, before the shared effects are copied.
 5. Swimming and flopping.
 6. The jump bar.
 7. Levitation (independent, small).
-8. Docs: the core spec, `CLAUDE.md` (the Mixin list), `docs/api-notes.md`, the playtest checklist.
+8. Docs: the core spec, the javadoc of `ShellSteeringMixin` ("a horse shell has no jump bar"), `CLAUDE.md` (the Mixin list), `docs/api-notes.md`, the playtest checklist.
