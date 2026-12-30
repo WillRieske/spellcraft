@@ -1832,8 +1832,9 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   `shell_damage_a_refused_hit_drops_the_attackers_target`.
 - **Baseline.** `./gradlew runGameTestServer`: `All 908 required tests passed` on 2026-12-15 (`./gradlew runGameTestServer` at HEAD a3f6bb0, after `main` was merged into this branch; same number as §28). Every Part 1 gate is this number plus the tests registered so far.
 - **Kinds that do not steer (Task 4).** A rider cannot move these shells by its keys; the shell turns but stands still,
-  and the kinds can still be morphed into. Squid and glow
-  squid (`GlowSquid` extends `Squid`): `Squid.travel` is only `move(MoverType.SELF, getDeltaMovement())`
+  and the kinds can still be morphed into. *Changed by Morph Movement (section 37): squid and glow squid now steer,
+  because `ShellMotion` moves them in water without calling `Squid.travel`; the original reason is kept here.* Squid and
+  glow squid (`GlowSquid` extends `Squid`): `Squid.travel` is only `move(MoverType.SELF, getDeltaMovement())`
   (`animal/squid/Squid.java:210-212`), so the input is never read, and the velocity is set by `Squid.aiStep`, which a
   no-AI shell does not run. Shulker: `getDeltaMovement()` always answers `Vec3.ZERO` and `setDeltaMovement` is empty
   (`monster/Shulker.java:323-329`), so `moveRelative` accumulates nothing; it does not teleport either, because
@@ -1841,7 +1842,7 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   set, as predicted (Task 10 took the ender dragon out of it).
 - **Sweep (Task 4).** `shell_steering_sweep_every_kind` swept 95 kinds (every registered type with default attributes
   except the player), each built as a raw marked mob with the no-AI and no-gravity flags, ridden by a server-simulated
-  mock player holding forward for 6 ticks. Not mobs, so skipped: `minecraft:armor_stand`, `minecraft:mannequin`,
+  mock player holding forward for 6 ticks (12 since Morph Movement, because a nautilus now walks slowly). Not mobs, so skipped: `minecraft:armor_stand`, `minecraft:mannequin`,
   `spellcraft:mirror_image`, `spellcraft:villager_ghost`. The other 91 are mobs; none died or was removed while steered,
   so nothing is skipped by id. 87 moved; the four that did not are the ones above. Kinds whose movement-speed attribute is
   0.7 (the attribute's default, so such a shell is very fast; the Part 3 playtest asks whether it needs a cap): bat,
@@ -1888,7 +1889,9 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   dragon shell is pulled back wherever that whole box would enter a block: up to 8 blocks from a wall, and near the
   ground. Part 1 adds no rule; it is a playtest item and a decision for Will (leave it, give the handler collision, or
   break blocks as vanilla's dragon does).
-- **Floating vehicles (Task 10).** The server kicks a player ("multiplayer.disconnect.flying") whose vehicle floated
+- **Floating vehicles (Task 10).** *The decision of 2026-12-19 below, that `Shells.apply` gives the ghast, phantom and allay
+  the no-gravity flag with its three tests, is replaced by `ShellFloatingMixin` and section 37: the flag is gone from
+  those three, and the dragon keeps its own.* The server kicks a player ("multiplayer.disconnect.flying") whose vehicle floated
   for more than 80 ticks (`ServerGamePacketListenerImpl.java:350-355`, `getMaximumFlyingTicks` `:369-377`). A vehicle
   floats when its last move did not go down, it rests on nothing, no block is around it, the server's `allowFlight()`
   is false, it is not `isFlyingVehicle()` and it does not have the no-gravity flag (`:525-530`). `allowFlight()` is
@@ -2578,3 +2581,45 @@ difference that `onTickStart` adds to the push is exactly what makes `steered + 
 steering then wins the velocity back as the push fades. A packet of exactly zero is skipped (case c's packet carries no hit,
 and a zero would otherwise cancel the whole velocity). An explosion's packet (sent at once, `ServerExplosion.java:209`,
 in any order) and a body's push (`Entity.push`) add to the velocity, and the same difference is right for them too.
+
+### What the build of Morph Movement relied on
+
+Line numbers are those of `build/mc-src` for 26.4.1, under `net/minecraft/`.
+
+- **`travelRidden`** (`world/entity/LivingEntity.java:2801-2810`, called from `:3280` when the controlling passenger is a
+  player and the shell is alive). It calls `getRiddenInput`, then `tickRidden`, then, only if `canSimulateMovement()`,
+  `setSpeed(getRiddenSpeed(...))` and `travel(riddenInput)`; otherwise it sets the velocity to zero. `ShellSteeringMixin`
+  wraps the `travel` call (spec §11.1), which passes by every kind's own `travel`.
+- **What a kind does to its own velocity.** Before its tick: a blaze multiplies the vertical speed by 0.6 while it
+  falls (`monster/Blaze.java:86-88`); a wither always does (`boss/wither/WitherBoss.java:156`); a bat multiplies by 0.6
+  in `tick` unless resting, and sets the velocity to zero when resting (`ambient/Bat.java:117-123`); a parrot does it
+  while it falls and is off the ground (`animal/parrot/Parrot.java:224-225`). A fish and a guardian scale the velocity
+  by 0.9 (`animal/fish/AbstractFish.java:108`, `monster/Guardian.java:333`) and hop at random on the ground
+  (`AbstractFish.java:116`, `Guardian.java:259`). A dolphin on dry ground is thrown up and turned at random
+  (`animal/dolphin/Dolphin.java:248-252`). A squid sets its velocity from its own movement vector while it swims
+  (`animal/squid/Squid.java:137-139`) and shrinks it outside the water (`:171`). `ShellMotion` therefore never reads its
+  velocity back, and overwrites these (spec §11.3).
+- **The fall distance of vehicle moves.** `ServerGamePacketListenerImpl.handleMoveVehicle` calls
+  `updateFallDistanceAndCheckFallDamageForClientControlledEntity(clientDeltaMovement, onGround)` on the vehicle
+  (`server/network/ServerGamePacketListenerImpl.java:526`). That adds every downward move to `fallDistance`
+  (`world/entity/Entity.java:1593-1605`) and never subtracts a climb, so a flying shell collects the distance it
+  descended. `Shells.onShellTick` resets it for the shells of flying kinds (spec §11.5).
+- **The floating check.** The same method sets `clientVehicleIsFloating` from the move, the support, `allowFlight()`,
+  `isFlyingVehicle()`, `isNoGravity()` and `noBlocksAround` (`:530-535`); `:352-355` kicks after
+  `getMaximumFlyingTicks`. `ShellFloatingMixin` makes the `isFlyingVehicle()` call answer true for a flying kind's
+  shell, so the no-gravity flag is not needed (see the note in "Floating vehicles" above).
+- **`isSaddled` in the jump methods.** `AbstractHorse.onPlayerJump` and `canJump` both test `isSaddled()`
+  (`animal/equine/AbstractHorse.java:871-872`, `:885-886`); so do the camel's (`animal/camel/Camel.java:284-290`) and the
+  nautilus's (`animal/nautilus/AbstractNautilus.java:314-320`). A shell has no saddle, so the three jump Mixins
+  (`ShellHorseJumpMixin`, `ShellCamelJumpMixin`, `ShellNautilusJumpMixin`) answer for a shell without one. The
+  controlling passenger of a saddled horse or nautilus is found through `isSaddled()` too (`AbstractHorse.java:955`,
+  `AbstractNautilus.java:167`); the shell's rider is found through the marker, not through the saddle.
+- **`can_float_while_ridden`.** `EntityTypeTags.CAN_FLOAT_WHILE_RIDDEN`
+  (`tags/EntityTypeTags.java:49`, filled in `data/tags/EntityTypeTagsProvider.java:291`) makes `floatInLiquidWhileRidden`
+  add 0.04 upward each tick to a ridden shell in deep enough fluid (`world/entity/LivingEntity.java:2732-2735`). A kind
+  with the tag floats up by itself, without a key; `ShellMotion` replaces the movement of the swimmers it moves.
+- **`flapTime`** (`world/entity/boss/enderdragon/EnderDragon.java:77`, `:194-215`). The dragon's wing beat is driven by
+  its velocity: `0.2 / (horizontal speed * 10 + 1)`, times `2^vy`, added each tick (a tenth while it sits, half in a wall).
+  It does not read the keys, so a hovering shell still beats its wings slowly, and a fast shell beats them slower.
+  `isNoAi()` pins `flapTime` at 0.5 (`:214-215`), and the dragon's shell has the no-AI flag (see "Ender dragon shell"
+  above), so `DragonFlight.beatWings` runs the same formula itself, from the change of position.

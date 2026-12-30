@@ -10,7 +10,9 @@ Part 4 (gear): `docs/superpowers/specs/morph/2026-12-23-morph-part-4-design.md` 
 `Morph Part 4 spec D5` or `Morph Part 4 spec §5`.
 Part 5 (info page): `docs/superpowers/specs/morph/2026-12-25-morph-part-5-design.md` ("the P5 spec"). Code cites it as
 `Morph Part 5 spec §3.3`.
-Verified API facts: `docs/api-notes.md` (§1-§32 were verified on 26.3 and their line numbers are 26.3's; §33 lists what 26.4 changed and wins; §34 to §36 quote 26.4.1's). Read that before touching hooks, events or the Mixin.
+Morph piece 2, part 1 (movement): `docs/superpowers/specs/morph/2026-12-29-morph-movement-design.md` ("the movement spec"). Code
+cites it as `Morph Movement spec §2.1`.
+Verified API facts: `docs/api-notes.md` (§1-§32 were verified on 26.3 and their line numbers are 26.3's; §33 lists what 26.4 changed and wins; §34 to §37 quote 26.4.1's). Read that before touching hooks, events or the Mixin.
 Methodology: `~/.claude/development-methodology.md`.
 
 ## Commands
@@ -25,7 +27,7 @@ Run from the repo root. In the Bash tool use `./gradlew`; in PowerShell use `.\g
 | `./gradlew runGameTestServer "-PgameTestClasses=TrailGameTests,VexGameTests"` | The GameTests (server rules and common Mixins) those classes register: the normal run on this machine, while working and in reviews. An unknown class name fails with `GameTest selection:` in the log. Non-zero exit on failure |
 | `./gradlew runGameTestServer "-PgameTests=spellcraft:bound_vex_gear_*"` | Only the GameTests whose ID matches (wildcards allowed), for the inner loop while writing a test. A selector that matches nothing fails. Never a substitute for the full run: a name cannot tell which tests a change affects |
 | `./gradlew runGameTestServer -PallGameTests` | Every GameTest. CI does this on every push, so do not do it here out of habit; without `-PallGameTests` or a selector the command stops (not in CI). The task fails after 8 minutes (`build.gradle` `timeout`): a timeout most likely means a hung test (a test whose structure chunks never tick never starts and never times out). A full run took 3 to 6 minutes on 2026-12-23 (1353 tests), depending on the load; raise the limit if the suite outgrows it. On a loaded machine a run can pass and still hit the timeout, so read the log's "All N required tests passed" line before assuming a hung test |
-| `./gradlew runData` | Headless client-dist boot (loads client classes and config specs); the only automated check of client code, and it proves the `ArmPose` enum wiring (`EvokingArmPoseCheck`) and that every client Mixin applies (`ClientMixinCheck` loads each target class) and that every row of the hand-fit table `KindFits` names a real entity type and gives the right row to its kind (`KindFitsCheck`; a unit test cannot load the entity types) and that the renderers, particle providers, screens and item models register (since 26.4 they are entries of client registries, filled at startup); no renderer, layer or model is constructed and no texture is resolved: a green `runData` is no proof of how the renderers draw |
+| `./gradlew runData` | Headless client-dist boot (loads client classes and config specs); the only automated check of client code, and it proves the `ArmPose` enum wiring (`EvokingArmPoseCheck`) and that every client Mixin applies (`ClientMixinCheck` loads each target class) and that every row of the hand-fit table `KindFits` names a real entity type and gives the right row to its kind (`KindFitsCheck`; a unit test cannot load the entity types) and that the client's entry point told `FlyingStyles` where the style setting is (`FlyingStyleSourceCheck`; without it every mob flies level, with no error) and that the renderers, particle providers, screens and item models register (since 26.4 they are entries of client registries, filled at startup); no renderer, layer or model is constructed and no texture is resolved: a green `runData` is no proof of how the renderers draw |
 | `./gradlew runClient` | Dev client, for the tester's playtest only. `/givemorph <player> <kind>` and the Morph Library put the player inside a shell |
 | `./gradlew runPictures` | Photographs morphed players in gear: opens a game window for 2 to 5 minutes, saves to `build/pictures` and quits. `"-PpictureKinds=cow,baby_wolf"` takes any kinds instead of the documentation's. Everything else is in `docs/pictures.md` |
 | `powershell -ExecutionPolicy Bypass -File scripts\Deploy-TestEnv.ps1` | Gate checks + GameTests, then launch the dev client (or keep a current one); asks before stopping a stale one. Skips the checks and GameTests when `src/`, the Gradle files, `.gitattributes`, the Evoking functional spec and the compiled classes are identical to the last passing run (`-Force` runs them anyway; use it after a change outside those, such as the JDK). From a worktree it also copies in the main checkout's test worlds (`run/saves`) that the worktree lacks, never over one already there; delete the copy to get a fresh one. `-CheckOnly`: status only (says whether the next run skips). Exit codes in the script header |
@@ -130,6 +132,12 @@ Then grep `build/mc-src` (vanilla `net.minecraft.*` with NeoForge patches applie
   transformer lines (`LivingEntityRenderer.layers`, the creative screen's `SlotWrapper`, and `AbstractContainerScreen`'s
   `leftPos` and `topPos`).
   Morph Part 5 adds no Mixin and one clientbound payload, `MorphSpawnsPayload`; `MorphNetwork`'s version is "3".
+  Morph piece 2 part 1 (movement) adds four common Mixins, no packet and no synced attachment. `ShellFloatingMixin`
+  (`ServerGamePacketListenerImpl.handleMoveVehicle`: the floating count asks `isFlyingVehicle()` and no event sits between
+  it and the kick) makes a shell of a flying kind count as a flying vehicle. `ShellHorseJumpMixin`, `ShellCamelJumpMixin`
+  and `ShellNautilusJumpMixin` (`canJump` and `onPlayerJump` of `AbstractHorse`, `Camel` and `AbstractNautilus`: each
+  asks `isSaddled()` and no event covers either) let a shell's rider charge a jump without a saddle. `ShellSteeringMixin`
+  also wraps `travel` now (the fourth wrap: it hands a flying or swimming shell to `ShellMotion`).
 - **Error Prone runs with `-Werror`.** Suppress a check only with `@SuppressWarnings("<Check>")`
   plus a comment saying why (e.g. Mixin handlers → `UnusedMethod`). The `classfile` lint is off because JOML's
   class files are an old version, an annotation cannot suppress it, and `InventionItemModel.bake` must name `Matrix4fc`.

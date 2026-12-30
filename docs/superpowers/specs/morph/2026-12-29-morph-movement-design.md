@@ -390,4 +390,30 @@ from the rider of a shulker shell, before the shared effects are copied.
 5. The jump bar.
 6. Levitation (independent, small).
 7. The style: config, key, button, Abilities window.
-8. Docs: the core spec, the javadoc of `ShellSteeringMixin` ("a horse shell has no jump bar"), `CLAUDE.md` (the Mixin list), `docs/api-notes.md`, the playtest checklist.
+8. Mutation tests and pictures (`pitest`, `runPictures`), then the docs: the core spec, `CLAUDE.md` (the Mixin list), `README.md`, `docs/api-notes.md`, the playtest checklist. (The javadoc of `ShellSteeringMixin` was corrected in step 5, where its Mixin was written.)
+
+## 18. As built
+
+The plan is `2026-12-29-morph-movement.md`. The design above was built as written, except for these differences. The core
+spec's section 25 records the same, with what is left for later parts.
+
+- **Order.** Section 17 now lists the plan's order. The mutation tests and the pictures are part of the last step.
+- **The dragon's break rule** is taken apart: the cheap rules and the rider's rights are asked before `CommonHooks.canEntityDestroy`'s
+  event, because a dragon beside protected land would otherwise cost about three events a block each tick (§12.3). A mod
+  that listens only to `BlockEvent.BreakEvent` is not asked, as for vanilla's dragon.
+- **A hit's velocity.** The packet that carries a hit is absolute, as for any vehicle its rider simulates. `onTickStart`
+  adds the difference between the recorded velocity and the entity's to the push, so that steered plus push equals the
+  packet's velocity, and a packet of exactly zero is skipped. The answer for each order of attacker and shell is in
+  `docs/api-notes.md` §37 (§11.7).
+- **The steering sweep** steers each kind for 12 ticks, not 6, because a nautilus now walks slowly. The squid and glow squid
+  steer now, so `NOT_STEERED` keeps only the shulker (§16).
+- **The turtle test** starts 0.1 block higher, because `Entity.isFree` refuses a box that touches a block with any fluid.
+- **Style key.** Queued presses in one tick count together: an odd number switches the style once, an even number not at all.
+  A new `FlyingStyleSourceCheck` fails `runData` when the client's entry point does not set the style source, which a unit
+  test cannot see. `ClientConfig.flyWhereYouLook` keeps text that is not a kind's id, drops an entry that is not text when
+  NeoForge corrects the file, and resets to empty if no text entry is left.
+- **Mutation tests.** `MorphMotion` (with `Velocity` and `Flight`), `MorphMovement` and `FlyingStyleList` have 93 mutants and 91 are killed; the two
+  equivalent survivors are `MorphMotion:170` and `:184` (`docs/mutation-testing.md`).
+- **Pictures.** `page.png`, `page-hints.png`, `page-flyer.png`, `page-swimmer.png`, `library.png`, `ender-dragon.png` and
+  `walking-ender-dragon.png` in `docs/images/morph`. No fault was found in them. They cannot show forward flight.
+- **Left for the playtest:** everything in the checklist section "Morph (Movement: flying, swimming, the jump bar)".

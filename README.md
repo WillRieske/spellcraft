@@ -99,7 +99,12 @@ A NeoForge mod for Minecraft that adds spells cast from scrolls, and an Inventin
   holds what you hold and wears your helmet, chestplate and leggings, fitted to its shape; a wolf, a horse or a nautilus
   has one more slot for the armor made for it, and a wither has two more helmet slots, one for each extra head. Your
   inventory screen shows the mob instead of you, with those slots, and the inventory key always opens your own inventory.
-  Flying, swimming and the mob's own attacks are still to come.
+  A mob that flies or swims does it for you. Press jump twice to take off (a bee, a parrot, a blaze and a wither walk
+  until then; a phantom, a bat, a ghast and the ender dragon always fly), jump to rise and sneak to sink. A swimming mob swims in water
+  and flops or walks on land. **X** switches how a flying mob flies, level or where you look; the same button is on its page in
+  the library, and the choice is kept for each kind. The client config (`config/spellcraft-client.toml`, section `morph`,
+  option `flyWhereYouLook`) lists the mobs that fly where you look. A horse, a camel and a nautilus show a jump bar. The
+  ender dragon breaks the blocks it flies into, as in the game. Its own attacks are still to come.
 
   To change a rank, a type, a spawn note or the relatives, add a datapack with
   `data/spellcraft/data_maps/entity_type/morph_facts.json`. A field you leave out keeps the mod's value:

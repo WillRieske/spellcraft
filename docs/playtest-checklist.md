@@ -365,12 +365,12 @@ Dev client (`./gradlew runClient`), a world with cheats on. Get the Scroll of Mo
 - [ ] The inventory key: Part 4 made it open your own inventory on every shell, a horse, donkey or llama shell too (it never opens the mob's screen). The items are in the Part 4 section, "The key".
 - [ ] A strider shell on lava and on land, and a horse shell: does the camera bob, or sit off the mob's eyes?
 - [ ] A cod shell in water swims; a pig shell under water keeps you in (you drown only as the pig does).
-- [ ] A squid, glow squid or shulker shell turns with you but does not move (expected in this part).
+- [ ] A shulker shell turns with you but does not move (expected). A squid or glow squid shell now swims: see "Morph (Movement: flying, swimming, the jump bar)".
 - [ ] Leave the world and come back while in a shell: you are in the same shell.
 - [ ] `/kill @e[type=wolf,distance=..3]` while in a wolf shell kills you (the hit passes to you).
-- [ ] Become an ender dragon while standing on the ground (it appears at full size at once), then fly up: does it lift off, or are you held or pulled back because its box starts inside the ground? It flies where you look, up and down too, and hangs still with no key held. Is 14 blocks a second a good speed? Where is the camera, in first person and in F5?
-- [ ] The dragon is drawn turning with you (its drawn turn trails by about a third of a second, as a real dragon's does), with (by the source) its neck in the sitting pose and its wings still; near an End crystal it should show the healing beam. Good enough until piece 2?
-- [ ] Fly the dragon toward a hill and low over the ground: where are you pulled back? (Expected: wherever its whole box, 16 wide and 8 tall, would enter a block, so well before the wall.) Flying breaks no blocks and hurts nothing it touches (only the change itself breaks blocks).
+- [ ] Become an ender dragon while standing on the ground (it appears at full size at once), then fly up: does it lift off, or are you held or pulled back because its box starts inside the ground? Since Morph Movement it flies level by default (the style key X, or the button on its page, switches to where you look) and hangs still with no key held. Is its speed (section 7 of the movement spec) a good one? Where is the camera, in first person and in F5?
+- [ ] The dragon is drawn turning with you (its drawn turn trails by about a third of a second, as a real dragon's does), with (by the source) its neck in the sitting pose; since Morph Movement its wings beat, even while it hovers; near an End crystal it should show the healing beam.
+- [ ] Fly the dragon toward a hill and low over the ground: it now breaks the blocks its body is about to enter, and you are not pulled back (see the dragon items in the Movement section).
 - [ ] In the dragon, `/damage @e[type=ender_dragon,distance=..10,limit=1] 4` does nothing to you, and lit TNT beside it hurts you (only players and explosions hurt a dragon). `/kill @e[type=ender_dragon,distance=..10]` kills you, as `/kill` on a wolf shell does.
 - [ ] With hitboxes shown (F3 + B), the dragon's eight boxes sit on the drawn dragon while you fly and turn.
 - [ ] Only if a dedicated server is at hand, with `allow-flight=false`: hover in a ghast, phantom or allay shell and in the dragon for five seconds each. You should not be kicked for flying in any of them (each shell has the no-gravity flag).
@@ -519,7 +519,7 @@ Tools to give yourself (each `/give @s`): `minecraft:iron_sword`, `minecraft:iro
 Held items (F5; hold the iron sword in the main hand unless the item says more):
 
 - [ ] Ender dragon (`ender_dragon`): hold the sword and look at the dragon from the side. Is the sword under the jaw's tip? (Fly: on the ground the head droops into the floor.)
-- [ ] Ender dragon again: the jaw is half open and still (it does not move until piece 2). Is the sword under its tip and clear of the jaw?
+- [ ] Ender dragon again: the jaw is half open (Morph Movement section 4 says it moves while the dragon flies). Is the sword under its tip and clear of the jaw?
 - [ ] Wither (`wither`): hold the sword. Is it under the middle head's chin?
 - [ ] Phantom (`phantom`): hold the sword. Is it under the front edge of the head?
 - [ ] Dolphin (`dolphin`): hold the sword. Is it held the way vanilla holds an item in a dolphin's mouth, and only once?
@@ -693,6 +693,62 @@ under Findings.
 - [ ] With the narrator on, each page says its mob's name, or "???".
 - [ ] Dedicated server: a datapack that sets the ghast's rank changes it on your screen, and its cousins stay.
 - [ ] Dedicated server, then another server or world without that datapack: the old ranks and spawn places are gone.
+
+## Morph (Movement: flying, swimming, the jump bar)
+
+Nothing here has been seen in a running game except the still pictures in `docs/images/morph/`. Every item asks what you see
+or feel; the code is checked by tests, and none of them can say how flying feels. The pictures cannot show forward flight
+either: the walk picture sets `player.zza = 1`, and the movement reads the keys through `ShellMotion.keysOf`, so only your
+playtest judges how a shell flies forward.
+
+Dev client (`./gradlew runClient`), a Survival world with cheats on, in an open flat place with water and a hill nearby.
+`/givemorph @s minecraft:<kind>` for each kind an item names, then the Morph Library (M) and the page of that kind. The style
+key X is under Spellcraft in Controls. Write what you see under Findings.
+
+- [ ] Take off and land as a bee: two quick presses of jump lift it, jump rises, sneak sinks, and touching the ground while
+  sinking lands it. Do the first press and the second feel the same as in Creative?
+- [ ] Each flying kind's feel and speed (bee, bat, parrot, allay, vex, blaze, ghast, phantom, wither, dragon, and the others
+  in section 7 of the movement spec): does it speed up and slow down over a few ticks, and is each speed good for the kind?
+- [ ] The same for each swimmer (cod, salmon, pufferfish, tropical fish, squid, glow squid, dolphin, guardian, turtle, frog,
+  axolotl, and the others in section 7).
+- [ ] As a phantom, fly in both styles: switch with X and with the button on the phantom's page. Level keeps the height
+  wherever you look; "where you look" follows the line of sight. Quit and start the game again: the style is kept.
+- [ ] X in Survival switches the style of the kind you are in. In Creative with a saved hotbar, X together with a number key
+  loads the hotbar and also switches the style (the known clash, movement spec §3.5). As a cow, X does nothing and says
+  nothing (a playtest item, not a fault).
+- [ ] After X the message above the hotbar names the kind and the style, for example "Phantom: fly where you look".
+- [ ] Controls lists the key under Spellcraft, and shows the clash with "Load Hotbar Activator" in red.
+- [ ] The button's tooltip explains the style in plain words and fits on the screen.
+- [ ] The button works on the page of a flying kind you have but are not in, and the style then holds when you morph into it.
+- [ ] The page of a flying kind you do not have shows only "Coming soon", with no button.
+- [ ] The Abilities window of the bee shows "Flies", the button and "More coming soon" inside the window with nothing cut; the
+  cod's shows "Swims" and no button; the zombie's shows neither and no button.
+- [ ] The dragon flies through a hill. The server accepts these moves (`theServerAcceptsARealRidersMovesThroughAWall`
+  proves it), so judge only a jerk or a pull-back.
+- [ ] The dragon at a hillside from above: it breaks what its body enters, and the ground below its feet stays. Land it on
+  grass: no pit. At obsidian it stops or slides. With `/gamerule mob_griefing false` it breaks nothing.
+- [ ] The dragon clears the leaves and grass its body touches while any key is held.
+- [ ] The dragon near another mod's land claims or spawn protection: it breaks nothing there.
+- [ ] The dragon's wings and neck in flight: do the wings beat, and does the neck look right in a climb and a dive?
+- [ ] A cod, a squid and a dolphin out of the water: each flops. Does it look right and is it not too fast?
+- [ ] A dolphin's leap out of the water, and a dolphin shell on land: it hops only as `ShellMotion` hops (no second, random hop).
+- [ ] A turtle climbing out of the water onto a bank.
+- [ ] Climbing out of water by looking up or by holding jump: both work. Pressing forward at the bank while looking level
+  does nothing (known, by design). Bobbing at the surface: does it look right?
+- [ ] Walking as a frog and as an axolotl: the speeds feel right on land.
+- [ ] The jump bar as a horse, a camel and a nautilus, with and without the locator bar (with it on, the bar shows only
+  while charging, as in Minecraft).
+- [ ] A skeleton horse in deep water: it floats and rises with the jump key. To know, not a fault: a skeleton horse that
+  stands on the bottom of shallow water keeps rising with the jump key, but its charged jump never fires (`takesJumpKey`
+  hands it the key, and `AbstractHorse.tickRidden` runs the jump only while the horse is not jumping).
+- [ ] A shulker shell hit by a shulker bullet: Levitation does nothing.
+- [ ] A hit while flying: does it push you, or stop you for a moment? By the source (api-notes §37) it depends on which ticks
+  first, the attacker or the shell. A player's melee hit reaches your game; a mob or projectile that ticks after the shell
+  reaches it too; a source that ticks before the shell is lost, as it already is on `main`.
+- [ ] Change back high up after a long descent, and just above the ground: you fall only from where you are, not from
+  where the shell sank to.
+- [ ] A second player watching a bat, a squid, a guardian and the dragon: wings, tentacles and spikes move.
+- [ ] A dedicated server with `allow-flight=false`: hover for ten seconds as a bee, a blaze and a vex. Nobody is kicked.
 
 ## Evoking corrections (2026-12-21)
 
