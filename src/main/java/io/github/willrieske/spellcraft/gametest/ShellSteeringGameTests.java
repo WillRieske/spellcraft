@@ -55,7 +55,7 @@ final class ShellSteeringGameTests {
     /**
      * The kinds a rider cannot steer, by id, predicted from the sources and confirmed by the sweep: squid and
      * glow squid ({@code Squid.travel} ignores the input) and the shulker ({@code getDeltaMovement} is always zero).
-     * The ender dragon is not one: {@code Shells.onDragonTick} flies it. Every change goes into docs/api-notes.md
+     * The ender dragon is not one: {@code DragonFlight.onTick} flies it. Every change goes into docs/api-notes.md
      * §29, "Kinds that do not steer", with the reason.
      */
     private static final Set<String> NOT_STEERED =

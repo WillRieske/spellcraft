@@ -1856,7 +1856,7 @@ Verified against `build/mc-src` (vanilla with NeoForge patches) and `build/nf-sr
   and the rule for hits. `EnderDragon.aiStep` tests only `isNoAi()` before it runs the phases
   (`boss/enderdragon/EnderDragon.java:212`), never who controls the dragon, so `Shells.apply` gives a dragon shell the
   no-AI flag. With the flag nothing moves it, no part is placed and its flight history is not recorded (`:215`).
-  `Shells.onDragonTick` (`EntityTickEvent.Post`, both sides) does all three. **Flight:** the handler moves the dragon
+  `DragonFlight.onTick` (`EntityTickEvent.Post`, both sides) does all three. **Flight:** the handler moves the dragon
   on the side where `canSimulateMovement()` is true (`world/entity/Entity.java:3746`): the rider's client in play, which
   sends the move as for any vehicle (`client/player/LocalPlayer.java:266-284`). It turns the dragon before it records
   the history, so a new shell's first record (which fills the whole history, `DragonFlightHistory.java:21-25`) holds
@@ -2252,7 +2252,7 @@ and §30 hold what Parts 1 and 2 found; what they say about Part 3 is corrected 
   state loads with no change (seen in a failing GameTest run). `Morphing.check` then finds a shell that still has the slide's
   scale and changes the player back. `MorphEntryCodec` logs a dropped `from` at warn.
 - **Order of the shell's `EntityTickEvent.Post` handlers.** All at normal priority: `Morphing.onShellTick`, `ShellTravel.onShellTick`,
-  `ShellEffects.onShellTickEnd`, `Shells.onDragonTick`, `ShellTargets.onHunterTick`; `MorphChange.onShellTick` at `LOW`. Only the first
+  `ShellEffects.onShellTickEnd`, `DragonFlight.onTick`, `ShellTargets.onHunterTick`; `MorphChange.onShellTick` at `LOW`. Only the first
   two can end a morph, and each starts with `Shells.riderOf(shell)`, which is empty once either has changed the rider back, so
   their order does not matter. The others read nothing the rest write.
 - **Baseline.** `./gradlew runGameTestServer` ends with "All N required tests passed", N = **1353** (2026-12-23, on
