@@ -3,6 +3,7 @@ package io.github.willrieske.spellcraft.gametest;
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
 import io.github.willrieske.spellcraft.morph.ShellMotion;
+import io.github.willrieske.spellcraft.spell.rules.MorphMotion;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -11,11 +12,22 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PlayerRideableJumping;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.animal.nautilus.AbstractNautilus;
+import net.minecraft.world.phys.Vec3;
 
 /** The jump strength bar of horse-like shells (Morph Movement spec §6.1 to §6.4). */
 final class ShellJumpBarGameTests {
     private static final int FULL = 100;
     private static final int TAP = 0;
+
+    /** What a nautilus's dash in water multiplies the charge's scale and its speed by; a tap's scale is 0.4. */
+    private static final double DASH_IN_WATER = 1.2;
+
+    private static final double TAP_SCALE = 0.4;
+
+    private static final double FLOAT_ERROR = 1.01;
 
     private static final List<EntityType<? extends Mob>> KINDS = List.of(
             EntityTypes.HORSE,
@@ -40,6 +52,7 @@ final class ShellJumpBarGameTests {
         add("holding_jump_does_not_hop", ShellJumpBarGameTests::holdingJumpDoesNotHop);
         add("a_camel_dashes", ShellJumpBarGameTests::aCamelDashes);
         add("a_nautilus_dashes_in_water", ShellJumpBarGameTests::aNautilusDashesInWater);
+        add("a_nautilus_dash_ends", ShellJumpBarGameTests::aNautilusDashEnds);
         add("a_nautilus_does_not_rise_with_jump", ShellJumpBarGameTests::aNautilusDoesNotRiseWithJump);
         add("a_skeleton_horse_rises_in_water", ShellJumpBarGameTests::aSkeletonHorseRisesInWater);
     }
@@ -62,7 +75,8 @@ final class ShellJumpBarGameTests {
     }
 
     /**
-     * When an unsaddled mob of this kind is a shell, should be able to jump by the bar; when it is no shell, should not.
+     * When an unsaddled mob of this kind is a shell, should be able to jump by the bar and take a jump from it; when it is
+     * no shell, should neither.
      *
      * <p>Method under test: the wrapped {@code isSaddled} call in {@code canJump}
      *
@@ -77,7 +91,29 @@ final class ShellJumpBarGameTests {
         afterTheCamelCanStand(helper, () -> {
             helper.assertTrue(((PlayerRideableJumping) shell).canJump(), "the shell can");
             helper.assertFalse(((PlayerRideableJumping) plain).canJump(), "the mob without a saddle cannot");
+            // A camel takes a jump only on the ground, and these two hang in the air.
+            shell.setOnGround(true);
+            plain.setOnGround(true);
+            ((PlayerRideableJumping) shell).onPlayerJump(FULL);
+            ((PlayerRideableJumping) plain).onPlayerJump(FULL);
+            helper.assertTrue(pendingJump(shell) > 0.0F, "the shell has a jump waiting");
+            helper.assertValueEqual(pendingJump(plain), 0.0F, "the mob without a saddle has none");
         });
+    }
+
+    /**
+     * Reads the jump a horse or a nautilus keeps until its next ridden tick. The field is protected and the two classes
+     * share no supertype that holds it, so it is read through reflection.
+     */
+    private static float pendingJump(Mob mob) {
+        Class<?> owner = mob instanceof AbstractHorse ? AbstractHorse.class : AbstractNautilus.class;
+        try {
+            java.lang.reflect.Field field = owner.getDeclaredField("playerJumpPendingScale");
+            field.setAccessible(true);
+            return field.getFloat(mob);
+        } catch (ReflectiveOperationException e) {
+            throw new LinkageError("setup: the pending jump is readable", e);
+        }
     }
 
     /**
@@ -223,6 +259,50 @@ final class ShellJumpBarGameTests {
                         6,
                         () -> helper.assertTrue(
                                 shell.getZ() - start > 2.0, "dashed south, got " + (shell.getZ() - start)))
+                .thenSucceed();
+    }
+
+    /**
+     * When a nautilus shell's rider lets go of an empty bar and then presses nothing, should the shell be as good as still
+     * 40 ticks later: the dash is a push, and a push dies down. The bound is what the dash would still be after 40
+     * fades, from {@code MorphMotion.fade}. The dash is 1.2 times the charge's scale times the nautilus's movement speed
+     * ({@code AbstractNautilus.executeRidersJump} in water); the scale of an empty bar is 0.4, so the dash is short and
+     * the pool is long enough that no wall ends it.
+     *
+     * <p>Method under test: {@code ShellMotion.glide}
+     *
+     * <p>Morph Movement spec §6.3.
+     */
+    static void aNautilusDashEnds(GameTestHelper helper) {
+        // Arrange
+        int ticksAfter = 40;
+        ShellMotionTestSupport.pool(helper, 24);
+        Mob shell = MorphTestSupport.shell(helper, EntityTypes.NAUTILUS);
+        ServerPlayer rider = MorphTestSupport.simRider(helper, shell);
+        rider.setYRot(0.0F);
+        rider.setXRot(0.0F);
+        MorphMotion.Velocity left = new MorphMotion.Velocity(
+                0.0, 0.0, DASH_IN_WATER * TAP_SCALE * shell.getAttributeValue(Attributes.MOVEMENT_SPEED));
+        for (int tick = 0; tick < ticksAfter; tick++) {
+            left = MorphMotion.fade(left);
+        }
+        double bound = left.length() * FLOAT_ERROR; // Minecraft works the dash out in float
+        Vec3[] before = new Vec3[1];
+        double start = shell.getZ();
+
+        // Act and assert
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> ((PlayerRideableJumping) shell).onPlayerJump(TAP))
+                .thenExecuteAfter(
+                        6,
+                        () -> helper.assertTrue(
+                                shell.getZ() - start > 1.0, "setup: dashed south, got " + (shell.getZ() - start)))
+                .thenExecuteAfter(ticksAfter - 6, () -> before[0] = shell.position())
+                .thenExecuteAfter(1, () -> {
+                    double step = shell.position().subtract(before[0]).length();
+                    helper.assertTrue(shell.getZ() - start < 20.0, "setup: no wall stopped the dash");
+                    helper.assertTrue(step <= bound, "the dash is over, a tick's step " + step + " against " + bound);
+                })
                 .thenSucceed();
     }
 

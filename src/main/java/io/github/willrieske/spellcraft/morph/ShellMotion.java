@@ -317,6 +317,9 @@ public final class ShellMotion {
      * it in its velocity. On the first tick in water the dash is in the velocity that {@code enter} takes over, so it is
      * not added here.
      *
+     * <p>The test goes by the mode of the previous tick. A dash on the tick the shell leaves the water therefore still
+     * leaves a push behind, which {@code enter} clears on the next change from walking.
+     *
      * @param vehicle the shell
      * @param dash the velocity that was added
      */
