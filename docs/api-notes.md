@@ -1463,6 +1463,10 @@ re-read on 2026-12-15. Where the plan's snippets disagreed with these, the sourc
 - **The left mouse button is `1`.** `InputConstants.MOUSE_BUTTON_LEFT = 1` (`com/mojang/blaze3d/platform/InputConstants.java:148`). A test for `0`
   never matches a left click; use the constant, never a literal. Left and right drag types in `AbstractContainerScreen` agree with it
   (`:350-353`, `:417`).
+  Middle is 2 and right is 3 (`:149-150`); 26.4.1 has the same values, at `:149-151`. A **container button** is another number: the
+  `button` of `slotClicked` and of `AbstractContainerMenu.clicked` is 0 for left and 1 for right
+  (`AbstractContainerScreen.getContainerClickButton`, 26.4.1 `:330-336`). The Morph Library and the info page compared with 0 and
+  1 until 2026-12-30, so a left-click opened the page and nobody could morph; `InputNumbersTest` now refuses raw numbers.
 - **Escape is key code 41.** `KeyEvent.isEscape()` is a default method of `InputWithModifiers` (`client/input/InputWithModifiers.java:29-31`) that
   tests `input() == 41`, not GLFW's 256. Always call the method.
 - **`imageWidth` and `imageHeight` are `final`.** The 5-argument constructor `(menu, inventory, title, imageWidth, imageHeight)` sets them

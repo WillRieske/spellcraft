@@ -1,5 +1,6 @@
 package io.github.willrieske.spellcraft.client.morph;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
 import io.github.willrieske.spellcraft.morph.MorphFacts;
 import io.github.willrieske.spellcraft.spell.rules.MorphDimensions;
@@ -393,7 +394,7 @@ public final class MorphInfoScreen extends Screen {
         if (doubleClick && back != null && back.isMouseOver(event.x(), event.y())) {
             return true;
         }
-        if (event.button() == 0) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             Place place = relativeAt(
                     event.x() - left,
                     event.y() - top,
