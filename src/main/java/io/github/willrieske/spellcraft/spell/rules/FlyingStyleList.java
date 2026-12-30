@@ -8,6 +8,17 @@ public final class FlyingStyleList {
     private FlyingStyleList() {}
 
     /**
+     * Whether some key presses switch the style. Presses queued in one tick count together: an odd number switches the
+     * style once, an even number leaves it as it was.
+     *
+     * @param presses how many presses the tick held
+     * @return whether the style switches
+     */
+    public static boolean switches(int presses) {
+        return presses % 2 != 0;
+    }
+
+    /**
      * The list with a kind switched.
      *
      * @param kinds the kinds that fly where their rider looks

@@ -30,4 +30,24 @@ class FlyingStyleListTest {
             assertThat(removed).containsExactly("minecraft:bee", "minecraft:phantom");
         }
     }
+
+    /** Tests for {@link FlyingStyleList#switches}. */
+    @Nested
+    class Switches {
+        /**
+         * When a key was pressed an odd number of times in one tick, should switch once; when an even number of times,
+         * including none, should not switch at all.
+         *
+         * <p>Method under test: {@link FlyingStyleList#switches}
+         */
+        @Test
+        void anOddNumberOfPressesSwitchesAndAnEvenNumberDoesNot() {
+            // Arrange & Act & Assert
+            assertThat(FlyingStyleList.switches(0)).isFalse();
+            assertThat(FlyingStyleList.switches(1)).isTrue();
+            assertThat(FlyingStyleList.switches(2)).isFalse();
+            assertThat(FlyingStyleList.switches(3)).isTrue();
+            assertThat(FlyingStyleList.switches(10)).isFalse();
+        }
+    }
 }

@@ -25,7 +25,17 @@ public final class FlyingStyleSourceCheck {
     @SubscribeEvent
     @SuppressWarnings("UnusedVariable") // the handler needs the event parameter to be subscribed
     public static void onGatherData(GatherDataEvent.Client event) {
-        if (!FlyingStyles.hasSource()) {
+        check(FlyingStyles.hasSource());
+    }
+
+    /**
+     * The check itself, apart from the event.
+     *
+     * @param hasSource whether {@link FlyingStyles#hasSource} answers true
+     * @throws IllegalStateException if there is no source
+     */
+    static void check(boolean hasSource) {
+        if (!hasSource) {
             throw new IllegalStateException(
                     "FlyingStyles has no source: SpellcraftClient must call"
                             + " FlyingStyles.useSource(FlyingStyleSetting::of), or every mob flies level (Morph Movement spec §3.1)");

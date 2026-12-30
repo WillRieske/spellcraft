@@ -1,10 +1,13 @@
 package io.github.willrieske.spellcraft.client;
 
+import com.mojang.logging.LogUtils;
 import java.util.List;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import org.slf4j.Logger;
 
 /** Per-player settings. */
 public final class ClientConfig {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final int TICKS_PER_SECOND = 20;
 
     public static final ModConfigSpec.DoubleValue UPSIDE_DOWN_TRANSITION_SECONDS;
@@ -45,12 +48,19 @@ public final class ClientConfig {
     }
 
     /**
-     * Changes the kinds that fly where their rider looks, and saves the file.
+     * Changes the kinds that fly where their rider looks, and saves the file. The new list stays in memory even if the
+     * write fails (a full disk, a read-only file): the write code of the mod loader throws unchecked, and a throw would
+     * leave the client's tick handler on a key press.
      *
      * @param kinds their registry ids
      */
     public static void setFlyWhereYouLook(List<String> kinds) {
         FLY_WHERE_YOU_LOOK.set(kinds);
-        FLY_WHERE_YOU_LOOK.save();
+        try {
+            FLY_WHERE_YOU_LOOK.save();
+        } catch (RuntimeException e) {
+            LOGGER.warn(
+                    "Morph: cannot save the flying styles to the client config; they last until the game closes", e);
+        }
     }
 }

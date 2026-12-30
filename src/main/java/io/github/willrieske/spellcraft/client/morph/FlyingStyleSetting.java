@@ -123,7 +123,7 @@ public final class FlyingStyleSetting {
         while (KEY.consumeClick()) {
             presses++;
         }
-        if (presses % 2 == 0) {
+        if (!FlyingStyleList.switches(presses)) {
             return;
         }
         LocalPlayer player = Minecraft.getInstance().player;

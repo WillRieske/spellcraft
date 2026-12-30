@@ -314,7 +314,7 @@ public final class MorphInfoScreen extends Screen {
             centered(graphics, does, middle, top + ROWS_Y + FLIES_Y);
         }
         // A flying kind has the button between its "Flies" and the rest; a swimmer has no button and no gap
-        int y = top + ROWS_Y + (movement.filter(MorphMovement::flies).isPresent() ? MORE_Y : PLAIN_Y);
+        int y = top + ROWS_Y + (owned && FlyingStyleSetting.has(pages.current()) ? MORE_Y : PLAIN_Y);
         Component rest = owned ? label("more_soon") : label("coming_soon");
         for (FormattedText line : font.splitIgnoringLanguage(rest, ABILITIES_WIDTH - 4)) {
             centered(graphics, Component.literal(line.getString(Integer.MAX_VALUE)), middle, y);
