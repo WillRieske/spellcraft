@@ -528,6 +528,23 @@ class MorphMotionTest {
         }
 
         /**
+         * When a hit from above cuts a climb (the shell rises 0.5 and the change is 0.2 down), should take the 0.2 off the
+         * steered part: the vertical part of a change counts like the others.
+         *
+         * <p>Method under test: {@link MorphMotion#absorb}
+         */
+        @Test
+        void aHitFromAboveCutsAClimb() {
+            // Arrange & Act
+            MorphMotion.Split split =
+                    MorphMotion.absorb(new Velocity(0.0, 0.5, 0.0), Velocity.ZERO, new Velocity(0.0, -0.2, 0.0));
+
+            // Assert
+            assertVelocity(split.steered(), 0.0, 0.3, 0.0);
+            assertVelocity(split.push(), 0.0, 0.0, 0.0);
+        }
+
+        /**
          * When a hit from the side changes the velocity at a right angle to the steering, should add all of it to the push.
          *
          * <p>Method under test: {@link MorphMotion#absorb}
