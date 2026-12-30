@@ -15,6 +15,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.monster.Guardian;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -33,6 +34,15 @@ import org.jspecify.annotations.Nullable;
 public final class ShellMotion {
     private static final double TICKS_PER_SECOND = 20.0;
 
+    /** The rise that lifts a swimmer over a bank ({@code LivingEntity.jumpOutOfFluid}). */
+    private static final double OUT_OF_WATER = 0.3;
+
+    /** The room above a bank that a swimmer needs to climb it ({@code LivingEntity.jumpOutOfFluid}). */
+    private static final double OUT_OF_WATER_ROOM = 0.6;
+
+    /** How far a shell must go in a tick to count as moving, squared. */
+    private static final double MOVED_SQR = 1.0E-4;
+
     /** The share of its flying speed that a shell keeps in water. */
     private static final double FLYING_IN_WATER = 0.5;
 
@@ -44,7 +54,11 @@ public final class ShellMotion {
         /** Vanilla's own movement. */
         WALK,
         /** In the air by its own power. */
-        FLY
+        FLY,
+        /** Swimming, or hovering in water. */
+        SWIM,
+        /** Hopping on land, or in the air between two hops. */
+        FLOP
     }
 
     /** A shell's motion on the side that simulates it. Mutable: it changes every tick. */
@@ -158,24 +172,26 @@ public final class ShellMotion {
         if (kind.type() == MorphMovement.Type.WALKER_FLYER) {
             state.flight = state.flight.tick(keys.jump());
         }
-        enter(shell, state, modeOf(rider, kind, state));
+        enter(shell, state, modeOf(shell, rider, kind, state));
         switch (state.mode) {
             case WALK -> {
                 return false;
             }
             case FLY -> fly(shell, rider, kind, state, keys);
+            case SWIM -> swim(shell, rider, kind, state, keys);
+            case FLOP -> flop(shell, rider, state, keys);
         }
         return true;
     }
 
-    private static Mode modeOf(Player rider, MorphMovement kind, State state) {
+    private static Mode modeOf(Mob shell, Player rider, MorphMovement kind, State state) {
         if (rider.isSleeping()) {
             return Mode.WALK; // ShellLife lays the shell down
         }
         return switch (kind.type()) {
             case ALWAYS_FLYER -> Mode.FLY;
             case WALKER_FLYER -> state.flight.flying() ? Mode.FLY : Mode.WALK;
-            case SWIMMER -> Mode.WALK;
+            case SWIMMER -> shell.isInWater() ? Mode.SWIM : kind.flops() && !shell.isInLava() ? Mode.FLOP : Mode.WALK;
         };
     }
 
@@ -200,6 +216,38 @@ public final class ShellMotion {
         if (shell.onGround()) {
             state.flight = state.flight.landed(); // a move down is the only one that reports the ground
         }
+    }
+
+    /**
+     * Swims where the rider looks. At a bank it climbs as vanilla's {@code jumpOutOfFluid} does: that method is
+     * protected, so its test is repeated here, with the height before the move taken away as vanilla does.
+     */
+    private static void swim(Mob shell, Player rider, MorphMovement kind, State state, Keys keys) {
+        double oldY = shell.getY();
+        glide(
+                shell,
+                state,
+                MorphMotion.wanted(keys, rider.getYRot(), rider.getXRot(), Style.LOOK, speed(shell, kind.water())));
+        Vec3 velocity = shell.getDeltaMovement();
+        boolean pushes = keys.forward() != 0.0F || keys.strafe() != 0.0F;
+        if (pushes
+                && shell.horizontalCollision
+                && shell.isFree(velocity.x, velocity.y + OUT_OF_WATER_ROOM - (shell.getY() - oldY), velocity.z)) {
+            state.steered = new Velocity(state.steered.x(), OUT_OF_WATER, state.steered.z());
+            shell.setDeltaMovement(to(state.steered.plus(state.push)));
+        }
+    }
+
+    /**
+     * Hops off the ground toward the keys, or falls until the next hop. Fish, guardians and dolphins hop at random by
+     * themselves; that is overwritten. The state remembers the ground, because a dolphin's own hop hides it.
+     */
+    private static void flop(Mob shell, Player rider, State state, Keys keys) {
+        state.steered = state.grounded
+                ? MorphMotion.hop(keys, rider.getYRot())
+                : MorphMotion.drift(state.steered, keys, rider.getYRot(), !shell.isNoGravity());
+        go(shell, state);
+        state.push = MorphMotion.fade(state.push);
     }
 
     /**
@@ -265,7 +313,7 @@ public final class ShellMotion {
             return true;
         }
         return movementOf(mob)
-                .map(kind -> modeOf(rider, kind, stateOf(mob)) == Mode.WALK)
+                .map(kind -> modeOf(mob, rider, kind, stateOf(mob)) == Mode.WALK)
                 .orElse(true);
     }
 
@@ -297,8 +345,8 @@ public final class ShellMotion {
 
     /**
      * Undoes what a kind did to its own velocity and facing after {@code travel} (a squid, a bat, a parrot, a dolphin on
-     * land), and records the velocity for {@link #onTickStart}. The facing is set only on the side that simulates the
-     * shell. The server of a real rider turns the shell in {@code travelRidden}, through {@code tickRidden}.
+     * land) and records the velocity for {@link #onTickStart}, on the side that simulates the shell. The server of a real
+     * rider turns a shell it does not simulate to its rider and clears that shell's velocity.
      *
      * @param event the end of any entity's tick
      */
@@ -312,6 +360,19 @@ public final class ShellMotion {
             return;
         }
         State state = stateOf(shell);
+        if (!shell.level().isClientSide()) {
+            // Only its brain says that a guardian moves, which lays its spikes down on every screen.
+            if (shell instanceof Guardian guardian) {
+                boolean moved = state.seenAt != null && state.seenAt.distanceToSqr(shell.position()) > MOVED_SQR;
+                guardian.setMoving(moved);
+            }
+            state.seenAt = shell.position();
+            if (!shell.canSimulateMovement()) {
+                Shells.turnToRider(shell, rider); // a squid turns itself by its velocity, which is zero here
+                shell.setDeltaMovement(
+                        Vec3.ZERO); // Dolphin.tick adds a hop after travelRidden; travelRidden clears it next tick
+            }
+        }
         if (shell.canSimulateMovement() && state.mode != Mode.WALK) {
             Shells.turnToRider(shell, rider);
             Vec3 velocity = to(state.steered.plus(state.push));

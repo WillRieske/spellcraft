@@ -37,8 +37,12 @@ final class ShellSteeringGameTests {
     /** The batch of the sweep: it runs alone, so no other test's mob is near the mobs it spawns. */
     private static final String SWEEP = "morph_sweep";
 
-    /** Ticks each kind is steered for in the sweep. */
-    private static final int SWEEP_TICKS = 6;
+    /**
+     * Ticks each kind is steered for in the sweep. The shell hangs in the air, where a ridden mob speeds up by a tenth
+     * of its speed a tick: a nautilus that walks 1 block a second covers 0.014 in 6 ticks, under {@code MOVED}, and 0.05 in
+     * 12.
+     */
+    private static final int SWEEP_TICKS = 12;
 
     /**
      * Body ticks of the sweep: room for 150 kinds at {@code SWEEP_TICKS + 2} ticks each (the steering ticks, one tick
@@ -53,13 +57,10 @@ final class ShellSteeringGameTests {
     private static final double MOVED = 0.02;
 
     /**
-     * The kinds a rider cannot steer, by id, predicted from the sources and confirmed by the sweep: squid and
-     * glow squid ({@code Squid.travel} ignores the input) and the shulker ({@code getDeltaMovement} is always zero).
-     * The ender dragon is not one: {@code DragonFlight.onTick} flies it. Every change goes into docs/api-notes.md
-     * §29, "Kinds that do not steer", with the reason.
+     * The kinds a rider cannot steer, by id: the shulker, because {@code getDeltaMovement} is always zero. Every
+     * change goes into docs/api-notes.md §29 with the reason.
      */
-    private static final Set<String> NOT_STEERED =
-            Set.of("minecraft:glow_squid", "minecraft:shulker", "minecraft:squid");
+    private static final Set<String> NOT_STEERED = Set.of("minecraft:shulker");
 
     /** Logs the sweep's per-kind report, which is copied into docs/api-notes.md §29, "Kinds that do not steer". */
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -407,9 +408,8 @@ final class ShellSteeringGameTests {
     }
 
     /**
-     * When a cod shell floats in water and its rider holds forward, the cod should swim south. A fish swims by its
-     * own fixed water acceleration (0.01, {@code AbstractFish.travelInWater}), which ignores the ridden speed, so
-     * this test only asks that it moves.
+     * When a cod shell floats in water and its rider holds forward, the cod should swim south. Morph Movement spec §5.2 gives the
+     * speed; this test only asks that it moves.
      *
      * <p>Method under test: the Mixin on {@code LivingEntity.travelRidden}, on a kind whose water travel is its own
      *

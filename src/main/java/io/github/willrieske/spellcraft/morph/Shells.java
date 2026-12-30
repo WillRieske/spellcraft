@@ -1,6 +1,7 @@
 package io.github.willrieske.spellcraft.morph;
 
 import io.github.willrieske.spellcraft.Spellcraft;
+import io.github.willrieske.spellcraft.spell.rules.MorphMovement;
 import io.github.willrieske.spellcraft.spell.rules.MorphRules;
 import java.util.Set;
 import java.util.UUID;
@@ -208,15 +209,23 @@ public final class Shells {
         shell.setJumping(rider.isJumping() && ShellMotion.takesJumpKey(shell, rider));
     }
 
+    /** Blocks a second that a walker covers for each 1.0 of its movement speed: a player's 0.1 walks 4.32. */
+    private static final double WALKED_PER_SPEED = 43.2;
+
     /**
-     * The speed a shell is steered at: the kind's movement-speed attribute. Not {@code getSpeed()}, which is 0 for a
-     * mob whose AI does not run. Morph spec §14 (Steering 2).
+     * The speed a shell is steered at when vanilla moves it: the walking speed of the movement table, for a kind whose
+     * own number is meant for water, or else the kind's movement-speed attribute. Not {@code getSpeed()}, which is 0 for a
+     * mob whose AI does not run. Morph spec §14 (Steering 2); Morph Movement spec §11.6.
      *
      * @param shell the shell
      * @return the speed for {@code LivingEntity.setSpeed}
      */
     public static float riddenSpeed(LivingEntity shell) {
-        return (float) shell.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        double land = ShellMotion.movementOf(shell).map(MorphMovement::land).orElse(0.0);
+        return (float)
+                (land > 0.0
+                        ? land / WALKED_PER_SPEED * ShellMotion.speedFactor(shell)
+                        : shell.getAttributeValue(Attributes.MOVEMENT_SPEED));
     }
 
     /**

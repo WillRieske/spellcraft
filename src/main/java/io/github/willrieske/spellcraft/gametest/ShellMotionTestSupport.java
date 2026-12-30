@@ -72,6 +72,24 @@ final class ShellMotionTestSupport {
     }
 
     /**
+     * A glass tank full of water around {@code HANG}: 7 wide, 6 deep, {@code length} long to the south, open at the top.
+     *
+     * @param helper the test's helper
+     * @param length how many blocks of water lie south of the shell
+     */
+    static void pool(GameTestHelper helper, int length) {
+        int y = (int) MorphTestSupport.HANG.y;
+        for (int x = -3; x <= 5; x++) {
+            for (int dy = -4; dy <= 2; dy++) {
+                for (int z = -3; z <= length + 2; z++) {
+                    boolean wall = x == -3 || x == 5 || dy == -4 || z == -3 || z == length + 2;
+                    helper.setBlock(new BlockPos(x, y + dy, z), wall ? Blocks.GLASS : Blocks.WATER);
+                }
+            }
+        }
+    }
+
+    /**
      * The registry name of a vanilla type without its namespace, for the name of a test. It reads the registry, so call
      * it only for a type that is registered when the tests are (a vanilla type, never a type of this mod).
      *
