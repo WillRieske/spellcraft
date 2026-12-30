@@ -27,6 +27,7 @@ import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
@@ -369,5 +370,19 @@ final class MorphTestSupport {
                 helper.getLevel().getServer().getPlayerList().respawn(dead, false, Entity.RemovalReason.KILLED);
         GameTestSupport.whenDone(helper, respawned::discard);
         return respawned;
+    }
+
+    /**
+     * Turns mob griefing off and puts the rule back when the test ends. The rule is global to the level, so a test
+     * that calls this registers in a batch of its own.
+     *
+     * @param helper the test's helper
+     */
+    static void griefingOff(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        boolean saved = level.getGameRules().get(GameRules.MOB_GRIEFING);
+        GameTestSupport.whenDone(
+                helper, () -> level.getGameRules().set(GameRules.MOB_GRIEFING, saved, level.getServer()));
+        level.getGameRules().set(GameRules.MOB_GRIEFING, false, level.getServer());
     }
 }

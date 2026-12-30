@@ -17,6 +17,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build (spotlessCheck, Error Prone, -Werror, unit tests)
         run: ./gradlew build --console=plain
+      - name: Client wiring (runData checks client Mixins, style source, kind fits)
+        # The only automated check of client entry points that no unit test can see; the commit gate does not run it.
+        run: ./gradlew runData --console=plain
       - name: Fail closed if no unit-test results were produced
         run: test -n "$(ls build/test-results/test/*.xml 2>/dev/null)"
       - name: GameTests

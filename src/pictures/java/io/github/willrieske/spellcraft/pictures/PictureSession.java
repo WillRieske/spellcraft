@@ -102,12 +102,15 @@ public final class PictureSession {
     private static final float SHOWN = 0.6F;
 
     /**
-     * The kinds in the player's library: one of each rank, and the zombie with two of its relatives. Most of them stand in
-     * the library's first rows (the alphabet decides); the zombie and the piglin do not. Never the ghast, whose page of
+     * The kinds in the player's library: one of each rank, the zombie with two of its relatives, and a bee and a cod for
+     * the pages of a flyer and a swimmer. Most of them stand in the library's first rows (the alphabet decides); the
+     * zombie and the piglin do not. Never the ghast, whose page of
      * hints is a picture.
      */
     private static final List<EntityType<?>> COLLECTED = List.of(
+            EntityTypes.BEE,
             EntityTypes.CHICKEN,
+            EntityTypes.COD,
             EntityTypes.CREEPER,
             EntityTypes.ENDER_DRAGON,
             EntityTypes.EVOKER,
@@ -292,6 +295,8 @@ public final class PictureSession {
         return switch (show) {
             case STILL, WALK -> throw new IllegalArgumentException(show + " shows the world, not a screen");
             case PAGE -> new MorphInfoScreen(EntityTypes.ZOMBIE);
+            case FLYER_PAGE -> new MorphInfoScreen(EntityTypes.BEE);
+            case SWIMMER_PAGE -> new MorphInfoScreen(EntityTypes.COD);
             case HINTS -> new MorphInfoScreen(EntityTypes.GHAST);
             case LIBRARY, CHECK_LIBRARY -> new MorphLibraryScreen();
             case INVENTORY -> new InventoryScreen(player);

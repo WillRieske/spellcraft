@@ -50,6 +50,10 @@ record Scene(
         INVENTORY(180, 172),
         /** The library's page about a zombie, which the player has. */
         PAGE(MorphInfoScreen.WIDTH + MARGIN, MorphInfoScreen.HEIGHT + MARGIN),
+        /** The page about a bee, which flies. */
+        FLYER_PAGE(MorphInfoScreen.WIDTH + MARGIN, MorphInfoScreen.HEIGHT + MARGIN),
+        /** The page about a cod, which swims. */
+        SWIMMER_PAGE(MorphInfoScreen.WIDTH + MARGIN, MorphInfoScreen.HEIGHT + MARGIN),
         /** The library's page about a ghast, which the player does not have. */
         HINTS(MorphInfoScreen.WIDTH + MARGIN, MorphInfoScreen.HEIGHT + MARGIN),
         /** The Morph Library. */
@@ -116,6 +120,8 @@ record Scene(
             adult("ender-dragon", EntityTypes.ENDER_DRAGON, Map.of(), 40, -0.1F, 1.1F, Show.STILL),
             adult("inventory", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.INVENTORY),
             adult("page", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.PAGE),
+            adult("page-flyer", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.FLYER_PAGE),
+            adult("page-swimmer", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.SWIMMER_PAGE),
             adult("page-hints", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.HINTS),
             adult("library", EntityTypes.WOLF, WOLF_ARMOR, 0, 0.35F, 3, Show.LIBRARY));
 

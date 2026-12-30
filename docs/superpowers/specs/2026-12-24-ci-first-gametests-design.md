@@ -94,6 +94,11 @@ full run. Any other value of `CI` does not count.
 
 3.4. The other run tasks (`runClient`, `runServer`, `runData`) are not affected.
 
+3.5. CI runs `./gradlew runData` as a step of its own after the build (added with the Morph Movement branch review,
+2026-12-30). It is the only run of the client checks (`ClientMixinCheck`, `KindFitsCheck`, `FlyingStyleSourceCheck` and the
+others), which no unit test can do and which the commit gate (`spotlessCheck` and `build`) does not run. Without it, a removed
+line in the client's entry point would fail nothing.
+
 ## 4. The push hook
 
 4.1. The hook runs `python scripts/push_gametests.py`. The script gets the range of commits being pushed and the full name

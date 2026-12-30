@@ -49,7 +49,7 @@ and deleting `/morphprobe`.
 **Out:** §8 and the inventory screen and key (Part 4); §4.11, §5 and the rank item (Part 5); flying and swimming
 movement and mob attacks (piece 2).
 
-**Left as built, on purpose:** the dragon's stand-in flight; squid, glow squid and shulker shells that cannot move; the
+**Left as built, on purpose:** the dragon's stand-in flight; squid, glow squid and shulker shells that cannot move (*since piece 2 part 1 the dragon flies by `ShellMotion` and the squid and glow squid swim; only the shulker still cannot move*); the
 steering speed of the kinds whose speed attribute is 0.7 (the playtest asks whether they need a cap).
 
 ## 2. Approach
@@ -84,7 +84,7 @@ Events are still used where the timing matters: death and travel.
 | `ShellEffects` | `morph` | Potion effects between shell and rider, both ways |
 | `ShellLife` | `morph` | Breath and sleep: what the rider and shell do together each tick |
 | `ShellClicks` | `morph` | What other players may do to a shell by hand (moved out of `Shells`) |
-| `Shells` (shrinks) | `morph` | Stays the mechanism: marker, steering, mounting (`enter`, `release`, `feetOf`), damage passing, size (`setScale`, `clearScale`, `tellRider`), the dragon's flight, and keeping a shell from despawning, dropping or converting. It knows nothing of `ShellTargets` beyond calling `dropAll` and `settle` |
+| `Shells` (shrinks) | `morph` | Stays the mechanism: marker, steering, mounting (`enter`, `release`, `feetOf`), damage passing, size (`setScale`, `clearScale`, `tellRider`), and keeping a shell from despawning, dropping or converting. It knows nothing of `ShellTargets` beyond calling `dropAll` and `settle` |
 | `MorphRequest`, `MorphNetwork` | `morph` | The serverbound packet and its handler |
 | `ConfirmMorphScreen`, `MorphLibraryScreen` | `client.morph` | The "Are You Sure?" box and the clicks that open it |
 | `ShellHiding` | `client.morph` | Hides riders, and the viewer's own shell in first person |

@@ -113,5 +113,15 @@ public final class MorphAttachments {
                             .copyOnDeath()
                             .build());
 
+    /**
+     * How a flying or swimming shell moves right now: whether it flies, its velocity, the double-jump's timer. It exists
+     * only on the side that simulates the shell; never saved, never synced. An attachment and not a static map, because in
+     * singleplayer the client and the server share static fields. Morph Movement spec §10, §11.4.
+     */
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<ShellMotion.State>> SHELL_MOTION =
+            ATTACHMENT_TYPES.register(
+                    "shell_motion",
+                    () -> AttachmentType.builder(() -> new ShellMotion.State()).build());
+
     private MorphAttachments() {}
 }

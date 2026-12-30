@@ -49,7 +49,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
-import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
@@ -552,11 +551,7 @@ final class MorphChangeGameTests {
         Scene scene = new Scene(helper);
         ServerPlayer player = morpher(helper);
         scene.shaft(Blocks.DIRT, 2);
-        ServerLevel level = helper.getLevel();
-        boolean saved = level.getGameRules().get(GameRules.MOB_GRIEFING);
-        GameTestSupport.whenDone(
-                helper, () -> level.getGameRules().set(GameRules.MOB_GRIEFING, saved, level.getServer()));
-        level.getGameRules().set(GameRules.MOB_GRIEFING, false, level.getServer());
+        MorphTestSupport.griefingOff(helper);
         BlockPos low = new BlockPos(0, 7, 0);
         BlockPos high = new BlockPos(2, 10, 2);
 

@@ -1,6 +1,7 @@
 package io.github.willrieske.spellcraft.morph;
 
 import io.github.willrieske.spellcraft.Spellcraft;
+import io.github.willrieske.spellcraft.spell.rules.MorphMovement;
 import io.github.willrieske.spellcraft.spell.rules.MorphRules;
 import java.util.Set;
 import java.util.UUID;
@@ -12,7 +13,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
-import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.damagesource.DamageTypes;
@@ -22,19 +22,14 @@ import net.minecraft.world.entity.EntityAttachments;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.allay.Allay;
+import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
-import net.minecraft.world.entity.boss.enderdragon.DragonFlightHistory;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
-import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
-import net.minecraft.world.entity.monster.Ghast;
-import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.WeatheringCopper;
 import net.minecraft.world.phys.Vec3;
@@ -68,24 +63,6 @@ public final class Shells {
      * event both run on the server thread.
      */
     private static @Nullable ServerPlayer releasing;
-
-    /** How far ahead of a dragon's position its head sits ({@code EnderDragon.aiStep}). */
-    private static final float DRAGON_HEAD = 6.5F;
-
-    /** How far ahead of a dragon's position its neck sits. */
-    private static final float DRAGON_NECK = 5.5F;
-
-    /** How far ahead of a dragon's position its body part sits. */
-    private static final float DRAGON_BODY = 0.5F;
-
-    /** How far behind a dragon's position its tail starts; each tail part sits {@link #DRAGON_TAIL_STEP} further. */
-    private static final float DRAGON_TAIL_ROOT = 1.5F;
-
-    /** The distance from one tail part to the next. */
-    private static final float DRAGON_TAIL_STEP = 2.0F;
-
-    /** How far to each side of a dragon's position a wing sits. */
-    private static final float DRAGON_WING = 4.5F;
 
     /**
      * The rider a hit on its shell is being given to right now, else null: the one hit a rider takes. Naming the rider
@@ -229,18 +206,26 @@ public final class Shells {
         shell.yRotO = shell.getYRot();
         shell.yBodyRot = shell.getYRot();
         shell.yHeadRot = shell.getYRot();
-        shell.setJumping(rider.isJumping());
+        shell.setJumping(rider.isJumping() && ShellMotion.takesJumpKey(shell, rider));
     }
 
+    /** Blocks a second that a walker covers for each 1.0 of its movement speed: a player's 0.1 walks 4.32. */
+    private static final double WALKED_PER_SPEED = 43.2;
+
     /**
-     * The speed a shell is steered at: the kind's movement-speed attribute. Not {@code getSpeed()}, which is 0 for a
-     * mob whose AI does not run. Morph spec §14 (Steering 2).
+     * The speed a shell is steered at when vanilla moves it: the walking speed of the movement table, for a kind whose
+     * own number is meant for water, or else the kind's movement-speed attribute. Not {@code getSpeed()}, which is 0 for a
+     * mob whose AI does not run. Morph spec §14 (Steering 2); Morph Movement spec §11.6.
      *
      * @param shell the shell
      * @return the speed for {@code LivingEntity.setSpeed}
      */
     public static float riddenSpeed(LivingEntity shell) {
-        return (float) shell.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        double land = ShellMotion.movementOf(shell).map(MorphMovement::land).orElse(0.0);
+        return (float)
+                (land > 0.0
+                        ? land / WALKED_PER_SPEED * ShellMotion.speedFactor(shell)
+                        : shell.getAttributeValue(Attributes.MOVEMENT_SPEED));
     }
 
     /**
@@ -376,31 +361,31 @@ public final class Shells {
      * that may not simulate it, which throws and stops the server's tick. Morph spec §14 (Special kinds); row 17 of
      * the plan's departures from the spec.
      *
+     * <p>Also wakes a bat shell and forgets the fall of a shell that can fly (Morph Movement spec §11.3, §11.5).
+     *
      * @param event the tick about to run for any entity
      */
     @SubscribeEvent
     public static void onShellTick(EntityTickEvent.Pre event) {
         Entity entity = event.getEntity();
-        if (!entity.level().isClientSide() && isShell(entity) && riderOf(entity) == null) {
+        if (entity.level().isClientSide() || !isShell(entity)) {
+            return;
+        }
+        if (riderOf(entity) == null) {
             entity.discard();
             event.setCanceled(true);
-        } else if (entity instanceof EnderDragon dragon
-                && (!dragon.isNoAi() || !dragon.isNoGravity())
-                && !entity.level().isClientSide()
-                && isShell(dragon)) {
-            applyDragonFlags(dragon);
+            return;
         }
-    }
-
-    /**
-     * Gives a dragon shell the flags that keep its own phases from running and its rider from being kicked for
-     * floating.
-     *
-     * @param dragon the dragon shell
-     */
-    private static void applyDragonFlags(EnderDragon dragon) {
-        dragon.setNoAi(true);
-        dragon.setNoGravity(true);
+        if (entity instanceof EnderDragon dragon && (!dragon.isNoAi() || !dragon.isNoGravity())) {
+            DragonFlight.applyFlags(dragon);
+        } else if (entity instanceof Bat bat && bat.isResting()) {
+            // A new bat rests, a resting bat cannot move, and only its brain would wake it.
+            bat.setResting(false);
+        }
+        if (ShellMotion.flies(entity)) {
+            // The server adds every way down to the fall and takes no way up off, and release hands it to the player.
+            entity.resetFallDistance();
+        }
     }
 
     /**
@@ -440,137 +425,14 @@ public final class Shells {
     }
 
     /**
-     * Flies a dragon shell by its rider and places its parts, after each of the dragon's ticks, on both sides. No
-     * event or Mixin of the other shells reaches the dragon: its {@code aiStep} never calls {@code travel}, and with
-     * the no-AI flag a dragon shell carries it moves nothing and places no part (docs/api-notes.md §29, Ender dragon).
-     * Morph spec §14 (Special kinds).
-     *
-     * @param event the end of any entity's tick
-     */
-    @SubscribeEvent
-    public static void onDragonTick(EntityTickEvent.Post event) {
-        if (event.getEntity() instanceof EnderDragon dragon) {
-            Player rider = riderOf(dragon);
-            if (rider != null) {
-                flyDragon(dragon, rider);
-                placeDragonParts(dragon);
-            }
-        }
-    }
-
-    /**
-     * One tick of a dragon shell's flight. Turns the dragon so that its head leads where its rider looks (a dragon's
-     * head points away from its yaw, so the yaw is the rider's plus 180) and, on the side that simulates the dragon,
-     * moves it one step: the rider's client in play, the server for a rider the server simulates. Then records the
-     * flight history, which the client draws the dragon's facing and tilt from and which vanilla does not record for a
-     * dragon with the no-AI flag. The record comes after the turn (vanilla records first): the first record of a new
-     * shell fills the whole history, and with the yaw from before the turn the tail would swing around for half a
-     * second after every morph.
-     *
-     * @param dragon the dragon shell
-     * @param rider the player in it
-     */
-    private static void flyDragon(EnderDragon dragon, Player rider) {
-        float yaw = Mth.wrapDegrees(rider.getYRot() + 180.0F);
-        dragon.setYRot(yaw);
-        dragon.yRotO = yaw;
-        dragon.yBodyRot = yaw;
-        dragon.yHeadRot = yaw;
-        if (dragon.canSimulateMovement()) {
-            Vec3 step = dragonStep(rider, riddenSpeed(dragon));
-            dragon.setDeltaMovement(step);
-            dragon.move(MoverType.SELF, step);
-        } else {
-            dragon.setDeltaMovement(Vec3.ZERO);
-        }
-        dragon.flightHistory.record(dragon.getY(), dragon.getYRot());
-    }
-
-    /**
-     * The step of one tick of a dragon shell's flight: along its rider's line of sight (pitch included) for the
-     * forward input, level and sideways for the strafe input, never faster than {@code speed}. No input, no step: a
-     * dragon hangs. A stand-in until piece 2 gives flying kinds their own movement (Morph spec §6.12).
-     *
-     * @param rider the player in the dragon
-     * @param speed the blocks a tick at full input
-     * @return the step to move by
-     */
-    private static Vec3 dragonStep(Player rider, float speed) {
-        float yaw = rider.getYRot() * Mth.DEG_TO_RAD;
-        Vec3 forward = rider.getLookAngle().scale(rider.zza);
-        Vec3 sideways = new Vec3(Mth.cos(yaw), 0.0, Mth.sin(yaw)).scale(rider.xxa);
-        Vec3 input = forward.add(sideways);
-        return (input.lengthSqr() > 1.0 ? input.normalize() : input).scale(speed);
-    }
-
-    /**
-     * Puts a dragon's eight parts where vanilla puts them for a dragon at this spot, yaw and flight history: the
-     * formulas of {@code EnderDragon.aiStep} (EnderDragon.java:283-337) with a turn speed of 0, which is what a no-AI
-     * dragon has. The parts are the boxes that take hits and clicks. Each part's old position is set first, as
-     * vanilla does, so a part is never seen jumping from where it was built.
-     *
-     * @param dragon the dragon shell
-     */
-    private static void placeDragonParts(EnderDragon dragon) {
-        // In the order of EnderDragon's constructor: head, neck, body, three tail parts, two wings.
-        EnderDragonPart[] parts = dragon.getSubEntities();
-        for (EnderDragonPart part : parts) {
-            part.setOldPosAndRot();
-        }
-        DragonFlightHistory history = dragon.flightHistory;
-        float tilt = (float) (history.get(5).y() - history.get(10).y()) * 10.0F * Mth.DEG_TO_RAD;
-        float tiltCos = Mth.cos(tilt);
-        float tiltSin = Mth.sin(tilt);
-        float yaw = dragon.getYRot() * Mth.DEG_TO_RAD;
-        float sin = Mth.sin(yaw);
-        float cos = Mth.cos(yaw);
-        // A sitting phase holds the head one block low; a new dragon's hovering phase counts as sitting.
-        float headY = dragon.getPhaseManager().getCurrentPhase().isSitting()
-                ? -1.0F
-                : (float) (history.get(5).y() - history.get(0).y());
-        placePart(
-                dragon,
-                parts[0],
-                sin * DRAGON_HEAD * tiltCos,
-                headY + tiltSin * DRAGON_HEAD,
-                -cos * DRAGON_HEAD * tiltCos);
-        placePart(
-                dragon,
-                parts[1],
-                sin * DRAGON_NECK * tiltCos,
-                headY + tiltSin * DRAGON_NECK,
-                -cos * DRAGON_NECK * tiltCos);
-        placePart(dragon, parts[2], sin * DRAGON_BODY, 0.0, -cos * DRAGON_BODY);
-        DragonFlightHistory.Sample near = history.get(5);
-        for (int i = 0; i < 3; i++) {
-            DragonFlightHistory.Sample far = history.get(12 + i * 2);
-            float tailYaw = yaw + Mth.wrapDegrees(far.yRot() - near.yRot()) * Mth.DEG_TO_RAD;
-            float length = (i + 1) * DRAGON_TAIL_STEP;
-            placePart(
-                    dragon,
-                    parts[3 + i],
-                    -(sin * DRAGON_TAIL_ROOT + Mth.sin(tailYaw) * length) * tiltCos,
-                    far.y() - near.y() - (length + DRAGON_TAIL_ROOT) * tiltSin + 1.5,
-                    (cos * DRAGON_TAIL_ROOT + Mth.cos(tailYaw) * length) * tiltCos);
-        }
-        placePart(dragon, parts[6], cos * DRAGON_WING, 2.0, sin * DRAGON_WING);
-        placePart(dragon, parts[7], -cos * DRAGON_WING, 2.0, -sin * DRAGON_WING);
-    }
-
-    /** Puts {@code part} at ({@code x}, {@code y}, {@code z}) from its dragon's position. */
-    private static void placePart(EnderDragon dragon, EnderDragonPart part, double x, double y, double z) {
-        part.setPos(dragon.getX() + x, dragon.getY() + y, dragon.getZ() + z);
-    }
-
-    /**
      * Sets a mob up as a shell. Safe to run again: it runs at creation and each time a marked mob joins a level (a
      * shell loaded with its rider is rebuilt by vanilla with its kind's goals). It makes the mob persistent, and it
      * picks up no items ({@code setCanPickUpLoot(false)}, and {@code ShellPickupMixin} for the kinds whose own
      * {@code canPickUpLoot} ignores the flag, an allay and a sulfur cube). It takes no item from a dispenser
      * ({@code ShellDispenserMixin}, {@code ShellSulfurCubeMixin}, {@code ShellChestMixin}), no target, and no goals.
      * A ridden shell's goals and brain do not run anyway (docs/api-notes.md §29, Who simulates); clearing the goals
-     * covers the moment before the rider is on. An ender dragon shell also gets the no-AI and no-gravity flags, and a
-     * ghast, phantom or allay shell the no-gravity flag (Morph spec §14, Special kinds). Morph spec §14 (Shell). A
+     * covers the moment before the rider is on. An ender dragon shell also gets the no-AI and no-gravity flags (Morph spec
+     * §14, Special kinds). Morph spec §14 (Shell). A
      * shell of another mod's kind is also reset to a calm, healthy mob: no-AI off, full health, no fire, full air,
      * not frozen, not invulnerable, no absorption (its entry keeps all but the deny-list).
      *
@@ -586,13 +448,7 @@ public final class Shells {
             // The dragon's aiStep runs its phases unless it has the no-AI flag: it does not ask who controls it. The
             // dragon has no gravity of its own, and the no-gravity flag keeps a server that forbids flight from
             // kicking its rider for floating (docs/api-notes.md §29, Ender dragon shell).
-            applyDragonFlags(dragon);
-        } else if (floatsAlways(shell)) {
-            // These three fly through travelFlying, which applies no gravity (LivingEntity.java:2538-2556; Ghast,
-            // Phantom and Allay override travel with nothing else), so the flag changes no steering. It keeps a
-            // server that forbids flight from kicking the rider for floating (docs/api-notes.md §29, Floating
-            // vehicles).
-            shell.setNoGravity(true);
+            DragonFlight.applyFlags(dragon);
         }
         if (!MorphEntry.isVanilla(shell.getType())) {
             // Another mod's kind keeps all its saved data but the deny-list (MorphEntry.NOT_APPEARANCE), so reset the
@@ -605,11 +461,6 @@ public final class Shells {
             shell.setPermanentlyInvulnerable(false);
             shell.setAbsorptionAmount(0.0F);
         }
-    }
-
-    /** Whether {@code shell} is a kind that hovers in the air: a ghast, a phantom or an allay. */
-    private static boolean floatsAlways(Mob shell) {
-        return shell instanceof Ghast || shell instanceof Phantom || shell instanceof Allay;
     }
 
     /**

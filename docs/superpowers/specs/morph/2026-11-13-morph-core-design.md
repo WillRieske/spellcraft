@@ -24,7 +24,7 @@ inside it and steer it, and your full health becomes the mob's. You keep your it
 on the mob. Picking "Yourself" in the library turns you back in a cloud of smoke.
 
 Morph is built in three pieces. This file is piece 1. Piece 2 adds mob powers (flying, swimming,
-attacks; ender dragon, wither, phantom, dolphin and enderman first). Piece 3 adds the vex and
+attacks; ender dragon, wither, phantom, dolphin and enderman first); its part 1, flying and swimming, is built (§25). Piece 3 adds the vex and
 enderman specials and morph trading (`/askmorphtrade`).
 
 ## Glossary
@@ -200,7 +200,7 @@ a Back button. For a kind the player has, it shows:
 | Owner | The owner's name, or "Nobody" |
 | Spawns in | Overworld, Nether, The End (one or more), or a special note |
 | Family tree | Four labeled rows: Summons, Turns into, Cousins, Rides (§5.6) |
-| Abilities | An empty window with the words "Coming soon" |
+| Abilities | A window. For a kind the player has: "Flies" or "Swims" where the kind does either, a button that shows and switches the flying style for a flying kind, and "More coming soon". For a kind the player does not have: "Coming soon" (Morph Movement spec §3.3, §3.4) |
 
 **5.2** For a kind the player does not have, the page shows hints. The picture is the black shape, turning, in a
 dark box; the box stays empty when the shape cannot be drawn, because the egg's colors would give the kind away. The
@@ -305,8 +305,10 @@ helpers (bound vexes, mirror images) and allies treat the shell as the player, a
 nothing else: a villager shell of a stranger is not spared as a villager. Other players
 can hurt the shell exactly when they could hurt the player: the PvP setting and teams apply, and their Bound Vexes and Fangs follow the same rule.
 
-**6.12** In piece 1 every shell is steered like a walking mob, with gravity, and steps up full
-blocks as a ridden horse does. Kinds that fly or swim get their own movement in piece 2.
+**6.12** A shell is steered like a walking mob, with gravity, and steps up full
+blocks as a ridden horse does. A kind that flies or swims in the Morph Movement spec's table moves as that spec says
+instead: it flies, swims or flops, at its own speed (Morph Movement spec §2, §5, §7). A horse, camel or nautilus shell has
+Minecraft's jump bar (Morph Movement spec §6.1).
 
 **6.13** A morph has no time limit.
 
@@ -344,7 +346,9 @@ kind is immune to (an undead kind ignores poison and regeneration; a wither or w
 ignores wither), and healing and harming work the other way round in an undead shell. An effect the new kind is immune to is also
 taken off the player when they morph (D3). An effect given to the shell lands on the player. Speed, slowness, jump
 boost, slow falling, levitation, water breathing, conduit power, dolphin's grace, invisibility, glowing and freezing on the
-player are copied to the shell, because only the shell moves, breathes and is seen (D9). A freezing shell slows down and
+player are copied to the shell, because only the shell moves, breathes and is seen (D9), except that a shulker shell refuses
+Levitation (a new one is refused and one the player has goes away when they become a shulker; Morph Movement spec §6.5),
+and that Levitation and Slow Falling do nothing to a shell while it flies (Morph Movement spec §2.7). A freezing shell slows down and
 passes one hit on; the player's own freezing damage is refused, and the player's leather armor keeps the cold out.
 
 **6.20** Other players can do to a shell what they could do to the mob by hand: dye, shear,
@@ -435,11 +439,12 @@ inventory, or drops at the player's feet if the inventory is full. Nothing is ev
 
 **Out of scope (later pieces):**
 
-- Piece 2: mob powers and their own movement (flying, swimming), mob attacks, power clips on the
+- Piece 2: mob powers and their own movement, mob attacks, power clips on the
   info page, the rule that the player's own kind stays friendly whatever the player wears or
-  holds. Starter five first. Flying kinds share one control: double-jump starts flying, jump
-  rises, sneak sinks, each kind at its own speed. An ender dragon shell breaks the blocks it
-  flies into as vanilla's dragon does, under the mob griefing rule (step 1 pulls it back instead).
+  holds. Starter five first. Part 1 of piece 2 (movement) is built (§25): flying kinds share one
+  control (double-jump starts flying, jump rises, sneak sinks, each kind at its own speed), swimming kinds swim and flop,
+  horses, camels and nautiluses have the jump bar, and an ender dragon shell breaks the blocks it flies into as vanilla's
+  dragon does, under the mob griefing rule. Mob attacks, power clips and the friendly-kind rule are still to come.
 - Piece 3: vex and enderman specials (F1 teleport, F2 block carrying; both keys are vanilla's
   hide-HUD and screenshot keys, to be settled in that design), `/askmorphtrade`, more hand fits.
 - No command morphs a player. Morphing is only through the library.
@@ -621,11 +626,13 @@ and targets are cleared.
 **Special kinds.** Kinds whose `sanitizeScale` pins their size (the ender dragon) skip the
 slide and appear at full size, with the room check run once on the full box. The ender dragon
 runs its flight and parts in `aiStep`: its shell gets the no-AI flag, Mixin 1 ignores that flag
-for shells, and a tick handler positions its parts from the steered body. If step 1 cannot make
+for shells, and a tick handler positions its parts from the steered body (since piece 2 part 1 the same handler flies it
+and breaks the blocks its body enters: Morph Movement spec §4, §12). If step 1 cannot make
 the dragon steer and be hit right, the dragon is refused for morphing in this piece with a
 message, and that goes to Will. The wither starts with no charge-up (its `Invul` is never
-copied). Ghast, phantom and allay shells get the no-gravity flag too: they float, and a server that
-forbids flight kicks a player whose vehicle floats without it. A shell that leaves its level as
+copied). Ghast, phantom and allay shells got the no-gravity flag in piece 1, so that a server that
+forbids flight would not kick their rider; piece 2 part 1 replaced the flag by `ShellFloatingMixin`, which makes any
+flying kind's shell count as a flying vehicle (Morph Movement spec §11.5), and the three shells no longer have the flag. A shell that leaves its level as
 killed (`/kill` removes an ender dragon instead of hurting it) kills its rider (§7.6). A copper
 golem shell never turns into a statue (§6.21).
 
@@ -636,8 +643,9 @@ golem shell never turns into a statue (§6.21).
    `HappyGhast`, `AbstractNautilus`; §10). The same class overrides
    `canBeRiddenUnderFluidType` for shells, so water never ejects the rider. A modded kind that
    overrides either method again is not steered; step 1's every-kind test lists them.
-2. `LivingEntity.travelRidden`: wrap its three calls (`getRiddenInput`, `tickRidden`,
-   `getRiddenSpeed`) so that for a shell they use the rider's walk and strafe input, turn the
+2. `LivingEntity.travelRidden`: wrap its four calls (`getRiddenInput`, `tickRidden`,
+   `getRiddenSpeed` and, since piece 2 part 1, `travel`, which hands a flying, swimming or flopping shell to
+   `ShellMotion`: Morph Movement spec §11.1) so that for a shell they use the rider's walk and strafe input, turn the
    shell to the rider's look, handle jump, and use the kind's `MOVEMENT_SPEED` attribute (not
    `getSpeed()`, which is 0 for a mob whose AI does not run). Wrapping the call sites, not the
    methods, covers every subclass override at once.
@@ -795,6 +803,8 @@ was not made for; a failure there goes back to Will before anything else is buil
    (§6.19), other players' clicks on a shell (§6.20), the copper golem's freeze (§6.21), the cube kinds' shift (§6.5).
 4. (Built: Part 4 plan; §23.) Gear: held items, armor on every kind, extra slots, the inventory screen and key.
 5. (Built: Part 5 plan; §24.) Info page, ranks, family tree, hints, spawn map.
+6. (Built: Morph Movement plan; §25.) Piece 2, part 1: flying, swimming, the jump bar, Levitation in a shulker shell, the
+   flying style on the client, the Abilities window.
 
 ## 17. Error handling
 
@@ -844,7 +854,12 @@ moves. Persistence: library and morph state codecs, a library with one corrupt e
 save, a death and a respawn with the others intact, an entry of an unregistered kind kept, an
 entry saved at an older data version loads.
 
-**`runData`** proves the client classes load. It constructs no screen or renderer.
+**`runData`** proves the client classes load. It constructs no screen or renderer. Since piece 2 part 1 it also proves that
+the client's entry point set the flying-style source (`FlyingStyleSourceCheck`).
+
+**Movement (piece 2 part 1).** The Morph Movement spec's §16 lists the tests: the pure core (`MorphMotion`,
+`MorphMovement`, `FlyingStyleList`), GameTests for flying, the dragon's blocks, swimming and flopping, the jump bar and
+Levitation, and the playtest section "Morph (Movement: flying, swimming, the jump bar)".
 
 **Playtest (Will).** New section in `docs/playtest-checklist.md`: scroll and effect icon; stars,
 confetti, rainbow words (first collect included), sound; the freeze on a walking, a flying and a
@@ -898,10 +913,10 @@ where a row here disagrees with it, the row is what was built. The facts and the
 | 14 | Says nothing about beds (§6.14) | `LivingEntity.startSleeping` asks the rider to get off and ignores the refusal, so a rider can be asleep while still in its shell | Pins what vanilla does with a GameTest (Task 5) and adds no rule. Decided: §6.17, build step 3 |
 | 15 | Pearls, chorus fruit and `/tp` are caught through `EntityTeleportEvent` (§14) | The same event fires for an enderman's or a shulker's own teleport, which carries the rider along | Releases on `EntityTeleportEvent` only when the entity is a player; a shell's own travel is caught through `EntityTravelToDimensionEvent` (Task 6) |
 | 16 | A hit on the shell is passed to the rider and the shell takes none (§14, Health and damage) | A hit set to 0 still starts the shell's own 20-tick invulnerability, which then answers "not hurt", with no flinch, for a second hit the rider did take | Sets the shell's invulnerability ticks to 0 on a passed hit, so only the rider's own window counts (Task 8) |
-| 17 | Every shell is steered like a walking mob, with gravity (§6.12); a tick handler positions the dragon's parts from the steered body (§14, Special kinds) | The dragon cannot walk: it has no `travel`, no gravity and no collision. `EnderDragon.aiStep` runs its phases unless the dragon has the no-AI flag, whoever controls it, and the client draws its facing from a flight history that a no-AI dragon never records | `Shells.apply` gives a dragon shell the no-AI and no-gravity flags; a tick handler flies it where its rider looks at 0.7 blocks a tick, records the flight history and places the eight parts with vanilla's formulas (Task 10). The flight is a stand-in until piece 2; Will judges it in the playtest; the tick also sets the flags again whenever something cleared them, because a ridden dragon shell without the no-AI flag crashes the server tick ("Attempted to move entity on a logical side not permitted to simulate movement"), pinned by a sixteenth test (Task 10) |
-| 18 | A hit on the shell passes the kind's own immunities first, then goes to the rider (§14, Health and damage); `/kill` on a shell (§16) | A dragon lets only a player's hit or an explosion through and quarters a hit that is not on its head or neck; `EnderDragon.kill` removes the dragon and hurts nothing | Builds no rule: the rider of a dragon shell is hurt only by players and explosions, and `/kill` on a dragon shell freed its rider alive (the exception to row 8) until the step 1 fix. GameTests pin both (Task 10). Decided: keep the hits (§6.11); `/kill` kills the rider (§7.6), a step 1 fix |
-| 19 | Says nothing about servers that forbid flight | A dedicated server with `allow-flight=false` (the default) kicks a player whose vehicle floats for 80 ticks, unless the vehicle has the no-gravity flag or is a happy ghast. Ghast, phantom and allay shells float | The dragon shell is exempt through its no-gravity flag (Task 10). The other three are recorded and not handled. Decided: they get the flag too (§14, Special kinds), a step 1 fix |
-| 20 | Says nothing about a dragon shell and blocks | The dragon has no collision, so its rider's client flies it into blocks, and the server refuses a vehicle move that ends inside a new block: the shell is pulled back wherever its 16 by 8 box would enter a block. With the no-AI flag it breaks no blocks and hurts nothing it touches | Records it and adds a playtest item (Tasks 10, 12). Decided: step 1 leaves the pull-back; piece 2 breaks blocks as vanilla's dragon does (§9) |
+| 17 | Every shell is steered like a walking mob, with gravity (§6.12); a tick handler positions the dragon's parts from the steered body (§14, Special kinds) | The dragon cannot walk: it has no `travel`, no gravity and no collision. `EnderDragon.aiStep` runs its phases unless the dragon has the no-AI flag, whoever controls it, and the client draws its facing from a flight history that a no-AI dragon never records | `Shells.apply` gives a dragon shell the no-AI and no-gravity flags; a tick handler flies it where its rider looks at 0.7 blocks a tick, records the flight history and places the eight parts with vanilla's formulas (Task 10). The flight is a stand-in until piece 2; Will judges it in the playtest; the tick also sets the flags again whenever something cleared them, because a ridden dragon shell without the no-AI flag crashes the server tick ("Attempted to move entity on a logical side not permitted to simulate movement"), pinned by a sixteenth test (Task 10) **Closed by piece 2 part 1 (§25): every flying and swimming kind has its own movement; the dragon flies through `ShellMotion` and beats its wings.** |
+| 18 | A hit on the shell passes the kind's own immunities first, then goes to the rider (§14, Health and damage); `/kill` on a shell (§16) | A dragon lets only a player's hit or an explosion through and quarters a hit that is not on its head or neck; `EnderDragon.kill` removes the dragon and hurts nothing | Builds no rule: the rider of a dragon shell is hurt only by players and explosions, and `/kill` on a dragon shell freed its rider alive (the exception to row 8) until the step 1 fix. GameTests pin both (Task 10). Decided: keep the hits (§6.11); `/kill` kills the rider (§7.6), a step 1 fix **Closed by piece 2 part 1 (§25): the hit rule stands, and `/kill` still kills the rider.** |
+| 19 | Says nothing about servers that forbid flight | A dedicated server with `allow-flight=false` (the default) kicks a player whose vehicle floats for 80 ticks, unless the vehicle has the no-gravity flag or is a happy ghast. Ghast, phantom and allay shells float | The dragon shell is exempt through its no-gravity flag (Task 10). The other three are recorded and not handled. Decided: they get the flag too (§14, Special kinds), a step 1 fix **Closed by piece 2 part 1 (§25): `ShellFloatingMixin` replaces the no-gravity flag for the ghast, phantom and allay.** |
+| 20 | Says nothing about a dragon shell and blocks | The dragon has no collision, so its rider's client flies it into blocks, and the server refuses a vehicle move that ends inside a new block: the shell is pulled back wherever its 16 by 8 box would enter a block. With the no-AI flag it breaks no blocks and hurts nothing it touches | Records it and adds a playtest item (Tasks 10, 12). Decided: step 1 leaves the pull-back; piece 2 breaks blocks as vanilla's dragon does (§9) **Closed by piece 2 part 1 (§25): the dragon breaks the blocks its body enters and is not pulled back.** |
 | 21 | Direct damage to the rider is refused except what bypasses invulnerability (§14, Health and damage); "starving hurts as it does for a player" (§6.7, §18) | Starvation is a direct hit on the player (`FoodData.java:64`) and `starve` is not in `bypasses_invulnerability` (`DamageTypeTagsProvider.java:61`); the rider's own drowning (`CommonHooks.java:1454`) and its poison and wither damage are direct hits too | Builds the §14 rule as written (Task 8), so the rider takes none of them. Decided: starvation and effect damage hurt, the rider's own drowning and suffocation do not (§6.15, §14), a step 1 fix |
 | 22 | The player becomes its rider: invisible, inside it (§6.2); the rider is never drawn (§15) | Nothing in Part 1 hides the player: the hitbox is 0.1 wide but the model is drawn at full size, and Part 1 adds no client code | Hides nothing. The playtest item for F5 says the player is still drawn. Decided: build step 3 (§16) |
 
@@ -909,7 +924,7 @@ where a row here disagrees with it, the row is what was built. The facts and the
 
 - The kinds a rider cannot steer in this part: squid, glow squid and shulker (Task 4; the ender dragon, which the first
   sweep also listed, is steered from a tick handler since Task 10). They can be morphed into and stand still until
-  piece 2.
+  piece 2. Piece 2 part 1 made the squid and glow squid swim (§25); the shulker's movement waits for the attacks part.
 - The kinds whose logged speed is the attribute's default 0.7 may be too fast: bat, cod, ghast, phantom, pufferfish,
   salmon, slime, sulfur cube, tropical fish, vex, wandering trader and the Bound Vex (api-notes §29, "Sweep (Task 4)").
 - Thorns and other post-attack effects on the rider's armor never fire, because the attacker's target is the shell
@@ -974,7 +989,7 @@ where a row here disagrees with it, the row is what was built. The facts and the
 Step 1 fixes, built on the step 1 branch before it merges:
 
 - `/kill` on a dragon shell kills its rider (rows 8, 18; §7.6, §14 Special kinds).
-- Ghast, phantom and allay shells get the no-gravity flag (row 19; §14 Special kinds).
+- Ghast, phantom and allay shells get the no-gravity flag (row 19; §14 Special kinds). *Replaced by piece 2 part 1: `ShellFloatingMixin` makes them floating vehicles and the flag is gone from them; only the dragon keeps its own (§25).*
 - Starvation and effect damage reach the rider; its own drowning and suffocation do not (row 21; §6.15, §14 Health and
   damage).
 - The copper golem's `weather_state` and the goat's `IsScreamingGoat` join the appearance details (§13), and code and
@@ -991,8 +1006,9 @@ Recorded for later steps:
 - The kinds not shifted when they grow (row 5): step 3 shifts slime, magma cube and sulfur cube shells itself; the
   vex and mobs past 4 blocks are not shifted (§6.5, §14 The change). Step 3 replaces the GameTest
   `a_growing_slime_is_not_shifted` with one that the slime shell is shifted.
-- The dragon (rows 17, 18, 20): the stand-in flight stays until piece 2; it is hurt only by players and explosions
-  (§6.11); piece 2 breaks the blocks it flies into (§9). Flying kinds share one control in piece 2 (§9).
+- The dragon (rows 17, 18, 20): the stand-in flight stayed until piece 2; it is hurt only by players and explosions
+  (§6.11); piece 2 breaks the blocks it flies into (§9). Flying kinds share one control in piece 2 (§9). *Done in piece 2
+  part 1 (§25): the dragon flies by `ShellMotion` and breaks the blocks its body enters; the hit rule stands.*
 - Rider hiding (row 22): step 3 (§16). The playtest saw the player's full-size body around a small shell (a cat);
   the shell is already the kind's own size and the rider's box is tiny, so hiding the rider is the whole fix.
 - From the playtest: in first person the inside of the shell's head blocks the view. Step 3 hides the player's own
@@ -1141,7 +1157,8 @@ minutes). No tester has seen this step in play: the playtest list is `docs/playt
   §6.8's horse inventory). Built: §23.
 - **Part 5 (info page):** §4.11, §5, the rank item of §4.4.
 - **Piece 2:** flying, swimming and the mobs' own attacks. The dragon keeps its stand-in flight; squid, glow squid and
-  shulker shells still cannot move. Whether the kinds with speed 0.7 need a cap is a playtest question.
+  shulker shells still cannot move. *Piece 2 part 1 (§25) replaced the dragon's stand-in flight and made the squid and glow
+  squid swim; only the shulker shell still cannot move (movement spec D8).* Whether the kinds with speed 0.7 need a cap is a playtest question.
 - **Accepted limits:** a mob that joins a fight only because a neighbor was hit (a second zombie) does not join; healing a
   mob gives itself is dropped; a zombified piglin's own rest rule is not reached by `ShellRestMixin`, so a wide rider in
   the Nether is told "too big" and the bed does not explode; a request made during a change is ignored without a word;
@@ -1243,7 +1260,7 @@ list is `docs/playtest-checklist.md`, "Morph (Part 4: gear)", and a shorter one 
 ### Left for later parts
 
 - **Part 5 (info page):** §4.11, §5, the rank item of §4.4.
-- **Piece 2:** flying, swimming and the mobs' own attacks. Until then a dragon shape's wings and jaw stay still.
+- **Piece 2:** flying, swimming and the mobs' own attacks. Until then a dragon shape's wings and jaw stay still. *Since piece 2 part 1 (§25) the wings and the jaw move with the dragon's flight, because the model drives both from `flapTime`, which `DragonFlight.beatWings` advances.*
 - **Limits** (the Part 4 spec's §11 has each in full): Mending does not repair a stack in an extra slot and `/clear` does
   not remove one; a carved pumpkin or a mob head is drawn only where Minecraft already draws it; where our layer draws, a
   baby wears the adult armor model fitted to its smaller box; a parrot's head, and so its helmet, is tiny; Thorns from a
@@ -1325,7 +1342,7 @@ were killed (`docs/mutation-testing.md`).
 
 ### Left for later parts
 
-- **Piece 2:** the page's Abilities window says "Coming soon" until mob powers (flying, swimming, attacks) exist.
+- **Piece 2:** the page's Abilities window says "Coming soon" until mob powers (flying, swimming, attacks) exist. *Since piece 2 part 1 (§25) it shows "Flies" or "Swims", the style button for a flying kind and "More coming soon" for a kind the player has; "Coming soon" stays only for a kind the player does not have.*
 - **Piece 3:** the vex and enderman specials and morph trading (`/askmorphtrade`).
 - **Limits** (the Part 5 spec §4.6): spawns another mod adds in code while the game runs, spawn lists that change with the
   time of day and spawner blocks are not covered; such a kind needs a spawn note. The lists are worked out once, at the first
@@ -1357,3 +1374,56 @@ were killed (`docs/mutation-testing.md`).
   picture (grid, family rows, page, confirm box) now uses `MorphGrid.turnedFit` from `ModelExtents`, and the bounding box is
   only the fallback when measuring fails. The fit allows for a full turn, so a long mob (a dolphin, a turtle) is smaller than
   it would be for the grid's one fixed angle. The one-time probe and the fit are keyed by kind and look (owned or plain).
+
+## 25. Piece 2, part 1 notes
+
+Piece 2, part 1 (movement) was built by `docs/superpowers/plans/2026-12-29-morph-movement.md` from
+`2026-12-29-morph-movement-design.md` ("the movement spec"; a "D" number is one of its decisions). The movement spec's
+"Amends" line lists what it corrects here: §5's Abilities row, §6.12, §6.19, §9, §14 (Steering and Special kinds), §16 and
+§18, all corrected in place above, and §20 rows 17 to 20, marked closed. Its §18 "As built" says where the build differs from
+its design.
+
+### Decided in the movement spec
+
+- Flying and swimming kinds have their own movement (`ShellMotion`), with a table of speeds that are first guesses for the
+  playtest (movement spec §7).
+- The flying style (level or where you look) is a setting of each player's own game, so no packet carries it (D1, D3). X
+  switches it (D2) and the Abilities button does the same.
+- The dragon never breaks the block below its feet (D4). Swimming has no style (D5). Horse shells have the jump bar (D6). A
+  shulker shell refuses Levitation (D7), and its movement waits for the attacks part (D8).
+
+### Closed from step 1 (§20)
+
+Rows 17 to 20: the dragon's own flight, its hits, the floating kick and its blocks. See the rows themselves.
+
+### Left for later parts
+
+- **Piece 2, the rest:** the mobs' own attacks, power clips on the page, the player's own kind staying friendly, and the
+  shulker's movement. The Abilities window says "More coming soon".
+- **Playtest:** everything in "Morph (Movement: flying, swimming, the jump bar)". No tester has seen the movement in play.
+  The speeds, the feel of each kind, the dragon's blocks and the knockback answer of `docs/api-notes.md` §37 are open.
+
+### As built, where it differs from Part B, the movement spec or the plan
+
+- **The steering sweep steers each kind for 12 ticks, not 6.** A nautilus now walks slowly (1 block a second), and the sweep
+  of `shell_steering_sweep_every_kind` needs the longer time to see every walker move. `docs/api-notes.md` §29 says so.
+- **The turtle test starts 0.1 block higher.** `Entity.isFree` refuses a box that touches a block with any fluid, so a turtle
+  at the bank's lip needs the head start.
+- **The dragon's break rule is taken apart.** `CommonHooks.canEntityDestroy` is not called whole: the cheap rules and the
+  rider's rights are asked before the event, so that a dragon beside protected land does not cost three events a block each
+  tick. The branch review added `BreakBlockEvent` for the rider as the last rule, and a 20-tick memory of refused positions
+  (movement spec §12.3, §18). A broken shulker box spills its contents, and a look alone reaches up only a quarter block until
+  the server sees the dragon rise.
+- **A hit's velocity.** `onTickStart` keeps the difference for an absolute velocity packet, as vanilla does for a vehicle its
+  rider simulates: the hit's velocity becomes the shell's. The part of the change against the steering takes from the steered
+  part first (`MorphMotion.absorb`), so the steering wins it back within a few ticks (`docs/api-notes.md` §37). Whether a hit reaches the rider depends on which ticks first, the attacker or the shell (a
+  playtest item).
+- **Squid and glow squid steer** (`docs/api-notes.md` §29 gives the old reason, now replaced by `ShellMotion`).
+- **`FlyingStyleSourceCheck`** is new: `runData` fails when `SpellcraftClient` does not set the style source, which no unit
+  test can see.
+- **Queued presses of X** count together in one tick: an odd number switches once, an even number not at all.
+- **Known, left alone.** Another mod that cancels `MobEffectEvent.Remove` keeps Levitation on a shulker shell and is asked
+  every tick. X does nothing and says nothing in a kind that does not fly. The one Error Prone crash on
+  `ShellCamelJumpMixin` during Task 5 went away on a recompile, and its cause is not proven.
+- **Pictures.** No fault was found in the pictures of the Abilities window (a bee, a cod and a zombie), the library and the
+  dragon's walk (`docs/images/morph`); they cannot show forward flight (`docs/pictures.md`).

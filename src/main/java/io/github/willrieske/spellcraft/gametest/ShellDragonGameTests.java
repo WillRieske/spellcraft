@@ -2,8 +2,10 @@ package io.github.willrieske.spellcraft.gametest;
 
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
+import io.github.willrieske.spellcraft.morph.DragonFlight;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
 import io.github.willrieske.spellcraft.morph.Shells;
+import io.github.willrieske.spellcraft.spell.rules.MorphMotion.Style;
 import java.util.function.Consumer;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -41,6 +43,7 @@ final class ShellDragonGameTests {
     static void registerAll() {
         add("flies_where_its_rider_looks", ShellDragonGameTests::fliesWhereItsRiderLooks);
         add("climbs_when_its_rider_looks_up", ShellDragonGameTests::climbsWhenItsRiderLooksUp);
+        add("stays_level_in_the_first_style", ShellDragonGameTests::staysLevelInTheFirstStyle);
         add("strafes_level", ShellDragonGameTests::strafesLevel);
         add("flies_at_one_speed_in_any_direction", ShellDragonGameTests::fliesAtOneSpeedInAnyDirection);
         add("hangs_still_without_input", ShellDragonGameTests::hangsStillWithoutInput);
@@ -109,7 +112,7 @@ final class ShellDragonGameTests {
      * When the rider of a dragon shell looks level to the south and holds forward, the dragon should fly south, neither
      * sideways nor up nor down (it has no gravity), with its head leading: its yaw is its rider's plus 180.
      *
-     * <p>Method under test: {@link Shells#onDragonTick}
+     * <p>Method under test: {@link DragonFlight#onTick}
      *
      * <p>Morph spec §14 (Special kinds).
      */
@@ -139,12 +142,12 @@ final class ShellDragonGameTests {
     }
 
     /**
-     * When the rider of a dragon shell looks 45 degrees up and holds forward, the dragon should climb as well as fly
-     * south: it flies along its rider's line of sight. A few ticks later its head part should sit higher than the one
+     * When the rider of a dragon shell in the style Look looks 45 degrees up and holds forward, the dragon should climb
+     * as well as fly south: it flies along its rider's line of sight. A few ticks later its head part should sit higher than the one
      * block below the dragon it has in level flight: vanilla tilts a climbing dragon, and the tilt comes from the
      * flight history the handler records.
      *
-     * <p>Method under test: {@link Shells#onDragonTick}
+     * <p>Method under test: {@link DragonFlight#onTick}
      *
      * <p>Morph spec §14 (Special kinds).
      */
@@ -152,6 +155,7 @@ final class ShellDragonGameTests {
         // Arrange
         EnderDragon dragon = dragon(helper);
         ServerPlayer rider = MorphTestSupport.simRider(helper, dragon);
+        ShellMotionTestSupport.style(dragon, Style.LOOK);
         Vec3 start = dragon.position();
         rider.setYRot(0.0F);
         rider.setXRot(-45.0F);
@@ -177,7 +181,7 @@ final class ShellDragonGameTests {
      * When the rider of a dragon shell looks south and holds strafe left, the dragon should fly east (a player's left
      * when it looks south) and neither south nor up.
      *
-     * <p>Method under test: {@link Shells#onDragonTick}
+     * <p>Method under test: {@link DragonFlight#onTick}
      *
      * <p>Morph spec §14 (Special kinds).
      */
@@ -209,7 +213,7 @@ final class ShellDragonGameTests {
      * movement-speed attribute in blocks, not 1.4 times that: the two inputs together count as one full input. This
      * also bounds the speed from above, which the other flight tests do not.
      *
-     * <p>Method under test: {@link Shells#onDragonTick}
+     * <p>Method under test: {@link DragonFlight#onTick}
      *
      * <p>Morph spec §14 (Special kinds).
      */
@@ -230,7 +234,7 @@ final class ShellDragonGameTests {
 
         // Assert: the distance between two ticks next to each other
         helper.startSequence()
-                .thenExecuteAfter(FLY_TICKS, () -> before[0] = dragon.position())
+                .thenExecuteAfter(ShellMotionTestSupport.UP_TO_SPEED, () -> before[0] = dragon.position())
                 .thenExecuteAfter(1, () -> {
                     double step = dragon.position().distanceTo(before[0]);
                     helper.assertTrue(
@@ -240,10 +244,37 @@ final class ShellDragonGameTests {
     }
 
     /**
+     * When the rider of a dragon shell in the first style looks 45 degrees up and holds forward, should the dragon keep
+     * its height.
+     *
+     * <p>Method under test: {@link DragonFlight#onTick}
+     *
+     * <p>Morph Movement spec §2.4.
+     */
+    static void staysLevelInTheFirstStyle(GameTestHelper helper) {
+        // Arrange
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = MorphTestSupport.simRider(helper, dragon);
+        double height = dragon.getY();
+        rider.setXRot(-45.0F);
+
+        // Act
+        BoundVexTestSupport.everyTick(helper, () -> rider.zza = 1.0F);
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(
+                        FLY_TICKS,
+                        () -> helper.assertTrue(
+                                Math.abs(dragon.getY() - height) < NEAR, "the height stays, got " + dragon.getY()))
+                .thenSucceed();
+    }
+
+    /**
      * When the rider of a dragon shell holds no key for ten ticks, the dragon should stay exactly where it is: it does
      * not drift and does not fall.
      *
-     * <p>Method under test: {@link Shells#onDragonTick}
+     * <p>Method under test: {@link DragonFlight#onTick}
      *
      * <p>Morph spec §14 (Special kinds).
      */
@@ -271,7 +302,7 @@ final class ShellDragonGameTests {
      * offsets are vanilla's, from docs/api-notes.md §29 (Ender dragon), for the sine and cosine of the dragon's yaw.
      * Two directions, so that neither the sine terms nor the cosine terms are zero in both.
      *
-     * <p>Method under test: {@link Shells#onDragonTick}
+     * <p>Method under test: {@link DragonFlight#onTick}
      *
      * <p>Morph spec §14 (Special kinds: "a tick handler positions its parts from the steered body").
      */
@@ -307,7 +338,7 @@ final class ShellDragonGameTests {
      * dragon; and when the dragon is then moved the way the server applies that player's vehicle-move packet, its
      * head should follow on the next ticks: hits land where the client flew the dragon.
      *
-     * <p>Method under test: {@link Shells#onDragonTick}
+     * <p>Method under test: {@link DragonFlight#onTick}
      *
      * <p>Morph spec §14 (Special kinds).
      */
@@ -343,7 +374,7 @@ final class ShellDragonGameTests {
      * that the first record was made after the turn; recorded before it, the history would hold the yaw the dragon
      * was built with, and the tail would swing around after every morph.
      *
-     * <p>Method under test: {@link Shells#onDragonTick}
+     * <p>Method under test: {@link DragonFlight#onTick}
      *
      * <p>Morph spec §14 (Special kinds).
      */

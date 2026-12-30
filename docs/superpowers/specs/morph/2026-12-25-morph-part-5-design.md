@@ -25,7 +25,7 @@ also shows its rank as a small item in the library grid.
 Most facts come from the game itself. The rest (some ranks, some types, notes on where a mob comes from, and the
 relatives) come from one data file inside the mod, which a datapack can change.
 
-Not in this part: anything a mob can do. The page has an Abilities window that says "Coming soon" until piece 2.
+Not in this part: anything a mob can do. The page has an Abilities window that says "Coming soon" until piece 2. *Since Morph Movement (piece 2 part 1) only a kind the player does not have still says it; see the Abilities row in section 2.3.*
 
 ## Key terms
 
@@ -71,7 +71,7 @@ does nothing. M closes the page and the library. The library keeps its search te
 | Owner | The owner's name, or "Nobody" |
 | Spawns in | The dimensions, or the spawn note (section 4) |
 | Family tree | Up to four rows: Summons, Turns into, Cousins, Rides. An empty row is not shown |
-| Abilities | A window with the words "Coming soon" |
+| Abilities | A window with the words "Coming soon" in Part 5. Since Morph Movement it shows "Flies" or "Swims" for a kind the player has, the flying-style button for a flying kind, and "More coming soon"; a kind the player does not have still shows "Coming soon" (Morph Movement spec §3.3, §3.4) |
 
 **2.4 The page of a kind the player does not have.** The title, Name, Hearts, Rank and Owner show "???", and Rank has no
 item. The picture is the black shape, turning, in a dark box; if it cannot be drawn the box stays empty, because the

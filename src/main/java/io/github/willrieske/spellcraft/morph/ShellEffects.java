@@ -8,8 +8,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -19,9 +21,9 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 /**
  * Potion effects between a shell and its rider, both ways: an effect given to the shell lands on the rider, the rider
- * refuses what the shell's kind is immune to, healing and harming follow the shell's kind, and the effects that change
- * what only the shell does (speed, breathing, being seen) are copied to the shell. Morph spec §6.19; Morph Part 3 spec
- * D3, D9.
+ * refuses what the shell's kind is immune to (and Levitation in a shulker shell, Morph Movement spec §6.5), healing and
+ * harming follow the shell's kind, and the effects that change what only the shell does (speed, breathing, being seen)
+ * are copied to the shell. Morph spec §6.19; Morph Part 3 spec D3, D9.
  */
 @EventBusSubscriber(modid = Spellcraft.MODID)
 public final class ShellEffects {
@@ -43,15 +45,13 @@ public final class ShellEffects {
 
     /**
      * Whether a potion effect may land on {@code entity}. An effect given to a shell is given to its rider instead (and
-     * refused for the shell); the rider refuses an effect the shell's kind is immune to. The copy {@link #share} writes
-     * is let through. Server only: the rider's client posts the event too, when it is sent the copies. Morph spec
-     * §6.19.
+     * refused for the shell); the rider refuses an effect the shell's kind is immune to, and Levitation in a shulker
+     * shell (Morph Movement spec §6.5). The copy {@link #share} writes is let through. Server only: the rider's client
+     * posts the event too, when it is sent the copies. Morph spec §6.19.
      *
      * @param event an effect about to be applied to any living entity
      */
     @SubscribeEvent
-    // CommonHooks.canMobEffectBeApplied would post Applicable for the shell, which ShellEffects hands to the rider
-    @SuppressWarnings("deprecation")
     public static void onApplicable(MobEffectEvent.Applicable event) {
         LivingEntity entity = event.getEntity();
         if (entity.level().isClientSide() || sharing) {
@@ -62,10 +62,24 @@ public final class ShellEffects {
             rider.addEffect(new MobEffectInstance(event.getEffectInstance()), event.getEffectSource());
         } else if (entity instanceof Player player) {
             Mob shell = Shells.shellOf(player);
-            if (shell != null && !shell.canBeAffected(event.getEffectInstance())) {
+            if (shell != null && refuses(shell, event.getEffectInstance())) {
                 event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
             }
         }
+    }
+
+    /**
+     * Whether a shell's rider cannot have an effect: what the shell's kind is immune to, and Levitation for a shulker,
+     * which gives it to others. Morph spec §6.19; Morph Movement spec §6.5.
+     *
+     * @param shell the shell
+     * @param effect the effect
+     * @return whether it is refused
+     */
+    // CommonHooks.canMobEffectBeApplied would post Applicable for the shell, which onApplicable hands to the rider
+    @SuppressWarnings("deprecation")
+    static boolean refuses(Mob shell, MobEffectInstance effect) {
+        return !shell.canBeAffected(effect) || (shell instanceof Shulker && effect.is(MobEffects.LEVITATION));
     }
 
     /**
@@ -79,6 +93,9 @@ public final class ShellEffects {
         if (event.getEntity() instanceof ServerPlayer rider) {
             Mob shell = Shells.shellOf(rider);
             if (shell != null) {
+                if (shell instanceof Shulker && rider.hasEffect(MobEffects.LEVITATION)) {
+                    rider.removeEffect(MobEffects.LEVITATION); // forced on, past the event
+                }
                 share(rider, shell);
             }
         }

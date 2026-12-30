@@ -61,8 +61,11 @@ final class MorphRoom {
         return true;
     }
 
-    /** Whether the rider may break the block at {@code pos}, as vanilla asks it of a player who mines. */
-    private static boolean mayBreak(ServerLevel level, ServerPlayer rider, BlockPos pos) {
+    /**
+     * Whether the rider may break the block at {@code pos}, as vanilla asks it of a player who mines. Also asked by
+     * {@link DragonBreaking}.
+     */
+    static boolean mayBreak(ServerLevel level, ServerPlayer rider, BlockPos pos) {
         return level.mayInteract(rider, pos)
                 && !rider.blockActionRestricted(level, pos, rider.gameMode.getGameModeForPlayer());
     }

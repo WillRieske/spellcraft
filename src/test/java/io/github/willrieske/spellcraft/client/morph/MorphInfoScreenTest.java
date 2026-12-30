@@ -47,6 +47,15 @@ class MorphInfoScreenTest {
         assertThat(MorphInfoScreen.ABILITIES_X + MorphInfoScreen.ABILITIES_WIDTH)
                 .isLessThanOrEqualTo(MorphInfoScreen.WIDTH - MorphInfoScreen.MARGIN);
         assertThat(MorphInfoScreen.BACK_Y + MorphInfoScreen.BACK_HEIGHT).isLessThanOrEqualTo(MorphInfoScreen.HEIGHT);
+        assertThat(MorphInfoScreen.STYLE_Y + MorphInfoScreen.STYLE_HEIGHT)
+                .as("the style button is inside the Abilities window")
+                .isLessThanOrEqualTo(MorphInfoScreen.ABILITIES_HEIGHT);
+        assertThat(MorphInfoScreen.FLIES_Y + MorphInfoScreen.LINE).isLessThanOrEqualTo(MorphInfoScreen.STYLE_Y);
+        assertThat(MorphInfoScreen.STYLE_Y + MorphInfoScreen.STYLE_HEIGHT).isLessThanOrEqualTo(MorphInfoScreen.MORE_Y);
+        assertThat(MorphInfoScreen.MORE_Y + 2 * MorphInfoScreen.LINE)
+                .as("two lines of More coming soon")
+                .isLessThanOrEqualTo(MorphInfoScreen.ABILITIES_HEIGHT);
+        assertThat(MorphInfoScreen.FLIES_Y + MorphInfoScreen.LINE).isLessThanOrEqualTo(MorphInfoScreen.PLAIN_Y);
     }
 
     /** Tests for {@link MorphInfoScreen#relativeAt}. */

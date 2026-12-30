@@ -15,6 +15,11 @@ pull request") says when pictures are needed.
   small, in the order taken; of a walk it shows the last frame only. The `check-library-N.png` pictures are checks (see
   below).
 - The run uses its own game folder, `run/pictures`. It does not touch the dev client's worlds or options.
+- The pages: `page.png` (a zombie: no ability button), `page-flyer.png` (a bee: "Flies", the style button and "More coming
+  soon") and `page-swimmer.png` (a cod: "Swims"). `library.png` shows the bee and the cod among the collected kinds.
+- `walking_ender_dragon.png` (committed as `docs/images/morph/walking-ender-dragon.png`, with hyphens) shows nine frames of a walk with the wings in different places, because they beat even when
+  the shell hovers. The picture sets `player.zza = 1` and the movement reads the keys through `ShellMotion.keysOf`, so it
+  does not show forward flight: only the playtest judges that.
 
 ## The check pictures
 
