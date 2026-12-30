@@ -218,3 +218,4 @@ a3c45f6 runPictures: three pictures, no cannot-draw line; full build passes
 1486140 movement task 2: build passes, 206 related GameTests pass, 76 after the fix round
 e4ede15 movement task 3: build passes, 175 related GameTests pass, 35 after the fix round
 f35f513 movement task 4: build passes, 181 related GameTests pass
+65a6d8f movement task 5: build and runData pass, 128 related GameTests pass

@@ -3844,7 +3844,7 @@ git commit -m "feat(morph): swim as the water mobs do and flop on land" -- src/m
   Task 2's `ShellMotionTestSupport.floor` and `.hold`.
 - Produces: `ShellMotion.hasJumpBar(Entity): boolean`, `ShellMotion.addPush(LivingEntity, Vec3)`.
 
-- [ ] **Step 1: Write the failing GameTests**
+- [x] **Step 1: Write the failing GameTests**
 
 `src/main/java/io/github/willrieske/spellcraft/gametest/ShellJumpBarGameTests.java`:
 
@@ -4129,7 +4129,7 @@ final class ShellJumpBarGameTests {
 
 Register it after `ShellMovementTableGameTests.registerAll();`.
 
-- [ ] **Step 2: Run to see it fail**
+- [x] **Step 2: Run to see it fail**
 
 Run: `./gradlew spotlessApply runGameTestServer "-PgameTestClasses=ShellJumpBarGameTests"`
 Expected: FAIL: the bar tests ("the shell can"), the jump and dash tests, and `holding_jump_does_not_hop`.
@@ -4137,7 +4137,7 @@ Expected: FAIL: the bar tests ("the shell can"), the jump and dash tests, and `h
 guard the new code against a regression. `a_nautilus_does_not_rise_with_jump` fails now (Task 4's `swim` lets the jump key lift
 the nautilus) and passes with the `swim` change of Step 4: that is the test's red run.
 
-- [ ] **Step 3: The three Mixins**
+- [x] **Step 3: The three Mixins**
 
 `src/main/java/io/github/willrieske/spellcraft/mixin/ShellHorseJumpMixin.java`:
 
@@ -4209,7 +4209,7 @@ Confirm each owner in the target with `javap -c` on the class in `build/moddev/a
 `src/main/resources/spellcraft.mixins.json`, add `"ShellCamelJumpMixin"` after `"ShellBedReachMixin"`, `"ShellHorseJumpMixin"` after
 `"ShellHealthBarMixin"`, and `"ShellNautilusJumpMixin"` after `"ShellInventoryPacketsMixin"`.
 
-- [ ] **Step 4: Run the kind's own `tickRidden`**
+- [x] **Step 4: Run the kind's own `tickRidden`**
 
 `ShellMotion`:
 
@@ -4281,7 +4281,7 @@ does not use its own ridden code, but for the kinds with a jump bar, whose {@cod
 spec §13)." Change the handler Javadoc of `spellcraft$shellTurn` to: "A shell turns to its rider. It takes the jump key only if
 the kind has no jump bar."
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 Run: `./gradlew spotlessApply build`
 Expected: BUILD SUCCESSFUL.
@@ -4289,7 +4289,7 @@ Expected: BUILD SUCCESSFUL.
 Run: `./gradlew runGameTestServer "-PgameTestClasses=ShellJumpBarGameTests,ShellSteeringGameTests,ShellSwimmingGameTests,ShellMountGameTests"`
 Expected: "All N required tests passed".
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/main
@@ -4298,6 +4298,8 @@ git add src/main
 ```bash
 git commit -m "feat(morph): give horse, camel and nautilus shells the jump strength bar" -- src/main
 ```
+
+> **As built (`65a6d8f`):** matches plan.
 
 ---
 
