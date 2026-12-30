@@ -3,9 +3,11 @@ package io.github.willrieske.spellcraft.gametest;
 import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARED;
 
 import io.github.willrieske.spellcraft.morph.DragonBreaking;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.PositionAndRotation;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
@@ -16,20 +18,36 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.WallTorchBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.border.WorldBorder;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingDestroyBlockEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 
 /** What a dragon shell breaks and what it leaves (Morph Movement spec §4, §12). */
 final class DragonBreakingGameTests {
     /** The batch of the test that turns mob griefing off: a game rule is global. */
     private static final String NO_GRIEFING = "dragon_no_griefing";
+
+    /** The batch of the test that shrinks the world border: the border is global to the level. */
+    private static final String WORLD_BORDER = "dragon_world_border";
+
+    /** How long a position that a listener refused is not asked about again, in ticks (Morph Movement spec §12.3). */
+    private static final int REFUSED_TICKS = 20;
 
     /** The nearest whole block south of the dragon's box (8 wide on each side of x and z 1.5). */
     private static final int AHEAD = 10;
@@ -64,6 +82,25 @@ final class DragonBreakingGameTests {
         add(SHARED, "breaks_the_outer_corner_of_a_diagonal", DragonBreakingGameTests::breaksTheOuterCornerOfADiagonal);
         add(SHARED, "flies_out_of_an_immune_block", DragonBreakingGameTests::fliesOutOfAnImmuneBlock);
         add(NO_GRIEFING, "breaks_nothing_with_griefing_off", DragonBreakingGameTests::breaksNothingWithGriefingOff);
+        add(SHARED, "spills_a_chest_once", DragonBreakingGameTests::spillsAChestOnce);
+        add(SHARED, "spills_a_shulker_box_and_drops_no_box", DragonBreakingGameTests::spillsAShulkerBoxAndDropsNoBox);
+        add(SHARED, "a_glance_up_breaks_only_what_touches", DragonBreakingGameTests::aGlanceUpBreaksOnlyWhatTouches);
+        add(SHARED, "a_look_after_a_rise_reaches_four_up", DragonBreakingGameTests::aLookAfterARiseReachesFourUp);
+        add(
+                SHARED,
+                "a_dragon_that_looks_up_climbs_through_a_thick_ceiling",
+                DragonBreakingGameTests::aDragonThatLooksUpClimbsThroughAThickCeiling);
+        add(SHARED, "leaves_what_a_break_listener_refuses", DragonBreakingGameTests::leavesWhatABreakListenerRefuses);
+        add(SHARED, "asks_a_destroy_listener_once_in_twenty_ticks", h -> asksAListenerOnceInTwentyTicks(h, false));
+        add(SHARED, "asks_a_break_listener_once_in_twenty_ticks", h -> asksAListenerOnceInTwentyTicks(h, true));
+        add(SHARED, "a_hanging_block_can_drop_as_an_item", DragonBreakingGameTests::aHangingBlockCanDropAsAnItem);
+        add(
+                WORLD_BORDER,
+                "breaks_nothing_outside_the_world_border",
+                DragonBreakingGameTests::breaksNothingOutsideTheWorldBorder);
+        add(SHARED, "breaks_nothing_in_an_unloaded_chunk", DragonBreakingGameTests::breaksNothingInAnUnloadedChunk);
+        add(SHARED, "breaks_nothing_while_dying", DragonBreakingGameTests::breaksNothingWhileDying);
+        add(SHARED, "breaks_nothing_for_a_dragon_that_is_no_shell", DragonBreakingGameTests::breaksNothingForANonShell);
     }
 
     private static void add(String environment, String name, Consumer<GameTestHelper> body) {
@@ -372,8 +409,8 @@ final class DragonBreakingGameTests {
     }
 
     /**
-     * When the dragon climbs forward (looking up) or backward (looking down), should break the block that is both above
-     * its box and beyond its side.
+     * When the dragon climbs forward (looking up) or backward (looking down), as the server saw it rise since its last
+     * tick, should break the block that is both above its box and beyond its side.
      *
      * <p>Method under test: {@link DragonBreaking#breakAhead}
      *
@@ -385,7 +422,9 @@ final class DragonBreakingGameTests {
         EnderDragon dragon = dragon(helper);
         ServerPlayer rider = rider(helper, dragon, input, pitch);
 
-        // Act
+        // Act: a first tick at rest, a rise of half a block, a tick at the new height
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+        dragon.setPos(dragon.position().add(0.0, 0.5, 0.0));
         DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
 
         // Assert
@@ -522,5 +561,408 @@ final class DragonBreakingGameTests {
         // Assert
         helper.assertBlockPresent(Blocks.STONE, block);
         helper.succeed();
+    }
+
+    /** How many of {@code item} lie on the ground within the dragon's reach, over all stacks. */
+    private static int dropped(GameTestHelper helper, EnderDragon dragon, Item item) {
+        return helper
+                .getLevel()
+                .getEntitiesOfClass(ItemEntity.class, dragon.getBoundingBox().inflate(8.0))
+                .stream()
+                .filter(entity -> entity.getItem().is(item))
+                .mapToInt(entity -> entity.getItem().getCount())
+                .sum();
+    }
+
+    /**
+     * When the dragon breaks a chest with five diamonds in it, should the five diamonds lie on the ground, and not ten:
+     * a chest spills by itself as it goes, and nothing may spill it a second time. The chest itself drops nothing.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}
+     *
+     * <p>Morph Movement spec §4.2.
+     */
+    static void spillsAChestOnce(GameTestHelper helper) {
+        // Arrange
+        BlockPos pos = put(helper, 1, FEET + 1, AHEAD, Blocks.CHEST);
+        helper.getBlockEntity(pos, ChestBlockEntity.class).setItem(0, new ItemStack(Items.DIAMOND, 5));
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, 0.0F);
+
+        // Act
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+
+        // Assert
+        helper.assertBlockPresent(Blocks.AIR, pos);
+        helper.assertTrue(dropped(helper, dragon, Items.DIAMOND) == 5, "five diamonds, once");
+        helper.assertTrue(dropped(helper, dragon, Items.CHEST) == 0, "no chest");
+        helper.succeed();
+    }
+
+    /**
+     * When the dragon breaks a shulker box with five diamonds in it, should the five diamonds lie on the ground and no
+     * shulker box item with them: the box itself drops nothing, but what is in it is not lost. A shulker box spills
+     * nothing by itself, because it keeps its contents in the item it drops.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}
+     *
+     * <p>Morph Movement spec §4.2.
+     */
+    static void spillsAShulkerBoxAndDropsNoBox(GameTestHelper helper) {
+        // Arrange
+        BlockPos pos = put(helper, 1, FEET + 1, AHEAD, Blocks.SHULKER_BOX);
+        helper.getBlockEntity(pos, ShulkerBoxBlockEntity.class).setItem(0, new ItemStack(Items.DIAMOND, 5));
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, 0.0F);
+
+        // Act
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+
+        // Assert
+        helper.assertBlockPresent(Blocks.AIR, pos);
+        helper.assertTrue(dropped(helper, dragon, Items.DIAMOND) == 5, "five diamonds, once");
+        helper.assertTrue(dropped(helper, dragon, Items.SHULKER_BOX) == 0, "no shulker box");
+        helper.succeed();
+    }
+
+    /**
+     * When the rider holds forward and looks up and the server saw no rise, should the dragon break a block that touches
+     * the top of its body, and leave a roof two blocks above it: in the style Level a glance up does not lift the
+     * dragon, so it must not clear a roof it never reaches.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}
+     *
+     * <p>Morph Movement spec §4.2, §12.2.
+     */
+    static void aGlanceUpBreaksOnlyWhatTouches(GameTestHelper helper) {
+        // Arrange
+        BlockPos touching = put(helper, 1, FEET + 8, 1, Blocks.STONE);
+        BlockPos roof = put(helper, 1, FEET + 10, 1, Blocks.STONE);
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, -30.0F);
+
+        // Act
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+
+        // Assert
+        helper.assertBlockPresent(Blocks.AIR, touching);
+        helper.assertBlockPresent(Blocks.STONE, roof);
+        helper.succeed();
+    }
+
+    /**
+     * When the same look comes after the server saw the dragon rise since its last tick, should the dragon break the roof
+     * two blocks above it, and when the next tick shows no rise, go back to the quarter block.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}
+     *
+     * <p>Morph Movement spec §12.2.
+     */
+    static void aLookAfterARiseReachesFourUp(GameTestHelper helper) {
+        // Arrange
+        BlockPos roof = put(helper, 1, FEET + 10, 1, Blocks.STONE);
+        BlockPos second = put(helper, 3, FEET + 11, 1, Blocks.STONE);
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, -30.0F);
+
+        // Act: a first tick at rest, a rise of half a block, a tick at the new height
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+        helper.assertBlockPresent(Blocks.STONE, roof);
+        dragon.setPos(dragon.position().add(0.0, 0.5, 0.0));
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+
+        // Assert
+        helper.assertBlockPresent(Blocks.AIR, roof);
+        helper.assertBlockPresent(Blocks.AIR, second);
+        helper.succeed();
+    }
+
+    /**
+     * When a real rider's client sends a vehicle-move packet each tick that lifts the dragon 0.7 blocks, as long as the
+     * client sees no block in the way, with the rider looking straight up and forward held (the style Look), at a stone
+     * ceiling six blocks thick that touches the dragon, should the server accept every move that was sent, the dragon
+     * climb through the ceiling, and the climb stall for no more than a few ticks at the start. The look alone breaks
+     * the touching layer, the dragon rises, and the full reach follows.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}, with {@code ServerGamePacketListenerImpl.handleMoveVehicle}
+     *
+     * <p>Morph Movement spec §12.2, §12.4.
+     */
+    static void aDragonThatLooksUpClimbsThroughAThickCeiling(GameTestHelper helper) {
+        // Arrange
+        for (int x = -2; x <= 5; x++) {
+            for (int y = FEET + 8; y <= FEET + 13; y++) {
+                for (int z = -2; z <= 5; z++) {
+                    helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+                }
+            }
+        }
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, -90.0F);
+        confirmTeleport(rider);
+        Vec3[] start = new Vec3[1];
+        int[] stalled = new int[1];
+
+        // Act: each tick the test plays the client, which moves up only where it sees no block
+        // Assert: the dragon is where the packet said
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> start[0] = dragon.position())
+                .thenExecuteFor(14, () -> {
+                    rider.connection.tick();
+                    if (!dragon.isFree(0.0, 0.7, 0.0)) {
+                        stalled[0]++;
+                        return;
+                    }
+                    Vec3 target = dragon.position().add(0.0, 0.7, 0.0);
+                    rider.connection.handleMoveVehicle(new ServerboundMoveVehiclePacket(
+                            PositionAndRotation.of(target, dragon.getYRot(), dragon.getXRot()), false));
+                    helper.assertTrue(
+                            dragon.position().distanceTo(target) < 0.01,
+                            "the server accepted the move to " + target + ", the dragon is at " + dragon.position());
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            dragon.getY() >= start[0].y + 5.0,
+                            "it climbed at least 5 blocks, got " + (dragon.getY() - start[0].y));
+                    helper.assertTrue(stalled[0] <= 3, "it stalled for at most 3 ticks, got " + stalled[0]);
+                    helper.assertBlockPresent(Blocks.AIR, new BlockPos(1, FEET + 12, 1));
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a listener of {@code BreakBlockEvent} cancels the break of one of two stones ahead, should that stone stay and
+     * the other go, and the event name the rider, the level, the position and the state.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}
+     *
+     * <p>Morph Movement spec §4.4, §12.3.
+     */
+    static void leavesWhatABreakListenerRefuses(GameTestHelper helper) {
+        // Arrange
+        BlockPos kept = put(helper, 1, FEET + 1, AHEAD, Blocks.STONE);
+        BlockPos gone = put(helper, 2, FEET + 1, AHEAD, Blocks.STONE);
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, 0.0F);
+        BlockPos keptAbsolute = helper.absolutePos(kept);
+        BlockPos goneAbsolute = helper.absolutePos(gone);
+        boolean[] named = {false};
+        Consumer<BreakBlockEvent> refuse = event -> {
+            if (event.getPos().equals(goneAbsolute)) {
+                named[0] = event.getPlayer().equals(rider)
+                        && event.getLevel().equals(helper.getLevel())
+                        && event.getState().is(Blocks.STONE);
+            }
+            if (event.getPos().equals(keptAbsolute)) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, BreakBlockEvent.class, refuse);
+        GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(refuse));
+
+        // Act
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+
+        // Assert
+        helper.assertBlockPresent(Blocks.STONE, kept);
+        helper.assertBlockPresent(Blocks.AIR, gone);
+        helper.assertTrue(named[0], "the event names the rider, the level, the position and the state");
+        helper.succeed();
+    }
+
+    /**
+     * When a listener of {@code LivingDestroyBlockEvent} or of {@code BreakBlockEvent} refuses a stone ahead and the
+     * rider keeps holding forward, should the listener be asked about that position at most once in 20 ticks, and again
+     * after that time.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}, through the dragon's own ticks
+     *
+     * <p>Morph Movement spec §12.3.
+     */
+    static void asksAListenerOnceInTwentyTicks(GameTestHelper helper, boolean breakEvent) {
+        // Arrange
+        BlockPos block = put(helper, 1, FEET + 1, AHEAD, Blocks.STONE);
+        BlockPos absolute = helper.absolutePos(block);
+        EnderDragon dragon = dragon(helper);
+        rider(helper, dragon, FORWARD, 0.0F);
+        List<Long> asked = new ArrayList<>();
+        Consumer<LivingDestroyBlockEvent> destroy = event -> {
+            if (event.getPos().equals(absolute)) {
+                asked.add(helper.getLevel().getGameTime());
+                event.setCanceled(true);
+            }
+        };
+        Consumer<BreakBlockEvent> breaks = event -> {
+            if (event.getPos().equals(absolute)) {
+                asked.add(helper.getLevel().getGameTime());
+                event.setCanceled(true);
+            }
+        };
+        if (breakEvent) {
+            NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, BreakBlockEvent.class, breaks);
+            GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(breaks));
+        } else {
+            NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, LivingDestroyBlockEvent.class, destroy);
+            GameTestSupport.whenDone(helper, () -> NeoForge.EVENT_BUS.unregister(destroy));
+        }
+
+        // Act: the dragon's own ticks ask each tick it may
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(2 * REFUSED_TICKS + 10, () -> {
+                    helper.assertBlockPresent(Blocks.STONE, block);
+                    helper.assertTrue(asked.size() >= 2, "it is asked again later, got " + asked);
+                    for (int i = 1; i < asked.size(); i++) {
+                        helper.assertTrue(
+                                asked.get(i) - asked.get(i - 1) >= REFUSED_TICKS,
+                                "at most once in " + REFUSED_TICKS + " ticks, got " + asked);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When the dragon breaks the stone that a wall torch hangs on, and the torch lies outside its reach, should the torch
+     * come off as a torch item: the block that hung on the broken one cannot stay, and no flag of {@code removeBlock}
+     * stops its drop. The broken stone itself drops nothing.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}
+     *
+     * <p>Morph Movement spec §4.2.
+     */
+    static void aHangingBlockCanDropAsAnItem(GameTestHelper helper) {
+        // Arrange: the box ends at x 9.5, so the stone at x 9 is in reach and the torch east of it is not
+        BlockPos stone = put(helper, 9, FEET + 1, 1, Blocks.STONE);
+        BlockPos torch = new BlockPos(10, FEET + 1, 1);
+        helper.setBlock(torch, Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, Direction.EAST));
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, 0.0F);
+
+        // Act
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+
+        // Assert
+        helper.assertBlockPresent(Blocks.AIR, stone);
+        helper.assertBlockPresent(Blocks.AIR, torch);
+        helper.assertTrue(dropped(helper, dragon, Items.TORCH) == 1, "the hanging torch came off as one item");
+        helper.assertTrue(dropped(helper, dragon, Items.STONE) == 0, "the stone dropped nothing");
+        helper.succeed();
+    }
+
+    /**
+     * When the world border ends between two stones in the dragon's reach, should the dragon break the stone inside the
+     * border and leave the one outside it: a player could not break a block outside the border either.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}, with {@code MorphRoom#mayBreak}
+     *
+     * <p>Morph Movement spec §4.4.
+     */
+    static void breaksNothingOutsideTheWorldBorder(GameTestHelper helper) {
+        // Arrange: the border ends 12 blocks south of the dragon's center, so block 11 is in and block 12 is out
+        BlockPos inside = put(helper, 1, FEET + 1, 11, Blocks.STONE);
+        BlockPos outside = put(helper, 1, FEET + 1, 12, Blocks.STONE);
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, 0.0F);
+        WorldBorder border = helper.getLevel().getWorldBorder();
+        double size = border.getSize();
+        double centerX = border.getCenterX();
+        double centerZ = border.getCenterZ();
+        GameTestSupport.whenDone(helper, () -> {
+            border.setCenter(centerX, centerZ);
+            border.setSize(size);
+        });
+        border.setCenter(dragon.getX(), dragon.getZ());
+        border.setSize(21.0);
+
+        // Act
+        DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+
+        // Assert
+        helper.assertBlockPresent(Blocks.AIR, inside);
+        helper.assertBlockPresent(Blocks.STONE, outside);
+        helper.succeed();
+    }
+
+    /**
+     * When the dragon's box lies in a chunk that is not loaded, should the dragon break nothing and load no chunk: the
+     * scan must not wake a chunk to look at it.
+     *
+     * <p>Method under test: {@link DragonBreaking#breakAhead}
+     *
+     * <p>Morph Movement spec §12.3.
+     */
+    static void breaksNothingInAnUnloadedChunk(GameTestHelper helper) {
+        // Arrange: the box alone moves, 20,000 blocks east, and goes back after the call
+        EnderDragon dragon = dragon(helper);
+        ServerPlayer rider = rider(helper, dragon, FORWARD, 0.0F);
+        AABB home = dragon.getBoundingBox();
+        AABB far = home.move(20000.0, 0.0, 0.0);
+        ChunkPos chunk = ChunkPos.containing(BlockPos.containing(far.getCenter()));
+        helper.assertTrue(
+                helper.getLevel().getChunkSource().getChunkNow(chunk.x(), chunk.z()) == null,
+                "setup: the chunk is not loaded");
+        dragon.setBoundingBox(far);
+
+        // Act
+        try {
+            DragonBreaking.breakAhead(helper.getLevel(), dragon, rider);
+        } finally {
+            dragon.setBoundingBox(home);
+        }
+
+        // Assert
+        helper.assertTrue(
+                helper.getLevel().getChunkSource().getChunkNow(chunk.x(), chunk.z()) == null,
+                "the chunk is still not loaded");
+        helper.succeed();
+    }
+
+    /**
+     * When the dragon shell is dying and its rider holds forward, should it break nothing.
+     *
+     * <p>Method under test: {@code DragonFlight#onTick}, which calls {@link DragonBreaking#breakAhead}
+     *
+     * <p>Morph Movement spec §4.2.
+     */
+    static void breaksNothingWhileDying(GameTestHelper helper) {
+        // Arrange
+        BlockPos block = put(helper, 1, FEET + 1, AHEAD, Blocks.STONE);
+        EnderDragon dragon = dragon(helper);
+        rider(helper, dragon, FORWARD, 0.0F);
+        dragon.setHealth(0.0F);
+
+        // Act: the dragon's own ticks
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> {
+                    helper.assertTrue(dragon.isDeadOrDying(), "setup: the dragon is dying");
+                    helper.assertBlockPresent(Blocks.STONE, block);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * When a player rides an ender dragon that is no shell and holds forward, should the dragon break nothing.
+     *
+     * <p>Method under test: {@code DragonFlight#onTick}
+     *
+     * <p>Morph Movement spec §4.2.
+     */
+    static void breaksNothingForANonShell(GameTestHelper helper) {
+        // Arrange
+        BlockPos block = put(helper, 1, FEET + 1, AHEAD, Blocks.STONE);
+        EnderDragon plain = MorphTestSupport.plain(helper, EntityTypes.ENDER_DRAGON);
+        ServerPlayer rider = MorphTestSupport.rider(helper, plain);
+        rider.setYRot(0.0F);
+        rider.setLastClientInput(FORWARD);
+
+        // Act: the dragon's own ticks
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> {
+                    helper.assertTrue(rider.equals(plain.getFirstPassenger()), "setup: the player rides it");
+                    helper.assertBlockPresent(Blocks.STONE, block);
+                })
+                .thenSucceed();
     }
 }

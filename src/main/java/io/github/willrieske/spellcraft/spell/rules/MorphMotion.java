@@ -32,6 +32,9 @@ public final class MorphMotion {
     /** How far the rider must look up or down before the dragon counts as rising, in degrees. */
     private static final float RISING_PITCH = 2.0F;
 
+    /** How far up a dragon reaches when only the look says it rises and the server saw no rise, in blocks. */
+    private static final double GLANCE_REACH = 0.25;
+
     /** What W does in the air. */
     public enum Style {
         /** The height stays. */
@@ -236,18 +239,30 @@ public final class MorphMotion {
 
     /**
      * How far beyond its body a dragon breaks blocks, along each axis: toward the level push of its keys, and up when it
-     * can rise in either style. The server does not know the style. Morph Movement spec §12.2.
+     * can rise. The jump key without sneak always reaches up the whole distance. A look alone (forward with the pitch up,
+     * back with it down) reaches up the whole distance only after the server saw the dragon rise since its last tick; until
+     * then it reaches up a quarter block, enough for a dragon that touches a ceiling in the style Look to break it and
+     * rise, and too little to break a roof that a dragon in the style Level never flies up to. The server does not know
+     * the style. Morph Movement spec §12.2.
      *
      * @param keys the keys
      * @param yaw the rider's yaw in degrees
      * @param pitch the rider's pitch in degrees
+     * @param rose whether the server saw the dragon rise since its last tick
      * @param blocks the reach in blocks
      * @return the reach along x and z, plus the reach up when the dragon can rise; zero when it neither moves nor rises
      */
-    public static Velocity reach(Keys keys, float yaw, float pitch, double blocks) {
-        boolean rises = (keys.jump() && !keys.sneak())
-                || (keys.forward() > 0.0F && pitch <= -RISING_PITCH)
-                || (keys.forward() < 0.0F && pitch >= RISING_PITCH);
-        return level(keys, yaw).times(blocks).plus(new Velocity(0.0, rises ? blocks : 0.0, 0.0));
+    public static Velocity reach(Keys keys, float yaw, float pitch, boolean rose, double blocks) {
+        boolean looksUp =
+                (keys.forward() > 0.0F && pitch <= -RISING_PITCH) || (keys.forward() < 0.0F && pitch >= RISING_PITCH);
+        double up;
+        if (keys.jump() && !keys.sneak()) {
+            up = blocks;
+        } else if (looksUp) {
+            up = rose ? blocks : Math.min(blocks, GLANCE_REACH);
+        } else {
+            up = 0.0;
+        }
+        return level(keys, yaw).times(blocks).plus(new Velocity(0.0, up, 0.0));
     }
 }

@@ -108,7 +108,10 @@ chose X knowing this (D2).
 
 **4.2 Breaking.** While the player holds a movement key, the dragon breaks the blocks its body is about to enter: beside it
 in the direction it is pushed, and above it when it rises. "Its body" is the shell's box, 16 wide
-and 8 tall. Broken blocks drop nothing, as with Minecraft's dragon, but a broken chest can spill what was in it. It also clears what its body is already in, such as leaves and grass, whichever key is held.
+and 8 tall. Broken blocks drop nothing, as with Minecraft's dragon, but what a container held is not lost: a broken chest spills its
+contents, and so does a broken shulker box (the box itself drops nothing). The rule is general: after the removal, a block
+entity that is a container and still holds items gets them spilled. A block that hung on a broken one (a torch, half a
+door, a sign, a bed half) is updated by vanilla and can drop as an item; no removal flag stops that. It also clears what its body is already in, such as leaves and grass, whichever key is held.
 
 **4.3 The ground stays.** The dragon never breaks a block below its feet, whatever the style. A block is below the feet when the
 top of its shape is at or below the bottom of the body, so a slab or a path it stands on stays too. Sinking or diving onto the
@@ -196,8 +199,9 @@ Turtle and drowned keep Minecraft's walking speed.
 - The library does not keep a mob's own attributes (core §13), so every horse shell jumps with the kind's standard strength,
   not that of the horse collected.
 - On a slow connection the dragon can wait briefly at a wall until the server has broken it.
-- In the style "Level", a dragon whose rider looks steeply up while flying forward also breaks a ceiling close above it: the
-  server does not know the style (§11).
+- The server does not know the style (§11). In "Level" a glance up with forward held breaks only what touches the top of the
+  dragon (a quarter block of reach up), never a roof it does not reach; the jump key reaches 4 blocks up in either style
+  (§12.2).
 - Dolphin's Grace does not speed up a swimmer shell.
 - A look up of less than 2 degrees does not break a ceiling; the dragon slides along it.
 - Other players may see a dolphin's tail beat less than it should: its picture reads a speed the server does not have.
@@ -296,19 +300,27 @@ pull-back. `noPhysics` is cleared only around the dragon's own `move` there, the
 
 **12.2 Server.** Each tick, for a dragon shell whose rider holds a movement key (`ServerPlayer.getLastClientInput`), the server
 breaks what lies in one region: the shell's box stretched by the reach along the horizontal push, and stretched up by the reach
-when the dragon can rise, as one box, so the edge ahead and above is in it. The dragon can rise when jump is held without sneak, when forward
-is held and the rider looks up, or when back is held and the rider looks down, in both cases by 2 degrees or more. A block whose
+when the dragon can rise, as one box, so the edge ahead and above is in it. The jump key without sneak reaches the whole 4 blocks up. A look alone (forward held and the rider looks up, or back held and
+it looks down, by 2 degrees or more) reaches up only 0.25 block, unless the server saw the dragon rise since its last tick
+(the height is kept in the shell's unsynced state): then it reaches 4. So a glance up in "Level" breaks no roof the dragon
+never reaches, while in "Look" a dragon that touches a ceiling breaks it, rises, and from then on breaks 4 blocks ahead
+and above. `MorphMotion.reach` holds the rule. A block whose
 shape ends at or below the box's bottom is left; the scan starts at `floor(minY)`. The horizontal direction is the same in both
 styles, so the server does not need the style.
 
-**12.3 Rules.** First, once a tick: `EventHooks.canEntityGrief`; if it says no, nothing is scanned. Then per block: not air, not `dragon_transparent`, not `dragon_immune`, `CommonHooks.canEntityDestroy` agrees, and
-`MorphRoom`'s `mayBreak` for the rider, shared rather than copied. A liquid stays: the dragon
+**12.3 Rules.** First, once a tick: `EventHooks.canEntityGrief`; if it says no, nothing is scanned. Then per block: not air, not `dragon_transparent`, not `dragon_immune`, `MorphRoom`'s `mayBreak` for the rider (shared rather
+than copied), the block's own `canEntityDestroy`, and last the events: `LivingDestroyBlockEvent` for the dragon, then
+NeoForge's `BreakBlockEvent` for the rider, the event a claim mod watches for a player who mines. A canceled event keeps the
+block, and the position is not asked again for 20 ticks. `CommonHooks.fireBlockBreak` is not used: it also asks the held
+item and sends a packet for every refused block. A liquid stays: the dragon
 does not collide with it. `level.removeBlock`, no drops, and vanilla's level event 2008
 for one broken block a tick.
 
 **12.4 Try this first.** The reach starts at 4 blocks: about six ticks of lead at 0.7 blocks a tick, four with Speed II. The first
 build step proves with a test that sends vehicle-move packets that the server accepts the dragon's moves through a wall. The feel, and flying at a hillside from above, are
-playtest items; the reach is one constant.
+playtest items; the reach is one constant. The server breaks from the last vehicle-move packet it accepted, so on a fast climb
+its copy of the dragon is up to about a block and a half below the rider's: it can break a little terrain ahead that lies
+under the rider's real feet. A descent errs on the safe side. This is a playtest point.
 
 **12.5 Wings.** With the no-AI flag `EnderDragon.aiStep` pins `flapTime` to 0.5, which holds wings and jaw still. The tick
 handler, which runs after it, sets `oFlapTime` and `flapTime` from its own counter on the client, after its `move`: `move` can

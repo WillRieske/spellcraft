@@ -427,29 +427,66 @@ class MorphMotionTest {
             Keys sneak = new Keys(0.0F, 0.0F, false, true);
 
             // Act & Assert
-            assertThat(MorphMotion.reach(sneak, 0.0F, -80.0F, 4.0)).isEqualTo(Velocity.ZERO);
+            assertThat(MorphMotion.reach(sneak, 0.0F, -80.0F, false, 4.0)).isEqualTo(Velocity.ZERO);
         }
 
         /**
-         * When forward is held and the rider looks up, or back is held and it looks down, or jump is held without
-         * sneak, should reach up too; when it looks up by one degree or down while flying forward, or jump and sneak
-         * are both held, should not.
+         * When jump is held without sneak, should reach up the full distance, with or without a rise seen; when jump and
+         * sneak are both held, or when forward is held at less than 2 degrees up, or down, should not reach up.
          *
          * <p>Method under test: {@link MorphMotion#reach}
          */
         @Test
-        void reachesUpOnlyWhenTheDragonCanRise() {
+        void theJumpKeyAloneReachesUp() {
             // Arrange
             Keys jump = new Keys(0.0F, 0.0F, true, false);
             Keys hover = new Keys(0.0F, 0.0F, true, true);
 
             // Act & Assert
-            assertVelocity(MorphMotion.reach(hover, 0.0F, 0.0F, 4.0), 0.0, 0.0, 0.0);
-            assertVelocity(MorphMotion.reach(FORWARD, 0.0F, -2.0F, 4.0), 0.0, 4.0, 4.0);
-            assertVelocity(MorphMotion.reach(BACK, 0.0F, 2.0F, 4.0), 0.0, 4.0, -4.0);
-            assertVelocity(MorphMotion.reach(jump, 0.0F, 0.0F, 4.0), 0.0, 4.0, 0.0);
-            assertVelocity(MorphMotion.reach(FORWARD, 0.0F, -1.0F, 4.0), 0.0, 0.0, 4.0);
-            assertVelocity(MorphMotion.reach(FORWARD, 0.0F, 45.0F, 4.0), 0.0, 0.0, 4.0);
+            assertVelocity(MorphMotion.reach(jump, 0.0F, 0.0F, false, 4.0), 0.0, 4.0, 0.0);
+            assertVelocity(MorphMotion.reach(jump, 0.0F, 0.0F, true, 4.0), 0.0, 4.0, 0.0);
+            assertVelocity(MorphMotion.reach(hover, 0.0F, 0.0F, true, 4.0), 0.0, 0.0, 0.0);
+            assertVelocity(MorphMotion.reach(FORWARD, 0.0F, -1.0F, true, 4.0), 0.0, 0.0, 4.0);
+            assertVelocity(MorphMotion.reach(FORWARD, 0.0F, 45.0F, true, 4.0), 0.0, 0.0, 4.0);
+        }
+
+        /**
+         * When forward is held and the rider looks up by 2 degrees or more, or back is held and it looks down, and the
+         * server has not seen the dragon rise since its last tick, should reach up only a quarter block: a glance at a
+         * ceiling that the dragon never flies up to (the style Level) breaks no roof.
+         *
+         * <p>Method under test: {@link MorphMotion#reach}
+         */
+        @Test
+        void aLookAloneReachesUpOnlyAQuarterBlock() {
+            // Arrange & Act & Assert
+            assertVelocity(MorphMotion.reach(FORWARD, 0.0F, -2.0F, false, 4.0), 0.0, 0.25, 4.0);
+            assertVelocity(MorphMotion.reach(BACK, 0.0F, 2.0F, false, 4.0), 0.0, 0.25, -4.0);
+            assertVelocity(MorphMotion.reach(FORWARD, 0.0F, -80.0F, false, 4.0), 0.0, 0.25, 4.0);
+        }
+
+        /**
+         * When the same looks come after the server saw the dragon rise, should reach up the full distance: in the style
+         * Look a dragon that rises goes on to break what is above and ahead.
+         *
+         * <p>Method under test: {@link MorphMotion#reach}
+         */
+        @Test
+        void aLookAfterARiseReachesUpTheFullDistance() {
+            // Arrange & Act & Assert
+            assertVelocity(MorphMotion.reach(FORWARD, 0.0F, -2.0F, true, 4.0), 0.0, 4.0, 4.0);
+            assertVelocity(MorphMotion.reach(BACK, 0.0F, 2.0F, true, 4.0), 0.0, 4.0, -4.0);
+        }
+
+        /**
+         * When the whole reach is shorter than a quarter block, should not reach up by more than the whole reach.
+         *
+         * <p>Method under test: {@link MorphMotion#reach}
+         */
+        @Test
+        void aShortReachCapsTheGlance() {
+            // Arrange & Act & Assert
+            assertVelocity(MorphMotion.reach(FORWARD, 0.0F, -30.0F, false, 0.1), 0.0, 0.1, 0.1);
         }
 
         /**
@@ -464,8 +501,8 @@ class MorphMotionTest {
             Keys sideways = new Keys(1.0F, 0.0F, false, false);
 
             // Act & Assert
-            assertVelocity(MorphMotion.reach(sideways, 0.0F, 80.0F, 4.0), 4.0, 0.0, 0.0);
-            assertVelocity(MorphMotion.reach(sideways, 0.0F, -80.0F, 4.0), 4.0, 0.0, 0.0);
+            assertVelocity(MorphMotion.reach(sideways, 0.0F, 80.0F, false, 4.0), 4.0, 0.0, 0.0);
+            assertVelocity(MorphMotion.reach(sideways, 0.0F, -80.0F, false, 4.0), 4.0, 0.0, 0.0);
         }
     }
 
@@ -511,7 +548,7 @@ class MorphMotionTest {
         @Test
         void forwardReachesAlongTheYaw() {
             // Arrange & Act & Assert
-            assertVelocity(MorphMotion.reach(FORWARD, 90.0F, 0.0F, 4.0), -4.0, 0.0, 0.0);
+            assertVelocity(MorphMotion.reach(FORWARD, 90.0F, 0.0F, false, 4.0), -4.0, 0.0, 0.0);
         }
 
         /**
@@ -525,7 +562,7 @@ class MorphMotionTest {
             Keys left = new Keys(1.0F, 0.0F, false, false);
 
             // Act & Assert
-            assertVelocity(MorphMotion.reach(left, 90.0F, 0.0F, 4.0), 0.0, 0.0, 4.0);
+            assertVelocity(MorphMotion.reach(left, 90.0F, 0.0F, false, 4.0), 0.0, 0.0, 4.0);
         }
     }
 }

@@ -7,6 +7,7 @@ import io.github.willrieske.spellcraft.spell.rules.MorphMotion.Keys;
 import io.github.willrieske.spellcraft.spell.rules.MorphMotion.Style;
 import io.github.willrieske.spellcraft.spell.rules.MorphMotion.Velocity;
 import io.github.willrieske.spellcraft.spell.rules.MorphMovement;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import java.util.Optional;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.entity.Entity;
@@ -93,6 +94,15 @@ public final class ShellMotion {
         /** Where the server saw the shell on its last tick, or null. */
         @Nullable
         Vec3 seenAt;
+
+        /** The height at which the server saw a dragon shell on its last tick, or NaN before the first. */
+        double seenY = Double.NaN;
+
+        /**
+         * The positions that a listener refused to a dragon shell, each with the game time up to which they are not asked
+         * about again. Morph Movement spec §12.3.
+         */
+        final Long2LongOpenHashMap refused = new Long2LongOpenHashMap();
     }
 
     private ShellMotion() {}
