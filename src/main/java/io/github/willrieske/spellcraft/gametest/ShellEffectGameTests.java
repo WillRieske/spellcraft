@@ -4,6 +4,7 @@ import static io.github.willrieske.spellcraft.gametest.SpellcraftGameTests.SHARE
 
 import io.github.willrieske.spellcraft.effect.ModEffects;
 import io.github.willrieske.spellcraft.morph.MorphEntry;
+import io.github.willrieske.spellcraft.morph.Morphing;
 import io.github.willrieske.spellcraft.morph.ShellEffects;
 import io.github.willrieske.spellcraft.spell.Spells;
 import io.github.willrieske.spellcraft.spell.rules.GhostrailDuration;
@@ -58,6 +59,9 @@ final class ShellEffectGameTests {
         add("ownerless_fangs_land_once", ShellEffectGameTests::ownerlessFangsLandOnce);
         add("a_lingering_cloud_lands_once", ShellEffectGameTests::aLingeringCloudLandsOnce);
         add("a_wither_shell_takes_no_effect", ShellEffectGameTests::aWitherShellTakesNoEffect);
+        add("a_shulker_shell_refuses_levitation", ShellEffectGameTests::aShulkerShellRefusesLevitation);
+        add("becoming_a_shulker_ends_levitation", ShellEffectGameTests::becomingAShulkerEndsLevitation);
+        add("a_forced_levitation_leaves_a_shulker_shell", ShellEffectGameTests::aForcedLevitationLeaves);
         add("a_stronger_effect_replaces_the_copy", ShellEffectGameTests::aStrongerEffectReplacesTheCopy);
         add("an_undead_shell_turns_potions_round", ShellEffectGameTests::anUndeadShellTurnsPotionsRound);
         add("drinking_healing_in_a_wolf", h -> drinking(h, EntityTypes.WOLF, Potions.HEALING, 14.0F));
@@ -555,5 +559,76 @@ final class ShellEffectGameTests {
         helper.assertValueEqual(shell.getHealth(), shellHealth, "the shell is unhurt");
         helper.assertFalse(shell.noPhysics, "the shell's noPhysics stays false");
         helper.succeed();
+    }
+
+    /**
+     * When Levitation is given to a shulker shell and to its rider, should neither have it; the rider of a cow shell
+     * should.
+     *
+     * <p>Method under test: {@link ShellEffects#onApplicable}
+     *
+     * <p>Morph Movement spec §6.5.
+     */
+    static void aShulkerShellRefusesLevitation(GameTestHelper helper) {
+        // Arrange
+        Mob shulker = MorphTestSupport.shell(helper, EntityTypes.SHULKER);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shulker);
+        ServerPlayer cowRider = MorphTestSupport.rider(helper, MorphTestSupport.shell(helper, EntityTypes.COW));
+
+        // Act
+        shulker.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 200));
+        rider.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 200));
+        cowRider.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 200));
+
+        // Assert
+        helper.assertFalse(rider.hasEffect(MobEffects.LEVITATION), "the rider refuses it");
+        helper.assertFalse(shulker.hasEffect(MobEffects.LEVITATION), "the shell refuses it");
+        helper.assertTrue(cowRider.hasEffect(MobEffects.LEVITATION), "a cow's rider has it");
+        helper.succeed();
+    }
+
+    /**
+     * When a player with Levitation becomes a shulker, should have lost it at once.
+     *
+     * <p>Method under test: {@link Morphing#morph}
+     *
+     * <p>Morph Movement spec §6.5.
+     */
+    static void becomingAShulkerEndsLevitation(GameTestHelper helper) {
+        // Arrange
+        ServerPlayer player = MorphTestSupport.morpher(helper);
+        player.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 200));
+
+        // Act
+        morphedInto(helper, player, EntityTypes.SHULKER);
+
+        // Assert
+        helper.assertFalse(player.hasEffect(MobEffects.LEVITATION), "the effect is gone");
+        helper.succeed();
+    }
+
+    /**
+     * When Levitation is forced on the rider of a shulker shell (no event asks), should the rider and the shell be
+     * without it two ticks later.
+     *
+     * <p>Method under test: {@link ShellEffects#onRiderTick}
+     *
+     * <p>Morph Movement spec §6.5.
+     */
+    static void aForcedLevitationLeaves(GameTestHelper helper) {
+        // Arrange
+        Mob shulker = MorphTestSupport.shell(helper, EntityTypes.SHULKER);
+        ServerPlayer rider = MorphTestSupport.rider(helper, shulker);
+
+        // Act
+        rider.forceAddEffect(new MobEffectInstance(MobEffects.LEVITATION, 200), null);
+
+        // Assert
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    helper.assertFalse(rider.hasEffect(MobEffects.LEVITATION), "the rider lost it");
+                    helper.assertFalse(shulker.hasEffect(MobEffects.LEVITATION), "and the shell has no copy");
+                })
+                .thenSucceed();
     }
 }

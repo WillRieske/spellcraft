@@ -290,18 +290,12 @@ public final class Morphing {
         float newLift = MorphBody.wear(player, shell, lift);
         List<MobEffectInstance> removed = new ArrayList<>();
         for (MobEffectInstance effect : List.copyOf(player.getActiveEffects())) {
-            if (!canBeAffected(shell, effect)) {
+            if (ShellEffects.refuses(shell, effect)) {
                 removed.add(effect);
                 player.removeEffect(effect.getEffect());
             }
         }
         return Optional.of(new Became(newLift, List.copyOf(removed)));
-    }
-
-    // CommonHooks.canMobEffectBeApplied would post Applicable for the shell, which ShellEffects hands to the rider
-    @SuppressWarnings("deprecation")
-    private static boolean canBeAffected(Mob shell, MobEffectInstance effect) {
-        return shell.canBeAffected(effect);
     }
 
     /**
