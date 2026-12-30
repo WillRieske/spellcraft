@@ -2352,7 +2352,7 @@ git commit -m "feat(morph): fly as a bee, bat, ghast, phantom and the other flyi
 - Produces: `DragonFlight.applyFlags(EnderDragon)`, `DragonFlight.onTick(EntityTickEvent.Post)`;
   `DragonBreaking.breakAhead(ServerLevel, EnderDragon, ServerPlayer)`.
 
-- [ ] **Step 1: Write the failing GameTests**
+- [x] **Step 1: Write the failing GameTests**
 
 `src/main/java/io/github/willrieske/spellcraft/gametest/DragonBreakingGameTests.java`. Each test flies a dragon with a server-simulated rider, so one server both collides as
 the client does and breaks as the server does. The rider's keys are set twice: `zza` steers, `setLastClientInput` is what the
@@ -2863,12 +2863,12 @@ place of `FLY_TICKS`; every `{@link Shells#onDragonTick}` becomes `{@link Dragon
 
 registered as `add("stays_level_in_the_first_style", ShellDragonGameTests::staysLevelInTheFirstStyle);`.
 
-- [ ] **Step 2: Run to see it fail**
+- [x] **Step 2: Run to see it fail**
 
 Run: `./gradlew compileJava`
 Expected: FAILS with `cannot find symbol ... DragonBreaking`.
 
-- [ ] **Step 3: Move the dragon out of `Shells` into `DragonFlight`**
+- [x] **Step 3: Move the dragon out of `Shells` into `DragonFlight`**
 
 Create `src/main/java/io/github/willrieske/spellcraft/morph/DragonFlight.java` as an `@EventBusSubscriber(modid = Spellcraft.MODID) public final class`. Move into it from
 `Shells`, with their comments: the six `DRAGON_*` constants, `applyDragonFlags` (rename to package-private `applyFlags`),
@@ -2967,7 +2967,7 @@ Create `src/main/java/io/github/willrieske/spellcraft/morph/DragonFlight.java` a
 `ShellMotion.onTickStart` skips the dragon by itself: `recorded` stays null, because `onTickEnd` returns early for it.
 Update the comment of `ShellSteeringGameTests.NOT_STEERED` that names `Shells.onDragonTick` (Task 4 gives it its final text).
 
-- [ ] **Step 4: Write `DragonBreaking`**
+- [x] **Step 4: Write `DragonBreaking`**
 
 In `MorphRoom`, `mayBreak` becomes package-private (`static boolean mayBreak(...)`), and its comment says "Also asked by
 {@link DragonBreaking}."
@@ -3077,7 +3077,7 @@ public final class DragonBreaking {
 
 The code above has no `Mth` import: `DragonBreaking` does not use it.
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 Run: `./gradlew spotlessApply build`
 Expected: BUILD SUCCESSFUL.
@@ -3085,7 +3085,7 @@ Expected: BUILD SUCCESSFUL.
 Run: `./gradlew runGameTestServer "-PgameTestClasses=DragonBreakingGameTests,ShellDragonGameTests,ShellFlyingGameTests,ShellSteeringGameTests,MorphChangeGameTests,MorphingGameTests"`
 Expected: "All N required tests passed".
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/main docs/api-notes.md
@@ -3094,6 +3094,8 @@ git add src/main docs/api-notes.md
 ```bash
 git commit -m "feat(morph): let the dragon shell break what it flies into" -- src/main docs/api-notes.md
 ```
+
+> **As built (`e4ede15`):** diverged — CommonHooks.canEntityDestroy is taken apart so that the cheap rules and the rider's rights are asked before the event, breakAhead suppresses a deprecation warning, and three tests were added (a listener's veto, the diagonal corner, a start inside an unbreakable block); reason: review round 1 (cost beside protected land) and -Werror.
 
 ---
 
@@ -4923,3 +4925,4 @@ git commit -m "docs(morph): describe flying, swimming and the jump bar" -- docs 
 | Task | SHA | Divergence |
 |---|---|---|
 | 2 | `1486140` | the test methods that take the private record Kind are private, and three tests were added (a hit's velocity, a zero velocity, the bee's jump key); reason: Error Prone's ExposedPrivateType, and review round 1. The controller ruled that onTickStart keeps the difference for an absolute velocity packet, as vanilla does for a ridden vehicle. |
+| 3 | `e4ede15` | CommonHooks.canEntityDestroy is taken apart so that the cheap rules and the rider's rights are asked before the event, breakAhead suppresses a deprecation warning, and three tests were added (a listener's veto, the diagonal corner, a start inside an unbreakable block); reason: review round 1 (cost beside protected land) and -Werror. |
