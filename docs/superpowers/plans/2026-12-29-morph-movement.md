@@ -5,7 +5,7 @@
 **Spec:** `2026-12-29-morph-movement-design.md` ("the movement spec", in `docs/superpowers/specs/morph/`), which amends
 `2026-11-13-morph-core-design.md` ("the core spec")
 
-**Status:** plan written
+**Status:** implemented 2026-12-30
 
 **Goal:** Morphed players fly and swim as their mob does, the dragon breaks what it flies into, horse shells have the jump
 bar, and a shulker shell refuses Levitation.
@@ -4938,3 +4938,11 @@ git commit -m "docs(morph): describe flying, swimming and the jump bar" -- docs 
 | 3 | `e4ede15` | CommonHooks.canEntityDestroy is taken apart so that the cheap rules and the rider's rights are asked before the event, breakAhead suppresses a deprecation warning, and three tests were added (a listener's veto, the diagonal corner, a start inside an unbreakable block); reason: review round 1 (cost beside protected land) and -Werror. |
 | 4 | `f35f513` | the turtle test starts 0.1 higher, because Entity.isFree refuses a box that touches a block with any fluid, and the steering sweep steers each kind for 12 ticks, because a nautilus now walks slowly; reason: the plan's arithmetic, and the new walking speeds. |
 | 8 | `6eaa576` | FlyingStyles starts without a source and falls back to Level, the runData check FlyingStyleSourceCheck was added, and Part 3 and Part 4 specs also got corrections; reason: a review found that nothing would notice a missing source, and that older sentences contradicted the build. |
+
+## Resume State
+
+- Last completed task: Task 8: Pictures, mutation tests and docs
+- Commit SHA: e80fab3
+- Checkboxes: 44/44 ticked
+- Next task: none (plan complete)
+- Known-failing tests / caveats: The full GameTest suite runs in CI only. No visual or feel claim is verified: see docs/playtest-checklist.md, "Morph (Movement)". Next: /review-will on the branch, then a draft pull request.

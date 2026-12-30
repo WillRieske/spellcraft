@@ -1,7 +1,7 @@
 # Spellcraft: Morph, piece 2, part 1 "movement" (design)
 
 **Date:** 2026-12-29
-**Status:** plan written (`2026-12-29-morph-movement.md`)
+**Status:** implemented 2026-12-30 via `2026-12-29-morph-movement.md`
 **Target:** Minecraft Java 26.4.1, NeoForge 26.4.1.5-beta, Java 25, ModDevGradle
 **Amends:** [`2026-11-13-morph-core-design.md`](2026-11-13-morph-core-design.md) ("the core spec"): §5 (the Abilities
 window), §6.12 (steering), §6.19 (levitation and the shulker), §9 (piece 2), §14 (Steering, Special kinds), §16 (build
